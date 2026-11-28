@@ -127,6 +127,9 @@ describe('SceneShell (slot «shell»): home by view mode', () => {
     await settle();
     expect(el.querySelector('footer a[href="/about"]')).not.toBeNull();
     expect(el.querySelector('footer a[href="/sponsors"]')?.textContent).toContain('shell.sponsors');
+    expect(el.querySelector('footer a[href="/sponsors/list"]')?.textContent).toContain(
+      'shell.sponsorsList',
+    );
   });
 
   it('player view shows the "My applications" link', async () => {

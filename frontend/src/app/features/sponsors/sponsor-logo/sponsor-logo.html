@@ -1,0 +1,15 @@
+@if (showImage()) {
+  <img
+    class="logo-img"
+    [src]="src()"
+    [alt]="name()"
+    loading="lazy"
+    decoding="async"
+    referrerpolicy="no-referrer"
+    (error)="failed.set(true)"
+  />
+} @else {
+  <span class="logo-fallback" role="img" [attr.aria-label]="name()">
+    <span aria-hidden="true">{{ initials() }}</span>
+  </span>
+}

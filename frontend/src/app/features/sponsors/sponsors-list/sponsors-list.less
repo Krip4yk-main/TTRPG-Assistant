@@ -1,0 +1,74 @@
+:host {
+  display: block;
+}
+
+.intro {
+  margin: 0 0 var(--nri-space-lg);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: var(--nri-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Картка: логотип у фіксованій області зліва, текст праворуч; на вузьких — логотип над текстом.
+.sponsor {
+  --nri-sponsor-logo-size: 96px;
+
+  display: flex;
+  gap: var(--nri-space-md);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.website {
+  align-self: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+}
+
+.become {
+  margin: var(--nri-space-lg) 0 0;
+}
+
+@media (max-width: 420px) {
+  .sponsor {
+    --nri-sponsor-logo-size: 80px;
+
+    flex-direction: column;
+  }
+}

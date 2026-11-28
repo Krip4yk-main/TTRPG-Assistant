@@ -55,6 +55,7 @@ describe('AdminLog', () => {
           entry(2, 'game.close', 'game'),
           entry(3, 'something.new', 'widget'),
           { ...entry(4, 'owner.bootstrap', 'user'), actor: null },
+          entry(5, 'sponsors.unpublish', 'sponsor'),
         ],
         nextCursor: null,
       });
@@ -71,6 +72,7 @@ describe('AdminLog', () => {
     expect(row(3)).toContain('something.new');
     expect(row(4)).toContain('admin.log.actions.owner_bootstrap');
     expect(row(4)).toContain('admin.system');
+    expect(row(5)).toContain('admin.log.actions.sponsors_unpublish');
     http.verify();
 
     const log = uk.admin.log as unknown as {
@@ -84,10 +86,16 @@ describe('AdminLog', () => {
       'game_dismiss_suspicious',
       'catalog_system_create',
       'catalog_system_update',
+      'sponsors_create',
+      'sponsors_update',
+      'sponsors_publish',
+      'sponsors_unpublish',
+      'sponsors_move',
+      'sponsors_delete',
     ]) {
       expect(log.actions[a], a).toBeTruthy();
     }
-    for (const t of ['user', 'game', 'game_system', 'complaint', 'appeal', 'rating']) {
+    for (const t of ['user', 'game', 'game_system', 'complaint', 'appeal', 'rating', 'sponsor']) {
       expect(log.targetTypes[t], t).toBeTruthy();
     }
   });

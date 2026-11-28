@@ -1,0 +1,36 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+}
+
+// Попередній перегляд логотипа — поруч із полем посилання; на вузьких екранах — над ним.
+.logo-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nri-space-md);
+}
+
+.preview {
+  --nri-sponsor-logo-size: 72px;
+}
+
+.logo-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nri-alert,
+.draft-note {
+  margin: 0;
+}
+
+@media (max-width: 420px) {
+  .logo-row {
+    flex-direction: column;
+  }
+
+  .logo-field {
+    width: 100%;
+  }
+}

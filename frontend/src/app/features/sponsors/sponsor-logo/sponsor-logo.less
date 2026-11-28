@@ -1,0 +1,32 @@
+// Фіксована квадратна область: картинка вписується (без обрізання), розкладка не стрибає ні до
+// завантаження, ні після помилки.
+:host {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--nri-sponsor-logo-size, 96px);
+  height: var(--nri-sponsor-logo-size, 96px);
+  overflow: hidden;
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-md);
+  background: var(--nri-surface-sunken);
+}
+
+.logo-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.logo-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--nri-text-muted);
+  font-size: calc(var(--nri-sponsor-logo-size, 96px) * 0.34);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  user-select: none;
+}

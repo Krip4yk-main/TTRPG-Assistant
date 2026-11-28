@@ -26,6 +26,12 @@ const KNOWN_ACTIONS = new Set([
   'game.dismiss_suspicious',
   'catalog.system_create',
   'catalog.system_update',
+  'sponsors.create',
+  'sponsors.update',
+  'sponsors.publish',
+  'sponsors.unpublish',
+  'sponsors.move',
+  'sponsors.delete',
 ]);
 
 /** Типи об'єктів журналу з перекладеною назвою; інші показуються як є. */
@@ -36,6 +42,7 @@ const KNOWN_TARGET_TYPES = new Set([
   'complaint',
   'appeal',
   'rating',
+  'sponsor',
 ]);
 
 /**

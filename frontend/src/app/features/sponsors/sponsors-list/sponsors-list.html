@@ -1,0 +1,49 @@
+<div class="nri-page sponsors-list">
+  <h1>{{ 'sponsorsList.title' | translate }}</h1>
+  <p class="nri-muted intro">{{ 'sponsorsList.intro' | translate }}</p>
+
+  @if (loadFailed()) {
+    <div class="nri-alert load-error" role="alert">
+      <span>{{ 'sponsorsList.loadError' | translate }}</span>
+      <button mat-stroked-button type="button" (click)="load()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (sponsors(); as list) {
+    @if (list.length === 0) {
+      <div class="nri-card empty">
+        <p>{{ 'sponsorsList.empty' | translate }}</p>
+      </div>
+    } @else {
+      <ul class="cards">
+        @for (s of list; track s.id) {
+          <li class="nri-card sponsor" [attr.data-sponsor]="s.id">
+            <nri-sponsor-logo [src]="s.logoUrl" [name]="s.name" />
+            <div class="body">
+              <h2 class="name">{{ s.name }}</h2>
+              <p class="description">{{ s.description }}</p>
+              @if (s.websiteUrl; as url) {
+                <a
+                  class="website"
+                  [href]="url"
+                  target="_blank"
+                  rel="sponsored noopener"
+                  [attr.aria-label]="'sponsorsList.websiteOf' | translate: { name: s.name }"
+                  >{{ 'sponsorsList.website' | translate }}</a
+                >
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+
+  <p class="become">
+    <a mat-stroked-button class="become-link" routerLink="/sponsors">{{
+      'sponsorsList.become' | translate
+    }}</a>
+  </p>
+</div>

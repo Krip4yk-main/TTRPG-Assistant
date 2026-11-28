@@ -9,6 +9,10 @@ import type {
   AdminPageDto,
   AdminRatingDto,
   AdminRatingFilter,
+  AdminSponsorCreateInput,
+  AdminSponsorDto,
+  AdminSponsorPatchInput,
+  SponsorMoveDirection,
   AdminUserDto,
   AdminUserListItemDto,
   AppealDecisionInput,
@@ -159,5 +163,41 @@ export class AdminApi {
     patch: AdminCatalogSystemPatchInput,
   ): Observable<AdminCatalogSystemDto> {
     return this.http.patch<AdminCatalogSystemDto>(`/api/admin/catalog/systems/${id}`, patch);
+  }
+
+  /** Спонсори (адмін+): усі, зокрема чернетки, за порядком показу. */
+  sponsors(): Observable<{ items: AdminSponsorDto[] }> {
+    return this.http.get<{ items: AdminSponsorDto[] }>('/api/admin/sponsors');
+  }
+
+  createSponsor(input: AdminSponsorCreateInput): Observable<AdminSponsorDto> {
+    return this.http.post<AdminSponsorDto>('/api/admin/sponsors', input);
+  }
+
+  /** Лише змінені поля: кожен `logoUrl` у тілі — перевірка картинки (ліміт 20 на годину). */
+  updateSponsor(id: number, patch: AdminSponsorPatchInput): Observable<AdminSponsorDto> {
+    return this.http.patch<AdminSponsorDto>(`/api/admin/sponsors/${id}`, patch);
+  }
+
+  /** На одну позицію; відповідь — увесь список після переміщення. */
+  moveSponsor(
+    id: number,
+    direction: SponsorMoveDirection,
+  ): Observable<{ items: AdminSponsorDto[] }> {
+    return this.http.post<{ items: AdminSponsorDto[] }>(`/api/admin/sponsors/${id}/move`, {
+      direction,
+    });
+  }
+
+  publishSponsor(id: number): Observable<AdminSponsorDto> {
+    return this.http.post<AdminSponsorDto>(`/api/admin/sponsors/${id}/publish`, {});
+  }
+
+  unpublishSponsor(id: number): Observable<AdminSponsorDto> {
+    return this.http.post<AdminSponsorDto>(`/api/admin/sponsors/${id}/unpublish`, {});
+  }
+
+  deleteSponsor(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/admin/sponsors/${id}`);
   }
 }

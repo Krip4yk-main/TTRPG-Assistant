@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 /** Промо-картинка (ассети `assets/promo/`): WebP у двох розмірах і PNG-запасний варіант. */
@@ -17,11 +19,12 @@ export const SPONSORS_CONTACT = { label: 't.me/krip4yk', href: 'https://t.me/kri
 
 /**
  * Сторінка для спонсорів. Зараз — лише промо й контакт; кожен блок — окрема `<section>`,
- * тож майбутні «План витрат на рік» і список спонсорів додаються поруч новими секціями.
+ * тож майбутній «План витрат на рік» додається поруч новою секцією. Список спонсорів — окрема
+ * сторінка `/sponsors/list` (посилання «Наші спонсори»).
  */
 @Component({
   selector: 'nri-sponsors',
-  imports: [TranslatePipe],
+  imports: [MatButtonModule, RouterLink, TranslatePipe],
   templateUrl: './sponsors.html',
   styleUrl: './sponsors.less',
   changeDetection: ChangeDetectionStrategy.OnPush,

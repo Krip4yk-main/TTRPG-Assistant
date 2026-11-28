@@ -107,4 +107,22 @@ describe('staffGuard', () => {
     TestBed.inject(AuthStore).setMe(me('admin'));
     expect(await check()).toBe(true);
   });
+
+  it('the sponsors tab is admin-only (moderators go back to the admin section)', async () => {
+    const child = ADMIN_ROUTES[0]!.children!.find((r) => r.path === 'sponsors')!;
+    expect(child.loadComponent).toBeDefined();
+    const guard = child.canActivate![0] as CanActivateFn;
+    const check = () =>
+      TestBed.runInInjectionContext(() =>
+        guard({} as ActivatedRouteSnapshot, { url: '/admin/sponsors' } as RouterStateSnapshot),
+      );
+    TestBed.inject(AuthStore).setMe(me('moderator'));
+    expect(path(await check())).toBe('/admin');
+    TestBed.inject(AuthStore).setMe(me('user'));
+    expect(path(await check())).toBe('/');
+    for (const role of ['admin', 'owner'] as const) {
+      TestBed.inject(AuthStore).setMe(me(role));
+      expect(await check()).toBe(true);
+    }
+  });
 });

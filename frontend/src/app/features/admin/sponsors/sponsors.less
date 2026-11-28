@@ -1,0 +1,58 @@
+.sponsors-toolbar {
+  justify-content: space-between;
+}
+
+.intro {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+// Рядок: логотип, текст, дії; на вузьких екранах дії переносяться під текст.
+.sponsor {
+  --nri-sponsor-logo-size: 64px;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--nri-space-sm) var(--nri-space-md);
+  padding: var(--nri-space-md);
+
+  &.draft .name {
+    color: var(--nri-text-muted);
+  }
+}
+
+.sponsor-info {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  min-width: 0;
+
+  p {
+    margin: 0;
+  }
+}
+
+.description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.website {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.order {
+  display: inline-flex;
+}
+
+.status[data-status='published'] {
+  border-color: var(--nri-new-highlight-border);
+  background: var(--nri-new-highlight);
+}
+
+.status[data-status='draft'] {
+  color: var(--nri-text-muted);
+}

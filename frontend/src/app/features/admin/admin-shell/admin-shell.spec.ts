@@ -59,7 +59,7 @@ describe('AdminShell', () => {
     return [...el.querySelectorAll('a[mat-tab-link]')].map((a) => a.getAttribute('data-tab')!);
   }
 
-  it('a moderator sees complaints, users, appeals, ratings and dead games — no roles, catalog or log', async () => {
+  it('a moderator sees complaints, users, appeals, ratings and dead games — no roles, catalog, sponsors or log', async () => {
     expect(await tabsFor('moderator')).toEqual([
       'complaints',
       'users',
@@ -70,7 +70,7 @@ describe('AdminShell', () => {
   });
 
   it.each(['admin', 'owner'] as const)(
-    '%s also sees roles, the catalog and the log',
+    '%s also sees roles, the catalog, sponsors and the log',
     async (role) => {
       expect(await tabsFor(role)).toEqual([
         'complaints',
@@ -80,6 +80,7 @@ describe('AdminShell', () => {
         'dead-games',
         'roles',
         'catalog',
+        'sponsors',
         'log',
         'tester-reports',
       ]);

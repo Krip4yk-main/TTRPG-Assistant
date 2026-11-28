@@ -74,6 +74,13 @@ describe('Sponsors', () => {
     expect(link.rel).toContain('noopener');
   });
 
+  it('links to the list of our sponsors', async () => {
+    const { el } = await open();
+    const link = el.querySelector<HTMLAnchorElement>('a.our-sponsors-link')!;
+    expect(link.getAttribute('href')).toBe('/sponsors/list');
+    expect(link.textContent!.trim()).toBe('Наші спонсори');
+  });
+
   it('sets og tags with an absolute promo image; other pages drop them', async () => {
     const { harness } = await open();
     const meta = TestBed.inject(Meta);

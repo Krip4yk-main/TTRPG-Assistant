@@ -20,6 +20,7 @@ const TABS: readonly AdminTab[] = [
   { path: 'dead-games', label: 'admin.tabs.deadGames', min: 'moderator' },
   { path: 'roles', label: 'admin.tabs.roles', min: 'admin' },
   { path: 'catalog', label: 'admin.tabs.catalog', min: 'admin' },
+  { path: 'sponsors', label: 'admin.tabs.sponsors', min: 'admin' },
   { path: 'log', label: 'admin.tabs.log', min: 'admin' },
   { path: 'tester-reports', label: 'admin.tabs.testerReports', min: 'admin' },
 ];

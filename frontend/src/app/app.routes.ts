@@ -167,6 +167,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/sponsors/sponsors').then((m) => m.Sponsors),
   },
   {
+    // Публічний список спонсорів (лише опубліковані; керування — в адмінці, вкладка «Спонсори»).
+    path: 'sponsors/list',
+    title: 'titles.sponsorsList',
+    data: {
+      seo: {
+        descriptionKey: 'sponsorsList.seo.description',
+        image: 'assets/promo/nri-promo-og.jpg',
+      } satisfies RouteSeo,
+    },
+    loadComponent: () =>
+      import('./features/sponsors/sponsors-list/sponsors-list').then((m) => m.SponsorsList),
+  },
+  {
     // Неіснуюча адреса — сторінка 404 (адреса в рядку браузера лишається).
     path: '**',
     title: 'titles.notFound',

@@ -159,6 +159,9 @@ describe('QuestBoardShell (slot «shell»)', () => {
     expect(el.querySelector('main#main-content')).not.toBeNull();
     expect(el.querySelector('footer a[href="/about"]')).not.toBeNull();
     expect(el.querySelector('footer a[href="/sponsors"]')?.textContent).toContain('shell.sponsors');
+    expect(el.querySelector('footer a[href="/sponsors/list"]')?.textContent).toContain(
+      'shell.sponsorsList',
+    );
   });
 
   it('active user gets the notification bell (deferred chunk, reserved placeholder)', async () => {

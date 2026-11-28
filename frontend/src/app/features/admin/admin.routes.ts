@@ -6,6 +6,7 @@ import { AdminShell } from './admin-shell/admin-shell';
  * Розділ `/admin` (окремий чанк). Вкладки «Скарги», «Користувачі», «Апеляції», «Відгуки»,
  * «Мертві ігри» — модератору й вище; «Ролі», «Каталог» і «Журнал» — адміну й власнику.
  * «Відгуки про сайт» (звіти тестерів і відгуки користувачів) — адміну й власнику, у всіх середовищах.
+ * «Спонсори» (список на `/sponsors/list`) — адміну й власнику.
  */
 export const ADMIN_ROUTES: Routes = [
   {
@@ -61,6 +62,12 @@ export const ADMIN_ROUTES: Routes = [
         title: 'titles.admin',
         canActivate: [staffGuard('admin')],
         loadComponent: () => import('./log/log').then((m) => m.AdminLog),
+      },
+      {
+        path: 'sponsors',
+        title: 'titles.admin',
+        canActivate: [staffGuard('admin')],
+        loadComponent: () => import('./sponsors/sponsors').then((m) => m.AdminSponsors),
       },
       {
         path: 'tester-reports',
