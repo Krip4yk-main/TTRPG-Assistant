@@ -656,6 +656,11 @@
     filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
     color: var(--qb-on-woad);
 
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+
     &::before {
       content: '';
       position: absolute;
@@ -666,10 +671,6 @@
         var(--qb-ribbon-fill, var(--qb-woad));
       clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%);
     }
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.4;
-    white-space: nowrap;
   }
 
   // ---- Сторінки ----
@@ -820,7 +821,8 @@
       box-shadow 120ms ease,
       transform 120ms ease;
 
-    &:hover {
+    // Вибрані (.chosen, .active, .nri-btn-selected) мають власну межу — наведення її не чіпає.
+    &:hover:not(.chosen, .active, .nri-btn-selected) {
       --mat-button-outlined-outline-color: var(--qb-ink-muted);
 
       box-shadow:
@@ -841,7 +843,9 @@
   }
 
   // Групи перемикачів — прямокутна пластина (форма — quest-board-material.scss); вибраний
-  // сегмент — матеріал залитої кнопки своєї ділянки (без заклепок і прошивки).
+  // сегмент — матеріал залитої кнопки своєї ділянки (без заклепок і прошивки). Правило свідомо
+  // перекриває фони компонентів (--mat-button-toggle-*), щоб вибраний сегмент у всіх групах
+  // мав однаковий вигляд.
   .mat-button-toggle-checked:not(.mat-button-toggle-disabled) {
     background: var(--qb-btn-face);
     box-shadow: var(--qb-btn-bevel);
