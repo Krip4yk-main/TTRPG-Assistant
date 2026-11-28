@@ -109,7 +109,9 @@ describe('scrubLogText', () => {
   });
 
   it('masks Telegram bot tokens', () => {
-    const t = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+    // Синтетичний токен збирається під час виконання: у коді немає рядка, схожого на справжній
+    // токен Telegram (інакше спрацьовує secret scanning GitHub).
+    const t = ['123456789', 'X'.repeat(35)].join(':');
     expect(scrubLogText(`https://api.telegram.org/bot${t}/getMe`)).toBe(
       'https://api.telegram.org/bot[REDACTED]/getMe',
     );

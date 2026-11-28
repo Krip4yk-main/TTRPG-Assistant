@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadEnv } from '../config/env.js';
 import { captureLogs, configureLogger, defaultLogLevel, logger } from './logger.js';
 
-const BOT_TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+// Синтетичний токен збирається під час виконання (secret scanning GitHub).
+const BOT_SECRET = 'X'.repeat(35);
+const BOT_TOKEN = ['123456789', BOT_SECRET].join(':');
 const INTERNAL_KEY = 'bot-internal-key-SECRET-0123456789abcd';
 
 let cap: ReturnType<typeof captureLogs>;
@@ -35,7 +37,7 @@ describe('bot logger', () => {
     logger.error(`request https://api.telegram.org/bot${BOT_TOKEN}/sendMessage failed`);
     logger.error({ err: new Error(`401 for ${BOT_TOKEN}`) });
     logger.info({ TELEGRAM_BOT_TOKEN: BOT_TOKEN });
-    expect(out()).not.toContain('AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw');
+    expect(out()).not.toContain(BOT_SECRET);
   });
 
   it('masks INTERNAL_API_KEY (header, key and raw value)', () => {

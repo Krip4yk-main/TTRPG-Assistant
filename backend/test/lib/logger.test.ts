@@ -7,6 +7,11 @@ import { captureLogs, configureLogger, defaultLogLevel, logger } from '../../src
 import { errorHandler } from '../../src/http/errors.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 
+// Синтетичний токен збирається під час виконання, щоб у коді не було рядка, схожого на
+// справжній токен Telegram (secret scanning GitHub).
+const FAKE_BOT_SECRET = 'X'.repeat(35);
+const FAKE_BOT_TOKEN = ['123456789', FAKE_BOT_SECRET].join(':');
+
 const INTERNAL_KEY = 'internal-key-SECRET-0123456789abcdefghij';
 const DEV_CODE = 'devcode-Zq8xV3pL0aB7nM2kR5tY9wE1';
 
@@ -96,9 +101,9 @@ describe('redaction', () => {
 
   it('tokens', () => {
     logger.info({ token: 'tok-1', sessionToken: 'tok-2', link: { linkToken: 'tok-3' } });
-    logger.info('bot https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/x');
+    logger.info(`bot https://api.telegram.org/bot${FAKE_BOT_TOKEN}/x`);
     expect(out()).not.toMatch(/tok-\d/);
-    expect(out()).not.toContain('AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw');
+    expect(out()).not.toContain(FAKE_BOT_SECRET);
   });
 
   it('dev-login codes (by key and by value anywhere)', () => {
