@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadEnv } from '../../src/config/env.js';
 import { closeDeps, TEST_PEPPER, testDeps } from '../helpers.js';
+import { logger } from '../../src/lib/logger.js';
 
 const deps = await testDeps();
 const { db, redis } = deps;
@@ -193,7 +194,7 @@ describe('app', () => {
   });
 
   it('maps body-parser 413/415 to their status with VALIDATION, without logging', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => {});
     try {
       const agent = request.agent(makeApp());
       const get = await agent.get('/api/auth/ping');

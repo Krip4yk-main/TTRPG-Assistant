@@ -30,6 +30,7 @@ import {
   emitNotificationsNew,
   type NotificationRow,
 } from '../notifications/notifications.service.js';
+import { logger } from '../lib/logger.js';
 
 export const CALENDAR_REMINDERS_JOB = 'schedule.calendar_reminders';
 /** Кожні 10 хв: «через 24 год після вступу» — з точністю до 10 хв. */
@@ -163,7 +164,7 @@ export async function runCalendarReminders(
           sent.push(userId);
         }
       } catch (err) {
-        console.error(`calendar reminder: user ${userId} failed`, err);
+        logger.error({ err }, `calendar reminder: user ${userId} failed`);
         skipped.add(userId);
         progressed++;
         handled++;
@@ -176,7 +177,9 @@ export async function runCalendarReminders(
             .insert(calendarReminders)
             .ignore()
             .values({ userId, gameId: g.gameId, sentAt: now })
-            .catch((e: unknown) => console.error(`calendar reminder: mark ${userId} failed`, e));
+            .catch((e: unknown) =>
+              logger.error({ err: e }, `calendar reminder: mark ${userId} failed`),
+            );
         }
       }
     }

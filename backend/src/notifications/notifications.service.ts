@@ -21,6 +21,7 @@ import { notificationPrefs, notifications } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import type { NewNotification } from './recipients.js';
 import { enqueueTelegram } from './telegram-outbox.js';
+import { logger } from '../lib/logger.js';
 
 export type NotificationRow = typeof notifications.$inferSelect;
 type DbLike = Db | Tx;
@@ -149,7 +150,7 @@ export function emitNotificationsNew(
     try {
       deps.realtime.toUser(r.userId, NOTIFICATION_NEW_EVENT, { id: r.id });
     } catch (err) {
-      console.error('notification.new emit failed', err);
+      logger.error({ err }, 'notification.new emit failed');
     }
   }
 }

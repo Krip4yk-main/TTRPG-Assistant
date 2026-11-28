@@ -2,6 +2,7 @@ import { and, asc, isNotNull, isNull, lte } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
 import { sanctions } from '../db/schema/index.js';
 import { liftSanctionTx } from './sanctions.service.js';
+import { logger } from '../lib/logger.js';
 
 export const EXPIRE_JOB = 'moderation.expire';
 /** Задача строків — щохвилини: строкова санкція знімається не пізніше ніж за хвилину. */
@@ -42,7 +43,7 @@ export async function expireSanctions(
         await r.afterCommit();
       }
     } catch (err) {
-      console.error(`moderation.expire: sanction ${id} failed`, err);
+      logger.error({ err }, `moderation.expire: sanction ${id} failed`);
       failure ??= err;
     }
   }

@@ -8,6 +8,7 @@ import { createBanAppeal } from '../../src/moderation/appeals.service.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { sign, TEST_BOT_TOKEN } from './telegram-sign.js';
 import { AppError } from '../../src/http/errors.js';
+import { logger } from '../../src/lib/logger.js';
 
 const linkCtl = vi.hoisted(() => ({ fail: false }));
 vi.mock('../../src/auth/identity.service.js', async (orig) => {
@@ -99,7 +100,7 @@ describe('google oauth', () => {
   });
 
   it('provider failure on start (e.g. discovery) redirects, stores no state/cookie', async () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const err = vi.spyOn(logger, 'error').mockImplementation(() => {});
     try {
       authUrlFails = true;
       const app = createApp(deps);
@@ -281,7 +282,7 @@ describe('google oauth', () => {
   });
 
   it('failed exchange redirects to OAUTH_STATE_INVALID, no session, logs safely', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
     try {
       const agent = request.agent(createApp(deps));
       const { state } = await startFlow(agent);
@@ -289,11 +290,13 @@ describe('google oauth', () => {
       const res = await agent.get(`/api/auth/google/callback?code=bad&state=${state}`);
       expect(res.headers.location).toBe('/login?error=OAUTH_STATE_INVALID');
       expect(await db.select().from(sessions)).toHaveLength(0);
-      expect(log).toHaveBeenCalledWith('[oauth] google: code exchange failed', {
-        name: 'Error',
-        code: undefined,
-        message: 'exchange failed',
-      });
+      expect(log).toHaveBeenCalledWith(
+        {
+          provider: 'google',
+          error: { name: 'Error', code: undefined, message: 'exchange failed' },
+        },
+        '[oauth] google: code exchange failed',
+      );
       const logged = JSON.stringify(log.mock.calls);
       expect(logged).not.toContain(verifier);
       expect(logged).not.toContain('code=bad');
@@ -410,7 +413,7 @@ describe('google oauth', () => {
     });
 
     it('failed exchange in link mode -> /account?error=OAUTH_STATE_INVALID', async () => {
-      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
       try {
         const app = createApp(deps);
         const a = await loggedInTelegram(app, '1020');

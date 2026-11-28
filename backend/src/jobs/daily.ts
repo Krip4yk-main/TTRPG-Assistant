@@ -16,6 +16,7 @@ import { purgeTelegramOutbox } from '../notifications/telegram-outbox.js';
 import { purgeRsvpDeclineNotices } from '../scheduling/reschedule.service.js';
 import { materializeSessions } from '../sessions/materialize.js';
 import { sessionsChanged } from '../realtime/game-rooms.js';
+import { logger } from '../lib/logger.js';
 
 export const DAILY_JOB = 'maintenance.daily';
 export const DAILY_AT_UTC = '03:00';
@@ -50,7 +51,7 @@ export async function materializeAll(
       if (n > 0) sessionsChanged(deps, id);
       created += n;
     } catch (err) {
-      console.error(`daily: materialize game ${id} failed`, err);
+      logger.error({ err }, `daily: materialize game ${id} failed`);
       if (isTransientDbError(err)) failure ??= err;
     }
   }
@@ -184,7 +185,7 @@ export async function runDaily(deps: AppDeps, now = new Date()): Promise<void> {
     try {
       await step();
     } catch (err) {
-      console.error(`daily: ${name} failed`, err);
+      logger.error({ err }, `daily: ${name} failed`);
       if (isTransientDbError(err)) failure ??= err;
     }
   }

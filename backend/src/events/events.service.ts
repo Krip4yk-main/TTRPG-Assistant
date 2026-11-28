@@ -1,6 +1,7 @@
 import type { EventType } from '@nri/shared';
 import type { Db } from '../db/client.js';
 import { events } from '../db/schema/index.js';
+import { logger } from '../lib/logger.js';
 
 export interface LogEventInput {
   /** Лише відомі типи (`EVENT_TYPES` у `@nri/shared`). */
@@ -23,6 +24,6 @@ export async function logEvent(db: Db, e: LogEventInput): Promise<void> {
       payload: e.payload ?? null,
     });
   } catch (err) {
-    console.error('logEvent failed', err);
+    logger.error({ err }, 'logEvent failed');
   }
 }

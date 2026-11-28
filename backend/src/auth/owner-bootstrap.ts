@@ -5,6 +5,7 @@ import { logEvent } from '../events/events.service.js';
 import { writeLog } from '../moderation/log.js';
 import type { VerifiedIdentity } from './providers/provider.js';
 import { evictUserSessionCache } from './session.service.js';
+import { logger } from '../lib/logger.js';
 
 type Deps = Pick<AppDeps, 'env' | 'db' | 'redis'>;
 
@@ -96,14 +97,17 @@ export async function bootstrapOwner(
   if (!promoted) return false;
   await evictUserSessionCache(deps, userId);
   await logEvent(db, { type: 'user.owner_bootstrapped', userId, payload: { via } });
-  console.info(`[owner-bootstrap] user ${userId} is now the platform owner (via ${via})`);
+  logger.info(
+    { event: 'owner.bootstrap', userId, via },
+    `[owner-bootstrap] user ${userId} is now the platform owner (via ${via})`,
+  );
   return true;
 }
 
 function warnOtherOwner(): void {
   if (warnedOtherOwner) return;
   warnedOtherOwner = true;
-  console.warn(
+  logger.warn(
     '[owner-bootstrap] OWNER_TELEGRAM_ID is set, but the platform already has another owner — ' +
       'ignored (use the owner transfer in the admin panel)',
   );
@@ -112,7 +116,7 @@ function warnOtherOwner(): void {
 function warnNotPromotable(): void {
   if (warnedNotPromotable) return;
   warnedNotPromotable = true;
-  console.warn(
+  logger.warn(
     '[owner-bootstrap] the account with OWNER_TELEGRAM_ID cannot become the owner ' +
       '(banned, deleted or identity mismatch) — ignored',
   );

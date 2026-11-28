@@ -10,6 +10,7 @@ import {
   scheduleNextRun,
   type JobRow,
 } from './registry.js';
+import { logger } from '../lib/logger.js';
 
 export const MAX_ATTEMPTS = 5;
 /** Скільки задача вважається захопленою; після — її підхоплює інший воркер. */
@@ -112,7 +113,7 @@ export async function runDueJobs(
     try {
       await rescheduleIfRecurring(deps.db, job, clock());
     } catch (err) {
-      console.error(`job ${job.id} (${job.type}): reschedule failed`, err);
+      logger.error({ err }, `job ${job.id} (${job.type}): reschedule failed`);
     }
   }
   for (let i = 0; i < claimed.length; i++) {
@@ -127,7 +128,7 @@ export async function runDueJobs(
       await runOne(deps, job, clock);
     } catch (err) {
       // Збій БД під час фіналізації: задачу підхопить інший прогін після спливу локу.
-      console.error(`job ${job.id} (${job.type}): worker error`, err);
+      logger.error({ err }, `job ${job.id} (${job.type}): worker error`);
     }
   }
   if (claimed.length > 0) await writeWorkerProgress(deps.redis);
@@ -143,7 +144,7 @@ async function releaseJobs(db: Db, list: JobRow[]): Promise<void> {
         .set({ status: 'pending', attempts: job.attempts - 1, lockedUntil: null })
         .where(owned(job));
     } catch (err) {
-      console.error(`job ${job.id} (${job.type}): release failed`, err);
+      logger.error({ err }, `job ${job.id} (${job.type}): release failed`);
     }
   }
 }
@@ -195,7 +196,10 @@ async function runOne(deps: AppDeps, job: JobRow, clock: () => Date): Promise<vo
     return true;
   });
   if (applied && error !== null && terminal) {
-    console.error(`job ${current.id} (${current.type}) failed`, error);
+    logger.error(
+      { err: error, jobId: current.id, jobType: current.type },
+      `job ${current.id} (${current.type}) failed`,
+    );
   }
 }
 
@@ -251,7 +255,7 @@ export function startWorker(
         // Є ще задачі — одразу наступний прогін, без очікування.
         while (!stopped && (await runDueJobs(deps, undefined, { shouldStop })) > 0);
       } catch (err) {
-        console.error('job worker error', err);
+        logger.error({ err }, 'job worker error');
       }
       await writeWorkerProgress(deps.redis);
     })().finally(() => {

@@ -26,6 +26,7 @@ import type { IcsParseResult } from './ics-parse.js';
 import { parseIcsInWorker } from './parse-runner.js';
 import { IMPORT_SLOT_WAIT_MS, importSlots } from './slots.js';
 import { literalHost, normalizeIcsUrl } from './ssrf.js';
+import { logger } from '../../lib/logger.js';
 
 export const CALENDAR_IMPORT_JOB = 'schedule.calendar_import';
 /**
@@ -415,14 +416,15 @@ export async function runCalendarImportSync(
         const reason = await syncOne(deps, keys, r, now);
         if (reason) {
           failed++;
-          console.warn(`calendar import: user ${r.userId} sync failed (${reason})`);
+          logger.warn(`calendar import: user ${r.userId} sync failed (${reason})`);
         } else synced++;
       } catch (err) {
         failed++;
         firstError ??= err;
-        console.error(
+        // Лише тип помилки: у повідомленнях може бути секретне посилання на календар.
+        logger.error(
+          { userId: r.userId, errName: err instanceof Error ? err.name : 'unknown' },
           `calendar import: user ${r.userId} sync error`,
-          err instanceof Error ? err.name : 'unknown',
         );
       } finally {
         release();

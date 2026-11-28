@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { events } from '../../src/db/schema/index.js';
 import { logEvent } from '../../src/events/events.service.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
+import { logger } from '../../src/lib/logger.js';
 
 const deps = await testDeps();
 const { db } = deps;
@@ -21,7 +22,7 @@ describe('logEvent', () => {
   });
 
   it('never throws', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => {});
     const broken = {
       insert: () => {
         throw new Error('boom');

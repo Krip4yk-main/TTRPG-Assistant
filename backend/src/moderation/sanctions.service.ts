@@ -30,6 +30,7 @@ import {
 import { writeLog } from './log.js';
 import { assertCan, assertCanActOn, type Role } from './permissions.js';
 import { activeAt, sanctionActiveError } from './sanctions.enforce.js';
+import { logger } from '../lib/logger.js';
 
 type DbLike = Db | Tx;
 
@@ -129,7 +130,7 @@ export async function runAfterCommit(label: string, fn: () => Promise<void>): Pr
   try {
     await fn();
   } catch (err) {
-    console.error(`[moderation] ${label}: after-commit effects failed`, err);
+    logger.error({ err }, `[moderation] ${label}: after-commit effects failed`);
   }
 }
 

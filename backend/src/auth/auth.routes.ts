@@ -22,6 +22,7 @@ import {
   revokeSession,
   setSessionCookie,
 } from './session.service.js';
+import { logger } from '../lib/logger.js';
 
 const OAUTH_TTL_SEC = 10 * 60;
 const OAUTH_COOKIE = 'nri_oauth';
@@ -134,7 +135,7 @@ export function authRouter(deps: AppDeps): Router {
     // Ідентичність перевірена підписом віджета — лише тут (і в прив'язці нижче) бутстрап власника.
     // Збій бутстрапу (наприклад, взаємне блокування) не має ламати сам вхід.
     await bootstrapOwner(deps, userId, identity, 'login').catch((err: unknown) => {
-      console.error('owner bootstrap failed', err);
+      logger.error({ err }, 'owner bootstrap failed');
     });
     await startSession(req, res, userId);
     res.json({ user: await getMe(deps, userId) });
@@ -144,7 +145,7 @@ export function authRouter(deps: AppDeps): Router {
     const identity = verify(req.body);
     await linkIdentity(deps, req.user!.userId, identity);
     await bootstrapOwner(deps, req.user!.userId, identity, 'link').catch((err: unknown) => {
-      console.error('owner bootstrap failed', err);
+      logger.error({ err }, 'owner bootstrap failed');
     });
     const rows = await db
       .select({ provider: authIdentities.provider, displayName: authIdentities.displayName })
@@ -184,7 +185,10 @@ export function authRouter(deps: AppDeps): Router {
     try {
       authUrl = await provider.createAuthorizationUrl({ state, codeVerifier, nonce });
     } catch (err) {
-      console.error(`[oauth] ${provider.id}: authorization URL failed`, oauthErrSummary(err));
+      logger.error(
+        { provider: provider.id, error: oauthErrSummary(err) },
+        `[oauth] ${provider.id}: authorization URL failed`,
+      );
       throw new AppError(502, 'OAUTH_STATE_INVALID');
     }
     const entry: OAuthState = {
@@ -286,7 +290,10 @@ export function authRouter(deps: AppDeps): Router {
         nonce: st.nonce,
       });
     } catch (err) {
-      console.error(`[oauth] ${provider.id}: code exchange failed`, oauthErrSummary(err));
+      logger.error(
+        { provider: provider.id, error: oauthErrSummary(err) },
+        `[oauth] ${provider.id}: code exchange failed`,
+      );
       return invalid();
     }
     const errBase = st.mode === 'link' ? '/account' : '/login';

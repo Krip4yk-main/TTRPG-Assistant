@@ -79,6 +79,7 @@ import {
   markViewed,
   seenFor,
 } from '../views/views.service.js';
+import { logger } from '../lib/logger.js';
 
 type GameRow = typeof games.$inferSelect;
 
@@ -1194,7 +1195,7 @@ export async function getGameView(deps: AppDeps, viewer: Viewer, id: number): Pr
     await markViewed(deps, viewer.userId, 'game', [id], l.row.updatedAt);
   } catch (err) {
     // Перегляд — побічний ефект: його збій не ламає показ гри.
-    console.error('[views] mark game viewed failed', err);
+    logger.error({ err }, '[views] mark game viewed failed');
   }
   return { ...view, viewer: rel, seen: seen.get(id) ?? 'new' };
 }

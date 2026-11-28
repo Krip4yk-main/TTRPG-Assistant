@@ -8,6 +8,7 @@ import { createSession } from '../../src/auth/session.service.js';
 import { seedOwner } from '../../src/cli/seed-owner.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 import { sign, TEST_BOT_TOKEN as TOKEN } from './telegram-sign.js';
+import { logger } from '../../src/lib/logger.js';
 
 const OWNER_TG = '5550001';
 const deps = await testDeps({ TELEGRAM_BOT_TOKEN: TOKEN, OWNER_TELEGRAM_ID: OWNER_TG });
@@ -84,7 +85,7 @@ describe('OWNER_TELEGRAM_ID bootstrap — Telegram login', () => {
 
   it('an owner already exists (someone else) → nothing changes, warning once per process', async () => {
     await createUser(db, { role: 'owner', nickname: 'Boss' });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     await tgLogin(OWNER_TG);
     await tgLogin(OWNER_TG);
     expect((await roleOfTg(OWNER_TG))!.role).toBe('user');
@@ -163,11 +164,11 @@ describe('bootstrap failure never breaks the login', () => {
       .insert(authIdentities)
       .values({ userId: u.id, provider: 'telegram', subject: OWNER_TG });
     vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('Deadlock found'));
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
     const { res } = await tgLogin(OWNER_TG);
     expect(res.status).toBe(200);
     expect(res.body.user.role).toBe('user');
-    expect(errSpy).toHaveBeenCalledWith('owner bootstrap failed', expect.any(Error));
+    expect(errSpy).toHaveBeenCalledWith({ err: expect.any(Error) }, 'owner bootstrap failed');
     expect(await owners()).toEqual([]);
   });
 });
@@ -195,7 +196,7 @@ describe('bootstrapOwner — guards and races', () => {
   it('racing with seed:owner for another user never yields two owners', async () => {
     const u = await linkedUser();
     await createUser(db, { nickname: 'Seeded' });
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(logger, 'warn').mockImplementation(() => {});
     await Promise.allSettled([
       bootstrapOwner(deps, u.id, tg, 'login'),
       seedOwner(db, 'Seeded'),

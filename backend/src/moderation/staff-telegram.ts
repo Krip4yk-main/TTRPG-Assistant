@@ -7,6 +7,7 @@ import {
   type NotificationRow,
 } from '../notifications/notifications.service.js';
 import { telegramLinked } from './roles.service.js';
+import { logger } from '../lib/logger.js';
 
 export const STAFF_TELEGRAM_JOB = 'staff.telegram_reminders';
 export const STAFF_TELEGRAM_EVERY_MS = 15 * 60_000;
@@ -60,7 +61,7 @@ export async function runStaffTelegramReminders(
       if (row) created.push(row);
     } catch (err) {
       // Наступний прогін повторить (позначка не поставилась разом із відкотом).
-      console.error(`staff telegram reminder: user ${id} failed`, err);
+      logger.error({ err }, `staff telegram reminder: user ${id} failed`);
     }
   }
   emitNotificationsNew(deps, created);

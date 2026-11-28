@@ -20,6 +20,7 @@ import {
   staleRule,
   type StaleInput,
 } from './rules.js';
+import { logger } from '../../lib/logger.js';
 
 export const DEAD_GAMES_JOB = 'games.dead_detector';
 export const DEAD_GAMES_AT_UTC = '04:00';
@@ -228,7 +229,7 @@ export async function runDeadGamesDetector(deps: Deps, now: Date): Promise<Detec
       });
       created.push(...rowsCreated);
     } catch (err) {
-      console.error(`dead games: game ${row.id} failed`, err);
+      logger.error({ err }, `dead games: game ${row.id} failed`);
       if (isTransientDbError(err)) failure ??= err;
     }
   }

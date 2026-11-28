@@ -16,6 +16,7 @@ import { renderCalendarFeed } from '../../src/calendar/calendar-feed.service.js'
 import { CAL_FEED_TOKEN_MAX } from '../../src/http/security.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
+import { captureLogs } from '../../src/lib/logger.js';
 
 const deps = await testDeps();
 const { db, redis, env } = deps;
@@ -24,22 +25,20 @@ const { userWithAge, call, createGame } = harness(deps, app);
 const BASE = env.PUBLIC_BASE_URL.replace(/\/+$/, '');
 const HOST = new URL(BASE).hostname;
 
-const logs: string[] = [];
+let logs: string[] = [];
+let stopCapture = (): void => {};
 beforeEach(async () => {
   await redis.flushdb();
   await resetDb(db);
-  logs.length = 0;
-  for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-    vi.spyOn(console, m).mockImplementation((...args: unknown[]) => {
-      logs.push(
-        args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))).join(' '),
-      );
-    });
-  }
+  // Реальний вихід логера (усі рівні); рядки — у logs.
+  const cap = captureLogs();
+  stopCapture = cap.restore;
+  logs = cap.raw;
 });
 const issuedTokens: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
+  stopCapture();
   // Токен не логується ніколи.
   for (const t of issuedTokens) for (const l of logs) expect(l).not.toContain(t);
   issuedTokens.length = 0;

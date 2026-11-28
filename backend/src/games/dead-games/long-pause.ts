@@ -9,6 +9,7 @@ import {
   type NotificationRow,
 } from '../../notifications/notifications.service.js';
 import { keepUpdatedAt } from './rules.js';
+import { logger } from '../../lib/logger.js';
 
 export const LONG_PAUSE_JOB = 'games.long_pause_reminder';
 export const LONG_PAUSE_AT_UTC = '04:15';
@@ -77,7 +78,7 @@ export async function runLongPauseReminders(deps: Deps, now: Date): Promise<numb
       reminded.push(g.id);
       if (n) created.push(n);
     } catch (err) {
-      console.error(`long pause: game ${g.id} failed`, err);
+      logger.error({ err }, `long pause: game ${g.id} failed`);
       if (isTransientDbError(err)) failure ??= err;
     }
   }

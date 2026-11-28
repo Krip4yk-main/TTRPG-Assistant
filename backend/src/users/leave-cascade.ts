@@ -21,6 +21,7 @@ import {
   logSessionsCancelled,
   type CancelledSession,
 } from '../sessions/materialize.js';
+import { logger } from '../lib/logger.js';
 
 /**
  * Каскад виходу користувача з усього активного — спільний для видалення акаунта
@@ -246,6 +247,6 @@ export async function pingLeaveCascade(
       .where(inArray(games.id, gameIds));
     for (const g of gms) applicationsChanged(rt, g.id, [g.gmUserId]);
   } catch (err) {
-    console.error('[realtime] leave-cascade pings failed', err);
+    logger.error({ err }, '[realtime] leave-cascade pings failed');
   }
 }

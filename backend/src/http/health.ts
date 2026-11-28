@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { sql } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
 import { WORKER_PROGRESS_KEY, isProgressFresh } from '../jobs/liveness.js';
+import { logger } from '../lib/logger.js';
 
 /** Ліміт кожної перевірки. */
 export const HEALTH_CHECK_TIMEOUT_MS = 1000;
@@ -26,13 +27,16 @@ async function guarded(
       check(),
       new Promise<Status>((resolve) => {
         timer = setTimeout(() => {
-          console.error(`health: ${name} timed out`);
+          logger.error({ check: name }, `health: ${name} timed out`);
           resolve(fallback);
         }, HEALTH_CHECK_TIMEOUT_MS);
       }),
     ]);
   } catch (err) {
-    console.error(`health: ${name} failed`, err instanceof Error ? err.message : 'error');
+    logger.error(
+      { check: name, error: err instanceof Error ? err.message : 'error' },
+      `health: ${name} failed`,
+    );
     return fallback;
   } finally {
     clearTimeout(timer);

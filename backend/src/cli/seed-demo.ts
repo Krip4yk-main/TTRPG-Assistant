@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { createDb } from '../db/client.js';
 import { hashSeed } from './demo/random.js';
 import { DEFAULT_SEED, dbHostOf, seedDemo } from './demo/seed.js';
+import { logger } from '../lib/logger.js';
 
 interface Args {
   reset: boolean;
@@ -56,24 +57,27 @@ async function main(): Promise<void> {
       ...args,
       dbHost: dbHostOf(url),
       publicBaseUrl: process.env.PUBLIC_BASE_URL,
-      log: (m) => console.log(`  ${m}`),
+      log: (m) => logger.info(m),
     });
-    console.log(`\nseed-demo done in ${((Date.now() - started) / 1000).toFixed(1)} s`);
-    console.log('\nrows per table (whole DB):');
-    for (const [t, n] of Object.entries(res.counts)) console.log(`  ${t.padEnd(34)} ${n}`);
-    console.log(
-      res.ratingIssues.length
-        ? `\nrating snapshots: ${res.ratingIssues.length} ISSUES ${JSON.stringify(res.ratingIssues.slice(0, 5))}`
-        : '\nrating snapshots: consistent',
-    );
-    if (res.ownerId !== null) console.log(`owner games: ${res.ownerGameIds.length}`);
+    const seconds = Number(((Date.now() - started) / 1000).toFixed(1));
+    logger.info({ seconds }, `seed-demo done in ${seconds} s`);
+    logger.info({ counts: res.counts }, 'rows per table (whole DB)');
+    if (res.ratingIssues.length) {
+      logger.warn(
+        { ratingIssues: res.ratingIssues.slice(0, 5) },
+        `rating snapshots: ${res.ratingIssues.length} ISSUES`,
+      );
+    } else logger.info('rating snapshots: consistent');
+    if (res.ownerId !== null) logger.info(`owner games: ${res.ownerGameIds.length}`);
     // Канали демо-ігор — http-посилання на сторінку 404 (dev): форма гри приймає лише https.
-    console.log(
-      '\nNOTE: demo games have channel links to PUBLIC_BASE_URL/demo/… (http in dev, they open the 404 page).\n' +
-        '      The game editor accepts only https links: replace or remove them before saving such a game.',
+    logger.info(
+      'NOTE: demo games have channel links to PUBLIC_BASE_URL/demo/… (http in dev, they open the 404 page). ' +
+        'The game editor accepts only https links: replace or remove them before saving such a game.',
     );
-    console.log('\naccounts to try (dev-login by nickname):');
-    for (const a of res.accounts) console.log(`  ${a.nickname.padEnd(28)} ${a.label}`);
+    logger.info(
+      { accounts: res.accounts.map((a) => ({ nickname: a.nickname, label: a.label })) },
+      'accounts to try (dev-login by nickname)',
+    );
   } finally {
     await pool.end();
   }
@@ -81,7 +85,7 @@ async function main(): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err: unknown) => {
-    console.error(`seed-demo: ${err instanceof Error ? err.message : String(err)}`);
+    logger.error(`seed-demo: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   });
 }

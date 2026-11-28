@@ -45,6 +45,7 @@ import {
 } from './leave-cascade.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
 import { deleteCalendarImportTx } from '../scheduling/ical/calendar-import.service.js';
+import { logger } from '../lib/logger.js';
 
 type Provider = typeof authIdentities.$inferSelect.provider;
 type AvatarSourceValue = typeof users.$inferSelect.avatarSource;
@@ -296,7 +297,7 @@ function pingMeChanged(
   try {
     deps.realtime?.toUser(userId, ME_CHANGED_EVENT, { scope } satisfies MeChangedPing);
   } catch (err) {
-    console.error('[realtime] me.changed emit failed', err);
+    logger.error({ err }, '[realtime] me.changed emit failed');
   }
 }
 

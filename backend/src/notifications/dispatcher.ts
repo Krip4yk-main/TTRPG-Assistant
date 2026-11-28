@@ -8,6 +8,7 @@ import {
   type NotificationRow,
 } from './notifications.service.js';
 import { planNotifications, type EventRow } from './recipients.js';
+import { logger } from '../lib/logger.js';
 
 export const DISPATCH_JOB = 'notifications.dispatch';
 export const DISPATCH_EVERY_MS = 10_000;
@@ -84,9 +85,9 @@ export async function dispatchEvents(
   } catch (err) {
     // Збій до вибірки або тимчасова помилка БД — події лишаються в черзі, повторить задача.
     if (ids.length === 0 || isTransientDbError(err)) throw err;
-    console.error(
+    logger.error(
+      { err },
       `notifications dispatch: batch of ${ids.length} failed, retrying one by one`,
-      err,
     );
   }
   let taken = 0;
@@ -119,7 +120,7 @@ async function dispatchSingle(deps: AppDeps, id: number, now: Date | undefined):
   } catch (err) {
     // Тимчасова помилка — не «отрута»: подія лишається необробленою до наступного запуску.
     if (isTransientDbError(err)) throw err;
-    console.error(`notifications dispatch: event ${id} failed, skipping`, err);
+    logger.error({ err }, `notifications dispatch: event ${id} failed, skipping`);
     const [res] = await deps.db
       .update(events)
       .set({ dispatchedAt: now ?? new Date(), dispatchError: errorText(err) })

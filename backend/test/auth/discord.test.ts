@@ -9,6 +9,7 @@ import { defaultOAuthProviders } from '../../src/auth/providers/index.js';
 import { authIdentities, identityTombstones, sessions, users } from '../../src/db/schema/index.js';
 import { closeDeps, resetDb, TEST_PEPPER, testDeps } from '../helpers.js';
 import { sign, TEST_BOT_TOKEN } from './telegram-sign.js';
+import { logger } from '../../src/lib/logger.js';
 
 /*
  * Справжній Discord-провайдер, мережа підмінена: token endpoint і users/@me — фейкові,
@@ -252,7 +253,7 @@ describe('discord oauth routes', () => {
   });
 
   it('failed token exchange → OAUTH_STATE_INVALID without session', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
     try {
       tokenStatus = 400;
       const agent = request.agent(createApp(deps));

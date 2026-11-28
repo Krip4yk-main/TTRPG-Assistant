@@ -28,6 +28,7 @@ import {
   type NotificationRow,
 } from '../notifications/notifications.service.js';
 import { computeCommonTimes } from './common-times.service.js';
+import { logger } from '../lib/logger.js';
 
 const DAY = 86_400_000;
 
@@ -172,7 +173,10 @@ export function dueDeclines(
 /** Рядки «не буду», де RSVP досі `not_going` і є нове «не буду» після сповіщення. */
 const pendingWhere = and(
   eq(sessionRsvp.status, 'not_going'),
-  or(isNull(rsvpDeclineNotices.notifiedAt), lt(rsvpDeclineNotices.notifiedAt, rsvpDeclineNotices.declinedAt)),
+  or(
+    isNull(rsvpDeclineNotices.notifiedAt),
+    lt(rsvpDeclineNotices.notifiedAt, rsvpDeclineNotices.declinedAt),
+  ),
 );
 
 const pendingSelect = {
@@ -237,7 +241,7 @@ export async function runRsvpDeclineNotices(
         notified.push(sessionId);
       }
     } catch (err) {
-      console.error(`rsvp declined: session ${sessionId} failed`, err);
+      logger.error({ err }, `rsvp declined: session ${sessionId} failed`);
       if (isTransientDbError(err)) failure ??= err;
     }
   }
@@ -254,7 +258,12 @@ async function notifySession(
   now: Date,
 ): Promise<NotificationRow | null | undefined> {
   const [r] = await tx
-    .select({ session: gameSessions, game: games, gmStatus: users.status, gmBanned: users.isBanned })
+    .select({
+      session: gameSessions,
+      game: games,
+      gmStatus: users.status,
+      gmBanned: users.isBanned,
+    })
     .from(gameSessions)
     .innerJoin(games, eq(games.id, gameSessions.gameId))
     .innerJoin(users, eq(users.id, games.gmUserId))

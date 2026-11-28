@@ -18,6 +18,7 @@ import {
 } from '../auth/session.service.js';
 import { sessions, users } from '../db/schema/index.js';
 import { gameMembersRoom, gameRoom, watchAccess } from './game-rooms.js';
+import { logger } from '../lib/logger.js';
 
 export interface RealtimeHub {
   toUser(userId: number, event: string, payload: unknown): void;
@@ -68,7 +69,7 @@ interface WatchState {
 }
 
 const logErr = (err: unknown): void => {
-  console.error('[realtime] adapter error', err);
+  logger.error({ err }, '[realtime] adapter error');
 };
 
 const userRoom = (id: number) => `user:${id}`;
@@ -191,7 +192,7 @@ export function attachRealtime(
         return { ok: true, members: access.members };
       })()
         .catch(async (err: unknown) => {
-          console.error('[realtime] game.watch failed', err);
+          logger.error({ err }, '[realtime] game.watch failed');
           await leaveGame(gameId).catch(() => {});
           return { ok: false } as const;
         })
@@ -266,7 +267,7 @@ export function attachRealtime(
     if (revalidating) return;
     revalidating = true;
     revalidateSockets()
-      .catch((err: unknown) => console.error('[realtime] revalidate failed', err))
+      .catch((err: unknown) => logger.error({ err }, '[realtime] revalidate failed'))
       .finally(() => (revalidating = false));
   }, revalidateEveryMs);
   timer.unref();

@@ -9,6 +9,7 @@ import {
   type NotificationRow,
 } from '../notifications/notifications.service.js';
 import { openRatingSets, sessionDoneAt, type OpenRatingSet } from './ratings.eligibility.js';
+import { logger } from '../lib/logger.js';
 
 export const RATING_DEADLINE_JOB = 'ratings.deadline';
 export const RATING_DEADLINE_EVERY_MS = 3_600_000;
@@ -109,9 +110,9 @@ export async function sendRatingDeadlines(
       }
     } catch (err) {
       if (isTransientDbError(err)) throw err;
-      console.error(
+      logger.error(
+        { err },
         `rating deadlines: user ${set.raterId} game ${set.gameId} slot ${slot(set)} failed`,
-        err,
       );
     }
   }

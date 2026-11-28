@@ -9,6 +9,7 @@ import {
 } from '../notifications/notifications.service.js';
 import { countVisibleComplaints } from './complaints.service.js';
 import type { Role } from './permissions.js';
+import { logger } from '../lib/logger.js';
 
 export const DIGEST_JOB = 'moderation.digest';
 /**
@@ -105,7 +106,7 @@ export async function sendModerationDigest(deps: AppDeps, runAt: Date): Promise<
       }
     } catch (err) {
       if (isTransientDbError(err)) throw err;
-      console.error(`moderation digest: user ${s.id} failed`, err);
+      logger.error({ err }, `moderation digest: user ${s.id} failed`);
     }
   }
   return created;

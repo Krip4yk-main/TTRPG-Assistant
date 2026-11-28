@@ -15,6 +15,7 @@ import {
   emitNotificationsNew,
   type NotificationRow,
 } from './notifications.service.js';
+import { logger } from '../lib/logger.js';
 
 export const REMINDERS_JOB = 'notifications.reminders';
 export const REMINDERS_EVERY_MS = 5 * 60_000;
@@ -156,7 +157,7 @@ export async function sendReminders(
     } catch (err) {
       if (isTransientDbError(err)) throw err;
       // Нетимчасова помилка однієї сесії не валить задачу (повтор її не виправить).
-      console.error(`reminders: session ${planned[0]!.session.id} failed`, err);
+      logger.error({ err }, `reminders: session ${planned[0]!.session.id} failed`);
     }
   }
   return created;
@@ -269,7 +270,7 @@ export async function sendUnpinnedReminders(
       }
     } catch (err) {
       if (isTransientDbError(err)) throw err;
-      console.error(`reminders: unpinned session ${id} failed`, err);
+      logger.error({ err }, `reminders: unpinned session ${id} failed`);
     }
   }
   return created;

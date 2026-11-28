@@ -22,6 +22,7 @@ import type { RealtimeHub } from '../../src/realtime/socket.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 import { ratingFixtures } from '../ratings/fixtures.js';
+import { logger } from '../../src/lib/logger.js';
 
 const deps = await testDeps();
 const { db, redis } = deps;
@@ -398,7 +399,7 @@ describe('dispatcher', () => {
     dispatchHooks.beforePlan = async () => {
       throw Object.assign(new Error('Deadlock found'), { errno: 1213 });
     };
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(logger, 'error').mockImplementation(() => {});
     await expect(dispatchEvents(deps)).rejects.toThrow('Deadlock found');
     const [ev] = await db.select().from(events).where(eq(events.type, 'application.created'));
     expect(ev).toMatchObject({ dispatchedAt: null, dispatchError: null });
@@ -420,7 +421,7 @@ describe('dispatcher', () => {
     dispatchHooks.beforePlan = async (batch) => {
       if (batch.some((e) => e.id === poison.id)) throw new Error('boom');
     };
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const err = vi.spyOn(logger, 'error').mockImplementation(() => {});
     expect(await dispatchEvents(deps)).toBe(3);
     expect(err).toHaveBeenCalled();
     const [p] = await db.select().from(events).where(eq(events.id, poison.id));

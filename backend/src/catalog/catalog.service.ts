@@ -14,6 +14,7 @@ import { AppError } from '../http/errors.js';
 import { writeLog } from '../moderation/log.js';
 import { assertCan } from '../moderation/permissions.js';
 import { actorRole } from '../moderation/sanctions.service.js';
+import { logger } from '../lib/logger.js';
 
 export const CATALOG_CACHE_KEY = 'catalog:v1';
 /**
@@ -63,7 +64,7 @@ export async function invalidateCatalog(deps: Pick<AppDeps, 'redis'>): Promise<v
     await deps.redis.del(CATALOG_CACHE_KEY);
   } catch (err) {
     // Застарілий запис (якщо Redis «ожив») зникне за TTL.
-    console.error('[catalog] cache invalidation failed', (err as Error).message);
+    logger.error({ err }, '[catalog] cache invalidation failed');
   }
 }
 

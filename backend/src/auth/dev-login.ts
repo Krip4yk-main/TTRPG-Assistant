@@ -11,6 +11,7 @@ import { getMe } from '../users/users.service.js';
 import { isDuplicateKey } from '../db/errors.js';
 import { resolveLogin } from './identity.service.js';
 import { bannedError } from '../appeals/appeals.service.js';
+import { logger } from '../lib/logger.js';
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
@@ -59,17 +60,17 @@ export const DEV_LOGIN_STATUS_PATH = '/dev-login/code/status';
 /** Гучне попередження, якщо налаштування dev-входу не діють або діють не так, як очікують. */
 export function warnDevLoginMisconfig(env: DevEnv): void {
   if (env.DEPLOY_ENV === 'local' && env.DEV_LOGIN_ENABLED && !devLoginMode(env)) {
-    console.warn(
+    logger.warn(
       '[SECURITY] DEV_LOGIN_ENABLED=true, але NODE_ENV!=development або TRUST_PROXY>0: dev-вхід вимкнено. ' +
         'Не вмикайте DEV_LOGIN_ENABLED поза локальною розробкою.',
     );
   }
   if (env.DEPLOY_ENV === 'dev') {
     if (env.DEV_OWNER_KEY) {
-      console.warn('[SECURITY] DEV_OWNER_KEY на DEPLOY_ENV=dev не діє: приберіть його з .env.');
+      logger.warn('[SECURITY] DEV_OWNER_KEY на DEPLOY_ENV=dev не діє: приберіть його з .env.');
     }
     if (devLoginMode(env) === 'beta' && env.TRUST_PROXY === 0) {
-      console.warn(
+      logger.warn(
         '[dev-login] TRUST_PROXY=0 за reverse proxy: ліміт спроб коду рахується спільно для всіх.',
       );
     }
@@ -216,7 +217,10 @@ export function devLoginRouter(deps: AppDeps, startSession: StartSession): Route
         payload: { codeLabel, codeIndex, created },
       });
       await startSession(req, res, userId);
-      console.info(`[dev-login] code "${codeLabel}" -> user ${userId}${created ? ' (new)' : ''}`);
+      logger.info(
+        { event: 'auth.dev_login', codeLabel, userId, created },
+        `[dev-login] code "${codeLabel}" -> user ${userId}${created ? ' (new)' : ''}`,
+      );
       res.json({ user: await getMe(deps, userId) });
     });
   }

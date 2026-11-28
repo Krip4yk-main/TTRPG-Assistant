@@ -9,6 +9,7 @@ import type { AppDeps } from '../app.js';
 import { gameMembers, games } from '../db/schema/index.js';
 import { viewerById } from '../games/games.service.js';
 import { isHiddenFromNonGm, viewerAge } from '../games/games.visibility.js';
+import { logger } from '../lib/logger.js';
 
 /** Усі, хто дивиться видиму гру (лише пінги `details`). */
 export const gameRoom = (gameId: number): string => `game:${gameId}`;
@@ -91,7 +92,7 @@ export function emitGameChanged(
     else if (target === 'members') hub.toRoom(gameMembersRoom(gameId), GAME_CHANGED_EVENT, ping);
     else for (const id of new Set(target.userIds)) hub.toUser(id, GAME_CHANGED_EVENT, ping);
   } catch (err) {
-    console.error('[realtime] game.changed emit failed', err);
+    logger.error({ err }, '[realtime] game.changed emit failed');
   }
 }
 
@@ -109,7 +110,7 @@ export function membersChanged(
     try {
       deps.realtime?.leaveRoom(userId, gameMembersRoom(gameId));
     } catch (err) {
-      console.error('[realtime] leave room failed', err);
+      logger.error({ err }, '[realtime] leave room failed');
     }
   }
   emitGameChanged(deps, gameId, 'members', 'members');
@@ -126,7 +127,7 @@ export function memberJoined(
   try {
     deps.realtime?.joinRoom(userId, gameMembersRoom(gameId));
   } catch (err) {
-    console.error('[realtime] join room failed', err);
+    logger.error({ err }, '[realtime] join room failed');
   }
   membersChanged(deps, gameId);
 }
@@ -151,6 +152,6 @@ export function closeMembersRoom(deps: Pick<Partial<AppDeps>, 'realtime'>, gameI
   try {
     deps.realtime?.closeRoom(gameMembersRoom(gameId));
   } catch (err) {
-    console.error('[realtime] close room failed', err);
+    logger.error({ err }, '[realtime] close room failed');
   }
 }

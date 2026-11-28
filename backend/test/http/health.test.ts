@@ -15,13 +15,14 @@ import { registerHandler, resetRegistry } from '../../src/jobs/registry.js';
 import { runDueJobs, startWorker } from '../../src/jobs/worker.js';
 import { jobs } from '../../src/db/schema/index.js';
 import { closeDeps, testDeps } from '../helpers.js';
+import { logger } from '../../src/lib/logger.js';
 
 const deps = await testDeps();
 const { db, redis } = deps;
 
 beforeEach(async () => {
   await redis.flushdb();
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(logger, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
   vi.restoreAllMocks();

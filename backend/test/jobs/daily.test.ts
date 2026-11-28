@@ -20,6 +20,7 @@ import {
   runDaily,
 } from '../../src/jobs/daily.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
+import { logger } from '../../src/lib/logger.js';
 
 const deps = await testDeps();
 const { db, redis } = deps;
@@ -94,7 +95,7 @@ describe('materializeAll', () => {
     // Невідомий пояс — розгортання правила падає саме для цієї гри.
     await insertGame({ timezone: 'Nowhere/Invalid' });
     const b = await insertGame();
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => {});
     try {
       expect(await materializeAll(deps, NOW)).toBe(4);
       expect(spy).toHaveBeenCalled();
@@ -197,7 +198,7 @@ describe('purges', () => {
     });
     await insertGame({ timezone: 'Nowhere/Invalid' }); // матеріалізація падає
     const gameId = await insertGame();
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => {});
     try {
       await expect(runDaily(deps, NOW)).resolves.toBeUndefined(); // не-тимчасова — без повтору
       expect(spy).toHaveBeenCalled();

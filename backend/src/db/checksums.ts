@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { logger } from '../lib/logger.js';
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('./migrations', import.meta.url));
 export const CHECKSUMS_FILE = join(MIGRATIONS_DIR, 'checksums.json');
@@ -46,14 +47,17 @@ function main(): void {
       next[name] = sum;
       added.push(name);
     } else if (manifest[name] !== sum) {
-      console.error(`Міграція ${name} змінена після фіксації — відкотіть зміни й додайте нову.`);
+      logger.error(
+        { migration: name },
+        `Міграція ${name} змінена після фіксації — відкотіть зміни й додайте нову.`,
+      );
       process.exitCode = 1;
       return;
     }
   }
   const sorted = Object.fromEntries(Object.entries(next).sort(([a], [b]) => a.localeCompare(b)));
   writeFileSync(CHECKSUMS_FILE, `${JSON.stringify(sorted, null, 2)}\n`);
-  console.log(added.length ? `Додано: ${added.join(', ')}` : 'Маніфест актуальний');
+  logger.info({ added }, added.length ? `Додано: ${added.join(', ')}` : 'Маніфест актуальний');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

@@ -10,6 +10,7 @@ import {
 } from '../notifications/notifications.service.js';
 import { applicationsChanged } from '../realtime/game-rooms.js';
 import type { Tx } from './applications.rules.js';
+import { logger } from '../lib/logger.js';
 
 export const APPLICATIONS_HOUSEKEEPING_JOB = 'applications.housekeeping';
 /** Раз на годину: строки в днях, точність до години достатня. */
@@ -93,12 +94,12 @@ async function sweep(
         done.push(c);
         if (n) created.push(n);
       } catch (err) {
-        console.error(`applications housekeeping (${label}): application ${c.id} failed`, err);
+        logger.error({ err }, `applications housekeeping (${label}): application ${c.id} failed`);
         skipped.add(c.id);
         if (isTransientDbError(err)) failure ??= err;
         else
           await onPermanent(c).catch((e: unknown) =>
-            console.error(`applications housekeeping (${label}): mark ${c.id} failed`, e),
+            logger.error({ err: e }, `applications housekeeping (${label}): mark ${c.id} failed`),
           );
       }
     }

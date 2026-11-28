@@ -4,6 +4,7 @@ import type { AppDeps } from '../app.js';
 import type { Db } from '../db/client.js';
 import type { Tx } from '../applications/applications.rules.js';
 import { entityViews, gameApplications, gameSessions, games } from '../db/schema/index.js';
+import { logger } from '../lib/logger.js';
 
 type Exec = Db | Tx;
 
@@ -80,7 +81,7 @@ export async function markOwnChange(
   try {
     await markViewed(deps, userId, type, ids);
   } catch (err) {
-    console.error('[views] markOwnChange failed', err);
+    logger.error({ err }, '[views] markOwnChange failed');
   }
 }
 
@@ -96,7 +97,7 @@ export async function markGameSessionsViewed(
   try {
     await markWhere(deps.db, userId, 'session', eq(gameSessions.gameId, gameId), new Date());
   } catch (err) {
-    console.error('[views] markGameSessionsViewed failed', err);
+    logger.error({ err }, '[views] markGameSessionsViewed failed');
   }
 }
 

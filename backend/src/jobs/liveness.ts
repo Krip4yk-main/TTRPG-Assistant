@@ -1,4 +1,5 @@
 import type { Redis } from '../redis/client.js';
+import { logger } from '../lib/logger.js';
 
 /**
  * Ключ heartbeat воркера в Redis (спільний для API та окремого процесу воркера): процес живий.
@@ -19,7 +20,7 @@ async function stamp(redis: Redis, key: string, now: Date): Promise<void> {
   try {
     await redis.set(key, String(now.getTime()), 'EX', WORKER_STAMP_TTL_S);
   } catch (err) {
-    console.error(`worker stamp ${key} failed`, err instanceof Error ? err.message : err);
+    logger.error({ err }, `worker stamp ${key} failed`);
   }
 }
 

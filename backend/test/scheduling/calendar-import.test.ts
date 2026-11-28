@@ -31,6 +31,7 @@ import { computeCommonTimes } from '../../src/scheduling/common-times.service.js
 import { runCalendarReminders } from '../../src/scheduling/calendar-reminder.service.js';
 import { games } from '../../src/db/schema/index.js';
 import { importSlots, IMPORT_SLOTS } from '../../src/scheduling/ical/slots.js';
+import { captureLogs } from '../../src/lib/logger.js';
 
 /** Секретна частина посилання — не має з'явитись ні у відповідях, ні в БД, ні в логах. */
 const SECRET = 'private-9f8e7d6c5b4a';
@@ -52,23 +53,21 @@ const { db, redis } = deps;
 const app = createApp(deps);
 const { userWithAge, call, createGame } = harness(deps, app);
 
-const logs: string[] = [];
+let logs: string[] = [];
+let stopCapture = (): void => {};
 beforeEach(async () => {
   await redis.flushdb();
   await resetDb(db);
   fetched.length = 0;
-  logs.length = 0;
   nextFetch = async () => cal();
-  for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-    vi.spyOn(console, m).mockImplementation((...args: unknown[]) => {
-      logs.push(
-        args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))).join(' '),
-      );
-    });
-  }
+  // Реальний вихід логера (усі рівні); рядки — у logs.
+  const cap = captureLogs();
+  stopCapture = cap.restore;
+  logs = cap.raw;
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  stopCapture();
   // Ledger (c): посилання не логується ніколи.
   for (const l of logs) expect(l).not.toContain(SECRET);
 });
