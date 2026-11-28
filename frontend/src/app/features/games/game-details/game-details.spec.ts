@@ -870,6 +870,37 @@ describe('GameDetails', () => {
       expect(el().querySelector('.pause-panel')).toBeNull();
     });
 
+    it('paused, GM: a session played before the pause can still be finished', async () => {
+      await open(me, (r) => r.flush(paused));
+      http.expectOne('/api/games/7/members').flush([]);
+      http.expectOne('/api/games/7/sessions').flush([
+        {
+          id: 70,
+          gameId: 7,
+          startsAt: '2026-11-19T17:00:00.000Z',
+          durationMinutes: 180,
+          startWindowMinutes: null,
+          status: 'scheduled',
+          origin: 'rule',
+          rescheduled: false,
+          cancelReason: null,
+          summary: null,
+          summarySentAt: null,
+          doneAt: null,
+          myRsvp: null,
+          rsvpSummary: null,
+          seen: 'seen',
+          xCard: false,
+        },
+      ]);
+      flushNotesAndCalendar(true);
+      await settle();
+      const actions = [...el().querySelectorAll('[data-session-id="70"] button[data-action]')].map(
+        (b) => b.getAttribute('data-action'),
+      );
+      expect(actions).toEqual(['finish']);
+    });
+
     it('paused, GM: «finish» asks for confirmation and POSTs finish', async () => {
       await open(me, (r) => r.flush(paused));
       await flushGmExtras();

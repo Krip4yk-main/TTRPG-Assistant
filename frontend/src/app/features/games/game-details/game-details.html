@@ -400,6 +400,7 @@
               [timezone]="g.timezone"
               [isGm]="isGm()"
               [manageable]="manageable()"
+              [paused]="paused()"
               [rateable]="g.kind === 'campaign'"
               (changed)="membersChanged()"
               (mutated)="quiet(['sessions'])"

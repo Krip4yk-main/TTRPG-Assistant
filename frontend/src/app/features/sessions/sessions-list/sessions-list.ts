@@ -100,7 +100,7 @@ const DIALOG_OPTIONS = {
  * позначка «перенесено», причина скасування, підсумок (довгий — згорнутий до 3 рядків; майстер
  * може його змінити й один раз надіслати учасникам). Час — у поясі глядача з назвою поясу,
  * якщо він відрізняється від поясу гри. Майстер (поки гра набирає чи йде) може перенести чи
- * скасувати заплановану сесію, а завершити — лише ту, що вже почалась.
+ * скасувати заплановану сесію, а завершити — лише ту, що вже почалась (також на паузі).
  */
 @Component({
   selector: 'nri-sessions-list',
@@ -131,6 +131,8 @@ export class SessionsList {
   readonly isGm = input(false);
   /** Гра `recruiting`/`started`: сесіями можна керувати. */
   readonly manageable = input(false);
+  /** Кампейн на паузі: лишається тільки «Завершити» для сесій, що вже почались (точний час). */
+  readonly paused = input(false);
   /** Кампанія: після проведеної сесії її учасників можна оцінити (ваншот — лише підсумково). */
   readonly rateable = input(false);
   /** Сесії змінились — сторінці варто оновити «найближчу сесію». */
@@ -449,7 +451,9 @@ export class SessionsList {
    * небезпечна; решта — другорядні. Рядок упорядкований головна → другорядні → небезпечні.
    */
   protected actions(s: SessionDto): { id: SessionAction; rank: ActionRank }[] {
-    if (!this.isGm() || !this.manageable() || s.status !== 'scheduled') return [];
+    if (!this.isGm() || s.status !== 'scheduled') return [];
+    if (this.finishableOnPause(s)) return [{ id: 'finish', rank: 'primary' }];
+    if (!this.manageable()) return [];
     const started = Date.parse(s.startsAt) <= this.now();
     // «Інший час» — підбір альтернатив у ±3 доби (лише для майбутньої сесії).
     const list: SessionAction[] = started
@@ -468,12 +472,28 @@ export class SessionsList {
   /**
    * Стан для підпису: заплановану, що вже почалась, показуємо як «очікує завершення», а якщо
    * гра вже не йде (завершити сесію не можна) — нейтрально «не завершена».
+   * На паузі завершити можна зіграну сесію з точним часом.
    */
   protected statusKey(s: SessionDto): string {
     if (s.status === 'scheduled' && Date.parse(s.startsAt) <= this.now()) {
-      return this.manageable() ? 'sessions.status.awaiting' : 'sessions.status.unfinished';
+      return this.manageable() || this.finishableOnPause(s)
+        ? 'sessions.status.awaiting'
+        : 'sessions.status.unfinished';
     }
     return `sessions.status.${s.status}`;
+  }
+
+  /**
+   * Сесію, що почалась до паузи кампейну, можна завершити. З приблизним часом — ні: спершу
+   * його треба уточнити, а перенесення на паузі недоступне.
+   */
+  private finishableOnPause(s: SessionDto): boolean {
+    return (
+      this.paused() &&
+      s.status === 'scheduled' &&
+      s.startWindowMinutes === null &&
+      Date.parse(s.startsAt) <= this.now()
+    );
   }
 
   /** Системна причина скасування (код) — ключ перекладу; причина майстра — як є. */

@@ -142,23 +142,29 @@ async function loadForGm(deps: AppDeps, userId: number, sessionId: number): Prom
 /**
  * Блокування в порядку гра (FOR SHARE) → сесія (FOR UPDATE). Гра має набирати чи йти,
  * сесія — бути `scheduled`. `gameLock: 'update'` — для дій, що змінюють і рядок гри (одразу X:
- * підвищення S → X у двох паралельних транзакціях — взаємоблокування).
+ * підвищення S → X у двох паралельних транзакціях — взаємоблокування). `startedOnPause` —
+ * кампейн може бути й на паузі, якщо сесія почалась не пізніше цього моменту (завершення).
  */
 async function lockScheduled(
   tx: Tx,
   gameId: number,
   sessionId: number,
-  gameLock: 'share' | 'update' = 'share',
+  opts: { gameLock?: 'share' | 'update'; startedOnPause?: Date } = {},
 ): Promise<{ game: GameRow; session: SessionRow }> {
+  const { gameLock = 'share', startedOnPause } = opts;
   const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for(gameLock);
   if (!game) throw new AppError(404, 'NOT_FOUND');
-  if (!isRunning(game)) throw new AppError(409, 'GAME_INVALID_TRANSITION');
+  const pausedOk = game.status === 'paused' && startedOnPause !== undefined;
+  if (!isRunning(game) && !pausedOk) throw new AppError(409, 'GAME_INVALID_TRANSITION');
   const [session] = await tx
     .select()
     .from(gameSessions)
     .where(eq(gameSessions.id, sessionId))
     .for('update');
   if (!session) throw new AppError(404, 'NOT_FOUND');
+  if (pausedOk && session.startsAt > startedOnPause) {
+    throw new AppError(409, 'GAME_INVALID_TRANSITION');
+  }
   if (session.status !== 'scheduled') throw new AppError(409, 'SESSION_INVALID_STATE');
   return { game, session };
 }
@@ -225,12 +231,9 @@ export async function rescheduleSession(
   const startsAt = new Date(input.startsAt);
   const { from, pastPin } = await deps.db.transaction(async (tx) => {
     // `kind` змінюється лише з ваншота на кампейн, тож для кампейну X не знадобиться.
-    const { game, session } = await lockScheduled(
-      tx,
-      g.id,
-      sessionId,
-      g.kind === 'oneshot' ? 'update' : 'share',
-    );
+    const { game, session } = await lockScheduled(tx, g.id, sessionId, {
+      gameLock: g.kind === 'oneshot' ? 'update' : 'share',
+    });
     const oneshot = game.kind === 'oneshot';
     // Уточнення часу (вікно → точний) — будь-який момент усередині вікна, навіть якщо вікно
     // вже почалось чи минуло (сесію зіграли, а час уточнюють потім); інакше — лише майбутнє.
@@ -373,6 +376,7 @@ export async function cancelSession(
  * підсумок (бачать лише майстер і активні учасники); `sendSummary` — одразу надіслати його
  * учасникам (як `sendSessionSummary`; без підсумку → 422 `SUMMARY_EMPTY`). Невідомий чи
  * колишній учасник у присутності → 400. Після завершення вікно матеріалізації зсувається.
+ * Дозволено й на паузі кампейну: сесію зіграли до паузи (нових сесій пауза не створює).
  */
 export async function finishSession(
   deps: AppDeps,
@@ -386,7 +390,7 @@ export async function finishSession(
   const now = new Date();
   let sent: NotificationRow[] = [];
   const attendance = await deps.db.transaction(async (tx) => {
-    const { session } = await lockScheduled(tx, g.id, sessionId);
+    const { session } = await lockScheduled(tx, g.id, sessionId, { startedOnPause: now });
     // Сесію з приблизним часом спершу треба уточнити (перенесенням на точний час).
     if (session.startWindowMinutes !== null) {
       throw new AppError(409, 'SESSION_TIME_APPROXIMATE', { sessionId });

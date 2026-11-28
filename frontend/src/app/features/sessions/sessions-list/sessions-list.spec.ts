@@ -98,6 +98,7 @@ describe('SessionsList', () => {
     manageable = true,
     list: SessionDto[] = all,
     rateable = false,
+    paused = false,
   ) {
     dialogOpen = vi.fn();
     changed = vi.fn<() => void>();
@@ -128,6 +129,7 @@ describe('SessionsList', () => {
     fixture.componentRef.setInput('isGm', isGm);
     fixture.componentRef.setInput('manageable', manageable);
     fixture.componentRef.setInput('rateable', rateable);
+    fixture.componentRef.setInput('paused', paused);
     fixture.componentInstance.changed.subscribe(() => changed());
     el = fixture.nativeElement as HTMLElement;
     await settle();
@@ -235,6 +237,31 @@ describe('SessionsList', () => {
     expect(el.querySelector('button[data-action]')).toBeNull();
     // Незавершена минула сесія вже не «очікує завершення».
     expect(row(2)!.querySelector('.status')!.textContent).toContain('sessions.status.unfinished');
+  });
+
+  it('paused campaign: the GM can only finish sessions that already started (CODE-04)', async () => {
+    const approxStarted: SessionDto = { ...started, id: 9, startWindowMinutes: 120 };
+    await create(true, false, [...all, approxStarted], false, true);
+    expect(buttons(2)).toEqual(['finish']);
+    expect(row(2)!.querySelector('.status')!.textContent).toContain('sessions.status.awaiting');
+    // Майбутня, скасована, з приблизним часом — без дій.
+    expect([3, 4, 9].map((id) => buttons(id))).toEqual([[], [], []]);
+    expect(row(9)!.querySelector('.status')!.textContent).toContain('sessions.status.unfinished');
+    // Підсумок проведеної — як завжди.
+    expect(row(1)!.querySelector('[data-summary-action="edit"]')).not.toBeNull();
+
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ ...started, status: 'done' }) });
+    row(2)!.querySelector<HTMLButtonElement>('button[data-action="finish"]')!.click();
+    await settle();
+    expect(dialogOpen).toHaveBeenCalledWith(FinishSessionDialog, expect.anything());
+    http.expectOne('/api/games/3/sessions').flush([done, { ...started, status: 'done' }]);
+    await settle();
+    expect(row(2)!.querySelector('.status')!.getAttribute('data-status')).toBe('done');
+  });
+
+  it('paused campaign: a member gets no session actions', async () => {
+    await create(false, false, all, false, true);
+    expect(el.querySelector('button[data-action]')).toBeNull();
   });
 
   it('a started session of a running game awaits finishing', async () => {

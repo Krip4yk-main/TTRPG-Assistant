@@ -9,6 +9,8 @@ import {
   gameSessions,
   games,
   notes,
+  notifications,
+  sessionAttendance,
 } from '../../src/db/schema/index.js';
 import { listProfileGames } from '../../src/games/games.service.js';
 import { gameBusyIntervals } from '../../src/calendar/game-busy.service.js';
@@ -195,6 +197,105 @@ describe('pause', () => {
     expect(
       (await call('post', `/api/games/${second.id}/cancel`, second.gm.cookie)).body.status,
     ).toBe('cancelled');
+  });
+});
+
+describe('sessions played before the pause (CODE-04)', () => {
+  /** Кампейн на паузі з сесією, що почалась 2 доби тому. */
+  async function pausedWithPast(patch: Partial<typeof gameSessions.$inferInsert> = {}) {
+    const c = await runningCampaign();
+    const [s] = await db
+      .insert(gameSessions)
+      .values({
+        gameId: c.id,
+        startsAt: new Date(Date.now() - 2 * DAY),
+        durationMinutes: 240,
+        origin: 'manual',
+        ...patch,
+      })
+      .$returningId();
+    await db
+      .update(gameMembers)
+      .set({ joinedAt: new Date(Date.now() - 5 * DAY) })
+      .where(eq(gameMembers.gameId, c.id));
+    expect((await pause(c.id, c.gm.cookie)).status).toBe(200);
+    return { ...c, sessionId: s!.id };
+  }
+  const act = (sessionId: number, action: string, cookie: string, body: object = {}) =>
+    call('post', `/api/sessions/${sessionId}/${action}`, cookie, body);
+
+  it('GM finishes it with attendance and a summary, then edits and sends the summary', async () => {
+    const { gm, member, id, sessionId } = await pausedWithPast();
+    const before = await sessionsOf(id);
+    const refused = await act(sessionId, 'finish', member.cookie, { attendance: [] });
+    expect(refused.status).toBe(403);
+    const res = await act(sessionId, 'finish', gm.cookie, {
+      attendance: [{ publicId: member.publicId, present: true }],
+      summary: 'Зіграли до паузи',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'done', summary: 'Зіграли до паузи' });
+    expect(await db.select().from(sessionAttendance)).toEqual([
+      { sessionId, userId: member.id, present: true },
+    ]);
+    // Пауза лишається: нових сесій немає, скасовані не воскресли.
+    const after = await sessionsOf(id);
+    expect(after.map((s) => s.id)).toEqual(before.map((s) => s.id));
+    expect(after.filter((s) => s.status === 'scheduled')).toEqual([]);
+    const [g] = await db.select().from(games).where(eq(games.id, id));
+    expect(g!.status).toBe('paused');
+
+    const edit = await call('put', `/api/sessions/${sessionId}/summary`, gm.cookie, {
+      summary: 'Уточнений підсумок',
+    });
+    expect(edit.status).toBe(200);
+    const sent = await act(sessionId, 'summary/send', gm.cookie);
+    expect(sent.status).toBe(200);
+    const got = await db.select().from(notifications).where(eq(notifications.userId, member.id));
+    expect(got.map((n) => n.type)).toContain('session.summary');
+  });
+
+  it('nothing else opens: reschedule, cancel, RSVP, a future session', async () => {
+    const { gm, member, sessionId, id } = await pausedWithPast();
+    const move = await act(sessionId, 'reschedule', gm.cookie, { startsAt: mondayKyiv(1) });
+    const cancel = await act(sessionId, 'cancel', gm.cookie, { reason: 'Хворію' });
+    const rsvp = await call('put', `/api/sessions/${sessionId}/rsvp`, member.cookie, {
+      status: 'going',
+    });
+    // Майбутня запланована сесія на паузі (у нормі таких немає — пауза їх скасовує).
+    const [future] = await db
+      .insert(gameSessions)
+      .values({
+        gameId: id,
+        startsAt: new Date(Date.now() + DAY),
+        durationMinutes: 240,
+        origin: 'manual',
+      })
+      .$returningId();
+    const finish = await act(future!.id, 'finish', gm.cookie, { attendance: [] });
+    for (const r of [move, cancel, rsvp, finish]) {
+      expect(r.status).toBe(409);
+      expect(r.body.error.code).toBe('GAME_INVALID_TRANSITION');
+    }
+  });
+
+  it('an approximate time is still refused; a done session — 409', async () => {
+    const { gm, sessionId } = await pausedWithPast({ startWindowMinutes: 60 });
+    const r = await act(sessionId, 'finish', gm.cookie, { attendance: [] });
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('SESSION_TIME_APPROXIMATE');
+    await db.update(gameSessions).set({ status: 'done' }).where(eq(gameSessions.id, sessionId));
+    const again = await act(sessionId, 'finish', gm.cookie, { attendance: [] });
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('SESSION_INVALID_STATE');
+  });
+
+  it('a finished game stays closed for finishing sessions', async () => {
+    const { gm, id, sessionId } = await pausedWithPast();
+    expect((await call('post', `/api/games/${id}/finish`, gm.cookie)).status).toBe(200);
+    const r = await act(sessionId, 'finish', gm.cookie, { attendance: [] });
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('GAME_INVALID_TRANSITION');
   });
 });
 

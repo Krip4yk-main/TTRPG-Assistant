@@ -31,7 +31,8 @@ const limitKey = (sessionId: number, userId: number): string => `xcard:${session
  * затримують). Лише активний учасник (майстер — 403 `FORBIDDEN`, сторонній чи колишній — 403
  * `NOT_A_MEMBER`, прихована гра — 404), гра набирає чи йде й майстер увімкнув `x_card` (інакше
  * 409 `X_CARD_DISABLED`), сесія не скасована і зараз у вікні `xCardWindow` (інакше 409
- * `X_CARD_NOT_NOW`). Повтор раніше ніж за 5 хв — 429 `RATE_LIMITED` з `retryAfterSec`.
+ * `X_CARD_NOT_NOW`). На паузі кампейну — лише для незавершеної сесії, що вже почалась: її могли
+ * саме грати, коли майстер поставив паузу. Повтор раніше ніж за 5 хв — 429 `RATE_LIMITED` з `retryAfterSec`.
  * Хто натиснув, не зберігається: сповіщення без `actor`, без події в журналі.
  */
 export async function raiseXCard(
@@ -63,7 +64,10 @@ export async function raiseXCard(
   if (!m) throw new AppError(403, 'NOT_A_MEMBER');
   if (!xCardFor(game, userId)) throw new AppError(409, 'X_CARD_DISABLED');
   const { from, to } = xCardWindow(session);
-  const running = game.status === 'recruiting' || game.status === 'started';
+  const running =
+    game.status === 'recruiting' ||
+    game.status === 'started' ||
+    (game.status === 'paused' && session.status === 'scheduled' && session.startsAt <= now);
   if (!running || session.status === 'cancelled' || now < from || now > to) {
     throw new AppError(409, 'X_CARD_NOT_NOW');
   }

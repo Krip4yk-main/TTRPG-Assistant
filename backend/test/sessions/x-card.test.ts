@@ -219,6 +219,33 @@ describe('POST /api/sessions/:id/x-card', () => {
     expect(await redis.keys('rl:xcard:*')).toHaveLength(0);
   });
 
+  it('paused campaign: only a session already in progress (CODE-04)', async () => {
+    const { gm, p, gameId, sessionId } = await setup();
+    const paused = await call('post', `/api/games/${gameId}/pause`, gm.cookie, {
+      reason: 'illness',
+    });
+    expect(paused.status).toBe(200);
+    expect((await press(sessionId, p.cookie)).status).toBe(204);
+    expect(await xCards()).toHaveLength(1);
+
+    const refused = async () => {
+      await redis.flushdb();
+      await expect(raiseXCard(deps, p.id, sessionId)).rejects.toMatchObject({
+        code: 'X_CARD_NOT_NOW',
+      });
+    };
+    const set = (patch: Partial<typeof gameSessions.$inferInsert>) =>
+      db.update(gameSessions).set(patch).where(eq(gameSessions.id, sessionId));
+    // Ще не почалась (у вікні «за 30 хв до»), уже завершена, давно скінчилась.
+    await set({ startsAt: new Date(Date.now() + 10 * MIN) });
+    await refused();
+    await set({ startsAt: new Date(Date.now() - 10 * MIN), status: 'done' });
+    await refused();
+    await set({ startsAt: new Date(Date.now() - 2 * DAY), status: 'scheduled' });
+    await refused();
+    expect(await xCards()).toHaveLength(1);
+  });
+
   it('window bounds: startsAt − 30 min … windowEnd + duration + 30 min, inclusive', async () => {
     const { p, sessionId } = await setup();
     const startsAt = new Date('2026-12-05T17:00:00Z');
