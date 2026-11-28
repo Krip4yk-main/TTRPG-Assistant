@@ -21,6 +21,11 @@ import { actorRole } from '../moderation/sanctions.service.js';
 export const SPONSORS_CACHE_KEY = 'sponsors:v1';
 /** 5 хвилин: зміни в адмінці скидають кеш, TTL обмежує застарілість після гонки з читачем. */
 export const SPONSORS_TTL_SECONDS = 5 * 60;
+/**
+ * Кеш браузера й проміжних проксі — коротший за Redis: Redis скидається кожною зміною в адмінці,
+ * а чужий кеш — ні, тож зміна стає видимою щонайбільше за хвилину.
+ */
+export const SPONSORS_BROWSER_TTL_SECONDS = 60;
 
 type SponsorRow = typeof sponsors.$inferSelect;
 type Deps = Pick<AppDeps, 'db' | 'redis' | 'imageUrlChecker'>;
@@ -223,7 +228,7 @@ export async function setSponsorStatus(
       action: status === 'published' ? 'sponsors.publish' : 'sponsors.unpublish',
       targetType: 'sponsor',
       targetId: id,
-      meta: { name: prev.name },
+      meta: { name: prev.name, from: prev.status, to: status },
     });
     return { row: await rowById(tx, id), changed: true };
   });

@@ -5,7 +5,7 @@ import { requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import { requireStaff } from '../moderation/permissions.js';
 import {
-  SPONSORS_TTL_SECONDS,
+  SPONSORS_BROWSER_TTL_SECONDS,
   createSponsor,
   deleteSponsor,
   getPublicSponsors,
@@ -24,7 +24,7 @@ export function publicSponsorsRouter(deps: AppDeps, limiter: RequestHandler): Ro
   const router = Router();
   router.get('/api/sponsors', limiter, async (_req, res) => {
     const dto = await getPublicSponsors(deps);
-    res.set('Cache-Control', `public, max-age=${SPONSORS_TTL_SECONDS}`);
+    res.set('Cache-Control', `public, max-age=${SPONSORS_BROWSER_TTL_SECONDS}`);
     res.json(dto);
   });
   return router;

@@ -68,7 +68,7 @@ describe('public GET /api/sponsors', () => {
     await insert({ name: 'A', sort: 1, status: 'published' });
     const res = await request(app).get('/api/sponsors');
     expect(res.status).toBe(200);
-    expect(res.headers['cache-control']).toBe('public, max-age=300');
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
     expect(res.headers['set-cookie']).toBeUndefined();
     expect(res.body.items.map((s: { name: string }) => s.name)).toEqual(['A', 'B']);
     expect(res.body.items[1]).toEqual({
@@ -223,6 +223,10 @@ describe('admin sponsors: CRUD and log', () => {
     expect(unpub.body.status).toBe('draft');
     const logs = await db.select().from(moderationLog).orderBy(asc(moderationLog.id));
     expect(logs.map((l) => l.action)).toEqual(['sponsors.publish', 'sponsors.unpublish']);
+    expect(logs.map((l) => l.meta)).toEqual([
+      expect.objectContaining({ from: 'draft', to: 'published' }),
+      expect.objectContaining({ from: 'published', to: 'draft' }),
+    ]);
   });
 
   it('deletes with a log snapshot; unknown id → 404', async () => {
@@ -321,6 +325,11 @@ describe('admin sponsors: validation', () => {
       'https://10.0.0.5/',
       'https://localhost/',
       'https://u:p@shop.example/',
+      'https://[::1]/',
+      'https://[fe80::1]/',
+      'https://[fd00::5]/',
+      'https://169.254.169.254/',
+      'https://shop.internal/',
     ]) {
       const res = await call('post', BASE, admin.cookie, body({ websiteUrl }));
       expect(res.status, websiteUrl).toBe(422);
