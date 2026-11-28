@@ -75,6 +75,8 @@
 //     оверлей; #2A1B0A на ній — 11.9. Мідь #E19A64 (перший акцент); #2B1206 на ній — 7.3;
 //     текст акценту #F3B98C — ≥ 6.
 //   Червоний текст #FFB0A6 — 8.5 оверлей; небезпечні кнопки #B5443A, текст #FFF6F2 — 5.1.
+//   Успіх (оверлеї, стіна) — мідянка: #7CC4B0 — 6.1 на оверлеї #1C3556; текст #A6DCCB — 8.1
+//     оверлей / 8.6 стіна.
 // Латунь (шапка, підвал, табличка): смуга #F0D98F … #D4AB55 … #B88C3A … #7A5619 (текст — у
 //   середній частині, #D4AB55 … #B88C3A).
 //   Текст #2A1B0A — 7.7 … 5.4; навігація #3A280F — 6.4 … 4.6; підписи #4A3512 — 5.4 … 4.5.
@@ -103,6 +105,9 @@
 // Список токенів тримати в лад із `.sc-local-scheme()` (scene-base.less): кожен токен, з якого
 // вона виводить --nri-* / --mat-sys-*, має бути тут перевизначений (інакше в ділянці лишиться
 // темне значення сторінки).
+// Заклепки залитої кнопки (шари фону біля лівого й правого країв).
+@bs-btn-rivets: ~'@{bs-rivet} left 5px center / 10px 10px no-repeat, @{bs-rivet} right 5px center / 10px 10px no-repeat';
+
 .bs-paper() {
   --sc-ink: #24170c;
   --sc-ink-soft: #3e2c1d;
@@ -141,6 +146,41 @@
 
   --nri-shadow-md: 0 6px 14px rgba(60, 40, 10, 0.2);
   --nri-shadow-lg: 0 12px 24px rgba(60, 40, 10, 0.24);
+
+  // Кнопки на бланку (токени .sc-buttons()): залита — емальована табличка прусської сині
+  // #2A62A0 → #1F4F86 → #183F6C у латунній оправі (темний кант + латунна лінія) з двома
+  // заклепками, текст #FFF — 6.3 / 8.3 / 10.7 (наведення — верх #3470B0, 5.1). Небезпечна —
+  // червона емаль у тій самій оправі (корінь). Обведена — рамка бланка з подвійною лінією, фон
+  // #FBF4E1, текст #1F4F86 — 7.6. Вимкнена — плоский #E9DCBC, текст #8A7556 (3.2 — свідомо).
+  --sc-btn-bg: @{bs-btn-rivets}, linear-gradient(180deg, #2a62a0, #1f4f86 55%, #183f6c);
+  --sc-btn-bg-hover: @{bs-btn-rivets}, linear-gradient(180deg, #3470b0, #1f4f86 55%, #183f6c);
+  --sc-btn-ink: #fff;
+  --sc-btn-text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --sc-btn-shadow:
+    inset 0 0 0 1px #5a4013, inset 0 0 0 2px rgba(240, 215, 143, 0.55),
+    inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 2px 0 #3b2a0d, 0 3px 4px rgba(30, 20, 5, 0.35);
+  --sc-btn-shadow-hover:
+    inset 0 0 0 1px #5a4013, inset 0 0 0 2px rgba(240, 215, 143, 0.8),
+    inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 2px 0 #3b2a0d, 0 3px 4px rgba(30, 20, 5, 0.35);
+  --sc-btn-shadow-press:
+    inset 0 0 0 1px #5a4013, inset 0 0 0 2px rgba(240, 215, 143, 0.55),
+    inset 0 2px 3px rgba(0, 0, 0, 0.35), 0 1px 0 #3b2a0d;
+  --sc-btn-filter-hover: none;
+  --sc-btn-outline-bg: #fbf4e1;
+  --sc-btn-outline-bg-hover: #fff9ea;
+  --sc-btn-outline-line: #7a5a32;
+  --sc-btn-outline-line-hover: #7a5a32;
+  --sc-btn-outline-ink: #1f4f86;
+  --sc-btn-outline-shadow:
+    inset 0 0 0 2px #fbf4e1, inset 0 0 0 3px rgba(122, 90, 50, 0.45), 0 1px 0 rgba(60, 40, 10, 0.25);
+  --sc-btn-outline-shadow-hover:
+    inset 0 0 0 2px #fff9ea, inset 0 0 0 3px rgba(122, 90, 50, 0.8), 0 1px 0 rgba(60, 40, 10, 0.25);
+  --sc-btn-outline-shadow-press: inset 0 0 0 2px #fbf4e1, inset 0 0 0 3px rgba(122, 90, 50, 0.8);
+  --mat-button-filled-disabled-container-color: #e9dcbc;
+  --mat-button-filled-disabled-label-text-color: #8a7556;
+  --sc-toggle-bg: linear-gradient(180deg, #2a62a0, #1f4f86 55%, #183f6c);
+  --sc-toggle-ink: #fff;
+  --sc-toggle-shadow: inset 0 0 0 1px #5a4013, inset 0 0 0 2px rgba(240, 215, 143, 0.55);
 
   .sc-local-scheme(light);
 
@@ -189,6 +229,12 @@
   --sc-red-text: #6e1e10;
   --sc-red-fill: rgba(142, 42, 24, 0.12);
   --sc-on-red: #fff4dd;
+
+  // Вибраний сегмент перемикача на латуні — заглиблення (як активний пункт шапки), текст
+  // #FBECC0 — 11.6 / 8.3.
+  --sc-toggle-bg: linear-gradient(180deg, #5a3f12, #3d2a0b);
+  --sc-toggle-ink: #fbecc0;
+  --sc-toggle-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
 
   .sc-local-scheme(light);
 
@@ -279,10 +325,10 @@
 
   .sc-neon-tokens();
 
-  --sc-lime: #8fd19e;
-  --sc-lime-text: #b5e6bf;
-  --sc-lime-line: rgba(143, 209, 158, 0.5);
-  --sc-lime-fill: rgba(143, 209, 158, 0.12);
+  --sc-lime: #7cc4b0;
+  --sc-lime-text: #a6dccb;
+  --sc-lime-line: rgba(124, 196, 176, 0.5);
+  --sc-lime-fill: rgba(124, 196, 176, 0.12);
   --sc-amber: #f0d78f;
   --sc-amber-text: #f6e3b4;
   --sc-amber-line: rgba(240, 215, 143, 0.55);
@@ -314,6 +360,65 @@
   --sc-neon-red-text: #8e2a18;
 
   .sc-base();
+
+  // ---- Кнопки — «латунна табличка з заклепками» (токени .sc-buttons()) ----
+  // Стіна й оверлеї (корінь; на латунній смузі — те саме): залита — тиснена латунна пластина
+  // #F0D78F → #D4AB55 → #B88C3A з темним кантом і двома заклепками @bs-rivet біля країв (шари
+  // фону), текст #2A1B0A — 11.8 / 7.8 / 5.4; наведення — яскравіше, натиснута — тиснення
+  // всередину без зовнішньої тіні. Небезпечна — червона емаль #B5443A → #8E2A18 у латунній
+  // оправі із заклепками, текст #FFF6F2 — 5.1 / 7.9. Обведена — латунний кант #C99F48 на темному
+  // полі #10243C, текст #F0D78F — 11.2. Текстова — пунктирне підкреслення (лінія креслення).
+  // Вимкнена — плоска латунь #8A7A55 без заклепок і тіней. Бланк — свої значення в .bs-paper().
+  @bs-btn-frame: ~'inset 0 0 0 1px #5a4013, inset 0 0 0 2px rgba(240, 215, 143, 0.55)';
+
+  --mat-button-filled-horizontal-padding: 28px;
+  --sc-btn-bg: @{bs-btn-rivets}, linear-gradient(180deg, #f0d78f, #d4ab55 45%, #b88c3a);
+  --sc-btn-ink: #2a1b0a;
+  --sc-btn-text-shadow: 0 1px 0 rgba(255, 240, 200, 0.5);
+  --sc-btn-shadow:
+    inset 0 0 0 1px #5a4013, inset 0 2px 0 rgba(255, 245, 200, 0.75), inset 0 -2px 0 #7a5619,
+    0 2px 0 #3b2a0d, 0 4px 8px rgba(4, 12, 28, 0.45);
+  --sc-btn-shadow-press: inset 0 0 0 1px #5a4013, inset 0 2px 3px rgba(60, 40, 10, 0.45);
+  --sc-btn-filter-hover: brightness(1.05);
+  --sc-btn-move-press: translateY(1px);
+  --sc-btn-danger-bg: @{bs-btn-rivets}, linear-gradient(180deg, #b5443a, #9a3424 55%, #8e2a18);
+  --sc-btn-danger-ink: #fff6f2;
+  --sc-btn-danger-text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --sc-btn-danger-shadow:
+    @{bs-btn-frame}, inset 0 3px 0 rgba(255, 255, 255, 0.14), 0 2px 0 #3b2a0d,
+    0 3px 4px rgba(30, 20, 5, 0.35);
+  --sc-btn-danger-shadow-hover:
+    inset 0 0 0 1px #5a4013, inset 0 0 0 2px rgba(240, 215, 143, 0.8),
+    inset 0 3px 0 rgba(255, 255, 255, 0.14), 0 2px 0 #3b2a0d, 0 3px 4px rgba(30, 20, 5, 0.35);
+  --sc-btn-danger-shadow-press:
+    @{bs-btn-frame}, inset 0 2px 3px rgba(0, 0, 0, 0.35), 0 1px 0 #3b2a0d;
+  --sc-btn-outline-bg: #10243c;
+  --sc-btn-outline-line: #c99f48;
+  --sc-btn-outline-line-hover: #f0d78f;
+  --sc-btn-outline-ink: #f0d78f;
+  --sc-btn-outline-shadow: inset 0 0 0 1px rgba(240, 215, 143, 0.25);
+  --sc-btn-outline-shadow-hover: inset 0 0 0 1px rgba(240, 215, 143, 0.5);
+  --sc-btn-text-line: underline dotted 1px;
+  --mat-button-filled-disabled-container-color: #8a7a55;
+  --mat-button-filled-disabled-label-text-color: rgba(58, 44, 20, 0.6);
+  --sc-toggle-shape: 3px;
+  --sc-toggle-bg: linear-gradient(180deg, #f0d78f, #d4ab55 45%, #b88c3a);
+  --sc-toggle-ink: #2a1b0a;
+  --sc-toggle-shadow: inset 0 1px 0 rgba(255, 245, 200, 0.75), inset 0 -1px 0 #7a5619;
+  // Діалог — латунна пластина 3px із заклепками в кутах (межа — --sc-overlay-line).
+  --sc-dialog-shape: 3px;
+  --sc-dialog-deco:
+    @{bs-rivet} left 6px top 6px / 10px 10px no-repeat,
+    @{bs-rivet} right 6px top 6px / 10px 10px no-repeat,
+    @{bs-rivet} left 6px bottom 6px / 10px 10px no-repeat,
+    @{bs-rivet} right 6px bottom 6px / 10px 10px no-repeat;
+  // «Відгук» — тиснена латунна пластина з темним кантом, що відділяє її від латунного підвалу.
+  --nri-fab-bg: linear-gradient(180deg, #f0d78f, #d4ab55 45%, #b88c3a);
+  --nri-fab-ink: #2a1b0a;
+  --nri-fab-edge: 1.5px solid #3b2a0d;
+  --nri-fab-shape: 3px;
+  --nri-fab-shadow:
+    inset 0 1px 0 rgba(255, 245, 200, 0.75), inset 0 -1px 0 #7a5619, 0 3px 6px rgba(4, 12, 28, 0.5);
 
   --sc-shadow-panel: 0 14px 26px rgba(4, 12, 28, 0.55);
   --sc-glass-highlight: inset 0 0 0 0 transparent;

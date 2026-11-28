@@ -108,8 +108,9 @@
 //   Текст #2B1F17 — 13.3 / 11.4 / 15.4 поле; описи #3D2D20 — 10.9 / 9.4; підписи #5D4831 — 6.1
 //     край / 5.5 пляма / 8.3 поле.
 //   Межа полів #8A6A3C — 4.1 пергамент / 4.8 поле (≥ 3:1).
-//   Глибока бірюза #1F7F74 (primary: фокус, прапорці, filled-кнопки) — 4.6 поле / 4.0
-//     пергамент (≥ 3 для меж і значків); білий на ній — 4.8. Текст посилань #165A53 — 6.6 / 5.7.
+//   Глибока бірюза #1A6B62 (primary: фокус, прапорці, filled-кнопки) — 6.0 поле / 5.2
+//     пергамент; білий на ній — 6.3. Текст посилань #165A53 — 6.6 / 5.7. Успіх («Підходить»,
+//     «без плати») лишається #1F7F74 (розрізняється формою мітки).
 //   Індиго #2A2160 (перший акцент) — 11.7; #F6E3B4 на індиго — 11.2; текст акценту #3B2E86 —
 //     7.8 / 7.0 пляма.
 //   Червоне чорнило #8F2F22 (вік, помилки) — 6.7 / 5.1 пляма; #FFF6F2 на ньому — 7.6.
@@ -123,6 +124,10 @@
 //     бірюзовому #22706F … #0E3538 — 5.4 … 12.3.
 //   Шапка запрошення #6B5338 (декоративний текст) — 6.0 / 4.6 пляма.
 // Свічки, зірки, астролябія, кутики, флакони, рамка портрета — декор, не фон тексту.
+
+// Два золоті «самоцвіти» (ромби 8px) біля лівого й правого країв залитої кнопки.
+@mp-gem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M4 .5 7.5 4 4 7.5 .5 4z' fill='%23f0c36a' stroke='%237a5520' stroke-width='.8'/%3E%3Cpath d='M4 1.6 5.4 4 4 4.4z' fill='%23fff6d8'/%3E%3C/svg%3E");
+@mp-gems: ~'@{mp-gem} left 8px center / 8px 8px no-repeat, @{mp-gem} right 8px center / 8px 8px no-repeat';
 
 // Токени пергаменту — на корені кожної світлої ділянки, потім локальна світла схема. Список
 // токенів тримати в лад із `.sc-local-scheme()` (scene-base.less): кожен токен, з якого вона
@@ -144,7 +149,7 @@
   --sc-neon-a-core: #4b3d8f;
   --sc-neon-a-text: #3b2e86;
   --sc-on-neon-a: #f6e3b4;
-  --sc-neon-b: #1f7f74;
+  --sc-neon-b: #1a6b62;
   --sc-neon-b-core: #6fe6d2;
   --sc-neon-b-text: #165a53;
   --sc-neon-b-glow: rgba(31, 127, 116, 0.3);
@@ -169,15 +174,56 @@
 
   .sc-local-scheme(light);
 
-  // Текстові й обведені кнопки (Material бере primary #1F7F74 — 4.4 на картці #FBF4E4, замало
-  // для дрібного тексту) — текстом посилань #165A53: 6.6 / 5.7 пергамент / 6.3 виноска #FAEED5.
+  // Текстові кнопки — текстом посилань #165A53: 7.3 на картці #FBF4E4 / 5.7 пергамент / 6.3
+  // виноска #FAEED5.
   --mat-button-text-label-text-color: var(--sc-neon-b-text);
   --mat-button-outlined-label-text-color: var(--sc-neon-b-text);
+
+  // Кнопки на пергаменті (токени .sc-buttons()): залита — бірюзова емаль #1E7A6F → #1A6B62 →
+  // #145750 у золотій оправі #B8892F з подвійною лінією й самоцвітами, текст #FFF — 5.2 / 6.3 /
+  // 8.4; наведення — бірюзова аура. Небезпечна — «червоне чорнило» (#FFF6F2 — 5.1 / 7.6).
+  // Обведена — подвійна золота лінія на картці #FBF4E4, текст-чорнило #2B1F17 — 14.6.
+  // Вимкнена — пергамент #E6DCC0, текст #8A7A5C (3.1 — свідомо вимкнена).
+  --sc-btn-bg: linear-gradient(180deg, #1e7a6f, #1a6b62 60%, #145750);
+  --sc-btn-ink: #fff;
+  --sc-btn-text-shadow: 0 -1px 0 rgba(5, 30, 27, 0.35);
+  --sc-btn-shadow:
+    inset 0 0 0 1px #b8892f, inset 0 0 0 2px #f4e9cf, inset 0 0 0 3px rgba(213, 162, 75, 0.8),
+    0 2px 4px rgba(43, 31, 23, 0.3);
+  --sc-btn-shadow-hover:
+    inset 0 0 0 1px #b8892f, inset 0 0 0 2px #f4e9cf, inset 0 0 0 3px rgba(213, 162, 75, 0.8),
+    0 0 0 3px rgba(111, 230, 210, 0.25), 0 0 12px rgba(111, 230, 210, 0.35);
+  --sc-btn-shadow-press:
+    inset 0 0 0 1px #b8892f, inset 0 0 0 2px #f4e9cf, inset 0 0 0 3px rgba(213, 162, 75, 0.8),
+    inset 0 2px 5px rgba(5, 30, 27, 0.45);
+  --sc-btn-danger-shadow:
+    inset 0 0 0 1px #b8892f, inset 0 0 0 2px #f4e9cf, inset 0 0 0 3px rgba(213, 162, 75, 0.8),
+    0 2px 4px rgba(43, 31, 23, 0.3);
+  --sc-btn-danger-shadow-hover:
+    inset 0 0 0 1px #b8892f, inset 0 0 0 2px #f4e9cf, inset 0 0 0 3px rgba(213, 162, 75, 0.8),
+    0 0 0 3px rgba(181, 68, 58, 0.2), 0 0 12px rgba(181, 68, 58, 0.3);
+  --sc-btn-danger-shadow-press:
+    inset 0 0 0 1px #b8892f, inset 0 0 0 2px #f4e9cf, inset 0 0 0 3px rgba(213, 162, 75, 0.8),
+    inset 0 2px 5px rgba(40, 8, 4, 0.45);
+  --sc-btn-outline-bg: #fbf4e4;
+  --sc-btn-outline-line: #b8892f;
+  --sc-btn-outline-line-hover: #8a6420;
+  --sc-btn-outline-ink: #2b1f17;
+  --sc-btn-outline-shadow: inset 0 0 0 2px #fbf4e4, inset 0 0 0 3px rgba(184, 137, 47, 0.45);
+  --sc-btn-outline-shadow-hover:
+    inset 0 0 0 2px #fbf4e4, inset 0 0 0 3px rgba(184, 137, 47, 0.8),
+    0 1px 3px rgba(43, 31, 23, 0.25);
+  --sc-btn-text-line: underline 1px #b8892f;
+  --mat-button-filled-disabled-container-color: #e6dcc0;
+  --mat-button-filled-disabled-label-text-color: #8a7a5c;
+  --sc-toggle-bg: linear-gradient(180deg, #1e7a6f, #1a6b62 60%, #145750);
+  --sc-toggle-ink: #fff;
+  --sc-toggle-shadow: inset 0 0 0 1px #b8892f, inset 0 0 0 3px rgba(244, 233, 207, 0.4);
 
   color: var(--sc-ink);
 
   ::selection {
-    background: #1f7f74;
+    background: #1a6b62;
     color: #fff;
   }
 }
@@ -274,6 +320,65 @@
   --sc-neon-red-text: #8f2f22;
 
   .sc-base();
+
+  // ---- Кнопки — «емальована печатка в золотій оправі» (токени .sc-buttons()) ----
+  // Нічне небо (корінь; оверлеї й діалоги — індиго): залита — м'ятна емаль #6FE6D2 → #4FC9B6 у
+  // золотій оправі #F0C36A з подвійною лінією і двома золотими «самоцвітами» біля країв, текст
+  // #0B2A27 — 10.1 / 7.5; наведення — бірюзова аура (без руху), натиснута — аура зникає, тиснення.
+  // Небезпечна — емаль «червоне чорнило» #B5443A → #8F2F22 у тій самій оправі, текст #FFF6F2 —
+  // 5.1 / 7.6. Обведена — подвійна золота лінія на індиго #1D2254, текст #F3EAD2 — 12.4.
+  // Пергамент — свої значення в .mp-paper(). Вимкнені — плоскі, без оправи, самоцвітів і аури.
+  // Ширші поля залитої — самоцвіти не торкаються значка й підпису.
+  --mat-button-filled-horizontal-padding: 28px;
+  --sc-btn-bg: linear-gradient(180deg, #6fe6d2, #4fc9b6);
+  --sc-btn-ink: #0b2a27;
+  --sc-btn-shadow:
+    inset 0 0 0 1px #f0c36a, inset 0 0 0 2px rgba(11, 42, 39, 0.35),
+    inset 0 0 0 3px rgba(240, 195, 106, 0.7), 0 2px 4px rgba(2, 4, 20, 0.45);
+  --sc-btn-shadow-hover:
+    inset 0 0 0 1px #f0c36a, inset 0 0 0 2px rgba(11, 42, 39, 0.35),
+    inset 0 0 0 3px rgba(240, 195, 106, 0.7), 0 0 0 3px rgba(111, 230, 210, 0.25),
+    0 0 12px rgba(111, 230, 210, 0.35);
+  --sc-btn-shadow-press:
+    inset 0 0 0 1px #f0c36a, inset 0 0 0 2px rgba(11, 42, 39, 0.35),
+    inset 0 0 0 3px rgba(240, 195, 106, 0.7), inset 0 2px 5px rgba(2, 4, 20, 0.35);
+  --sc-btn-deco: @{mp-gems};
+  --sc-btn-danger-bg: linear-gradient(180deg, #b5443a, #8f2f22);
+  --sc-btn-danger-ink: #fff6f2;
+  --sc-btn-danger-shadow:
+    inset 0 0 0 1px #f0c36a, inset 0 0 0 2px rgba(40, 8, 4, 0.4),
+    inset 0 0 0 3px rgba(240, 195, 106, 0.6), 0 2px 4px rgba(2, 4, 20, 0.45);
+  --sc-btn-danger-shadow-hover:
+    inset 0 0 0 1px #f0c36a, inset 0 0 0 2px rgba(40, 8, 4, 0.4),
+    inset 0 0 0 3px rgba(240, 195, 106, 0.6), 0 0 0 3px rgba(240, 120, 100, 0.25),
+    0 0 12px rgba(240, 120, 100, 0.35);
+  --sc-btn-danger-shadow-press:
+    inset 0 0 0 1px #f0c36a, inset 0 0 0 2px rgba(40, 8, 4, 0.4),
+    inset 0 0 0 3px rgba(240, 195, 106, 0.6), inset 0 2px 5px rgba(20, 2, 2, 0.45);
+  --sc-btn-outline-bg: #1d2254;
+  --sc-btn-outline-line: #c8963f;
+  --sc-btn-outline-line-hover: #f0c36a;
+  --sc-btn-outline-ink: #f3ead2;
+  --sc-btn-outline-shadow: inset 0 0 0 2px #1d2254, inset 0 0 0 3px rgba(200, 150, 63, 0.45);
+  --sc-btn-outline-shadow-hover:
+    inset 0 0 0 2px #1d2254, inset 0 0 0 3px rgba(240, 195, 106, 0.8),
+    0 0 10px rgba(111, 230, 210, 0.25);
+  --sc-btn-text-line: underline 1px #c8963f;
+  --mat-button-filled-disabled-container-color: #2a2f5c;
+  --mat-button-filled-disabled-label-text-color: #8f86c0;
+  --sc-toggle-shape: 4px;
+  --sc-toggle-bg: linear-gradient(180deg, #6fe6d2, #4fc9b6);
+  --sc-toggle-ink: #0b2a27;
+  --sc-toggle-shadow: inset 0 0 0 1px #f0c36a, inset 0 0 0 3px rgba(240, 195, 106, 0.45);
+  --sc-dialog-shape: 8px;
+  // «Відгук» — м'ятна емаль у золотій оправі.
+  --nri-fab-bg: linear-gradient(180deg, #6fe6d2, #4fc9b6);
+  --nri-fab-ink: #0b2a27;
+  --nri-fab-edge: 1px solid #f0c36a;
+  --nri-fab-shape: 4px;
+  --nri-fab-shadow:
+    inset 0 0 0 2px rgba(11, 42, 39, 0.3), 0 0 12px rgba(111, 230, 210, 0.35),
+    0 4px 10px rgba(2, 4, 20, 0.5);
 
   --sc-shadow-panel: 0 18px 36px rgba(2, 4, 20, 0.6);
   --sc-glass-highlight: inset 0 0 0 0 transparent;
