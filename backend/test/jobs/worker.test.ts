@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { DrizzleQueryError, eq, inArray } from 'drizzle-orm';
 import { jobs } from '../../src/db/schema/index.js';
 import { enqueue } from '../../src/jobs/queue.js';
 import {
@@ -39,6 +39,28 @@ async function jobRow(id: number) {
 }
 
 describe('runDueJobs', () => {
+  it('lastError of a DB failure keeps no bound values (params, cause text)', async () => {
+    registerHandler('t.db', async () => {
+      const cause = Object.assign(new Error("Duplicate entry 'LeakNick' for key 'x'"), {
+        code: 'ER_DUP_ENTRY',
+        errno: 1062,
+        sqlState: '23000',
+      });
+      throw new DrizzleQueryError(
+        'insert into `users` values (?, ?)',
+        ['LeakNick', 'leak@example.com'],
+        cause,
+      );
+    });
+    const { id } = (await enqueue(deps, { type: 't.db', runAt: T0 }))!;
+    expect(await runDueJobs(deps, T0)).toBe(1);
+    const row = await jobRow(id);
+    expect(row.lastError).toContain('Failed query: insert into `users`');
+    expect(row.lastError).not.toContain('LeakNick');
+    expect(row.lastError).not.toContain('leak@example.com');
+    expect(row.lastError).not.toContain('params:');
+  });
+
   it('виконує задачу, що настала, з payload і позначає done', async () => {
     const seen: unknown[] = [];
     registerHandler('t.ok', async (_deps, payload, job) => {

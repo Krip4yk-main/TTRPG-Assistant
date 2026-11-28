@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asc, eq, isNull, sql } from 'drizzle-orm';
+import { DrizzleQueryError, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { toZoned, zonedToUtc } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
@@ -406,6 +406,29 @@ describe('dispatcher', () => {
     delete dispatchHooks.beforePlan;
     await dispatchEvents(deps);
     expect(await notifiedOf('application.created')).toEqual([gm.id]);
+  });
+
+  it('dispatch_error of a DB failure keeps no bound values', async () => {
+    const gm = await userWithAge(30);
+    const gameId = await createGame(gm.cookie, {}, true);
+    const a = await userWithAge(25);
+    await dispatchEvents(deps);
+    await apply(gameId, a);
+    dispatchHooks.beforePlan = async () => {
+      throw new DrizzleQueryError('insert into `t` values (?, ?)', [
+        'LeakNick',
+        'leak@example.com',
+      ]);
+    };
+    vi.spyOn(logger, 'error').mockImplementation(() => {});
+    await dispatchEvents(deps);
+    delete dispatchHooks.beforePlan;
+    const rows = await db.select().from(events).where(isNotNull(events.dispatchError));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.dispatchError).toContain('Failed query');
+      expect(r.dispatchError).not.toMatch(/LeakNick|leak@example\.com|params:/);
+    }
   });
 
   it('a poison event is retried alone, then skipped with dispatch_error; the rest go through', async () => {

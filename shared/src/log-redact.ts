@@ -9,11 +9,12 @@ export const EMAIL_MASK = '[email]';
 /**
  * Ключі, значення яких ніколи не пишуться: cookie, заголовки авторизації/CSRF/внутрішнього
  * ключа, паролі, токени, секрети, ключі API, коди dev-входу, ключ власника, email, PKCE
- * (`codeVerifier`), OAuth `nonce`/`state`, хеші й підписи.
+ * (`codeVerifier`), OAuth `nonce`/`state`, `hash` (віджет Telegram) і хеші секретів (`tokenHash`…),
+ * підписи (`signature`, `sig`, `x-…-signature`). Не чіпаємо `commitHash`, `hashtag` тощо.
  * Голе `code` не секрет (коди помилок MySQL/Node потрібні в логах).
  */
 const SENSITIVE_KEY =
-  /cookie|authorization|csrf|passw(or)?d|passphrase|^pass$|secret|token|pepper|api[-_]?key|internal[-_]?(api[-_]?)?key|owner[-_]?key|import[-_]?key|private[-_]?key|access[-_]?key|login[-_]?codes?$|e-?mail|code[-_]?verifier|nonce|^state$|hash|signature/i;
+  /cookie|authorization|csrf|passw(or)?d|passphrase|^pass$|secret|token|pepper|api[-_]?key|internal[-_]?(api[-_]?)?key|owner[-_]?key|import[-_]?key|private[-_]?key|access[-_]?key|login[-_]?codes?$|e-?mail|code[-_]?verifier|nonce|^state$|^hash$|(token|password|pass|secret|session|code|key|identity|pin)[-_]?hash$|^sig(nature)?$|[-_]signature$/i;
 
 export function isSensitiveLogKey(key: string): boolean {
   return SENSITIVE_KEY.test(key);
@@ -140,4 +141,20 @@ export function serializeErrorForLog(err: unknown): unknown {
   if (e.cause !== undefined) out.cause = causeSummary(e.cause, 1);
   if (Array.isArray(e.errors)) out.aggregateErrors = e.errors.map((x) => causeSummary(x, 1));
   return redactLogKeys(out);
+}
+
+/**
+ * Текст помилки для збереження в БД (`jobs.last_error`, `events.dispatch_error`) — ті самі
+ * правила, що й для логів: тип і безпечне повідомлення (без `params:` Drizzle, текстів MySQL,
+ * повідомлень причин), email замасковано; за `stack: true` — ще й кадри стеку.
+ */
+export function safeErrorText(
+  err: unknown,
+  opts: { stack?: boolean; prefixType?: boolean } = {},
+): string {
+  if (!(err instanceof Error)) return scrubLogText(String(err));
+  const s = serializeErrorForLog(err) as { type: string; message: string; stack?: string };
+  const head = opts.prefixType === false ? s.message : `${s.type}: ${s.message}`;
+  const text = opts.stack && s.stack ? [head, ...s.stack.split('\n').slice(1)].join('\n') : head;
+  return scrubLogText(text);
 }

@@ -11,6 +11,7 @@ import {
   type JobRow,
 } from './registry.js';
 import { logger } from '../lib/logger.js';
+import { safeErrorText } from '@nri/shared';
 
 export const MAX_ATTEMPTS = 5;
 /** Скільки задача вважається захопленою; після — її підхоплює інший воркер. */
@@ -24,8 +25,9 @@ const HEARTBEAT_EVERY_MS = 30_000;
 /** Затримка перед повтором після спроби №`attempts` (з 1): 30 с · 2^(attempts-1). */
 export const backoffMs = (attempts: number): number => BACKOFF_BASE_MS * 2 ** (attempts - 1);
 
+/** Без даних запиту (params Drizzle, тексти MySQL): правила серіалізатора логів. */
 const errorText = (err: unknown): string =>
-  (err instanceof Error ? (err.stack ?? err.message) : String(err)).slice(0, ERROR_MAX_LEN);
+  safeErrorText(err, { stack: true }).slice(0, ERROR_MAX_LEN);
 
 /** Рядок усе ще належить цьому запуску (лок не перехоплено). */
 const owned = (job: JobRow) =>

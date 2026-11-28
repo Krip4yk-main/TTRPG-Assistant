@@ -9,6 +9,7 @@ import {
 } from './notifications.service.js';
 import { planNotifications, type EventRow } from './recipients.js';
 import { logger } from '../lib/logger.js';
+import { safeErrorText } from '@nri/shared';
 
 export const DISPATCH_JOB = 'notifications.dispatch';
 export const DISPATCH_EVERY_MS = 10_000;
@@ -63,8 +64,9 @@ async function dispatchBatch(
   );
 }
 
+/** Без даних запиту (params Drizzle, тексти MySQL): правила серіалізатора логів. */
 const errorText = (err: unknown): string =>
-  (err instanceof Error ? err.message : String(err)).slice(0, ERROR_MAX_LEN) || 'error';
+  safeErrorText(err, { prefixType: false }).slice(0, ERROR_MAX_LEN) || 'error';
 
 /**
  * Обробляє одну пачку outbox-подій; пінги `notification.new` — після коміту. Якщо пачка

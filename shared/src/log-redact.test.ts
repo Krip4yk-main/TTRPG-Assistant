@@ -5,6 +5,7 @@ import {
   isSensitiveLogKey,
   redactLogKeys,
   scrubLogText,
+  safeErrorText,
   serializeErrorForLog,
 } from './log-redact.js';
 
@@ -32,18 +33,30 @@ describe('isSensitiveLogKey', () => {
     'nonce',
     'state',
     'tokenHash',
+    'token_hash',
+    'passwordHash',
     'hash',
     'signature',
+    'sig',
   ])('%s is sensitive', (key) => {
     expect(isSensitiveLogKey(key)).toBe(true);
   });
 
-  it.each(['code', 'status', 'userId', 'route', 'msg', 'reqId', 'key', 'label'])(
-    '%s is not',
-    (key) => {
-      expect(isSensitiveLogKey(key)).toBe(false);
-    },
-  );
+  it.each([
+    'code',
+    'status',
+    'userId',
+    'route',
+    'msg',
+    'reqId',
+    'key',
+    'label',
+    'commitHash',
+    'hashtag',
+    'signatureVersion',
+  ])('%s is not', (key) => {
+    expect(isSensitiveLogKey(key)).toBe(false);
+  });
 });
 
 describe('redactLogKeys', () => {
@@ -197,5 +210,26 @@ describe('serializeErrorForLog', () => {
 
   it('non-errors pass through', () => {
     expect(serializeErrorForLog('x')).toBe('x');
+  });
+});
+
+describe('safeErrorText', () => {
+  it('DB errors: no params, cause texts or e-mails; optional safe stack frames', () => {
+    const text = safeErrorText(drizzleError());
+    for (const s of ['SecretNick', 'jane@example.com', 'tok-SECRET-abc', 'params:']) {
+      expect(text).not.toContain(s);
+    }
+    expect(text).toMatch(/^DrizzleQueryError: Failed query: insert into `users`/);
+    expect(text).not.toContain('    at ');
+    const withStack = safeErrorText(drizzleError(), { stack: true });
+    expect(withStack).toContain('    at ');
+    expect(withStack).not.toContain('SecretNick');
+  });
+
+  it('ordinary errors keep their message; e-mails are masked; non-errors are stringified', () => {
+    expect(safeErrorText(new Error('boom'))).toBe('Error: boom');
+    expect(safeErrorText(new Error('boom'), { prefixType: false })).toBe('boom');
+    expect(safeErrorText(new Error('mail a@example.com'))).toBe('Error: mail [email]');
+    expect(safeErrorText('plain')).toBe('plain');
   });
 });
