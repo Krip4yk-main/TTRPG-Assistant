@@ -98,8 +98,17 @@ node --import tsx src/db/migrate.ts
 Застосунки пишуть JSON у stdout; що саме логується й які секрети редагуються — [logging.md](logging.md). Збір в Axiom (пошук ~30 днів) і архів R2/B2 (назавжди) необов'язкові: без ключів застосунки працюють як раніше.
 
 - **Ротація — на kubelet:** `containerLogMaxSize` / `containerLogMaxFiles` у конфігу kubelet. Налаштування `json-file` (10m × 5) з наших compose-файлів у кластері не діють.
-- **Збирач — Vector як DaemonSet** (образ `timberio/vector`, тег — як у `docker-compose.prod.yml`), конфіг — [`ops/vector/vector-k8s.yaml`](../../ops/vector/vector-k8s.yaml) (змонтуйте як `/etc/vector/vector.yaml`). Джерело `kubernetes_logs`, Docker-сокет не потрібен; hostPath `/var/log` (лише читання) для логів подів.
+- **Збирач — Vector як DaemonSet** (образ `timberio/vector`, тег — як у `docker-compose.prod.yml`), конфіг — [`ops/vector/vector-k8s.yaml`](../../ops/vector/vector-k8s.yaml) (змонтуйте як `/etc/vector/vector.yaml`). Джерело `kubernetes_logs`, Docker-сокет не потрібен; hostPath `/var/log` (лише читання) для логів подів. На вузлах із Docker-runtime `/var/log/pods` — симлінки в `/var/lib/docker/containers`: змонтуйте й цей каталог лише для читання (на containerd не потрібно).
 - **RBAC:** ServiceAccount із ClusterRole на `get`, `list`, `watch` для `pods`, `namespaces`, `nodes`.
 - **Дисковий буфер:** hostPath на кожному вузлі в `/var/lib/vector` (`data_dir`), **не PVC** (DaemonSet — по томові на вузол). Буфери Axiom і архіву по 512 МБ (поведінка при збоях — у logging.md).
-- **Змінні** — ті самі ключі `.env`, що й для compose (через ваш sealing): `AXIOM_TOKEN`, `AXIOM_DATASET`, `LOG_ARCHIVE_BUCKET`, `LOG_ARCHIVE_ENDPOINT`, `LOG_ARCHIVE_ACCESS_KEY_ID`, `LOG_ARCHIVE_SECRET_ACCESS_KEY`; необов'язково `AXIOM_URL`, `LOG_ARCHIVE_REGION`, `LOG_ARCHIVE_PREFIX`, `DEPLOY_ENV` (`dev`/`prod`). Обов'язково `VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true`, інакше Vector не підставить змінні в конфіг. Без обов'язкових змінних Vector не стартує.
+- **Змінні** — ті самі ключі `.env`, що й для compose (через ваш sealing): `AXIOM_TOKEN`, `AXIOM_DATASET`, `LOG_ARCHIVE_BUCKET`, `LOG_ARCHIVE_ENDPOINT`, `LOG_ARCHIVE_ACCESS_KEY_ID`, `LOG_ARCHIVE_SECRET_ACCESS_KEY`; необов'язково `AXIOM_URL`, `LOG_ARCHIVE_REGION`, `LOG_ARCHIVE_PREFIX`, `DEPLOY_ENV` (`dev`/`prod`). Обов'язково `VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true`, інакше Vector не підставить змінні в конфіг. Без обов'язкових змінних Vector не стартує. Для `kubernetes_logs` потрібна ще `VECTOR_SELF_NODE_NAME` із downward API:
+
+  ```yaml
+  env:
+    - name: VECTOR_SELF_NODE_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName
+  ```
+
 - **Селектор подів:** `LOG_K8S_LABEL_SELECTOR` (за замовчуванням `app.kubernetes.io/part-of=nri`) — підлаштуйте під ваші мітки. Поле `service` береться з мітки `app.kubernetes.io/name` або імені контейнера.

@@ -2,8 +2,10 @@
 # і щодобовий архів у R2/B2 (назавжди). Ті самі перетворення й приймачі, що в vector.yaml (docker-compose);
 # відрізняється лише джерело: логи подів з kubelet (/var/log/pods) через kubernetes_logs.
 # Потрібні: DaemonSet з образом timberio/vector (тег — як у docker-compose.prod.yml), hostPath /var/log
-# і /var/lib/vector (або PVC) для дискового буфера, ServiceAccount з get/list/watch на pods, namespaces,
-# nodes; змінні оточення — із Secret/ConfigMap. Docker-сокет не потрібен. Докладно: docs/ops/logging.md
+# (лише читання; на Docker-runtime ще /var/lib/docker/containers) і hostPath /var/lib/vector для
+# дискового буфера (не PVC), ServiceAccount з get/list/watch на pods, namespaces, nodes; змінні
+# оточення — із Secret/ConfigMap, плюс VECTOR_SELF_NODE_NAME з downward API
+# (valueFrom.fieldRef.fieldPath: spec.nodeName). Docker-сокет не потрібен. Докладно: docs/ops/logging.md
 
 data_dir: /var/lib/vector
 

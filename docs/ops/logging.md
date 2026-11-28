@@ -18,6 +18,8 @@
 - за змістом тексту: облікові дані в URL (`//user:pass@`), токени Telegram-ботів, токен ICS-фіду в шляху `/api/cal/…`, email (`[email]`), а також точні значення секретів із env бекенду;
 - у помилках БД — без значень параметрів і SQL зі значеннями; те саме для `jobs.last_error` і `events.dispatch_error`.
 
+IP-адреси не логуються: бекенд не пише IP клієнта в HTTP-лог (лише `reqId`, метод, шаблон маршруту, статус, тривалість, `userId`), а статичний фронтенд (nginx) не веде access-логу (`access_log off`), тож IP і user agent не потрапляють ні в Axiom, ні в архів.
+
 Це страховка, а не дозвіл: не логуйте тіла запитів і сирі дані користувачів навмисно. Правило eslint `no-console` у `backend/src` і `bot/src` змушує використовувати логер.
 
 ## Рівень логування
@@ -95,7 +97,7 @@ zcat ./logs-day/*.log.gz | jq -c 'select(.level=="error")'
 
 ## Kubernetes
 
-Логи подів і так лежать на вузлах (kubelet), тож у кластері збирач — DaemonSet із `ops/vector/vector-k8s.yaml` (джерело `kubernetes_logs`, ті самі перетворення й приймачі). Маніфестів немає: розгортає Кейн; змінні — ті самі + `LOG_K8S_LABEL_SELECTOR` (за замовчуванням `app.kubernetes.io/part-of=nri` — підлаштуйте під мітки), `VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true`, hostPath `/var/log` і том для `/var/lib/vector`.
+Логи подів і так лежать на вузлах (kubelet), тож у кластері збирач — DaemonSet із `ops/vector/vector-k8s.yaml` (джерело `kubernetes_logs`, ті самі перетворення й приймачі). Маніфестів немає: розгортає Кейн; змінні — ті самі + `LOG_K8S_LABEL_SELECTOR` (за замовчуванням `app.kubernetes.io/part-of=nri` — підлаштуйте під мітки), `VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true`, `VECTOR_SELF_NODE_NAME` (downward API: `valueFrom.fieldRef.fieldPath: spec.nodeName`; без неї `kubernetes_logs` не знає свого вузла), hostPath `/var/log` і hostPath `/var/lib/vector`.
 
 ## Перевірка конфігу
 
