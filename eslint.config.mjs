@@ -16,6 +16,12 @@ export default tseslint.config(
   },
   ...tseslint.configs.recommended,
   {
+    // Бекенд і бот: лише спільний логер (pino з редагуванням секретів), без console.* (План 23).
+    files: ['backend/src/**/*.ts', 'bot/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-console': 'error' },
+  },
+  {
     // Angular: правила для компонентів/директив і обробка inline-шаблонів.
     files: ['frontend/src/**/*.ts'],
     extends: [...angular.configs.tsRecommended],
