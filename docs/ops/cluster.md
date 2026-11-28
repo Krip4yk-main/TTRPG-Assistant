@@ -59,7 +59,7 @@ backup: sha256:<64 hex>
 
 ## Мережа й проби
 
-- **Бекенд (3000):** liveness — `GET /api/health/live` (200, поки процес живий); readiness — `GET /api/health` (MySQL, Redis, воркер; 200 або 503).
+- **Бекенд (3000):** liveness — `GET /api/health/live` (200, поки процес живий); readiness — `GET /api/health` (MySQL, Redis, воркер; 200 або 503). Повний стан усіх сервісів (з токеном `HEALTH_TOKEN`) і WebSocket-канал змін — [health.md](health.md).
 - **Фронтенд (8080):** проба — `GET /` (200).
 - **Ingress / reverse proxy:** один origin; `/api`, `/socket.io`, `/sitemap.xml`, `/robots.txt` → backend:3000; решта → frontend:8080.
 - **WebSocket `/socket.io`:** потрібні заголовки upgrade (`Upgrade`, `Connection`) і довгі таймаути читання. Бекенд використовує Redis-адаптер Socket.IO (`@socket.io/redis-adapter`), тож кілька реплік працюють разом. Клієнт Socket.IO стартує з long-polling і потім переходить на WebSocket (транспорти не обмежені), тому **при кількох репліках backend потрібні sticky sessions** (за cookie) на `/socket.io`; Redis-адаптер лише розсилає події між репліками. З однією реплікою нічого додаткового не потрібно.

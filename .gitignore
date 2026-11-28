@@ -45,3 +45,6 @@ CLAUDE.local.md
 .aider*
 .continue/
 .windsurf/
+
+# Локальні адреси середовищ для scripts/health-watch.mjs --env (приклад — health-watch.envs.example.json)
+scripts/health-watch.envs.json

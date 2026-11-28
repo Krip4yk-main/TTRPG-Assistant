@@ -92,3 +92,7 @@
 - Тестового бота легко відрізнити за іменем (наприклад, `..._dev_bot`), а сайт — за банером «Тестове середовище».
 - Перед запуском `up -d` перевірте, що поточний каталог і env-файл відповідають серверу: `grep ^DEPLOY_ENV .env.dev` має дати `dev`.
 - Файли `.env.dev` / `.env.prod` в `.gitignore`; у git лише шаблони `.env.dev.template` і `.env.prod.template`.
+
+## Стан сервісів (health)
+
+У `backend/.env` кожного середовища задайте власний `HEALTH_TOKEN` (`openssl rand -hex 32`): без нього `/api/health/services` і WebSocket `/health` вимкнено. Контракт, статуси й підключення — [health.md](health.md).

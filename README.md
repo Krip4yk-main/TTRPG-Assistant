@@ -46,6 +46,8 @@ npm run dev -w bot
 
 Логи: JSON у stdout із ротацією; необов'язковий збирач в Axiom і архів R2/B2 вмикається ключами в `.env` і `docker compose --profile logs up -d vector` — [`docs/ops/logging.md`](docs/ops/logging.md).
 
+Стан сервісів (внутрішніх і сторонніх): `GET /api/health/services` з токеном `HEALTH_TOKEN`, WebSocket `/health`, трекер `node scripts/health-watch.mjs` — [`docs/ops/health.md`](docs/ops/health.md).
+
 ### Збірка образів
 
 Усі образи збираються з кореня репозиторію (базовий образ `node:26-alpine`, процеси працюють не від root; фронтенд — `nginxinc/nginx-unprivileged`):
