@@ -4,7 +4,8 @@
 
 // Фіксована кнопка в правому нижньому куті, над вмістом (і над банером оновлення), але під
 // оверлеями CDK (діалоги, меню — z-index 1000+). Кольори — токени основної дії чинного дизайну
-// з системним запасним варіантом, тож кнопку видно в усіх дизайнах.
+// з системним запасним варіантом, тож кнопку видно в усіх дизайнах. Дизайн може оформити кнопку
+// своїм матеріалом через --nri-fab-bg / -ink / -edge / -shadow / -shape (фон — шари `background`).
 .tester-report {
   position: fixed;
   right: var(--nri-space-sm);
@@ -15,11 +16,11 @@
   gap: var(--nri-space-xs);
   min-height: 40px;
   padding: var(--nri-space-xs) var(--nri-space-md);
-  border: 1px solid var(--nri-on-primary, ButtonText);
-  border-radius: 999px;
-  background: var(--nri-primary, ButtonFace);
-  color: var(--nri-on-primary, ButtonText);
-  box-shadow: var(--nri-shadow-md);
+  border: var(--nri-fab-edge, 1px solid var(--nri-on-primary, ButtonText));
+  border-radius: var(--nri-fab-shape, 999px);
+  background: var(--nri-fab-bg, var(--nri-primary, ButtonFace));
+  color: var(--nri-fab-ink, var(--nri-on-primary, ButtonText));
+  box-shadow: var(--nri-fab-shadow, var(--nri-shadow-md));
   font: inherit;
   font-size: 0.875rem;
   font-weight: 700;

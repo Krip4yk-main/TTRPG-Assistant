@@ -2,7 +2,7 @@
 // токени теми лише через Sass API, тож на кожен дизайн — один .scss; усе інше — LESS і
 // CSS-змінні (--mat-sys-*, --nri-*). Структурні стилі Material — у стилях самих компонентів.
 //
-// Світла тема (чорнило на пергаменті): поверхні — пергамент, текст — чорнило, primary — мох
+// Світла тема (чорнило на пергаменті): поверхні — пергамент, текст — чорнило, primary — шкіра
 // (заливка filled-кнопок, фокус полів, перемикачі), tertiary — латунь, error — сургуч.
 // Кольори — палітра --qb-* з quest-board.less; контраст — там же в коментарі. Ролі, які
 // перевизначає контекст «дерево» (.qb-wood), повторені в міксині .qb-paper-tokens() LESS.
@@ -15,7 +15,8 @@
     (
       color: (
         theme-type: light,
-        primary: mat.$chartreuse-palette,
+        // Базова палітра для ролей, не перевизначених нижче, — тепла (без зелених залишків).
+        primary: mat.$orange-palette,
         tertiary: mat.$orange-palette,
       ),
       typography: (
@@ -44,17 +45,17 @@
       inverse-on-surface: var(--qb-parchment),
       outline: var(--qb-ink-muted),
       outline-variant: var(--qb-rule),
-      // Primary — мох.
-      primary: var(--qb-moss),
-      on-primary: var(--qb-on-moss),
-      primary-container: var(--qb-moss),
-      on-primary-container: var(--qb-on-moss),
+      // Primary — шкіра.
+      primary: var(--qb-leather),
+      on-primary: var(--qb-on-leather),
+      primary-container: var(--qb-leather),
+      on-primary-container: var(--qb-on-leather),
       inverse-primary: var(--qb-brass-light),
-      // Secondary — чорнило; контейнер (вибраний перемикач, чіпи) — мох.
+      // Secondary — чорнило; контейнер (вибраний перемикач, чіпи) — шкіра.
       secondary: var(--qb-ink-soft),
       on-secondary: var(--qb-parchment),
-      secondary-container: var(--qb-moss),
-      on-secondary-container: var(--qb-on-moss),
+      secondary-container: var(--qb-leather),
+      on-secondary-container: var(--qb-on-leather),
       // Tertiary — латунь.
       tertiary: var(--qb-brass-dark),
       on-tertiary: var(--qb-parchment-light),
@@ -91,13 +92,20 @@
     )
   );
 
-  // Кнопки «паперові»: майже прямі кути, як на оголошеннях.
+  // Кнопки «паперові»: майже прямі кути, як на оголошеннях (бирка, наліпка, табличка; оформлення
+  // — quest-board.less, «Кнопки Material у мові дошки»).
   @include mat.button-overrides(
     (
-      filled-container-shape: 4px,
-      outlined-container-shape: 4px,
-      protected-container-shape: 4px,
-      text-container-shape: 4px,
+      filled-container-shape: 3px,
+      outlined-container-shape: 3px,
+      protected-container-shape: 3px,
+      text-container-shape: 3px,
+    )
+  );
+  // Групи перемикачів — прямокутна пластина, як кнопки (а не пігулка).
+  @include mat.button-toggle-overrides(
+    (
+      shape: 4px,
     )
   );
 }

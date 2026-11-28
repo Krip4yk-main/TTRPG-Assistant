@@ -25,21 +25,27 @@
 // Контраст (WCAG, розрахунок відносної яскравості):
 //   Пергамент #EADFC4 / світлий #F3EBD6 / темний #DDCFAD:
 //     чорнило #2B1E14 — 12.2 / 13.6 / 10.5; приглушений #654F36 — 5.8 / 6.5 / 5.0;
-//     мох #3F4A27 (посилання) — 7.1 / 8.0 / 6.1; латунь #6E5209 (текст) — 5.5 / 6.1 / 4.7;
-//     сургуч #8E1F1A — 6.7 / 7.5 / 5.8; лінія #B9A47A — 1.8 (декор, не текст).
-//   Заливки: #EFE8CF на моху #4E5B31 — 6.0; чорнило на латуні #C9A227 — 6.7, на #E8C766 — 9.9;
-//     #F3D9C4 на сургучі #8E1F1A — 6.6 (на світлій частині печатки #A82E26 — 5.0).
+//     шкіра #5A3A22 (посилання, дія) — 7.7 / 8.6 / 6.6; вайда #2F4A6B (успіх) — 6.9 / 7.6 / 5.9;
+//     чорнило-текстова кнопка #4A3725 — 8.5 / 9.5 / 7.3; латунь #6E5209 (текст) — 5.5 / 6.1 /
+//     4.7; сургуч #8E1F1A — 6.7 / 7.5 / 5.8; лінія #B9A47A — 1.8 (декор, не текст).
+//   Заливки: крем #F3E3B5 на шкіряній бирці #6B4529 / #5A3A22 / #4A2E1C — 6.6 / 8.0 / 9.7 (при
+//     наведенні вгорі #76502F — 5.6); #EFE8CF на вайді #2F4A6B — 7.4 (на відблиску #3D5A7E — 5.8);
+//     чорнило на латунній табличці #F0D27A / #C9A227 / #B08A1A — 10.9 / 6.7 / 5.0 (наведення
+//     #F6DD8E / #B8921F — 12.1 / 5.1), на #E8C766 — 9.9; чорнило на паперовій наліпці #F3EBD6 —
+//     13.6; #F3D9C4 на сургучі #8E1F1A — 6.6, на сургучній плитці #A82E26 / #6E1712 — 5.0 / 8.6
+//     (наведення #B0332A — 4.6; на світлій частині печатки #A82E26 — 5.0).
 //   Дерево (темний дуб): найсвітліше місце стіни, де лежить текст, — під шапкою по центру,
 //   у плямі лампи (тон дошки + 16% світла ≈ #5E4226; волокна лише темнішають) / стіна #2A1B10 /
 //   найтемніше #1E130B / планка шапки #3E2A19 / #2C1D12:
 //     крем #F3E3B5 — 7.2 / 13.0 / 14.3 / 10.6 / 12.7; приглушений #D9C69C — 5.4 / 9.9 / 10.8 /
 //     8.1 / 9.7; латунь #E8C766 — 5.6 / 10.1 / 11.1 / 8.3 / 9.9; #F4A39A (помилка) — 4.6 / 8.4 /
-//     9.2 / 6.8 / 8.2; межа полів #A88F63 — 3.0 (з 120px під шапкою; ≥ 3:1 для контурів) / 5.4
+//     9.2 / 6.8 / 8.2; вайда світла #A9BFE0 (успіх) — 4.9 / 8.9 / — / 7.2 / —; межа полів #A88F63 — 3.0 (з 120px під шапкою; ≥ 3:1 для контурів) / 5.4
 //     / 5.9 / 4.4 / 5.2; латунь #C9A227 (іконки) — 6.9 на стіні, 5.6 на планці.
 //   Старий пергамент оголошень (.qb-torn; виміряно на знімках без тексту, найтемніший піксель
 //   фактури під текстом — у зоні тексту / у підвалі): чорнило #2B1E14 — 7.9 / 6.8; #4A3725
-//     (опис) — 5.5 / 4.8; приглушений #4A3826 — 5.5 / 4.7; мох #344020 — 5.4 / 4.7; латунь
-//     #4D3906 — 5.4 / 4.7.
+//     (опис) — 5.5 / 4.8; приглушений #4A3826 — 5.5 / 4.7; латунь #4D3906 — 5.4 / 4.7.
+//     На основі #E6D5AE / найтемнішому місці #C9B48A: шкіра темна #4A2E1C — 8.5 / 6.1; вайда
+//     темна #263C58 — 7.8 / 5.6.
 
 @{qb} {
   // Палітра концепту docs/design-concepts/2-quest-board.html.
@@ -60,7 +66,6 @@
   --qb-vellum-rim: #9c7a4a;
   // Чорнило на старому пергаменті — темніше за звичайне (папір плямистий і темніший).
   --qb-vellum-muted: #4a3826;
-  --qb-vellum-moss: #344020;
   --qb-vellum-brass: #4d3906;
   --qb-ink: #2b1e14;
   --qb-ink-soft: #4a3725;
@@ -73,13 +78,69 @@
   --qb-wax-light: #a82e26;
   --qb-wax-dark: #5a110e;
   --qb-on-wax: #f3d9c4;
-  --qb-moss: #4e5b31;
-  --qb-moss-dark: #3f4a27;
-  --qb-on-moss: #efe8cf;
+  // Шкіра (основна дія, посилання) і вайда — індиго-чорнило (успіх, «Підходить»).
+  --qb-leather: #5a3a22;
+  --qb-leather-light: #6b4529;
+  --qb-leather-dark: #4a2e1c;
+  --qb-on-leather: #f3e3b5;
+  --qb-woad: #2f4a6b;
+  --qb-woad-dark: #263c58;
+  --qb-woad-light: #a9bfe0;
+  --qb-on-woad: #efe8cf;
   --qb-cream: #f3e3b5;
   --qb-cream-muted: #d9c69c;
   --qb-error-on-wood: #f4a39a;
   --qb-outline-on-wood: #a88f63;
+
+  // Матеріали кнопок (шари фону для `background`; контраст — у шапці файлу).
+  // Шкіра: темніє донизу, фактура — ті самі волокна шуму, що в дерева, дрібніші (безшовна плитка).
+  --qb-leather-face:
+    var(--qb-grain) 0 0 / 70px 300px,
+    linear-gradient(180deg, var(--qb-leather-light), var(--qb-leather) 55%, var(--qb-leather-dark));
+  --qb-leather-face-hover:
+    var(--qb-grain) 0 0 / 70px 300px, linear-gradient(180deg, #76502f, #634027 55%, #4e311e);
+  // Латунь: шліфовані риски поверх градієнта (світло згори).
+  --qb-brass-face:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #f0d27a, var(--qb-brass) 45%, #b08a1a);
+  --qb-brass-face-hover:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #f6dd8e, #d4ae36 45%, #b8921f);
+  --qb-brass-bevel:
+    inset 0 1px 0 rgba(255, 245, 200, 0.7), inset 0 -1px 0 rgba(80, 55, 5, 0.5),
+    inset 0 0 0 1px var(--qb-brass-dark);
+  // Дві заклепки біля країв таблички (світло згори-ліворуч, як у шпильки).
+  --qb-brass-rivets:
+    radial-gradient(
+      circle 3px at 7px calc(50% - 0.5px),
+      #fff1b8,
+      #a57f12 55%,
+      #4d3906 85%,
+      transparent
+    ),
+    radial-gradient(
+      circle 3px at calc(100% - 7px) calc(50% - 0.5px),
+      #fff1b8,
+      #a57f12 55%,
+      #4d3906 85%,
+      transparent
+    );
+
+  // Паперова наліпка (обведена кнопка) — однакова на папері й на дереві: Material бере колір
+  // тексту й рамки з токенів, фон і тінь — з правил «Кнопки» нижче.
+  --mat-button-outlined-container-color: var(--qb-parchment-light);
+  --mat-button-outlined-label-text-color: var(--qb-ink);
+  --mat-button-outlined-outline-color: rgba(74, 55, 37, 0.55);
+  --mat-button-outlined-state-layer-color: var(--qb-ink);
+  --mat-button-outlined-ripple-color: rgba(43, 30, 20, 0.12);
+  --mat-button-text-hover-state-layer-opacity: 0.06;
+
+  // «Відгук» (tester-report) лежить на дереві — латунна табличка.
+  --nri-fab-bg: var(--qb-brass-rivets), var(--qb-brass-face);
+  --nri-fab-ink: var(--qb-ink);
+  --nri-fab-edge: 0;
+  --nri-fab-shadow: var(--qb-brass-bevel), 0 2px 4px rgba(0, 0, 0, 0.5);
+  --nri-fab-shape: 3px;
 
   --nri-font-heading: 'Kurale', Georgia, 'Times New Roman', serif;
   --nri-font-body: 'Literata', Georgia, 'Times New Roman', serif;
@@ -108,8 +169,8 @@
   // прямо на body (резервний каркас при збої чанку, банери), читабельне. Дерев'яна стіна —
   // лише на хості каркаса дизайну (.qb-wall).
   --nri-bg: var(--qb-parchment);
-  --nri-primary: var(--qb-moss);
-  --nri-on-primary: var(--qb-on-moss);
+  --nri-primary: var(--qb-leather);
+  --nri-on-primary: var(--qb-on-leather);
   --nri-accent: var(--qb-brass);
   --nri-on-accent: var(--qb-ink);
   --nri-danger: var(--qb-wax);
@@ -145,11 +206,11 @@
   --nri-text: var(--qb-ink);
   --nri-text-muted: var(--qb-ink-muted);
   --nri-border: rgba(74, 55, 37, 0.28);
-  --nri-primary-text: var(--qb-moss-dark);
+  --nri-primary-text: var(--qb-leather);
   --nri-accent-text: var(--qb-brass-dark);
   --nri-danger-text: var(--qb-wax);
   --nri-danger-surface: rgba(142, 31, 26, 0.1);
-  --nri-success-text: var(--qb-moss-dark);
+  --nri-success-text: var(--qb-woad);
   --nri-focus-ring: var(--qb-wax);
   --qb-heading-shadow: none;
 
@@ -158,10 +219,23 @@
   --mat-sys-on-surface-variant: var(--qb-ink-soft);
   --mat-sys-outline: var(--qb-ink-muted);
   --mat-sys-outline-variant: var(--qb-rule);
-  --mat-sys-primary: var(--qb-moss);
-  --mat-sys-on-primary: var(--qb-on-moss);
-  --mat-sys-secondary-container: var(--qb-moss);
-  --mat-sys-on-secondary-container: var(--qb-on-moss);
+  --mat-sys-primary: var(--qb-leather);
+  --mat-sys-on-primary: var(--qb-on-leather);
+  --mat-sys-secondary-container: var(--qb-leather);
+  --mat-sys-on-secondary-container: var(--qb-on-leather);
+  --mat-button-text-label-text-color: var(--qb-ink-soft);
+  // Залита кнопка на папері — шкіряна бирка з прошивкою (див. «Кнопки»).
+  --qb-btn-face: var(--qb-leather-face);
+  --qb-btn-face-hover: var(--qb-leather-face-hover);
+  --qb-btn-rivets: none;
+  --qb-btn-bevel: inset 0 1px 0 rgba(255, 220, 170, 0.18), inset 0 0 0 1px rgba(43, 26, 14, 0.55);
+  --qb-btn-lift: 0 2px 0 var(--qb-ink), 0 3px 4px rgba(0, 0, 0, 0.35);
+  --qb-btn-press:
+    inset 0 2px 3px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(43, 26, 14, 0.55),
+    0 1px 0 var(--qb-ink);
+  --qb-btn-stitch: rgba(243, 227, 181, 0.45);
+  --qb-btn-stitch-strong: rgba(243, 227, 181, 0.7);
+  --qb-btn-emboss: 0 -1px 0 rgba(0, 0, 0, 0.45);
   --mat-sys-error: var(--qb-wax);
 
   color: var(--nri-text);
@@ -176,7 +250,7 @@
   --nri-accent-text: var(--qb-brass-light);
   --nri-danger-text: var(--qb-error-on-wood);
   --nri-danger-surface: rgba(244, 163, 154, 0.12);
-  --nri-success-text: var(--qb-brass-light);
+  --nri-success-text: var(--qb-woad-light);
   --nri-focus-ring: var(--qb-brass-light);
   --qb-heading-shadow: 0 2px 0 rgba(0, 0, 0, 0.85);
 
@@ -190,6 +264,19 @@
   --mat-sys-secondary-container: var(--qb-brass);
   --mat-sys-on-secondary-container: var(--qb-ink);
   --mat-sys-error: var(--qb-error-on-wood);
+  --mat-button-text-label-text-color: var(--qb-brass-light);
+  // Залита кнопка на дереві — латунна табличка з двома заклепками.
+  --qb-btn-face: var(--qb-brass-face);
+  --qb-btn-face-hover: var(--qb-brass-face-hover);
+  --qb-btn-rivets: var(--qb-brass-rivets);
+  --qb-btn-bevel: var(--qb-brass-bevel);
+  --qb-btn-lift: 0 2px 3px rgba(0, 0, 0, 0.5);
+  --qb-btn-press:
+    inset 0 1px 2px rgba(80, 55, 5, 0.6), inset 0 -1px 0 rgba(255, 245, 200, 0.45),
+    inset 0 0 0 1px var(--qb-brass-dark);
+  --qb-btn-stitch: transparent;
+  --qb-btn-stitch-strong: transparent;
+  --qb-btn-emboss: 0 1px 0 rgba(255, 240, 190, 0.45);
 
   color: var(--nri-text);
 }
@@ -304,8 +391,8 @@
   .qb-torn {
     // Темніші ролі тексту: на найтемніших місцях паперу під текстом контраст ≥ 4.5.
     --nri-text-muted: var(--qb-vellum-muted);
-    --nri-primary-text: var(--qb-vellum-moss);
-    --nri-success-text: var(--qb-vellum-moss);
+    --nri-primary-text: var(--qb-leather-dark);
+    --nri-success-text: var(--qb-woad-dark);
     --nri-accent-text: var(--qb-vellum-brass);
     --mat-sys-outline: var(--qb-vellum-muted);
 
@@ -556,15 +643,29 @@
     }
   }
 
-  // Стрічка-закладка (мох).
+  // Стрічка-закладка — шовкова, кольору вайди (успіх) з тонким відблиском і вирізом «ластівчин
+  // хвіст» праворуч. Тканина — шар ::before з clip-path (тінь drop-shadow на самій стрічці не
+  // обрізається вирізом); колір тканини — --qb-ribbon-fill (частковий збіг — латунь, див. бейдж).
   .qb-ribbon {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     gap: var(--nri-space-xs);
-    padding: 3px 12px;
-    background: var(--qb-moss);
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
-    color: var(--qb-on-moss);
+    padding: 3px 20px 3px 12px;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
+    color: var(--qb-on-woad);
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 45%),
+        var(--qb-ribbon-fill, var(--qb-woad));
+      clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%);
+    }
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.4;
@@ -643,6 +744,118 @@
   }
 }
 
+// ---- Кнопки Material у мові дошки ----
+// Порядок і ієрархію кнопок (shared/action-rank.ts) не змінюємо — лише оформлення рівнів.
+// Матеріал залитої кнопки залежить від ділянки: токени --qb-btn-* задають контексти «пергамент»
+// (шкіряна бирка з прошивкою, .qb-paper-tokens) і «дерево» (латунна табличка з заклепками,
+// .qb-wood-tokens); підтвердження небезпечної дії — сургучна плитка. Обведена — паперова
+// наліпка, текстова — лише чорнило з рукописним підкресленням при наведенні. Вимкнені кнопки —
+// без декору (плоский приглушений вигляд Material), щоб ніколи не виглядали активними. Розміри —
+// Material (декор — фон, внутрішні тіні й ::before усередині коробки; зовні — лише тінь ≤ 3px).
+@qb-btn-on: ~':not(:disabled, .mat-mdc-button-disabled)';
+
+@{qb} {
+  .mat-mdc-unelevated-button@{qb-btn-on} {
+    background: var(--qb-btn-rivets), var(--qb-btn-face);
+    box-shadow: var(--qb-btn-bevel), var(--qb-btn-lift);
+    text-shadow: var(--qb-btn-emboss);
+    transition:
+      box-shadow 120ms ease,
+      transform 120ms ease;
+
+    // Прошивка по краю бирки (на латуні й сургучі — прозора).
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border: 1px dashed var(--qb-btn-stitch);
+      border-radius: 2px;
+      pointer-events: none;
+    }
+
+    &:hover {
+      background: var(--qb-btn-rivets), var(--qb-btn-face-hover);
+
+      &::before {
+        border-color: var(--qb-btn-stitch-strong);
+      }
+    }
+
+    // Кільце фокусу — спільне (styles.less); прошивка стає суцільною.
+    &:focus-visible::before {
+      border-style: solid;
+      border-color: var(--qb-btn-stitch-strong);
+    }
+
+    &:active {
+      box-shadow: var(--qb-btn-press);
+      transform: translateY(1px);
+    }
+  }
+
+  // Сургучна плитка: віск печатки, тиснені літери.
+  .mat-mdc-button-base.nri-danger-filled {
+    --qb-btn-face: radial-gradient(120% 140% at 35% 25%, #a82e26, var(--qb-wax) 50%, #6e1712);
+    --qb-btn-face-hover: radial-gradient(120% 140% at 35% 25%, #b0332a, #962520 50%, #761a15);
+    --qb-btn-rivets: none;
+    --qb-btn-bevel:
+      inset 0 1px 0 rgba(255, 183, 165, 0.35), inset 0 -2px 3px rgba(46, 6, 5, 0.45),
+      inset 0 0 0 1px var(--qb-wax-dark);
+    --qb-btn-lift: 0 2px 3px rgba(0, 0, 0, 0.35);
+    --qb-btn-press: inset 0 2px 3px rgba(46, 6, 5, 0.55), inset 0 0 0 1px var(--qb-wax-dark);
+    --qb-btn-stitch: transparent;
+    --qb-btn-stitch-strong: transparent;
+    --qb-btn-emboss: -1px -1px 0 rgba(40, 4, 2, 0.6);
+  }
+
+  // Паперова наліпка: світлий аркуш, що лежить на папері чи дереві (кольори — токени
+  // --mat-button-outlined-* у корені; компонент може задати свої, напр. вибраний варіант).
+  .mat-mdc-outlined-button@{qb-btn-on} {
+    background-color: var(--mat-button-outlined-container-color, transparent);
+    // Потемнілі краї аркуша (як у .qb-paper) і тінь наліпки на основі.
+    box-shadow:
+      inset 0 0 10px rgba(120, 80, 30, 0.16),
+      0 1px 2px rgba(40, 25, 10, 0.4);
+    transition:
+      box-shadow 120ms ease,
+      transform 120ms ease;
+
+    &:hover {
+      --mat-button-outlined-outline-color: var(--qb-ink-muted);
+
+      box-shadow:
+        inset 0 0 10px rgba(120, 80, 30, 0.16),
+        0 2px 4px rgba(40, 25, 10, 0.45);
+    }
+
+    &:active {
+      box-shadow: inset 0 0 10px rgba(120, 80, 30, 0.22);
+      transform: translateY(1px);
+    }
+  }
+
+  // Текстова (і небезпечна текстова) — чорнило; при наведенні — рукописне підкреслення.
+  .mat-mdc-button@{qb-btn-on}:hover .mdc-button__label {
+    text-decoration: underline wavy 1px;
+    text-underline-offset: 4px;
+  }
+
+  // Групи перемикачів — прямокутна пластина (форма — quest-board-material.scss); вибраний
+  // сегмент — матеріал залитої кнопки своєї ділянки (без заклепок і прошивки).
+  .mat-button-toggle-checked:not(.mat-button-toggle-disabled) {
+    background: var(--qb-btn-face);
+    box-shadow: var(--qb-btn-bevel);
+    text-shadow: var(--qb-btn-emboss);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mat-mdc-unelevated-button,
+    .mat-mdc-outlined-button {
+      transition: none;
+    }
+  }
+}
+
 @keyframes qb-tear {
   // Старт — із поточного нахилу й зсуву аркуша (--qb-tilt), без стрибка.
   0% {
@@ -668,6 +881,12 @@
 }
 
 @media (max-width: 599.98px) {
+  // «Відгук» на вузькому екрані — лише значок у квадраті 40px: без заклепок, щоб не торкались
+  // значка.
+  @{qb} {
+    --nri-fab-bg: var(--qb-brass-face);
+  }
+
   @{qb} .nri-page:not(.nri-board) {
     margin-top: var(--nri-space-md);
     margin-bottom: var(--nri-space-lg);

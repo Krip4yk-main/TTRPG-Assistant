@@ -31,9 +31,12 @@
   padding: 1px 10px;
 }
 
-// Специфічність вища за глобальний .qb-ribbon бандла дизайну — не залежить від порядку стилів.
+// Частковий збіг — стрічка латуні (тканина стрічки — шар ::before глобального .qb-ribbon, колір
+// — --qb-ribbon-fill). Специфічність вища за глобальний .qb-ribbon бандла дизайну — не залежить
+// від порядку стилів.
 .badge.fit[data-fit='partial'] {
-  background: var(--nri-accent);
+  --qb-ribbon-fill: var(--nri-accent);
+
   color: var(--nri-on-accent);
 }
 
