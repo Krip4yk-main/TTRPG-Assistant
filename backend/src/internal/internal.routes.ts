@@ -8,6 +8,7 @@ import { users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { hasValidInternalKey } from '../http/security.js';
 import { getMe } from '../users/users.service.js';
+import { recordBotHeartbeat } from '../health/snapshot.js';
 import { telegramActionsRouter } from './telegram-actions.routes.js';
 import { telegramOutboxRouter } from './telegram-outbox.routes.js';
 
@@ -57,6 +58,12 @@ export function internalRouter(deps: AppDeps): Router {
     deps.realtime?.toUser(userId, 'identity.linked', { provider: 'telegram' });
     const me = await getMe(deps, userId);
     res.json({ ok: true, nickname: me.nickname });
+  });
+
+  // Сигнал життя бота (План 25): бот шле кожні 30 с, поки працює long polling.
+  router.post('/bot/heartbeat', async (_req, res) => {
+    await recordBotHeartbeat(deps.redis);
+    res.status(204).end();
   });
 
   router.use('/telegram/outbox', telegramOutboxRouter(deps));

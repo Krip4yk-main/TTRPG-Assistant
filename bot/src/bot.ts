@@ -7,6 +7,7 @@ import { loadEnv } from './config/env.js';
 import { handleCallback } from './delivery/callbacks.js';
 import { startPoller } from './delivery/poller.js';
 import { renderNotification } from './delivery/render.js';
+import { startHeartbeat } from './heartbeat.js';
 import { makeT, type Translate } from './i18n/t.js';
 import { configureLogger, logger } from './lib/logger.js';
 
@@ -74,14 +75,19 @@ export async function main(): Promise<void> {
         ...(item.timeZone ? { timeZone: item.timeZone } : {}),
       }),
   });
+  let heartbeat: { stop(): void } | undefined;
   const stop = (): void => {
+    heartbeat?.stop();
     void poller.stop().finally(() => void bot.stop());
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   await bot.start({
-    onStart: (me) =>
-      logger.info({ bot: me.username }, `Бот @${me.username} запущено (long polling)`),
+    onStart: (me) => {
+      logger.info({ bot: me.username }, `Бот @${me.username} запущено (long polling)`);
+      // Сигнал життя для стану сервісів (План 25) — лише поки працює long polling.
+      heartbeat = startHeartbeat({ client, isRunning: () => bot.isRunning() });
+    },
   });
 }
 

@@ -6,6 +6,7 @@ import { createDb } from './db/client.js';
 import { createRedis } from './redis/client.js';
 import { registerJobs } from './jobs/index.js';
 import { startWorker, type Worker } from './jobs/worker.js';
+import { startHealthPoller, type HealthPoller } from './health/poller.js';
 import { configureLogger, logger } from './lib/logger.js';
 
 const env = loadEnv();
@@ -22,9 +23,12 @@ httpServer.listen(env.PORT, () => {
 // Фоновий воркер черги задач (у тестах не запускається — тести викликають runDueJobs).
 // ensureRecurring воркер викликає сам у циклі: недоступна на старті БД не валить API.
 let worker: Worker | undefined;
+// Опитувач стану сервісів (План 25) — поруч із циклом задач, раз на 60 с (лок у Redis між інстансами).
+let healthPoller: HealthPoller | undefined;
 if (env.NODE_ENV !== 'test') {
   registerJobs();
   worker = startWorker(deps);
+  healthPoller = startHealthPoller(deps);
 }
 
 let shuttingDown = false;
@@ -33,6 +37,7 @@ const shutdown = async (): Promise<void> => {
   shuttingDown = true;
   try {
     await worker?.stop(); // чекає поточну задачу, поки БД/Redis/сокети ще доступні
+    await healthPoller?.stop();
     await deps.realtime?.close(); // закриває й HTTP-сервер
     if (httpServer.listening) await new Promise<void>((r) => httpServer.close(() => r()));
     await redis.quit();

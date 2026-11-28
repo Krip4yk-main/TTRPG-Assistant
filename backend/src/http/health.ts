@@ -1,8 +1,12 @@
-import { Router } from 'express';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { Router, type Request } from 'express';
 import { sql } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
 import { WORKER_PROGRESS_KEY, isProgressFresh } from '../jobs/liveness.js';
 import { logger } from '../lib/logger.js';
+import { buildHealthSnapshot, type InternalResults } from '../health/snapshot.js';
+import type { CheckResult } from '../health/model.js';
+import { AppError } from './errors.js';
 
 /** Ліміт кожної перевірки. */
 export const HEALTH_CHECK_TIMEOUT_MS = 1000;
@@ -14,21 +18,28 @@ export const HEALTH_CACHE_TTL_MS = 2000;
 
 type Status = 'ok' | 'down' | 'stale';
 type Readiness = { ok: boolean; db: Status; redis: Status; worker: Status };
+type Probe = { readiness: Readiness; internal: InternalResults };
 
 /** Виконує перевірку з таймаутом; будь-яка помилка чи прострочення → fallback. */
 async function guarded(
   name: string,
   check: () => Promise<Status>,
   fallback: Status,
-): Promise<Status> {
+): Promise<CheckResult & { status: Status }> {
   let timer: NodeJS.Timeout | undefined;
+  const started = Date.now();
+  const latency = () => Math.max(0, Date.now() - started);
   try {
     return await Promise.race([
-      check(),
-      new Promise<Status>((resolve) => {
+      check().then((status) => ({
+        status,
+        latencyMs: latency(),
+        message: status === 'stale' ? 'job loop not progressing' : status === 'ok' ? null : 'error',
+      })),
+      new Promise<CheckResult & { status: Status }>((resolve) => {
         timer = setTimeout(() => {
           logger.error({ check: name }, `health: ${name} timed out`);
-          resolve(fallback);
+          resolve({ status: fallback, latencyMs: null, message: 'timeout' });
         }, HEALTH_CHECK_TIMEOUT_MS);
       }),
     ]);
@@ -37,13 +48,24 @@ async function guarded(
       { check: name, error: err instanceof Error ? err.message : 'error' },
       `health: ${name} failed`,
     );
-    return fallback;
+    return { status: fallback, latencyMs: latency(), message: 'error' };
   } finally {
     clearTimeout(timer);
   }
 }
 
-export function healthRouter({ db, redis }: Pick<AppDeps, 'db' | 'redis'>): Router {
+/** Порівняння токена за сталий час (sha256 вирівнює довжини — довжина секрету не витікає). */
+function tokenMatches(req: Request, expected: string): boolean {
+  const header = req.get('authorization') ?? '';
+  const m = /^Bearer[ ]+(\S+)\s*$/i.exec(header);
+  const given = createHash('sha256')
+    .update(m?.[1] ?? '')
+    .digest();
+  const want = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(given, want) && m !== null;
+}
+
+export function healthRouter({ db, redis, env }: Pick<AppDeps, 'db' | 'redis' | 'env'>): Router {
   const router = Router();
 
   // Процес живий; без звернень до БД/Redis (docker healthcheck).
@@ -51,8 +73,8 @@ export function healthRouter({ db, redis }: Pick<AppDeps, 'db' | 'redis'>): Rout
     res.json({ ok: true });
   });
 
-  async function probe(): Promise<Readiness> {
-    const [dbStatus, redisStatus, worker] = await Promise.all([
+  async function probe(): Promise<Probe> {
+    const [mysql, redisRes, worker] = await Promise.all([
       guarded('db', async () => (await db.execute(sql`SELECT 1`), 'ok'), 'down'),
       guarded('redis', async () => ((await redis.ping()) === 'PONG' ? 'ok' : 'down'), 'down'),
       guarded(
@@ -62,19 +84,30 @@ export function healthRouter({ db, redis }: Pick<AppDeps, 'db' | 'redis'>): Rout
         'down',
       ),
     ]);
-    const ok = dbStatus === 'ok' && redisStatus === 'ok' && worker === 'ok';
-    return { ok, db: dbStatus, redis: redisStatus, worker };
+    const ok = mysql.status === 'ok' && redisRes.status === 'ok' && worker.status === 'ok';
+    return {
+      readiness: { ok, db: mysql.status, redis: redisRes.status, worker: worker.status },
+      internal: { mysql, redis: redisRes, worker },
+    };
   }
+
+  const allDown = (): Probe => {
+    const down: CheckResult = { status: 'down', latencyMs: null, message: 'error' };
+    return {
+      readiness: { ok: false, db: 'down', redis: 'down', worker: 'down' },
+      internal: { mysql: down, redis: down, worker: down },
+    };
+  };
 
   // Single-flight: одночасні запити чекають ту саму перевірку; готовий результат — на TTL
   // від моменту завершення перевірки (`guarded` не відхиляється, а `.catch` нижче — запобіжник, тож проміс завжди успішний).
-  let cached: { result: Readiness; until: number } | null = null;
-  let inFlight: Promise<Readiness> | null = null;
-  function readiness(): Promise<Readiness> {
+  let cached: { result: Probe; until: number } | null = null;
+  let inFlight: Promise<Probe> | null = null;
+  function readiness(): Promise<Probe> {
     if (cached && Date.now() < cached.until) return Promise.resolve(cached.result);
     inFlight ??= probe()
       // Запобіжник: якщо щось у перевірці все ж відхилиться — «усе недоступне», а не 500.
-      .catch((): Readiness => ({ ok: false, db: 'down', redis: 'down', worker: 'down' }))
+      .catch(allDown)
       .then((result) => {
         cached = { result, until: Date.now() + HEALTH_CACHE_TTL_MS };
         return result;
@@ -86,9 +119,26 @@ export function healthRouter({ db, redis }: Pick<AppDeps, 'db' | 'redis'>): Rout
   }
 
   router.get('/api/health', async (_req, res) => {
-    const result = await readiness();
+    const { readiness: result } = await readiness();
     res.status(result.ok ? 200 : 503).json(result);
   });
+
+  // Повний стан сервісів (План 25). Без HEALTH_TOKEN маршруту немає (404 загального обробника);
+  // з ним — 401 без/з хибним токеном, а авторизований запит — завжди 200 (стан — у тілі).
+  // Сторонні сервіси тут не перевіряються: лише знімок опитувача з Redis.
+  const token = env.HEALTH_TOKEN;
+  if (token) {
+    router.get('/api/health/services', async (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      if (!tokenMatches(req, token)) {
+        res.setHeader('WWW-Authenticate', 'Bearer');
+        next(new AppError(401, 'UNAUTHENTICATED'));
+        return;
+      }
+      const { internal } = await readiness();
+      res.json(await buildHealthSnapshot({ env, redis }, internal));
+    });
+  }
 
   return router;
 }

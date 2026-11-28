@@ -34,6 +34,7 @@ import { calendarImportRouter } from './scheduling/ical/calendar-import.routes.j
 import type { IcsFetcher } from './scheduling/ical/fetch.js';
 import type { IcsParser } from './scheduling/ical/parse-runner.js';
 import type { ImageUrlChecker } from './http/image-url.js';
+import type { HealthProbes } from './health/poller.js';
 import { gameNotesRouter, sessionNotesRouter } from './notes/notes.routes.js';
 import { notificationsRouter } from './notifications/notifications.routes.js';
 import { notificationPrefsRouter } from './notifications/prefs.routes.js';
@@ -72,6 +73,8 @@ export type AppDeps = {
   icsParser?: IcsParser;
   /** DI для тестів: перевірка посилань на картинки (за замовчуванням — безпечна реальна). */
   imageUrlChecker?: ImageUrlChecker;
+  /** DI для тестів: мережа й TLS перевірок здоров'я сервісів (План 25). */
+  healthProbes?: HealthProbes;
 };
 
 export function createApp(deps: AppDeps): express.Express {

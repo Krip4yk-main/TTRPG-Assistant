@@ -30,6 +30,8 @@ export type BackendClient = {
   markSent(id: number): Promise<void>;
   /** Повідомляє про невдачу (тимчасову чи остаточну). Кидає при збої. */
   markFailed(id: number, input: TelegramOutboxFailedInput): Promise<void>;
+  /** Сигнал життя бота для стану сервісів (План 25). Кидає при збої. */
+  heartbeat(): Promise<void>;
 };
 
 /** Помилка виклику внутрішнього API (лише статус — без URL і тіла). */
@@ -97,6 +99,9 @@ export function createBackendClient(
     },
     async markFailed(id, input) {
       await post(`/telegram/outbox/${id}/failed`, input);
+    },
+    async heartbeat() {
+      await post('/bot/heartbeat', {});
     },
     async linkTelegram(token, telegramId, displayName) {
       try {

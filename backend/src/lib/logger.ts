@@ -7,6 +7,7 @@ import {
   scrubLogText,
   serializeErrorForLog,
 } from '@nri/shared';
+import { appVersion } from './version.js';
 
 /**
  * Єдиний логер бекенду (План 23): pino, JSON у stdout, рівень з `LOG_LEVEL`
@@ -49,14 +50,6 @@ export const REDACT_PATHS = [
 ];
 
 const require = createRequire(import.meta.url);
-
-function packageVersion(): string {
-  try {
-    return (require('../../package.json') as { version?: string }).version ?? 'unknown';
-  } catch {
-    return 'unknown';
-  }
-}
 
 function prettyAvailable(): boolean {
   try {
@@ -120,7 +113,7 @@ export const logger: Logger = pino(
     {
       service: 'backend',
       env: process.env.DEPLOY_ENV ?? 'local',
-      version: process.env.APP_VERSION ?? packageVersion(),
+      version: appVersion(),
       level: startLevel,
     },
     () => state.secrets,
