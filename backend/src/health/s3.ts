@@ -17,7 +17,13 @@ export type S3Target = {
 export type S3Object = { key: string; lastModified: number };
 
 export type S3ListResult =
-  | { ok: true; latencyMs: number; objects: S3Object[] }
+  | {
+      ok: true;
+      latencyMs: number;
+      objects: S3Object[];
+      /** Перелік не повний: сторінок більше за `S3_LIST_MAX_PAGES` — висновків про «найновіший» не робимо. */
+      truncated: boolean;
+    }
   | {
       ok: false;
       latencyMs: number;
@@ -116,15 +122,27 @@ export function parseListObjects(xml: string): S3Object[] {
   return out;
 }
 
-/** `ListObjectsV2` (path-style) з префіксом; до 1000 об'єктів (нам вистачає: ≤ 30 бекапів, файли доби). */
-export async function s3List(
+/** Скільки сторінок (по 1000 об'єктів) читаємо найбільше; далі — `truncated`. */
+export const S3_LIST_MAX_PAGES = 5;
+
+/** `<IsTruncated>true</IsTruncated>` і токен наступної сторінки. */
+function pageInfo(xml: string): { truncated: boolean; next: string | null } {
+  const truncated = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
+  const next = /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1];
+  return { truncated, next: next ? unxml(next) : null };
+}
+
+/** Одна сторінка `ListObjectsV2` (path-style) з префіксом. */
+async function listPage(
   ctx: Pick<CheckContext, 'fetch' | 'signal'>,
   target: S3Target,
   prefix: string,
-): Promise<S3ListResult> {
+  continuation: string | null,
+) {
   const base = new URL(target.endpoint);
   const path = `${base.pathname.replace(/\/+$/, '')}/${uriEncode(target.bucket)}`;
-  const query = { 'list-type': '2', 'max-keys': '1000', prefix };
+  const query: Record<string, string> = { 'list-type': '2', 'max-keys': '1000', prefix };
+  if (continuation) query['continuation-token'] = continuation;
   const headers = signV4({
     method: 'GET',
     host: base.host,
@@ -140,19 +158,42 @@ export async function s3List(
     .join('&');
   // `host` ставить сам fetch (заборонений заголовок); підписано той самий `base.host`.
   const sendHeaders = Object.fromEntries(Object.entries(headers).filter(([k]) => k !== 'host'));
-  const res = await httpProbe(ctx, `${base.origin}${path}?${qs}`, {
+  return httpProbe(ctx, `${base.origin}${path}?${qs}`, {
     headers: sendHeaders,
     readBody: true,
     maxBytes: 1024 * 1024,
   });
-  if (!res.ok) return { ok: false, latencyMs: res.latencyMs, reason: res.reason };
-  if (res.status === 401 || res.status === 403) {
-    return { ok: false, latencyMs: res.latencyMs, reason: 'denied', httpStatus: res.status };
+}
+
+/**
+ * `ListObjectsV2` з префіксом, з продовженням за `NextContinuationToken` (не більше
+ * `S3_LIST_MAX_PAGES` сторінок; далі — `truncated: true`).
+ */
+export async function s3List(
+  ctx: Pick<CheckContext, 'fetch' | 'signal'>,
+  target: S3Target,
+  prefix: string,
+): Promise<S3ListResult> {
+  const objects: S3Object[] = [];
+  let latencyMs = 0;
+  let continuation: string | null = null;
+  for (let page = 0; page < S3_LIST_MAX_PAGES; page++) {
+    const res = await listPage(ctx, target, prefix, continuation);
+    latencyMs += res.latencyMs;
+    if (!res.ok) return { ok: false, latencyMs, reason: res.reason };
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, latencyMs, reason: 'denied', httpStatus: res.status };
+    }
+    if (res.status === 404) return { ok: false, latencyMs, reason: 'not_found', httpStatus: 404 };
+    if (res.status < 200 || res.status >= 300) {
+      return { ok: false, latencyMs, reason: 'http', httpStatus: res.status };
+    }
+    objects.push(...parseListObjects(res.body));
+    const info = pageInfo(res.body);
+    if (!info.truncated) return { ok: true, latencyMs, objects, truncated: false };
+    // Обрізано без токена (некоректна відповідь) — далі не підемо.
+    if (!info.next) break;
+    continuation = info.next;
   }
-  if (res.status === 404)
-    return { ok: false, latencyMs: res.latencyMs, reason: 'not_found', httpStatus: 404 };
-  if (res.status < 200 || res.status >= 300) {
-    return { ok: false, latencyMs: res.latencyMs, reason: 'http', httpStatus: res.status };
-  }
-  return { ok: true, latencyMs: res.latencyMs, objects: parseListObjects(res.body) };
+  return { ok: true, latencyMs, objects, truncated: true };
 }

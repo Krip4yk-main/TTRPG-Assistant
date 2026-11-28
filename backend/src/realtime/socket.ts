@@ -5,8 +5,10 @@ import { Server } from 'socket.io';
 import {
   GAME_UNWATCH_EVENT,
   GAME_WATCH_EVENT,
+  HEALTH_CHANGED_EVENT,
   SESSION_REVOKED_EVENT,
   type GameWatchAck,
+  type HealthChangedEvent,
 } from '@nri/shared';
 import { and, eq, gt, inArray } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
@@ -19,6 +21,7 @@ import {
 import { sessions, users } from '../db/schema/index.js';
 import { gameMembersRoom, gameRoom, watchAccess } from './game-rooms.js';
 import { logger } from '../lib/logger.js';
+import { attachHealthNamespace, HEALTH_WS_MAX_CLIENTS } from './health-namespace.js';
 
 export interface RealtimeHub {
   toUser(userId: number, event: string, payload: unknown): void;
@@ -38,6 +41,8 @@ export interface RealtimeHub {
    * не активний) і розриває недійсні. Повертає кількість розірваних. Викликається таймером.
    */
   revalidateSockets(): Promise<number>;
+  /** `health.changed` усім підписникам `/health` (на всіх вузлах); без `HEALTH_TOKEN` — нічого. */
+  emitHealth(event: HealthChangedEvent): void;
   close(): Promise<void>;
 }
 
@@ -56,6 +61,8 @@ export type RealtimeOptions = {
   /** Для тестів: місткість відра `game.watch` і час його повного поповнення. */
   watchBurst?: number;
   watchRefillMs?: number;
+  /** Для тестів: межа підписників `/health` на інстанс. */
+  healthMaxClients?: number;
 };
 
 /** Стан підписок сокета — синхронний, щоб межу перевіряти й бронювати до будь-якого await. */
@@ -91,6 +98,7 @@ export function attachRealtime(
     maxWatchedGames = MAX_WATCHED_GAMES,
     watchBurst = WATCH_BURST,
     watchRefillMs = WATCH_REFILL_MS,
+    healthMaxClients = HEALTH_WS_MAX_CLIENTS,
   }: RealtimeOptions = {},
 ): RealtimeHub {
   const allowedOrigin = originOf(deps.env.PUBLIC_BASE_URL);
@@ -108,7 +116,12 @@ export function attachRealtime(
     adapter: createAdapter(pub, sub, { key: deps.env.REALTIME_ADAPTER_KEY }),
   });
 
+  // Стан сервісів (План 25): окремий простір імен із власною авторизацією `HEALTH_TOKEN`
+  // (сесійні cookie там не діють). Без токена в env простору імен немає.
+  const health = attachHealthNamespace(io, deps, { maxClients: healthMaxClients });
+
   // Сесія перевіряється при підключенні; далі — періодично (`revalidateSockets`).
+  // `io.use` — лише простір імен `/` (у `/health` — свій middleware).
   io.use((socket, next) => {
     void (async () => {
       const token = parseCookie(socket.handshake.headers.cookie ?? '')[SESSION_COOKIE];
@@ -310,6 +323,13 @@ export function attachRealtime(
       try {
         io.in(sessionRoom(hash)).emit(SESSION_REVOKED_EVENT);
         io.in(sessionRoom(hash)).disconnectSockets(true);
+      } catch (err) {
+        logErr(err);
+      }
+    },
+    emitHealth: (event) => {
+      try {
+        health?.emit(HEALTH_CHANGED_EVENT, event);
       } catch (err) {
         logErr(err);
       }

@@ -45,6 +45,15 @@ afterAll(async () => {
   await closeDeps(base);
 });
 
+const TODAY = new Date().toISOString().slice(0, 10);
+
+/** Сторінка ListObjectsV2 з `IsTruncated` і (за наявності) токеном продовження. */
+const truncatedXml = (objects: { key: string; at: number }[], next: string | null): string =>
+  listXml(objects).replace(
+    '</ListBucketResult>',
+    `<IsTruncated>true</IsTruncated>${next ? `<NextContinuationToken>${next}</NextContinuationToken>` : ''}</ListBucketResult>`,
+  );
+
 const POLLED = SERVICES.filter((s) => s.source === 'polled').map((s) => s.id);
 
 describe('pollOnce: everything connected and healthy', () => {
@@ -347,16 +356,80 @@ describe('per-service failure statuses', () => {
       'logs_archive',
       { 's3.us-west-004.backblazeb2.com/logs-bucket': () => new Response(listXml([])) },
       'stale',
-      'no uploads in the last day',
+      'no uploads in the last 3 days',
+    ],
+    [
+      // Тихий інстанс: Vector вивантажує лише коли є рядки — кілька годин без файлів не `stale`.
+      'logs_archive',
+      {
+        's3.us-west-004.backblazeb2.com/logs-bucket': () =>
+          new Response(listXml([{ key: 'logs/x.log.gz', at: Date.now() - 20.5 * 3_600_000 }])),
+      },
+      'ok',
+      'last upload 20 h ago',
+    ],
+    [
+      'logs_archive',
+      {
+        's3.us-west-004.backblazeb2.com/logs-bucket': (url) =>
+          new Response(
+            url.searchParams.get('prefix')?.includes(TODAY)
+              ? listXml([])
+              : listXml([{ key: 'logs/x.log.gz', at: Date.now() - 27.5 * 3_600_000 }]),
+          ),
+      },
+      'stale',
+      'last upload 27 h ago',
+    ],
+    [
+      // Сьогодні порожньо, а перелік учорашнього дня не вдався — не мовчимо.
+      'logs_archive',
+      {
+        's3.us-west-004.backblazeb2.com/logs-bucket': (url) =>
+          url.searchParams.get('prefix')?.includes(TODAY)
+            ? new Response(listXml([]))
+            : new Response('oops', { status: 500 }),
+      },
+      'degraded',
+      'archive listing partly failed',
     ],
     [
       'logs_archive',
       {
         's3.us-west-004.backblazeb2.com/logs-bucket': () =>
-          new Response(listXml([{ key: 'logs/x.log.gz', at: Date.now() - 5.5 * 3_600_000 }])),
+          new Response(truncatedXml([{ key: 'logs/x.log.gz', at: Date.now() - 60_000 }], null)),
       },
-      'stale',
-      'last upload 5 h ago',
+      'unknown',
+      'archive listing truncated',
+    ],
+    [
+      'backup',
+      {
+        'acct.r2.cloudflarestorage.com/backup-bucket': () => {
+          const at = Date.now() - 3_600_000;
+          return new Response(truncatedXml([{ key: backupKey(at), at }], 'page-2'));
+        },
+      },
+      'unknown',
+      'backup listing truncated',
+    ],
+    [
+      'google_oauth',
+      {
+        'accounts.google.com/.well-known/openid-configuration': () =>
+          Response.json({ token_endpoint: 'https://oauth2.evil.example/token' }),
+      },
+      'degraded',
+      'unexpected token endpoint',
+    ],
+    [
+      'google_oauth',
+      {
+        'accounts.google.com/.well-known/openid-configuration': () =>
+          Response.json({ token_endpoint: 'https://notgoogleapis.com/token' }),
+      },
+      'degraded',
+      'unexpected token endpoint',
     ],
     ['dns_public', { 'nri.example/api/health/live': netFail }, 'down', 'connection failed'],
     ['dns_public', { 'nri.example/api/health/live': status(502) }, 'down', 'HTTP 502'],
@@ -461,5 +534,70 @@ describe('startHealthPoller', () => {
     await second.stop();
     expect(other.fetch.calls).toEqual([]);
     expect(await redis.hlen(HEALTH_RESULTS_KEY)).toBe(0);
+  });
+});
+
+describe('poller hardening (Task 2)', () => {
+  it('the round lock lives at least everyMs, so no instance polls again sooner', async () => {
+    const poller = startHealthPoller(deps(), { everyMs: 60_000 });
+    await vi.waitFor(async () => expect(await redis.hlen(HEALTH_RESULTS_KEY)).toBe(POLLED.length));
+    await poller.stop();
+    const ttl = await redis.pttl(HEALTH_POLL_LOCK_KEY);
+    expect(ttl).toBeGreaterThan(59_000);
+    expect(ttl).toBeLessThanOrEqual(60_000);
+  });
+
+  it('keeps rescheduling when a round rejects (e.g. Redis write fails)', async () => {
+    const d = deps();
+    const hset = vi.spyOn(redis, 'hset').mockRejectedValueOnce(new Error('redis down'));
+    const err = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    const rounds: number[] = [];
+    const poller = startHealthPoller(d, {
+      everyMs: 1_000,
+      onRound: async () => {
+        rounds.push(Date.now());
+      },
+    });
+    // Перший раунд упав (onRound не викликано), другий — після перепланування — пройшов.
+    await vi.waitFor(() => expect(rounds.length).toBeGreaterThanOrEqual(1), { timeout: 4_000 });
+    await poller.stop();
+    expect(err).toHaveBeenCalledWith(expect.anything(), 'health poller error');
+    expect(hset.mock.calls.length).toBeGreaterThan(POLLED.length);
+  });
+
+  it('a check that throws gives unknown / check failed', async () => {
+    const def = SERVICES.find((s) => s.id === 'discord_api')!;
+    vi.spyOn(def, 'check').mockRejectedValueOnce(new Error('boom https://secret.example'));
+    const res = await runServiceCheck(deps(), 'discord_api');
+    expect([res!.status, res!.message]).toEqual(['unknown', 'check failed']);
+  });
+
+  it('S3 listing follows the continuation token (newest backup on page 2)', async () => {
+    const oldAt = Date.now() - 20 * 86_400_000;
+    const newAt = Date.now() - 3_600_000;
+    const seen: (string | null)[] = [];
+    const d = deps(
+      {},
+      {
+        'acct.r2.cloudflarestorage.com/backup-bucket': (url) => {
+          const token = url.searchParams.get('continuation-token');
+          seen.push(token);
+          return new Response(
+            token === 'next/page+2'
+              ? listXml([{ key: backupKey(newAt), at: newAt }])
+              : truncatedXml([{ key: backupKey(oldAt), at: oldAt }], 'next/page+2'),
+          );
+        },
+      },
+    );
+    const res = await runServiceCheck(d, 'backup');
+    expect([res!.status, res!.message]).toEqual(['ok', 'last backup 1 h ago']);
+    expect(seen).toEqual([null, 'next/page+2']);
+  });
+
+  it('the global test clock is back near TEST_NOW after a test moved it', () => {
+    // `vi.setSystemTime` у тестах вище (провайдери, `slow`) скидає test/setup/clock.ts після
+    // кожного тесту — тут годинник знову коло TEST_NOW, а не зсунутий.
+    expect(Math.abs(Date.now() - Date.parse('2026-11-23T10:00:00.000Z'))).toBeLessThan(10 * 60_000);
   });
 });

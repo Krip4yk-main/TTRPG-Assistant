@@ -5,6 +5,7 @@ import { RedisStore } from 'rate-limit-redis';
 import type { Redis } from 'ioredis';
 import { TESTER_REPORTS_PER_DAY, TESTER_REPORTS_PER_HOUR } from '@nri/shared';
 import type { Env } from '../config/env.js';
+import { HEALTH_AUTH_FAIL_MAX, HEALTH_AUTH_FAIL_WINDOW_SEC } from '../health/auth.js';
 import { oauthNavErrorBase } from '../auth/oauth-nav.js';
 import { AppError } from './errors.js';
 
@@ -137,6 +138,19 @@ export function rateLimiters(env: Env, redis: Redis) {
       'devcode',
       DEV_LOGIN_CODE_WINDOW_SEC,
       DEV_LOGIN_CODE_ATTEMPTS,
+      undefined,
+      undefined,
+      { skipSuccessfulRequests: true },
+    ),
+    /**
+     * Невдалі спроби токена `/api/health/services` (401): ≤ 30 за 15 хв з однієї IP; успішні
+     * запити (моніторинг з правильним токеном) не рахуються.
+     */
+    healthAuth: limiter(
+      redis,
+      'healthauth',
+      HEALTH_AUTH_FAIL_WINDOW_SEC,
+      HEALTH_AUTH_FAIL_MAX,
       undefined,
       undefined,
       { skipSuccessfulRequests: true },

@@ -9,10 +9,18 @@ import { AppError } from '../http/errors.js';
 import { hasValidInternalKey } from '../http/security.js';
 import { getMe } from '../users/users.service.js';
 import { recordBotHeartbeat } from '../health/snapshot.js';
+import { getService } from '../health/registry.js';
 import { telegramActionsRouter } from './telegram-actions.routes.js';
 import { telegramOutboxRouter } from './telegram-outbox.routes.js';
 
 export const TG_LINK_PREFIX = 'tglink:';
+
+const healthTriggerSchema = z.object({
+  service: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]*$/)
+    .max(64),
+});
 
 /** Перевірка `X-Internal-Key` (довжина — перед `timingSafeEqual`). */
 export function requireInternalKey(deps: Pick<AppDeps, 'env'>): RequestHandler {
@@ -64,6 +72,15 @@ export function internalRouter(deps: AppDeps): Router {
   router.post('/bot/heartbeat', async (_req, res) => {
     await recordBotHeartbeat(deps.redis);
     res.status(204).end();
+  });
+
+  // Позачергова перевірка сервісу (План 25): для інструментів поза бекендом (напр. бекап після
+  // успіху/збою, бот), що знають про подію раніше за опитувач. Придушення — 10 с на сервіс.
+  router.post('/health/trigger', (req, res) => {
+    const { service } = healthTriggerSchema.parse(req.body);
+    if (!getService(service)) throw new AppError(404, 'NOT_FOUND');
+    void deps.healthMonitor?.trigger(service);
+    res.status(202).end();
   });
 
   router.use('/telegram/outbox', telegramOutboxRouter(deps));

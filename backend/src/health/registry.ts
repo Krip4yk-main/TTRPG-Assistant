@@ -4,6 +4,7 @@ import { failureResult, httpProbe, httpStatusResult, okResult } from './probe.js
 import { s3List, type S3ListResult, type S3Target } from './s3.js';
 import {
   BACKUP_STALE_MS,
+  LOGS_ARCHIVE_DAYS,
   LOGS_ARCHIVE_STALE_MS,
   TLS_WARN_DAYS,
   result,
@@ -117,6 +118,17 @@ const jsonOf = (body: string): Record<string, unknown> | null => {
   }
 };
 
+/** `https://<…>.googleapis.com` чи `https://<…>.google.com` (без порту й облікових даних). */
+function isGoogleHost(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' || u.port !== '' || u.username || u.password) return false;
+    return /(^|\.)(googleapis\.com|google\.com)$/i.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const AVATAR_CDNS: { label: string; url: string; enabled: (env: Env) => boolean }[] = [
   { label: 'discord', url: 'https://cdn.discordapp.com/', enabled: discordConfigured },
   { label: 'google', url: 'https://lh3.googleusercontent.com/', enabled: googleConfigured },
@@ -147,6 +159,8 @@ export const SERVICES: readonly ServiceDef[] = [
     async check(ctx) {
       const res = await listBackups(ctx);
       if (!res.ok) return result('unknown', 'backup storage unavailable');
+      // Перелік неповний — найновішого бекапу можемо не бачити.
+      if (res.truncated) return result('unknown', 'backup listing truncated');
       const newest = Math.max(
         ...res.objects.filter((o) => BACKUP_FILE.test(o.key)).map((o) => o.lastModified),
       );
@@ -221,6 +235,10 @@ export const SERVICES: readonly ServiceDef[] = [
       const tokenUrl = disc.status === 200 ? jsonOf(disc.body)?.token_endpoint : undefined;
       if (typeof tokenUrl !== 'string' || !/^https:\/\//.test(tokenUrl)) {
         return result('down', 'discovery document invalid', disc.latencyMs);
+      }
+      // Ходимо лише на хости Google: адреса з відповіді не веде нас деінде.
+      if (!isGoogleHost(tokenUrl)) {
+        return result('degraded', 'unexpected token endpoint', disc.latencyMs);
       }
       const token = await httpProbe(ctx, tokenUrl, { method: 'HEAD' });
       if (!token.ok) return { ...failureResult(token), message: 'token endpoint unreachable' };
@@ -302,14 +320,28 @@ export const SERVICES: readonly ServiceDef[] = [
       const target = logArchiveTarget(ctx.env)!;
       const prefix = ctx.env.LOG_ARCHIVE_PREFIX.replace(/\/+$/, '');
       const now = Date.now();
-      const days = [now, now - DAY].map((t) => new Date(t).toISOString().slice(0, 10));
-      const lists = await Promise.all(days.map((d) => s3List(ctx, target, `${prefix}/date=${d}/`)));
-      const okLists = lists.filter((l): l is Extract<S3ListResult, { ok: true }> => l.ok);
-      if (okLists.length === 0)
-        return listFailure(lists[0] as Extract<S3ListResult, { ok: false }>);
-      const latency = Math.max(...lists.map((l) => l.latencyMs));
-      const newest = Math.max(...okLists.flatMap((l) => l.objects.map((o) => o.lastModified)));
-      if (!Number.isFinite(newest)) return result('stale', 'no uploads in the last day', latency);
+      // Від сьогодні назад, доки не знайдемо файл: зазвичай — один перелік.
+      let latency = 0;
+      let newest = -Infinity;
+      let partly = false;
+      for (let i = 0; i < LOGS_ARCHIVE_DAYS; i++) {
+        const day = new Date(now - i * DAY).toISOString().slice(0, 10);
+        const list = await s3List(ctx, target, `${prefix}/date=${day}/`);
+        latency += list.latencyMs;
+        if (!list.ok) {
+          if (i === 0) return listFailure(list);
+          // Частина переліку не вдалась — не мовчимо, а кажемо, що бачимо не все.
+          partly = true;
+          break;
+        }
+        if (list.truncated) return result('unknown', 'archive listing truncated', latency);
+        newest = Math.max(newest, ...list.objects.map((o) => o.lastModified));
+        if (Number.isFinite(newest)) break;
+      }
+      if (partly) return result('degraded', 'archive listing partly failed', latency);
+      if (!Number.isFinite(newest)) {
+        return result('stale', `no uploads in the last ${LOGS_ARCHIVE_DAYS} days`, latency);
+      }
       const age = now - newest;
       if (age > LOGS_ARCHIVE_STALE_MS) {
         return result('stale', `last upload ${ageText(age)} ago`, latency);

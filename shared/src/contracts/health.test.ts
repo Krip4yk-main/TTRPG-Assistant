@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HEALTH_SCHEMA_VERSION,
+  healthChangedEventSchema,
   healthServicesResponseSchema,
   overallHealthStatus,
   type HealthStatus,
@@ -89,5 +90,44 @@ describe('health contract', () => {
         );
       }
     });
+  });
+});
+
+describe('health.changed contract', () => {
+  it('parses a change event, startup flag optional', () => {
+    const ev = {
+      schemaVersion: HEALTH_SCHEMA_VERSION,
+      status: 'degraded',
+      previousStatus: 'ok',
+      checkedAt: at,
+      changes: [
+        { id: 'discord_api', kind: 'external', from: 'ok', to: 'down', message: 'timeout' },
+        { id: 'bot', kind: 'internal', from: 'unknown', to: 'ok', message: null, startup: true },
+      ],
+    };
+    expect(healthChangedEventSchema.parse(ev)).toEqual(ev);
+    expect(
+      healthChangedEventSchema.parse({ ...ev, previousStatus: null, startup: true }),
+    ).toBeTruthy();
+  });
+
+  it('rejects unknown statuses and a missing previousStatus', () => {
+    const base = {
+      schemaVersion: HEALTH_SCHEMA_VERSION,
+      status: 'ok',
+      previousStatus: 'ok',
+      checkedAt: at,
+      changes: [],
+    };
+    expect(healthChangedEventSchema.safeParse({ ...base, status: 'unknown' }).success).toBe(false);
+    const noPrev: Partial<typeof base> = { ...base };
+    delete noPrev.previousStatus;
+    expect(healthChangedEventSchema.safeParse(noPrev).success).toBe(false);
+    expect(
+      healthChangedEventSchema.safeParse({
+        ...base,
+        changes: [{ id: 'x', kind: 'external', from: 'ok', to: 'broken', message: null }],
+      }).success,
+    ).toBe(false);
   });
 });

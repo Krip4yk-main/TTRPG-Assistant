@@ -38,6 +38,7 @@ deps.realtime = {
   leaveRoom: () => {},
   closeRoom: () => {},
   revalidateSockets: async () => 0,
+  emitHealth: () => {},
   close: async () => {},
 } satisfies RealtimeHub;
 

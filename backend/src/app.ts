@@ -35,6 +35,7 @@ import type { IcsFetcher } from './scheduling/ical/fetch.js';
 import type { IcsParser } from './scheduling/ical/parse-runner.js';
 import type { ImageUrlChecker } from './http/image-url.js';
 import type { HealthProbes } from './health/poller.js';
+import type { HealthMonitor } from './health/monitor.js';
 import { gameNotesRouter, sessionNotesRouter } from './notes/notes.routes.js';
 import { notificationsRouter } from './notifications/notifications.routes.js';
 import { notificationPrefsRouter } from './notifications/prefs.routes.js';
@@ -75,6 +76,8 @@ export type AppDeps = {
   imageUrlChecker?: ImageUrlChecker;
   /** DI для тестів: мережа й TLS перевірок здоров'я сервісів (План 25). */
   healthProbes?: HealthProbes;
+  /** Монітор змін стану сервісів (План 25): тригери позачергових перевірок; відсутній у тестах. */
+  healthMonitor?: HealthMonitor;
 };
 
 export function createApp(deps: AppDeps): express.Express {
@@ -97,7 +100,7 @@ export function createApp(deps: AppDeps): express.Express {
   }
   app.use(cookieParser());
   // Health-check — до rate limiter, CSRF та сесії: без cookie, дешево, не залежить від них.
-  app.use(healthRouter(deps));
+  app.use(healthRouter(deps, limits.healthAuth));
   // Публічні налаштування для фронтенду: без cookie/CSRF/сесії, кеш на хвилину, загальний ліміт.
   app.use(publicConfigRouter(env, limits.general));
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.

@@ -160,13 +160,22 @@ export async function pollOnce(deps: HealthPollerDeps): Promise<Record<string, S
 
 export type HealthPoller = { stop(): Promise<void> };
 
+export type HealthPollerOptions = {
+  everyMs?: number;
+  /** Після кожного власного раунду (монітор змін порівнює стан і розсилає `health.changed`). */
+  onRound?: () => Promise<void>;
+};
+
 /**
  * Фоновий опитувач (запускається разом із воркером задач): раз на `everyMs`. Кілька інстансів
  * бекенду — раунд робить лише той, хто взяв лок у Redis (ліміти сторонніх API не множаться).
+ * Лок живе рівно `everyMs` від початку раунду і не знімається: наступний раунд (будь-якого
+ * інстансу) — не раніше ніж за `everyMs`, тож жоден сервіс не опитується частіше разу на
+ * `everyMs` (крім позачергових перевірок за тригерами з власним придушенням).
  */
 export function startHealthPoller(
   deps: HealthPollerDeps,
-  { everyMs = HEALTH_POLL_EVERY_MS }: { everyMs?: number } = {},
+  { everyMs = HEALTH_POLL_EVERY_MS, onRound }: HealthPollerOptions = {},
 ): HealthPoller {
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
@@ -177,14 +186,11 @@ export function startHealthPoller(
     if (stopped) return;
     current = (async () => {
       try {
-        const got = await deps.redis.set(
-          HEALTH_POLL_LOCK_KEY,
-          owner,
-          'PX',
-          Math.max(1_000, everyMs - 5_000),
-          'NX',
-        );
-        if (got === 'OK') await pollOnce(deps);
+        const got = await deps.redis.set(HEALTH_POLL_LOCK_KEY, owner, 'PX', everyMs, 'NX');
+        if (got === 'OK') {
+          await pollOnce(deps);
+          await onRound?.();
+        }
       } catch (err) {
         logger.error({ err }, 'health poller error');
       }

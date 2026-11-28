@@ -91,3 +91,39 @@ export function overallHealthStatus(
   if (services.some((s) => !s.required && PROBLEM.has(s.status))) return 'degraded';
   return 'ok';
 }
+
+/**
+ * WebSocket-канал змін стану (План 25): простір імен Socket.IO `/health` (той самий `HEALTH_TOKEN`
+ * — `auth: { token }` у handshake або заголовок `Authorization: Bearer …`).
+ */
+export const HEALTH_NAMESPACE = '/health';
+/** Одразу після підключення: повний стан (той самий формат, що `GET /api/health/services`). */
+export const HEALTH_SNAPSHOT_EVENT = 'health.snapshot';
+/** Стан відрізняється від попереднього: лише сервіси, що змінилися, і загальний статус. */
+export const HEALTH_CHANGED_EVENT = 'health.changed';
+
+export const healthChangeSchema = z.object({
+  id: healthServiceSchema.shape.id,
+  kind: z.enum(HEALTH_SERVICE_KINDS),
+  from: z.enum(HEALTH_STATUSES),
+  to: z.enum(HEALTH_STATUSES),
+  message: healthServiceSchema.shape.message,
+  /**
+   * `true` — перший відомий стан після запуску (`unknown` → фактичний), а не справжня зміна:
+   * автоматизації не варто сповіщати про нього як про збій чи відновлення.
+   */
+  startup: z.boolean().optional(),
+});
+export type HealthChange = z.infer<typeof healthChangeSchema>;
+
+export const healthChangedEventSchema = z.object({
+  schemaVersion: z.literal(HEALTH_SCHEMA_VERSION),
+  status: z.enum(HEALTH_OVERALL_STATUSES),
+  /** Попередній загальний статус; `null` — попереднього ще не було (перший запуск). */
+  previousStatus: z.enum(HEALTH_OVERALL_STATUSES).nullable(),
+  checkedAt: z.iso.datetime(),
+  changes: z.array(healthChangeSchema),
+  /** `true` — усі зміни в події стартові (див. `startup` у зміні). */
+  startup: z.boolean().optional(),
+});
+export type HealthChangedEvent = z.infer<typeof healthChangedEventSchema>;

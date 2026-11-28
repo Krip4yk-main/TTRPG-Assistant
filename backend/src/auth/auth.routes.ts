@@ -66,6 +66,10 @@ type OAuthState = {
 };
 
 // Поля Telegram Login Widget; id/auth_date можуть прийти числом (JSON) — приводимо до рядка.
+/** Сервіс стану (План 25), що відповідає OAuth-провайдеру входу. */
+const oauthHealthId = (provider: string): string =>
+  provider === 'google' ? 'google_oauth' : provider === 'discord' ? 'discord_api' : provider;
+
 const telegramBody = z
   .object({
     id: z.union([z.string(), z.number()]),
@@ -189,6 +193,8 @@ export function authRouter(deps: AppDeps): Router {
         { provider: provider.id, error: oauthErrSummary(err) },
         `[oauth] ${provider.id}: authorization URL failed`,
       );
+      // Discovery/мережа провайдера — позачергова перевірка (План 25).
+      void deps.healthMonitor?.trigger(oauthHealthId(provider.id));
       throw new AppError(502, 'OAUTH_STATE_INVALID');
     }
     const entry: OAuthState = {
@@ -294,6 +300,8 @@ export function authRouter(deps: AppDeps): Router {
         { provider: provider.id, error: oauthErrSummary(err) },
         `[oauth] ${provider.id}: code exchange failed`,
       );
+      // Збій може бути й на боці провайдера: перевірка з придушенням (≤ 1 на 10 с).
+      void deps.healthMonitor?.trigger(oauthHealthId(provider.id));
       return invalid();
     }
     const errBase = st.mode === 'link' ? '/account' : '/login';

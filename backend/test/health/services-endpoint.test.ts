@@ -14,6 +14,7 @@ import {
 } from '../../src/health/model.js';
 import { pollOnce } from '../../src/health/poller.js';
 import { SERVICES } from '../../src/health/registry.js';
+import { HEALTH_AUTH_FAIL_MAX } from '../../src/health/auth.js';
 import { closeDeps, testDeps } from '../helpers.js';
 import {
   FAKE_ARCHIVE_SECRET,
@@ -82,6 +83,24 @@ describe('GET /api/health/services — access', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.headers['set-cookie']).toBeUndefined();
+  });
+});
+
+describe('GET /api/health/services — failed-attempt limit', () => {
+  it('after 30 failed attempts from one IP even the right token gets 429; successes do not count', async () => {
+    const { app: a } = app();
+    // Успішні запити ліміт не вичерпують.
+    for (let i = 0; i < 5; i++) {
+      expect((await request(a).get('/api/health/services').set(auth())).status).toBe(200);
+    }
+    for (let i = 0; i < HEALTH_AUTH_FAIL_MAX; i++) {
+      expect((await request(a).get('/api/health/services').set(auth('wrong'))).status).toBe(401);
+    }
+    const blocked = await request(a).get('/api/health/services').set(auth('wrong'));
+    expect(blocked.status).toBe(429);
+    expect((await request(a).get('/api/health/services').set(auth())).status).toBe(429);
+    // `/api/health` цим лімітом не зачеплений.
+    expect((await request(a).get('/api/health')).status).toBe(200);
   });
 });
 

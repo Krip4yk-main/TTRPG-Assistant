@@ -25,6 +25,11 @@ export function telegramOutboxRouter(deps: AppDeps): Router {
 
   router.post('/:id/failed', async (req, res) => {
     await markOutboxFailed(deps, idParam.parse(req.params.id), req.body);
+    // Тимчасова помилка надсилання (мережа, 5xx, 429) — можливо, лежить Telegram API:
+    // позачергова перевірка (План 25). Постійні (бот заблоковано тощо) — не збій сервісу.
+    if ((req.body as { retryable?: unknown } | undefined)?.retryable === true) {
+      void deps.healthMonitor?.trigger('telegram_bot_api');
+    }
     res.status(204).end();
   });
 

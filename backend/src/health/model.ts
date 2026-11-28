@@ -14,8 +14,14 @@ export const HEALTH_DEGRADED_LATENCY_MS = 1_500;
 export const PROVIDER_REFRESH_MS = 5 * 60_000;
 /** Бекап старший за це — `stale`. */
 export const BACKUP_STALE_MS = 26 * 3_600_000;
-/** Архів логів: файли щогодини, тож без нового понад 3 год — `stale`. */
-export const LOGS_ARCHIVE_STALE_MS = 3 * 3_600_000;
+/**
+ * Архів логів: Vector вивантажує пачку не частіше разу на годину (`batch.timeout_secs: 3600`) і
+ * ЛИШЕ коли є рядки — тихий інстанс (ніч, мало запитів) може годинами нічого не вивантажувати.
+ * Тож `stale` — лише понад 26 год без жодного файлу (доба тиші + запас), як і для бекапу.
+ */
+export const LOGS_ARCHIVE_STALE_MS = 26 * 3_600_000;
+/** Скільки останніх діб (`date=РРРР-ММ-ДД/`) переглядаємо: покриває ≥ 48 год, більше за поріг. */
+export const LOGS_ARCHIVE_DAYS = 3;
 /** Бот шле сигнал життя кожні 30 с; без сигналу понад 90 с — `down`. */
 export const BOT_HEARTBEAT_STALE_MS = 90_000;
 /** Сертифікат: менше стількох днів — `degraded`. */

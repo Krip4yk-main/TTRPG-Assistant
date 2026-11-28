@@ -7,6 +7,7 @@ import { createRedis } from './redis/client.js';
 import { registerJobs } from './jobs/index.js';
 import { startWorker, type Worker } from './jobs/worker.js';
 import { startHealthPoller, type HealthPoller } from './health/poller.js';
+import { createHealthMonitor, type HealthMonitor } from './health/monitor.js';
 import { configureLogger, logger } from './lib/logger.js';
 
 const env = loadEnv();
@@ -25,10 +26,21 @@ httpServer.listen(env.PORT, () => {
 let worker: Worker | undefined;
 // Опитувач стану сервісів (План 25) — поруч із циклом задач, раз на 60 с (лок у Redis між інстансами).
 let healthPoller: HealthPoller | undefined;
+// Монітор змін (План 25, Task 2): порівняння з попереднім станом і розсилка `health.changed` —
+// після кожного раунду опитувача й за тригерами (deps.healthMonitor читають маршрути).
+let healthMonitor: HealthMonitor | undefined;
 if (env.NODE_ENV !== 'test') {
   registerJobs();
   worker = startWorker(deps);
-  healthPoller = startHealthPoller(deps);
+  const monitor = createHealthMonitor({ ...deps, emit: (ev) => deps.realtime?.emitHealth(ev) });
+  healthMonitor = monitor;
+  deps.healthMonitor = monitor;
+  healthPoller = startHealthPoller(deps, {
+    onRound: async () => {
+      monitor.markReady();
+      await monitor.evaluate();
+    },
+  });
 }
 
 let shuttingDown = false;
@@ -38,6 +50,7 @@ const shutdown = async (): Promise<void> => {
   try {
     await worker?.stop(); // чекає поточну задачу, поки БД/Redis/сокети ще доступні
     await healthPoller?.stop();
+    await healthMonitor?.stop();
     await deps.realtime?.close(); // закриває й HTTP-сервер
     if (httpServer.listening) await new Promise<void>((r) => httpServer.close(() => r()));
     await redis.quit();
