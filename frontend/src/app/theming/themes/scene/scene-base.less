@@ -348,6 +348,18 @@
     outline-offset: -1px;
   }
 
+  // Поверхня діалогу — форма дизайну (радіус — --sc-dialog-shape у scene-material.scss) і
+  // необов'язкові --sc-dialog-shadow (тінь замість --nri-shadow-lg), --sc-dialog-deco (шари фону
+  // поверх кольору поверхні: заклепки, кутики — з позиціями й `no-repeat` у самому значенні).
+  .mat-mdc-dialog-surface.mdc-dialog__surface {
+    background:
+      var(--sc-dialog-deco, none),
+      var(--mat-dialog-container-color, var(--mat-sys-surface-container-high));
+    box-shadow: var(--sc-dialog-shadow, var(--nri-shadow-lg));
+  }
+
+  .sc-buttons();
+
   // Список нативного <select matNativeControl>: Chromium малює його за схемою сторінки, а
   // Material фарбує <option> у майже чорний (розрахований на світлий список). Фон і текст —
   // явно з токенів, щоб варіанти читалися незалежно від того, як браузер малює список.
@@ -494,4 +506,217 @@
     background-color: var(--sc-overlay);
     color: var(--sc-ink);
   }
+}
+
+// ---- Кнопки Material у мові дизайну («архітектура кнопок», План 27) ----
+// Порядок і ієрархію кнопок (shared/action-rank.ts) не змінюємо — лише оформлення рівнів.
+// Дизайн задає ТОКЕНИ рівня (усі необов'язкові: без них — типовий вигляд Material, тобто дизайн
+// без токенів не змінюється); основа малює з них кнопку. Токени — звичайні CSS-змінні, тож
+// ділянка з іншим матеріалом (бланк, латунь, пергамент, верхнє місто) перевизначає їх на своєму
+// корені. Рівні й префікси:
+//   залита (mat-flat-button)                  --sc-btn-*
+//   обведена (mat-stroked-button)             --sc-btn-outline-*
+//   обведена вибрана (.nri-btn-selected)      --sc-btn-* (як залита)
+//   залита небезпечна (.nri-danger-filled)    --sc-btn-danger-* (без власних токенів тіні,
+//                                             декору й руху — як у залитої; колір — свій або
+//                                             колір небезпеки зі styles.less)
+// Токени рівня (<p> — префікс):
+//   <p>-bg, -bg-hover, -bg-press   фон (`background`: шари градієнтів / фактури + колір);
+//   <p>-ink                         колір тексту; <p>-text-shadow — тиснення / світіння букв;
+//   <p>-line, -line-hover           колір межі (лише обведена; у залитої межі немає — кант
+//                                   малюють внутрішні тіні);
+//   <p>-shadow, -shadow-hover, -shadow-press  box-shadow (внутрішні: відблиск, кант, тиснення;
+//                                   зовнішні: тінь ≤ 3px за коробку або м'яке світіння);
+//   <p>-filter-hover, -filter-press filter (напр. brightness);
+//   <p>-move-hover, -move-press     transform (підняти / натиснути; без руху при
+//                                   prefers-reduced-motion);
+//   <p>-deco, -deco-hover           фон ::before під текстом (заклепки, самоцвіти, кутики,
+//                                   табличка зі зрізаними кутами…); <p>-deco-inset — відступ від
+//                                   країв (типово 0); <p>-deco-line — межа ::before (гравіювання,
+//                                   шов); <p>-deco-clip — clip-path ::before (форма таблички:
+//                                   clip-path самої кнопки обрізав би кільце фокусу).
+// Фокус (:focus-visible) — спільне кільце (styles.less) + вигляд наведення.
+// Вимкнена кнопка (:disabled, .mat-mdc-button-disabled) — без жодного з цих токенів: плоский
+// приглушений вигляд Material (тонувати — токенами Material
+// --mat-button-filled-disabled-container-color / -label-text-color тощо), без тіней, декору й
+// руху, щоб ніколи не виглядала активною.
+// Текстова (mat-button): при наведенні / фокусі --sc-btn-text-line — `text-decoration` підпису
+// (хвиля, пунктир, підкреслення кольором), --sc-btn-text-glow — `text-shadow`,
+// --sc-btn-text-mark — фон підпису (мазок пензля). Кнопки-іконки — без декору.
+// Групи перемикачів (форма — `mat.button-toggle-overrides` у <id>-material.scss): вибраний
+// сегмент — --sc-toggle-bg / -ink / -shadow / -text-shadow.
+// Розміри — Material (висота 40px; ≤ 599px — 44px з глобальних стилів), декор — у коробці.
+@sc-btn-on: ~':not(:disabled, .mat-mdc-button-disabled)';
+
+.sc-buttons() {
+  .mat-mdc-unelevated-button@{sc-btn-on} {
+    .sc-b-filled(var(--mat-button-filled-container-color, var(--mat-sys-primary)); var(--mat-button-filled-label-text-color, var(--mat-sys-on-primary)));
+  }
+
+  // Обведена кнопка, яку компонент показує вибраною (варіант голосування, увімкнений режим) —
+  // клас .nri-btn-selected: матеріал залитої (без токенів — колір, що задає компонент).
+  .mat-mdc-outlined-button.nri-btn-selected@{sc-btn-on} {
+    .sc-b-filled(var(--mat-button-outlined-container-color, var(--mat-sys-primary)); var(--mat-button-outlined-label-text-color, var(--mat-sys-on-primary)));
+  }
+
+  // Небезпечна залита: колір — свої токени, решта — як у залитої (якщо не задано своїх).
+  .mat-mdc-unelevated-button.nri-danger-filled@{sc-btn-on} {
+    --sc-b-bg: var(
+      --sc-btn-danger-bg,
+      var(--mat-button-filled-container-color, var(--mat-sys-error))
+    );
+    --sc-b-bg-hover: var(--sc-btn-danger-bg-hover, var(--sc-b-bg));
+    --sc-b-bg-press: var(--sc-btn-danger-bg-press, var(--sc-b-bg-hover));
+    --sc-b-ink: var(
+      --sc-btn-danger-ink,
+      var(--mat-button-filled-label-text-color, var(--mat-sys-on-error))
+    );
+    --sc-b-text-shadow: var(--sc-btn-danger-text-shadow, var(--sc-btn-text-shadow, none));
+    --sc-b-shadow: var(--sc-btn-danger-shadow, var(--sc-btn-shadow, none));
+    --sc-b-shadow-hover: var(
+      --sc-btn-danger-shadow-hover,
+      var(--sc-btn-danger-shadow, var(--sc-btn-shadow-hover, var(--sc-b-shadow)))
+    );
+    --sc-b-shadow-press: var(
+      --sc-btn-danger-shadow-press,
+      var(--sc-btn-danger-shadow, var(--sc-btn-shadow-press, var(--sc-b-shadow)))
+    );
+    --sc-b-deco: var(--sc-btn-danger-deco, var(--sc-btn-deco, none));
+    --sc-b-deco-hover: var(
+      --sc-btn-danger-deco-hover,
+      var(--sc-btn-danger-deco, var(--sc-btn-deco-hover, var(--sc-b-deco)))
+    );
+    --sc-b-deco-line: var(--sc-btn-danger-deco-line, var(--sc-btn-deco-line, 0 none));
+  }
+
+  .mat-mdc-outlined-button:not(.nri-btn-selected)@{sc-btn-on} {
+    --sc-b-bg: var(--sc-btn-outline-bg, var(--mat-button-outlined-container-color, transparent));
+    --sc-b-bg-hover: var(--sc-btn-outline-bg-hover, var(--sc-b-bg));
+    --sc-b-bg-press: var(--sc-btn-outline-bg-press, var(--sc-b-bg-hover));
+    --sc-b-ink: var(
+      --sc-btn-outline-ink,
+      var(--mat-button-outlined-label-text-color, var(--mat-sys-primary))
+    );
+    --sc-b-line: var(
+      --sc-btn-outline-line,
+      var(--mat-button-outlined-outline-color, var(--mat-sys-outline))
+    );
+    --sc-b-line-hover: var(--sc-btn-outline-line-hover, var(--sc-b-line));
+    --sc-b-text-shadow: var(--sc-btn-outline-text-shadow, none);
+    --sc-b-shadow: var(--sc-btn-outline-shadow, none);
+    --sc-b-shadow-hover: var(--sc-btn-outline-shadow-hover, var(--sc-b-shadow));
+    --sc-b-shadow-press: var(--sc-btn-outline-shadow-press, var(--sc-b-shadow));
+    --sc-b-filter-hover: var(--sc-btn-outline-filter-hover, none);
+    --sc-b-filter-press: var(--sc-btn-outline-filter-press, none);
+    --sc-b-move-hover: var(--sc-btn-outline-move-hover, none);
+    --sc-b-move-press: var(--sc-btn-outline-move-press, none);
+    --sc-b-deco: var(--sc-btn-outline-deco, none);
+    --sc-b-deco-hover: var(--sc-btn-outline-deco-hover, var(--sc-b-deco));
+    --sc-b-deco-inset: var(--sc-btn-outline-deco-inset, 0);
+    --sc-b-deco-line: var(--sc-btn-outline-deco-line, 0 none);
+    --sc-b-deco-clip: var(--sc-btn-outline-deco-clip, none);
+  }
+
+  :is(.mat-mdc-unelevated-button, .mat-mdc-outlined-button)@{sc-btn-on} {
+    isolation: isolate;
+    border-color: var(--sc-b-line);
+    background: var(--sc-b-bg);
+    color: var(--sc-b-ink);
+    text-shadow: var(--sc-b-text-shadow);
+    box-shadow: var(--sc-b-shadow);
+    transition:
+      box-shadow 120ms ease,
+      border-color 120ms ease,
+      filter 120ms ease,
+      transform 120ms ease;
+
+    // Декор під текстом (z-index -1 у власному контексті накладання кнопки — над її фоном, під
+    // шаром стану Material і підписом).
+    &::before {
+      content: '';
+      position: absolute;
+      inset: var(--sc-b-deco-inset);
+      z-index: -1;
+      border: var(--sc-b-deco-line);
+      border-radius: inherit;
+      background: var(--sc-b-deco);
+      clip-path: var(--sc-b-deco-clip);
+      pointer-events: none;
+    }
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--sc-b-line-hover);
+      background: var(--sc-b-bg-hover);
+      box-shadow: var(--sc-b-shadow-hover);
+      filter: var(--sc-b-filter-hover);
+      transform: var(--sc-b-move-hover);
+
+      &::before {
+        background: var(--sc-b-deco-hover);
+      }
+    }
+
+    &:active {
+      background: var(--sc-b-bg-press);
+      box-shadow: var(--sc-b-shadow-press);
+      filter: var(--sc-b-filter-press);
+      transform: var(--sc-b-move-press);
+    }
+  }
+
+  .mat-mdc-button@{sc-btn-on}:is(:hover, :focus-visible) .mdc-button__label {
+    text-decoration: var(--sc-btn-text-line, none);
+    text-underline-offset: 4px;
+    text-shadow: var(--sc-btn-text-glow, none);
+    background: var(--sc-btn-text-mark, none);
+  }
+
+  .mat-button-toggle-checked:not(.mat-button-toggle-disabled) {
+    background: var(
+      --sc-toggle-bg,
+      var(--mat-button-toggle-selected-state-background-color, var(--mat-sys-secondary-container))
+    );
+    color: var(
+      --sc-toggle-ink,
+      var(--mat-button-toggle-selected-state-text-color, var(--mat-sys-on-secondary-container))
+    );
+    box-shadow: var(--sc-toggle-shadow, none);
+    text-shadow: var(--sc-toggle-text-shadow, none);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.mat-mdc-unelevated-button, .mat-mdc-outlined-button)@{sc-btn-on} {
+      transition: none;
+
+      &:hover,
+      &:focus-visible,
+      &:active {
+        transform: none;
+      }
+    }
+  }
+}
+
+// Внутрішні --sc-b-* рівня «залита» з токенів --sc-btn-* (@bg, @ink — колір без токенів).
+.sc-b-filled(@bg; @ink) {
+  --sc-b-bg: var(--sc-btn-bg, @bg);
+  --sc-b-bg-hover: var(--sc-btn-bg-hover, var(--sc-b-bg));
+  --sc-b-bg-press: var(--sc-btn-bg-press, var(--sc-b-bg-hover));
+  --sc-b-ink: var(--sc-btn-ink, @ink);
+  --sc-b-line: transparent;
+  --sc-b-line-hover: transparent;
+  --sc-b-text-shadow: var(--sc-btn-text-shadow, none);
+  --sc-b-shadow: var(--sc-btn-shadow, none);
+  --sc-b-shadow-hover: var(--sc-btn-shadow-hover, var(--sc-b-shadow));
+  --sc-b-shadow-press: var(--sc-btn-shadow-press, var(--sc-b-shadow));
+  --sc-b-filter-hover: var(--sc-btn-filter-hover, none);
+  --sc-b-filter-press: var(--sc-btn-filter-press, none);
+  --sc-b-move-hover: var(--sc-btn-move-hover, none);
+  --sc-b-move-press: var(--sc-btn-move-press, none);
+  --sc-b-deco: var(--sc-btn-deco, none);
+  --sc-b-deco-hover: var(--sc-btn-deco-hover, var(--sc-b-deco));
+  --sc-b-deco-inset: var(--sc-btn-deco-inset, 0);
+  --sc-b-deco-line: var(--sc-btn-deco-line, 0 none);
+  --sc-b-deco-clip: var(--sc-btn-deco-clip, none);
 }

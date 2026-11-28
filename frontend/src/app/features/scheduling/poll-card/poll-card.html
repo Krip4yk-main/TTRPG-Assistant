@@ -89,6 +89,7 @@
                 type="button"
                 class="vote-btn"
                 [class.chosen]="mine === v"
+                [class.nri-btn-selected]="mine === v"
                 [attr.data-value]="v"
                 [attr.aria-pressed]="mine === v"
                 [disabled]="busy()"

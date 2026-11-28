@@ -46,6 +46,7 @@
             type="button"
             class="paint-toggle"
             [class.active]="paintMode()"
+            [class.nri-btn-selected]="paintMode()"
             (click)="paintMode() ? finishPainting() : togglePaintMode()"
           >
             <mat-icon aria-hidden="true">{{ paintMode() ? 'check' : 'brush' }}</mat-icon>

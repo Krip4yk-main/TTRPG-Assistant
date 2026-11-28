@@ -93,9 +93,11 @@
     )
   );
 
+  // Форма діалогу — токен дизайну --sc-dialog-shape (типово 28px, M3).
   @include mat.dialog-overrides(
     (
       container-color: var(--mat-sys-surface-container-high),
+      container-shape: var(--sc-dialog-shape, 28px),
     )
   );
   @include mat.menu-overrides(
@@ -127,6 +129,14 @@
       protected-container-shape: 8px,
       text-container-shape: 8px,
       outlined-outline-color: var(--sc-outline),
+    )
+  );
+
+  // Групи перемикачів — форма дизайну (--sc-toggle-shape; типово повна пігулка M3). Вибраний
+  // сегмент — токени --sc-toggle-* (scene-base.less, .sc-buttons()).
+  @include mat.button-toggle-overrides(
+    (
+      shape: var(--sc-toggle-shape, var(--mat-sys-corner-extra-large)),
     )
   );
 }
