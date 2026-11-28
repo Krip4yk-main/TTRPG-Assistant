@@ -546,7 +546,8 @@
 // --sc-btn-text-mark — фон підпису (мазок пензля). Кнопки-іконки — без декору.
 // Групи перемикачів (форма — `mat.button-toggle-overrides` у <id>-material.scss): вибраний
 // сегмент — --sc-toggle-bg / -ink / -shadow / -text-shadow.
-// Розміри — Material (висота 40px; ≤ 599px — 44px з глобальних стилів), декор — у коробці.
+// Розміри — Material (висота 40px; ≤ 599px — min-height 44px глобальним правилом styles.less для
+// кнопок, окрім іконок і FAB; декор ::before — inset 0, росте разом із кнопкою), декор — у коробці.
 @sc-btn-on: ~':not(:disabled, .mat-mdc-button-disabled)';
 
 .sc-buttons() {

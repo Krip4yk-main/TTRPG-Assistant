@@ -199,6 +199,14 @@ a,
   margin: 0 0 var(--nri-space-md);
 }
 
+// Мобільні: ціль натискання кнопок Material — не менше 44 px (стандартна висота — 40 px).
+// min-height, а не токен висоти: декор дизайнів (псевдоелементи inset:0) росте разом із кнопкою.
+@media (max-width: 599.98px) {
+  .mat-mdc-button-base:not(.mat-mdc-icon-button, .mat-mdc-fab, .mat-mdc-mini-fab) {
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
