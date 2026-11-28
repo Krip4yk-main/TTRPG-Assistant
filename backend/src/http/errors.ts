@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import type { ErrorCode } from '@nri/shared';
 import { ZodError } from 'zod';
+import { logger } from '../lib/logger.js';
 
 export class AppError extends Error {
   constructor(
@@ -21,7 +22,7 @@ function body(code: ErrorCode, details?: unknown) {
   return { error: details === undefined ? { code } : { code, details } };
 }
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   if (res.headersSent) {
     next(err);
     return;
@@ -43,6 +44,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
       return;
     }
   }
-  console.error(err);
+  logger.error({ err, reqId: req.reqId }, 'unhandled error');
   res.status(500).json({ error: { code: 'INTERNAL' } });
 };

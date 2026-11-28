@@ -56,6 +56,7 @@ import type { RealtimeHub } from './realtime/socket.js';
 import { healthRouter } from './http/health.js';
 import { publicConfigRouter } from './http/public-config.js';
 import { csrfProtection, rateLimiters } from './http/security.js';
+import { requestLogger } from './http/request-log.js';
 
 export type AppDeps = {
   env: Env;
@@ -80,6 +81,8 @@ export function createApp(deps: AppDeps): express.Express {
 
   const limits = rateLimiters(env, redis);
 
+  // Першим: reqId і лог кожного запиту (метод, шаблон маршруту, статус, тривалість).
+  app.use(requestLogger());
   app.use(helmet());
   // Тестовий сервер не індексується: заголовок на всіх відповідях (robots.txt — у seo.routes).
   if (env.DEPLOY_ENV === 'dev') {

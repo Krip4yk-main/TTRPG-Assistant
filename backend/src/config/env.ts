@@ -95,6 +95,8 @@ const schema = z
      */
     DEPLOY_ENV: z.enum(DEPLOY_ENVS).default('local'),
     PORT: z.coerce.number().int().positive().default(3000),
+    /** Рівень логів (План 23); не задано — `info` у production, `debug` локально, `silent` у тестах. */
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
     PUBLIC_BASE_URL: z.string().min(1).default('http://localhost:4200'),
     DATABASE_URL: z.string().min(1),
     DATABASE_URL_TEST: optional,
@@ -184,4 +186,19 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     throw new Error(`Invalid environment, check: ${keys.join(', ')}`);
   }
   return parsed.data;
+}
+
+/** Значення секретів з env, які логер маскує в будь-якому тексті (План 23). */
+export function logSecrets(env: Env): string[] {
+  return [
+    env.INTERNAL_API_KEY,
+    env.IDENTITY_PEPPER,
+    env.TELEGRAM_BOT_TOKEN,
+    env.GOOGLE_CLIENT_SECRET,
+    env.DISCORD_CLIENT_SECRET,
+    env.DEV_OWNER_KEY,
+    env.CALENDAR_IMPORT_KEY,
+    env.CALENDAR_IMPORT_KEY_PREVIOUS,
+    ...env.DEV_LOGIN_CODES.map((c) => c.code),
+  ].filter((v): v is string => typeof v === 'string' && v.length > 0);
 }

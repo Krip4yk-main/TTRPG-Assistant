@@ -1,22 +1,22 @@
-import { existsSync } from 'node:fs';
-import { loadEnv } from './config/env.js';
+import './config/dotenv.js';
+import { loadEnv, logSecrets } from './config/env.js';
 import type { AppDeps } from './app.js';
 import { createHttpServer } from './http-server.js';
 import { createDb } from './db/client.js';
 import { createRedis } from './redis/client.js';
 import { registerJobs } from './jobs/index.js';
 import { startWorker, type Worker } from './jobs/worker.js';
-
-if (existsSync('.env')) process.loadEnvFile('.env');
+import { configureLogger, logger } from './lib/logger.js';
 
 const env = loadEnv();
+configureLogger({ level: env.LOG_LEVEL, nodeEnv: env.NODE_ENV, secrets: logSecrets(env) });
 const { db, pool } = createDb(env.DATABASE_URL);
 const redis = createRedis(env.REDIS_URL);
 const deps: AppDeps = { env, db, redis };
 const httpServer = createHttpServer(deps);
 
 httpServer.listen(env.PORT, () => {
-  console.log(`API listening on :${env.PORT}`);
+  logger.info({ port: env.PORT }, `API listening on :${env.PORT}`);
 });
 
 // Фоновий воркер черги задач (у тестах не запускається — тести викликають runDueJobs).
@@ -38,7 +38,7 @@ const shutdown = async (): Promise<void> => {
     await redis.quit();
     await pool.end();
   } catch (err) {
-    console.error('shutdown error', err);
+    logger.error({ err }, 'shutdown error');
     process.exitCode = 1;
   }
   process.exit();
