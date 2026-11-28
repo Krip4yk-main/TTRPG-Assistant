@@ -31,7 +31,11 @@ services:
       - mysql_data:/var/lib/mysql
     healthcheck:
       # Пароль — через MYSQL_PWD у середовищі, а не аргументом (його видно в `ps`).
-      test: ['CMD-SHELL', 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -uroot --silent']
+      test:
+        [
+          'CMD-SHELL',
+          'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -uroot --silent',
+        ]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -99,6 +103,8 @@ services:
     env_file: bot/.env
     environment:
       BACKEND_INTERNAL_URL: http://backend:3000/api/internal
+      # Поле `env` у логах бота (План 23) — те саме джерело, що й для бекенду.
+      DEPLOY_ENV: ${DEPLOY_ENV:-prod}
     depends_on:
       backend:
         condition: service_healthy

@@ -2,6 +2,7 @@ import { GrammyError, HttpError } from 'grammy';
 import type { TelegramOutboxFailedInput, TelegramOutboxItem } from '@nri/shared';
 import { BackendError, type BackendClient } from '../api/backend-client.js';
 import type { Rendered } from './render.js';
+import { logger } from '../lib/logger.js';
 
 export const POLL_EVERY_MS = 3000;
 export const CLAIM_BATCH = 20;
@@ -95,7 +96,7 @@ export async function deliverOnce(
   batch = CLAIM_BATCH,
   state: DeliveryState = newDeliveryState(),
 ): Promise<number> {
-  const log = deps.log ?? ((m: string) => console.error(m));
+  const log = deps.log ?? ((m: string) => logger.warn(m));
   const now = (deps.now ?? (() => new Date()))();
 
   const reportSent = async (id: number): Promise<void> => {
@@ -182,7 +183,7 @@ export type Poller = {
 /** Опитування черги кожні `intervalMs` (наступний цикл — лише після завершення попереднього). */
 export function startPoller(deps: PollerDeps, opts: PollerOptions = {}): Poller {
   const intervalMs = opts.intervalMs ?? POLL_EVERY_MS;
-  const log = deps.log ?? ((m: string) => console.error(m));
+  const log = deps.log ?? ((m: string) => logger.warn(m));
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
   let current: Promise<void> | null = null;

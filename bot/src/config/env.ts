@@ -5,6 +5,10 @@ const schema = z.object({
   BACKEND_INTERNAL_URL: z.url(),
   INTERNAL_API_KEY: z.string().min(32),
   NODE_ENV: z.string().default('development'),
+  /** Середовище розгортання (поле `env` у логах); у docker compose — з кореневого env-файлу. */
+  DEPLOY_ENV: z.enum(['local', 'dev', 'prod']).default('local'),
+  /** Рівень логів (План 23); не задано — `info` у production, `debug` локально, `silent` у тестах. */
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
   // Адреса сайту для посилань у сповіщеннях; у production — обов'язкова (без localhost-заглушки).
   PUBLIC_BASE_URL: z.url().optional(),
 });

@@ -4,6 +4,7 @@ import type { Translate } from '../i18n/t.js';
 import { parseCallback } from './callback-data.js';
 import type { InlineKeyboardMarkup } from 'grammy/types';
 import { TELEGRAM_TEXT_MAX } from './render.js';
+import { logger } from '../lib/logger.js';
 
 type Keyboard = InlineKeyboardMarkup;
 
@@ -44,7 +45,7 @@ export async function handleCallback(
   ctx: CallbackCtx,
   client: Pick<BackendClient, 'telegramAction'>,
   t: Translate,
-  log: (msg: string) => void = (m) => console.error(m),
+  log: (msg: string) => void = (m) => logger.warn(m),
 ): Promise<void> {
   const q = ctx.callbackQuery;
   const parsed = q.data ? parseCallback(q.data) : null;

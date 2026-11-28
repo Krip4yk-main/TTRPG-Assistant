@@ -8,6 +8,7 @@ import { handleCallback } from './delivery/callbacks.js';
 import { startPoller } from './delivery/poller.js';
 import { renderNotification } from './delivery/render.js';
 import { makeT, type Translate } from './i18n/t.js';
+import { configureLogger, logger } from './lib/logger.js';
 
 export { makeT, type Translate };
 
@@ -44,6 +45,11 @@ export async function handleStart(
 export async function main(): Promise<void> {
   if (existsSync('.env')) process.loadEnvFile('.env');
   const env = loadEnv();
+  configureLogger({
+    level: env.LOG_LEVEL,
+    nodeEnv: env.NODE_ENV,
+    secrets: [env.TELEGRAM_BOT_TOKEN, env.INTERNAL_API_KEY],
+  });
   const client = createBackendClient(env.BACKEND_INTERNAL_URL, env.INTERNAL_API_KEY);
   const t = makeT();
   const bot = new Bot(env.TELEGRAM_BOT_TOKEN);
@@ -52,9 +58,9 @@ export async function main(): Promise<void> {
   bot.on('callback_query:data', (ctx) => handleCallback(ctx, client, t));
   bot.catch((err) => {
     // Лише тип помилки: у повідомленнях/URL може бути токен.
-    console.error(
-      'Помилка обробки оновлення:',
-      err.error instanceof Error ? err.error.name : 'unknown',
+    logger.error(
+      { errName: err.error instanceof Error ? err.error.name : 'unknown' },
+      'Помилка обробки оновлення',
     );
   });
   // Доставка сповіщень: опитування черги бекенда кожні 3 с.
@@ -73,13 +79,16 @@ export async function main(): Promise<void> {
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
-  await bot.start({ onStart: (me) => console.log(`Бот @${me.username} запущено (long polling)`) });
+  await bot.start({
+    onStart: (me) =>
+      logger.info({ bot: me.username }, `Бот @${me.username} запущено (long polling)`),
+  });
 }
 
 // Запуск лише коли файл виконується напряму (не під час імпорту в тестах).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err: unknown) => {
-    console.error(err instanceof Error ? err.message : 'Не вдалося запустити бота');
+    logger.fatal(err instanceof Error ? err.message : 'Не вдалося запустити бота');
     process.exit(1);
   });
 }
