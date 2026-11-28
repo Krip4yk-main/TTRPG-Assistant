@@ -184,3 +184,43 @@ export function renderTable(snapshot, { color = false } = {}) {
   out.push(`Перевірено: ${snapshot.checkedAt ?? 'невідомо'}`);
   return out;
 }
+
+/**
+ * Підписки Socket.IO-клієнта. Після відмови middleware (RATE_LIMITED, TOO_MANY_CLIENTS, «Invalid
+ * namespace») клієнт сам не перепідключається (`socket.active === false`) — тоді або виходимо
+ * (токен/вимкнений канал), або самі викликаємо `socket.connect()` із обмеженою паузою.
+ * deps: { fail(msg), out(line), markLost(reason), markRestored(), onSnapshot(raw), onChanged(ev),
+ * authHint, disabledHint, schedule(fn, ms) }.
+ */
+export function attachSocketHandlers(socket, deps) {
+  let attempt = 0;
+  const retry = () => {
+    if (socket.active) return;
+    const delay = Math.min(1000 * 2 ** attempt, 30_000);
+    attempt += 1;
+    deps.schedule(() => socket.connect(), delay);
+  };
+  socket.on('connect', () => {
+    attempt = 0;
+    deps.markRestored();
+  });
+  socket.on('health.snapshot', (raw) => {
+    try {
+      deps.onSnapshot(raw);
+    } catch (e) {
+      deps.out(`некоректний знімок: ${e instanceof Error ? e.message : 'помилка'}`);
+    }
+  });
+  socket.on('health.changed', deps.onChanged);
+  socket.on('disconnect', (reason) => {
+    deps.markLost(reason);
+    retry();
+  });
+  socket.on('connect_error', (e) => {
+    const msg = e && e.message;
+    if (msg === 'UNAUTHENTICATED') return deps.fail(deps.authHint);
+    if (msg === 'Invalid namespace') return deps.fail(deps.disabledHint);
+    deps.markLost('недоступний');
+    retry();
+  });
+}

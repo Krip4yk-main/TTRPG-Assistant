@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   applyEvent,
+  attachSocketHandlers,
   changesFromEvent,
   clock,
   colorEnabled,
@@ -106,7 +107,8 @@ function markRestored() {
 }
 
 setInterval(() => {
-  if (current && Date.now() - lastOutputAt >= QUIET_MS) out(formatQuietLine(current));
+  if (current && !connectionLost && Date.now() - lastOutputAt >= QUIET_MS)
+    out(formatQuietLine(current));
 }, 60_000).unref();
 
 async function pollOnce() {
@@ -151,19 +153,16 @@ function startSocket(io) {
     auth: { token },
     reconnectionDelayMax: 10_000,
   });
-  socket.on('connect', () => markRestored());
-  socket.on('health.snapshot', (raw) => {
-    try {
-      onSnapshot(raw);
-    } catch (e) {
-      out(`${clock()}  некоректний знімок: ${e instanceof Error ? e.message : 'помилка'}`);
-    }
-  });
-  socket.on('health.changed', onChanged);
-  socket.on('disconnect', (reason) => markLost(reason));
-  socket.on('connect_error', (e) => {
-    if (e && e.message === 'UNAUTHENTICATED') fail(AUTH_HINT);
-    markLost('недоступний');
+  attachSocketHandlers(socket, {
+    fail,
+    out: (l) => out(`${clock()}  ${l}`),
+    markLost,
+    markRestored,
+    onSnapshot,
+    onChanged,
+    authHint: AUTH_HINT,
+    disabledHint: DISABLED_HINT,
+    schedule: (fn, ms) => setTimeout(fn, ms),
   });
 }
 

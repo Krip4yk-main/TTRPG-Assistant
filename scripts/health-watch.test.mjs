@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   applyEvent,
+  attachSocketHandlers,
   changesFromEvent,
   colorEnabled,
   diffSnapshots,
@@ -199,4 +200,64 @@ test('скрипт: опитування друкує таблицю, токен
   assert.equal(auth, `Bearer ${FAKE_TOKEN}`);
   assert.ok(out.includes('mysql'));
   assert.ok(!out.includes(FAKE_TOKEN));
+});
+
+function fakeSocket() {
+  const h = {};
+  return {
+    active: true,
+    connects: 0,
+    on(ev, fn) {
+      h[ev] = fn;
+    },
+    emit(ev, ...a) {
+      h[ev]?.(...a);
+    },
+    connect() {
+      this.connects += 1;
+    },
+  };
+}
+function wire() {
+  const socket = fakeSocket();
+  const log = { out: [], fails: [], lost: 0, restored: 0, snaps: 0, timers: [] };
+  attachSocketHandlers(socket, {
+    fail: (m) => log.fails.push(m),
+    out: (l) => log.out.push(l),
+    markLost: () => log.lost++,
+    markRestored: () => log.restored++,
+    onSnapshot: () => log.snaps++,
+    onChanged: () => {},
+    authHint: 'AUTH',
+    disabledHint: 'DISABLED',
+    schedule: (fn, ms) => log.timers.push({ fn, ms }),
+  });
+  return { socket, log };
+}
+
+test('сокет: UNAUTHENTICATED і Invalid namespace - вихід з підказкою', () => {
+  const a = wire();
+  a.socket.emit('connect_error', new Error('UNAUTHENTICATED'));
+  assert.deepEqual(a.log.fails, ['AUTH']);
+  const b = wire();
+  b.socket.emit('connect_error', new Error('Invalid namespace'));
+  assert.deepEqual(b.log.fails, ['DISABLED']);
+  assert.equal(b.log.timers.length, 0);
+});
+
+test('сокет: RATE_LIMITED - повтор з паузою, відновлено без повторної таблиці', () => {
+  const { socket, log } = wire();
+  socket.emit('health.snapshot', {});
+  socket.active = false;
+  socket.emit('connect_error', new Error('RATE_LIMITED'));
+  assert.equal(log.fails.length, 0);
+  assert.equal(log.lost, 1);
+  assert.equal(log.timers.length, 1);
+  log.timers[0].fn();
+  assert.equal(socket.connects, 1);
+  socket.emit('connect_error', new Error('TOO_MANY_CLIENTS'));
+  assert.ok(log.timers[1].ms > log.timers[0].ms);
+  socket.emit('connect');
+  assert.equal(log.restored, 1);
+  assert.equal(log.snaps, 1);
 });
