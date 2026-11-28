@@ -113,7 +113,13 @@
     <button mat-stroked-button type="button" (click)="cancel()">
       {{ 'common.cancel' | translate }}
     </button>
-    <button mat-flat-button type="submit" class="confirm" [disabled]="submitting()">
+    <button
+      mat-flat-button
+      type="submit"
+      class="confirm"
+      [disabled]="submitting()"
+      [attr.aria-busy]="submitting() ? true : null"
+    >
       {{ (isNew ? 'admin.sponsors.create' : 'admin.sponsors.save') | translate }}
     </button>
   </mat-dialog-actions>

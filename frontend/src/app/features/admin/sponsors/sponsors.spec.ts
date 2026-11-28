@@ -288,4 +288,29 @@ describe('AdminSponsors', () => {
     await eventually(() => expect(row(2)).toBeNull());
     expect(el.textContent).toContain('admin.sponsors.done.deleted');
   });
+
+  const deleteRow = async (id: number) => {
+    row(id).querySelector<HTMLButtonElement>('button.delete')!.click();
+    await settle();
+    dialogButton('admin.sponsors.delete').click();
+    await settle();
+    const req = await vi.waitFor(() => http.expectOne(`${BASE}/${id}`));
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await eventually(() => expect(row(id)).toBeNull());
+  };
+
+  it('after delete, focus moves to the previous row Edit, then to Add when the list is empty', async () => {
+    await deleteRow(2);
+    await eventually(() =>
+      expect(document.activeElement).toBe(row(1).querySelector('button.edit')),
+    );
+    expect(el.querySelector('ol.sponsors')).not.toBeNull();
+
+    await deleteRow(1);
+    await eventually(() =>
+      expect(document.activeElement).toBe(el.querySelector('button.add-sponsor')),
+    );
+    expect(el.querySelector('ol.sponsors')).toBeNull();
+    expect(el.textContent).toContain('admin.sponsors.empty');
+  });
 });

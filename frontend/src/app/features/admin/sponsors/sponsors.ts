@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -44,6 +52,8 @@ interface Message {
 export class AdminSponsors {
   private readonly api = inject(AdminApi);
   private readonly dialog = inject(MatDialog);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly sponsors = signal<AdminSponsorDto[] | null>(null);
   protected readonly loadFailed = signal(false);
@@ -112,10 +122,28 @@ export class AdminSponsors {
       restoreFocus: true,
     });
     if (!(await firstValueFrom(ref.afterClosed()))) return;
+    const before = this.sponsors() ?? [];
+    const index = before.findIndex((s) => s.id === sponsor.id);
+    const neighbour = before[index + 1] ?? before[index - 1];
     await this.run(sponsor, this.api.deleteSponsor(sponsor.id), () => {
       this.sponsors.update((items) => (items ?? []).filter((s) => s.id !== sponsor.id));
       this.done('deleted');
+      this.focusAfterDelete(neighbour?.id);
     });
+  }
+
+  /** Після видалення фокус не губиться: «Змінити» сусіднього рядка, інакше «Додати спонсора». */
+  private focusAfterDelete(neighbourId: number | undefined): void {
+    afterNextRender(
+      () => {
+        const host: HTMLElement = this.host.nativeElement;
+        const target = neighbourId
+          ? host.querySelector<HTMLElement>(`[data-sponsor="${neighbourId}"] .edit`)
+          : host.querySelector<HTMLElement>('.add-sponsor');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Дія над рядком: одна за раз; 404 — спонсора вже видалено, список перечитується. */

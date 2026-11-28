@@ -34,90 +34,95 @@
 } @else if (sponsors(); as list) {
   @if (list.length === 0) {
     <p class="nri-muted empty">{{ 'admin.sponsors.empty' | translate }}</p>
+  } @else {
+    <ol class="list sponsors">
+      @for (s of list; track s.id; let first = $first, last = $last) {
+        <li
+          class="nri-card sponsor"
+          [class.draft]="s.status === 'draft'"
+          [attr.data-sponsor]="s.id"
+        >
+          <nri-sponsor-logo class="logo" [src]="s.logoUrl" [name]="s.name" />
+          <div class="sponsor-info">
+            <div class="item-head">
+              <h2 class="name">{{ s.name }}</h2>
+              <span class="status" [attr.data-status]="s.status">{{
+                'admin.sponsors.status.' + s.status | translate
+              }}</span>
+            </div>
+            <p class="description">{{ s.description }}</p>
+            @if (s.websiteUrl; as url) {
+              <p class="nri-muted website">
+                <a [href]="url" target="_blank" rel="sponsored noopener">{{ url }}</a>
+              </p>
+            }
+          </div>
+          <div class="actions">
+            <div class="order" role="group" [attr.aria-label]="'admin.sponsors.order' | translate">
+              <button
+                mat-icon-button
+                type="button"
+                class="move-up"
+                [disabled]="first || busyId() !== null"
+                [attr.aria-label]="('admin.sponsors.moveUp' | translate) + ': ' + s.name"
+                (click)="move(s, 'up')"
+              >
+                <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                class="move-down"
+                [disabled]="last || busyId() !== null"
+                [attr.aria-label]="('admin.sponsors.moveDown' | translate) + ': ' + s.name"
+                (click)="move(s, 'down')"
+              >
+                <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+              </button>
+            </div>
+            <button
+              mat-stroked-button
+              type="button"
+              class="edit"
+              [disabled]="busyId() !== null"
+              [attr.aria-label]="('admin.sponsors.edit' | translate) + ': ' + s.name"
+              (click)="edit(s)"
+            >
+              {{ 'admin.sponsors.edit' | translate }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="toggle"
+              [disabled]="busyId() !== null"
+              [attr.aria-label]="
+                ((s.status === 'published' ? 'admin.sponsors.unpublish' : 'admin.sponsors.publish')
+                  | translate) +
+                ': ' +
+                s.name
+              "
+              (click)="togglePublished(s)"
+            >
+              {{
+                (s.status === 'published' ? 'admin.sponsors.unpublish' : 'admin.sponsors.publish')
+                  | translate
+              }}
+            </button>
+            <button
+              mat-button
+              type="button"
+              class="delete nri-danger"
+              [disabled]="busyId() !== null"
+              [attr.aria-label]="('admin.sponsors.delete' | translate) + ': ' + s.name"
+              (click)="remove(s)"
+            >
+              {{ 'admin.sponsors.delete' | translate }}
+            </button>
+          </div>
+        </li>
+      }
+    </ol>
   }
-  <ol class="list sponsors">
-    @for (s of list; track s.id; let first = $first, last = $last) {
-      <li class="nri-card sponsor" [class.draft]="s.status === 'draft'" [attr.data-sponsor]="s.id">
-        <nri-sponsor-logo class="logo" [src]="s.logoUrl" [name]="s.name" />
-        <div class="sponsor-info">
-          <div class="item-head">
-            <h2 class="name">{{ s.name }}</h2>
-            <span class="status" [attr.data-status]="s.status">{{
-              'admin.sponsors.status.' + s.status | translate
-            }}</span>
-          </div>
-          <p class="description">{{ s.description }}</p>
-          @if (s.websiteUrl; as url) {
-            <p class="nri-muted website">
-              <a [href]="url" target="_blank" rel="sponsored noopener">{{ url }}</a>
-            </p>
-          }
-        </div>
-        <div class="actions">
-          <div class="order" role="group" [attr.aria-label]="'admin.sponsors.order' | translate">
-            <button
-              mat-icon-button
-              type="button"
-              class="move-up"
-              [disabled]="first || busyId() !== null"
-              [attr.aria-label]="('admin.sponsors.moveUp' | translate) + ': ' + s.name"
-              (click)="move(s, 'up')"
-            >
-              <mat-icon aria-hidden="true">arrow_upward</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              type="button"
-              class="move-down"
-              [disabled]="last || busyId() !== null"
-              [attr.aria-label]="('admin.sponsors.moveDown' | translate) + ': ' + s.name"
-              (click)="move(s, 'down')"
-            >
-              <mat-icon aria-hidden="true">arrow_downward</mat-icon>
-            </button>
-          </div>
-          <button
-            mat-stroked-button
-            type="button"
-            class="edit"
-            [disabled]="busyId() !== null"
-            [attr.aria-label]="('admin.sponsors.edit' | translate) + ': ' + s.name"
-            (click)="edit(s)"
-          >
-            {{ 'admin.sponsors.edit' | translate }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            class="toggle"
-            [disabled]="busyId() !== null"
-            [attr.aria-label]="
-              ((s.status === 'published' ? 'admin.sponsors.unpublish' : 'admin.sponsors.publish')
-                | translate) +
-              ': ' +
-              s.name
-            "
-            (click)="togglePublished(s)"
-          >
-            {{
-              (s.status === 'published' ? 'admin.sponsors.unpublish' : 'admin.sponsors.publish')
-                | translate
-            }}
-          </button>
-          <button
-            mat-button
-            type="button"
-            class="delete nri-danger"
-            [disabled]="busyId() !== null"
-            [attr.aria-label]="('admin.sponsors.delete' | translate) + ': ' + s.name"
-            (click)="remove(s)"
-          >
-            {{ 'admin.sponsors.delete' | translate }}
-          </button>
-        </div>
-      </li>
-    }
-  </ol>
 } @else {
   <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
 }
