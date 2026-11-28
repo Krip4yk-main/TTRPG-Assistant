@@ -4,6 +4,7 @@ import { createApp } from '../../src/app.js';
 import {
   authIdentities,
   gameApplications,
+  games,
   notifications,
   telegramOutbox,
 } from '../../src/db/schema/index.js';
@@ -11,7 +12,7 @@ import { runApplicationsHousekeeping } from '../../src/applications/applications
 import { dispatchEvents } from '../../src/notifications/dispatcher.js';
 import type { RealtimeHub } from '../../src/realtime/socket.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
-import { harness } from '../games/fixtures.js';
+import { futureMondayKyiv, harness } from '../games/fixtures.js';
 
 const deps = await testDeps();
 const { db, redis } = deps;
@@ -252,5 +253,86 @@ describe('applications.housekeeping', () => {
       .from(notifications)
       .where(and(eq(notifications.userId, p2.id)))) as [{ n: number }];
     expect(Number(n)).toBe(0);
+  });
+
+  it('paused campaign: no reminder and no expiry, also long past 14 days (CODE-03)', async () => {
+    const { gm, gameId, p } = await setup();
+    const id = await applyOk(gameId, p.cookie);
+    await dispatchEvents(deps);
+    const paused = await call('post', `/api/games/${gameId}/pause`, gm.cookie, {
+      reason: 'vacation',
+    });
+    expect(paused.status).toBe(200);
+    for (const days of [4, 15, 40]) {
+      expect(await runApplicationsHousekeeping(deps, new Date(Date.now() + days * DAY))).toEqual({
+        reminded: 0,
+        expired: 0,
+      });
+    }
+    const [row] = await db.select().from(gameApplications).where(eq(gameApplications.id, id));
+    expect(row).toMatchObject({ status: 'pending', remindedAt: null });
+    expect(await typesOf(p.id)).toEqual([]);
+    expect(await typesOf(gm.id)).toEqual(['application.created']);
+  });
+
+  it('after the resume: the reminder comes at once, 14 days count from the resume (CODE-03)', async () => {
+    const { gm, gameId, p } = await setup();
+    const id = await applyOk(gameId, p.cookie);
+    await createdAgo(id, 30 * DAY);
+    await call('post', `/api/games/${gameId}/pause`, gm.cookie, { reason: 'vacation' });
+    const resumed = await call('post', `/api/games/${gameId}/resume`, gm.cookie, {
+      startsAt: futureMondayKyiv(),
+      recruit: false,
+    });
+    expect(resumed.status).toBe(200);
+    const [g] = await db.select().from(games).where(eq(games.id, gameId));
+    const at = (ms: number) => new Date(g!.resumedAt!.getTime() + ms);
+    expect(await runApplicationsHousekeeping(deps, at(HOUR))).toEqual({ reminded: 1, expired: 0 });
+    expect(await runApplicationsHousekeeping(deps, at(14 * DAY - MIN))).toEqual({
+      reminded: 0,
+      expired: 0,
+    });
+    const approvable = await db.select().from(gameApplications).where(eq(gameApplications.id, id));
+    expect(approvable[0]!.status).toBe('pending');
+    expect(await runApplicationsHousekeeping(deps, at(14 * DAY + MIN))).toEqual({
+      reminded: 0,
+      expired: 1,
+    });
+  });
+
+  it('a pause in another game does not delay the others (CODE-03)', async () => {
+    const a = await setup();
+    const gm2 = await userWithAge(30, 'Gm2');
+    const gameB = await createGame(gm2.cookie, {}, true);
+    const frozen = await applyOk(a.gameId, a.p.cookie);
+    const live = await applyOk(gameB, a.p.cookie);
+    await call('post', `/api/games/${a.gameId}/pause`, a.gm.cookie, { reason: 'illness' });
+    expect(await runApplicationsHousekeeping(deps, new Date(Date.now() + 15 * DAY))).toEqual({
+      reminded: 0,
+      expired: 1,
+    });
+    const all = await db.select().from(gameApplications);
+    expect(new Map(all.map((r) => [r.id, r.status]))).toEqual(
+      new Map([
+        [frozen, 'pending'],
+        [live, 'expired'],
+      ]),
+    );
+  });
+
+  it('paused between the selection and the decision → left for later (CODE-03)', async () => {
+    const { gameId, p } = await setup();
+    await applyOk(gameId, p.cookie);
+    const now = new Date(Date.now() + 15 * DAY);
+    // Пауза тримає X-блокування гри: прогін уже вибрав заявку й чекає на рядок гри.
+    let run!: ReturnType<typeof runApplicationsHousekeeping>;
+    await db.transaction(async (tx) => {
+      await tx.update(games).set({ status: 'paused' }).where(eq(games.id, gameId));
+      run = runApplicationsHousekeeping(deps, now);
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    expect(await run).toEqual({ reminded: 0, expired: 0 });
+    const [row] = await db.select().from(gameApplications);
+    expect(row!.status).toBe('pending');
   });
 });

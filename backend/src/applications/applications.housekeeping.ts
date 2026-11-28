@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lte, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import { APPLICATION_EXPIRE_MS, APPLICATION_PENDING_REMINDER_MS } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { isTransientDbError } from '../db/errors.js';
@@ -48,6 +48,21 @@ async function actorOf(tx: Tx, userId: number) {
     .from(users)
     .where(eq(users.id, userId));
   return u && u.status !== 'deleted' ? { publicId: u.publicId, nickname: u.nickname } : null;
+}
+
+/**
+ * Гра заявки на момент рішення: під FOR SHARE (порядок «гра → заявка»), тож пауза (X) не
+ * проскочить між вибіркою й оновленням. На паузі — `false`; `resumedBefore` — ще й відновлення
+ * не пізніше цього моменту.
+ */
+async function gameAllows(tx: Tx, gameId: number, resumedBefore?: Date): Promise<boolean> {
+  const [g] = await tx
+    .select({ status: games.status, resumedAt: games.resumedAt })
+    .from(games)
+    .where(eq(games.id, gameId))
+    .for('share');
+  if (!g || g.status === 'paused') return false;
+  return resumedBefore === undefined || g.resumedAt === null || g.resumedAt <= resumedBefore;
 }
 
 /**
@@ -115,6 +130,9 @@ async function sweep(
  *    нову одразу; гравцю — `application.expired`.
  * 2. `pending` старше 3 днів → одне нагадування майстру `application.pending_reminder`
  *    (`reminded_at` ставиться в тій самій транзакції умовним UPDATE — рівно раз на заявку).
+ * Кампейн на паузі пропускається (майстер вирішує після відновлення, затвердити не можна):
+ * ні прострочення, ні нагадування. Після відновлення 14 днів рахуються від нього (`resumed_at`),
+ * а нагадування заявці, що чекає понад 3 дні, приходить одразу.
  * Спершу прострочення, тож заявці старшій за 14 днів нагадування вже не йде. Сповіщення — лише
  * активним акаунтам (неактивним — позначка без сповіщення). Повертає, скільки заявок оброблено.
  */
@@ -129,6 +147,7 @@ export async function runApplicationsHousekeeping(
 
   const expirable = (cutoff: Date) =>
     and(eq(gameApplications.status, 'pending'), lte(gameApplications.createdAt, cutoff));
+  const notPaused = ne(games.status, 'paused');
   const expireUpdate = (q: Tx | typeof db, id: number) =>
     q
       .update(gameApplications)
@@ -137,9 +156,14 @@ export async function runApplicationsHousekeeping(
 
   const expired = await sweep(
     deps,
-    expirable(expireCutoff),
+    and(
+      expirable(expireCutoff),
+      notPaused,
+      or(isNull(games.resumedAt), lte(games.resumedAt, expireCutoff)),
+    ),
     maxPerRun,
     async (tx, c) => {
+      if (!(await gameAllows(tx, c.gameId, expireCutoff))) return undefined;
       const [res] = await expireUpdate(tx, c.id);
       if (res.affectedRows === 0) return undefined;
       if (!(await isActive(tx, c.userId))) return null;
@@ -170,9 +194,10 @@ export async function runApplicationsHousekeeping(
 
   const reminded = await sweep(
     deps,
-    remindable,
+    and(remindable, notPaused),
     maxPerRun,
     async (tx, c) => {
+      if (!(await gameAllows(tx, c.gameId))) return undefined;
       const [res] = await remindUpdate(tx, c.id);
       if (res.affectedRows === 0) return undefined;
       if (!(await isActive(tx, c.gmUserId))) return null;
