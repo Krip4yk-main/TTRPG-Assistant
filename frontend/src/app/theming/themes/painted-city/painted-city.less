@@ -102,6 +102,9 @@
 //   Заголовок сторінки #1B140C — 13.9 … 8.5; лід #3A2C18 — 8.7 … 6.3.
 //   Primary на світлому — темна бірюза #0F6B5C: 5.5 на шапці, білий на ній — 6.4; перший
 //     акцент — темна маджента #B0186A: 5.6, білий на ній — 6.6; межа полів #6E5530 — 6.0.
+//   Небезпека на світлому — кіновар #A8321A: 5.7 на шапці / 6.4 на полі #FFFAF0, білий на ній —
+//     6.7. На темному — кіновар #FF6B4A (межа 5.7 на панелі #1A2326), текст #FF9A7A — 7.4 на
+//     #1D272A / 6.8 на #222D30, #1A0805 на #FF6B4A — 6.9.
 // Вежі, карниз, стікання, бризки, мазки, планка, скотч, графіті — декор, не фон тексту.
 
 @pc-ink: #060708;
@@ -149,10 +152,31 @@
   --sc-amber-line: rgba(110, 74, 18, 0.55);
   --sc-amber-fill: rgba(212, 166, 72, 0.2);
   --sc-on-amber: #fff8e6;
-  --sc-red: #b0186a;
-  --sc-red-text: #9a1259;
-  --sc-red-fill: rgba(176, 24, 106, 0.1);
+  // Небезпека — кіновар (≈ 10°), окремо від маджента-акценту (≈ 328°).
+  --sc-red: #a8321a;
+  --sc-red-text: #a8321a;
+  --sc-red-fill: rgba(168, 50, 26, 0.1);
   --sc-on-red: #fff;
+
+  // Кнопки на верхньому місті (смуга неба): та сама наліпка темною бірюзою #13796A → #0F6B5C →
+  // #0B5A4D, текст #FFF — 5.3 / 6.4 / 8.1; небезпечна — кіновар #B83D22 → #A8321A → #922A15,
+  // #FFF — 5.6 / 6.7 / 8.2; обведена — кремова наліпка #FFFAF0 з лінією бірюзи, текст #0F6B5C —
+  // 6.2. Вимкнена — #E8DCC0, текст #8A7A5C.
+  --sc-btn-bg:
+    @{pc-panel-streaks} 0 0 / 300px 300px, linear-gradient(180deg, #13796a, #0f6b5c 50%, #0b5a4d);
+  --sc-btn-ink: #fff;
+  --sc-btn-danger-bg:
+    @{pc-panel-streaks} 0 0 / 300px 300px, linear-gradient(180deg, #b83d22, #a8321a 50%, #922a15);
+  --sc-btn-danger-ink: #fff;
+  --sc-btn-outline-bg: #fffaf0;
+  --sc-btn-outline-ink: #0f6b5c;
+  --sc-btn-outline-shadow: inset 0 0 0 1px rgba(15, 107, 92, 0.55), 2px 2px 0 @{pc-ink};
+  --sc-btn-outline-shadow-hover: inset 0 0 0 1px #0f6b5c, 3px 3px 0 @{pc-ink};
+  --sc-btn-outline-shadow-press: inset 0 0 0 1px #0f6b5c, 1px 1px 0 @{pc-ink};
+  --mat-button-filled-disabled-container-color: #e8dcc0;
+  --mat-button-filled-disabled-label-text-color: #8a7a5c;
+  --sc-toggle-bg: linear-gradient(180deg, #13796a, #0f6b5c 50%, #0b5a4d);
+  --sc-toggle-ink: #fff;
 
   .sc-local-scheme(light);
 
@@ -210,10 +234,11 @@
   --sc-amber-line: rgba(233, 196, 106, 0.55);
   --sc-amber-fill: rgba(233, 196, 106, 0.12);
   --sc-on-amber: #1b140c;
-  --sc-red: #ff5c8a;
-  --sc-red-text: #ffa3bf;
-  --sc-red-fill: rgba(255, 92, 138, 0.12);
-  --sc-on-red: #1a0610;
+  // Небезпека — кіновар (≈ 10°), окремо від маджента-акценту (≈ 328°) і золота (≈ 43°).
+  --sc-red: #ff6b4a;
+  --sc-red-text: #ff9a7a;
+  --sc-red-fill: rgba(255, 107, 74, 0.12);
+  --sc-on-red: #1a0805;
 
   // Шість варіантів картки (колір фарби = текст рядка системи; core — світліший відтінок).
   --sc-neon-violet: #b99bff;
@@ -236,6 +261,56 @@
   --sc-neon-red-text: #ff7a63;
 
   .sc-base(dark);
+
+  // ---- Кнопки — «наліпка, намальована фарбою з чорнильним контуром» (токени .sc-buttons()) ----
+  // Нижнє місто (корінь): залита — бірюзова фарба #4BE8CD → #35E0C2 → #22B89E з мазками
+  // (@pc-panel-streaks — безшовна плитка), контур чорнилом 2px і жорстка тінь 3px 3px без
+  // розмиття; форма — «рука» @pc-radius. Текст #05201B — 11.2 / 10.3 / 6.9. Наведення — наліпка
+  // піднімається (зсув −1px, тінь 4px), натиснута — притискається (зсув 2px, тінь 1px); при
+  // prefers-reduced-motion — лише тінь. Небезпечна — кіновар #FF8466 → #FF6B4A → #E5512F, текст
+  // #1A0805 — 8.1 / 6.9 / 5.1. Обведена — контур без заливки з внутрішньою лінією фарби, текст
+  // #5EEAD2 — 10.8. Текстова — мазок пензля під підписом при наведенні. Вимкнена — #2A3437,
+  // текст #7A8985 (3.5 — свідомо), без контуру, мазків і тіні. Верхнє місто — .pc-upper().
+  --mat-button-outlined-outline-width: 2px;
+  --sc-btn-bg:
+    @{pc-panel-streaks} 0 0 / 300px 300px, linear-gradient(180deg, #4be8cd, #35e0c2 50%, #22b89e);
+  --sc-btn-ink: #05201b;
+  --sc-btn-shadow: inset 0 0 0 2px @{pc-ink}, 3px 3px 0 @{pc-ink};
+  --sc-btn-shadow-hover: inset 0 0 0 2px @{pc-ink}, 4px 4px 0 @{pc-ink};
+  --sc-btn-shadow-press: inset 0 0 0 2px @{pc-ink}, 1px 1px 0 @{pc-ink};
+  --sc-btn-move-hover: translate(-1px, -1px);
+  --sc-btn-move-press: translate(2px, 2px);
+  --sc-btn-danger-bg:
+    @{pc-panel-streaks} 0 0 / 300px 300px, linear-gradient(180deg, #ff8466, #ff6b4a 50%, #e5512f);
+  --sc-btn-danger-ink: #1a0805;
+  --sc-btn-outline-bg: rgba(53, 224, 194, 0.06);
+  --sc-btn-outline-line: @{pc-ink};
+  --sc-btn-outline-ink: #5eead2;
+  --sc-btn-outline-shadow: inset 0 0 0 1px rgba(53, 224, 194, 0.55), 2px 2px 0 @{pc-ink};
+  --sc-btn-outline-shadow-hover: inset 0 0 0 1px #35e0c2, 3px 3px 0 @{pc-ink};
+  --sc-btn-outline-shadow-press: inset 0 0 0 1px #35e0c2, 1px 1px 0 @{pc-ink};
+  --sc-btn-outline-move-press: translate(1px, 1px);
+  --sc-btn-text-mark: linear-gradient(
+      color-mix(in srgb, currentColor 50%, transparent),
+      color-mix(in srgb, currentColor 50%, transparent)
+    )
+    0 100% / 100% 2px no-repeat;
+  --mat-button-filled-disabled-container-color: #2a3437;
+  --mat-button-filled-disabled-label-text-color: #7a8985;
+  --sc-toggle-shape: 5px;
+  --sc-toggle-bg: linear-gradient(180deg, #4be8cd, #35e0c2 50%, #22b89e);
+  --sc-toggle-ink: #05201b;
+  --mat-button-toggle-divider-color: @{pc-ink};
+  // Діалог — панель із жорсткою тінню, як панелі міста.
+  --sc-dialog-shape: 8px;
+  --sc-dialog-shadow: 6px 6px 0 @{pc-ink};
+  // «Відгук» — бірюзова наліпка: контур і жорстка тінь відділяють її від кремового підвалу.
+  --nri-fab-bg:
+    @{pc-panel-streaks} 0 0 / 300px 300px, linear-gradient(180deg, #4be8cd, #35e0c2 50%, #22b89e);
+  --nri-fab-ink: #05201b;
+  --nri-fab-edge: 2px solid @{pc-ink};
+  --nri-fab-shape: @{pc-radius};
+  --nri-fab-shadow: 3px 3px 0 @{pc-ink};
 
   // Жорсткі зсунуті тіні без розмиття (чорнило), як у намальованому коміксі.
   --sc-shadow-panel: 6px 7px 0 @pc-ink;

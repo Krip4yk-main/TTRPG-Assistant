@@ -12,8 +12,10 @@
 
   @include mat.button-overrides(
     (
-      filled-container-shape: 5px,
-      outlined-container-shape: 5px,
+      // Залита й обведена — наліпки з «рукою» намальованими кутами (як @pc-radius); оформлення —
+      // токени --sc-btn-* у painted-city.less.
+      filled-container-shape: 7px 4px 8px 5px,
+      outlined-container-shape: 7px 4px 8px 5px,
       protected-container-shape: 5px,
       text-container-shape: 5px,
     )

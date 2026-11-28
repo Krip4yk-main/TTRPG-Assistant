@@ -72,7 +72,8 @@
 //   Межа полів #7F8A6F — 3.4 поле / 3.6 папір (≥ 3:1).
 //   Зелень #2F6B3C (primary: фокус, прапорці, filled-кнопки, посилання) — 6.3 папір; білий на
 //     ній — 6.4. Теракота #A8462A (перший акцент) — 5.8 папір; білий на ній — 5.9.
-//   Червоний #B03A1C (помилки, небезпечні дії) — 6.0 папір; білий на ньому — 6.1.
+//   Шипшина #A3213F (помилки, небезпечні дії) — 7.3 папір / 6.4 корінець #F5EFE0 / 6.5 стіна;
+//     білий на ній — 7.4; текст #951D3A на #FBE6EA — 7.0.
 //   Активний пункт навігації #183F24 на #E1EED6 — 9.8.
 // Картка: рядок системи (колір варіанта на короні — м'якому відтінку того самого кольору):
 //   фіалка #5B3F8A / #EFE8F7 — 7.0, малина #9A2F5C / #FBE8EF — 6.1, морська хвиля #1F6278 /
@@ -143,9 +144,10 @@
   --sc-amber-line: #e7c25a;
   --sc-amber-fill: #fff1c4;
   --sc-on-amber: #3d2b00;
-  --sc-red: #b03a1c;
-  --sc-red-text: #9c3a1d;
-  --sc-red-fill: #fbe7df;
+  // Небезпека — шипшина (≈ 345°), окремо від теракоти акценту (≈ 14°): «нове» ≠ «небезпечне».
+  --sc-red: #a3213f;
+  --sc-red-text: #951d3a;
+  --sc-red-fill: #fbe6ea;
   --sc-on-red: #fff;
 
   // Шість варіантів пакетика: колір (= текст рядка системи й ініціала), core — м'який відтінок
@@ -170,6 +172,66 @@
   --sc-neon-red-text: #9c3a1d;
 
   .sc-base(light);
+
+  // ---- Кнопки — «дерев'яна бирка на шпагаті» (токени .sc-buttons()) ----
+  // Залита — зелена фарбована бирка (пігулка) з легкими волокнами й «вушком» біля лівого краю
+  // (шари фону; поля кнопки ширші, щоб вушко не торкалося підпису), відблиск і тінь знизу; текст
+  // #FFF — 5.0 на #3A7D49 / 6.4 на #2F6B3C / ≥ 7 на #285C33 (наведення — верх #3E824D, 4.7).
+  // Небезпечна — бирка кольору шипшини #B8304F → #A3213F → #8E1C37, текст #FFF — 5.9 / 7.4 /
+  // 8.9. Обведена — світла березова бирка #F6EBD3 → #EBDDBE з межею #A07A48 і вушком, текст
+  // #3C2A14 — 11.6 / 10.2. Текстова — хвиляста лінія «пагона» при наведенні. Вимкнена — плоска
+  // #EEE9DC, текст #8E9784, без вушка, волокон і тіні.
+  @sg-btn-eye: radial-gradient(circle, #fffdf8 0 2px, #dde7cf 2px 3px, transparent 3.5px) left 10px
+    center / 8px 8px no-repeat;
+  @sg-btn-eye-birch: radial-gradient(circle, #f5efe0 0 2px, #a07a48 2px 3px, transparent 3.5px) left
+    10px center / 8px 8px no-repeat;
+  @sg-btn-grain: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 0 2px,
+    transparent 2px 7px
+  );
+
+  --mat-button-filled-horizontal-padding: 30px;
+  --mat-button-outlined-horizontal-padding: 30px;
+  --sc-btn-bg:
+    @{sg-btn-eye}, @{sg-btn-grain}, linear-gradient(180deg, #3a7d49, #2f6b3c 55%, #285c33);
+  --sc-btn-bg-hover:
+    @{sg-btn-eye}, @{sg-btn-grain}, linear-gradient(180deg, #3e824d, #2f6b3c 55%, #285c33);
+  --sc-btn-ink: #fff;
+  --sc-btn-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 #1f4a29, 0 3px 6px rgba(70, 90, 40, 0.25);
+  --sc-btn-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 #1f4a29, 0 4px 10px rgba(70, 90, 40, 0.3);
+  --sc-btn-shadow-press: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 0 #1f4a29;
+  --sc-btn-move-press: translateY(1px);
+  --sc-btn-danger-bg:
+    @{sg-btn-eye}, @{sg-btn-grain}, linear-gradient(180deg, #b8304f, #a3213f 55%, #8e1c37);
+  --sc-btn-danger-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 #6a1428, 0 3px 6px rgba(90, 20, 40, 0.25);
+  --sc-btn-danger-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 #6a1428, 0 4px 10px rgba(90, 20, 40, 0.3);
+  --sc-btn-danger-shadow-press: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 0 #6a1428;
+  --sc-btn-outline-bg: @{sg-btn-eye-birch}, linear-gradient(180deg, #f6ebd3, #ebddbe);
+  --sc-btn-outline-line: #a07a48;
+  --sc-btn-outline-line-hover: #7f5e33;
+  --sc-btn-outline-ink: #3c2a14;
+  --sc-btn-outline-shadow: 0 1px 2px rgba(90, 70, 30, 0.2);
+  --sc-btn-outline-shadow-hover: 0 2px 4px rgba(90, 70, 30, 0.25);
+  --sc-btn-outline-shadow-press: none;
+  --sc-btn-outline-move-press: translateY(1px);
+  --sc-btn-text-line: underline wavy 1px;
+  --mat-button-filled-disabled-container-color: #eee9dc;
+  --mat-button-filled-disabled-label-text-color: #8e9784;
+  --sc-toggle-bg: @{sg-btn-grain}, linear-gradient(180deg, #3a7d49, #2f6b3c 55%, #285c33);
+  --sc-toggle-ink: #fff;
+  --sc-toggle-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 #1f4a29;
+  --sc-dialog-shape: 20px;
+  // «Відгук» — зелена бирка.
+  --nri-fab-bg: @{sg-btn-grain}, linear-gradient(180deg, #3a7d49, #2f6b3c 55%, #285c33);
+  --nri-fab-ink: #fff;
+  --nri-fab-edge: 1px solid #1f4a29;
+  --nri-fab-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 #1f4a29, 0 4px 10px rgba(70, 90, 40, 0.3);
 
   // Тіні — м'які зелено-коричневі (основа типово ставить чорні для темної стіни).
   --sc-shadow-panel: 0 14px 30px rgba(70, 90, 40, 0.1);
