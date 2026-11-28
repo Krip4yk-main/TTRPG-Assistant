@@ -160,6 +160,36 @@ describe('WebSocket /health — access', () => {
   });
 });
 
+describe('WebSocket /health — Redis outage', () => {
+  it('the right token still connects; a wrong one is still rejected', async () => {
+    await start();
+    const down = () => Promise.reject(new Error('Connection is closed.'));
+    for (const cmd of ['get', 'set', 'eval', 'incr', 'hgetall', 'hget', 'ping'] as const) {
+      vi.spyOn(base.redis, cmd).mockImplementation(down as never);
+    }
+    const bad = await waitFor<Error>(client({ token: 'wrong' }), 'connect_error');
+    expect(bad.message).toBe('UNAUTHENTICATED');
+    const c = client({ token: HEALTH_TOKEN });
+    const snap = await waitFor<HealthServicesResponse>(c, HEALTH_SNAPSHOT_EVENT);
+    expect(c.connected).toBe(true);
+    expect(snap.services.find((s) => s.id === 'redis')!.status).toBe('down');
+  });
+
+  it('the fail counter always has a TTL (atomic INCR + EXPIRE), even if a key lost it', async () => {
+    await start();
+    await waitFor(client({ token: 'wrong' }), 'connect_error');
+    const [key] = await base.redis.keys('rl:healthws:*');
+    const ttl = await base.redis.ttl(key!);
+    expect(ttl).toBeGreaterThan(14 * 60);
+    expect(ttl).toBeLessThanOrEqual(15 * 60);
+    // Ключ без TTL (напр. після старого коду) — наступна невдача повертає вікно.
+    await base.redis.persist(key!);
+    await waitFor(client({ token: 'wrong' }), 'connect_error');
+    expect(await base.redis.ttl(key!)).toBeGreaterThan(14 * 60);
+    expect(await base.redis.get(key!)).toBe('2');
+  });
+});
+
 describe('WebSocket /health — health.changed', () => {
   it('emitHealth reaches subscribers (and only them)', async () => {
     await start();

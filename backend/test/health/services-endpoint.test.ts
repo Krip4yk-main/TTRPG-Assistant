@@ -104,6 +104,22 @@ describe('GET /api/health/services — failed-attempt limit', () => {
   });
 });
 
+describe('GET /api/health/services — Redis outage', () => {
+  it('an authorised request still gets 200 (limiter store fails open), a wrong token 401', async () => {
+    const down = () => Promise.reject(new Error('Connection is closed.'));
+    for (const cmd of ['call', 'get', 'hget', 'hgetall', 'ping', 'set', 'eval', 'incr'] as const) {
+      vi.spyOn(redis, cmd).mockImplementation(down as never);
+    }
+    const { app: a } = app();
+    const res = await request(a).get('/api/health/services').set(auth());
+    expect(res.status).toBe(200);
+    const body = healthServicesResponseSchema.parse(res.body);
+    expect(body.status).toBe('down');
+    expect(body.services.find((s) => s.id === 'redis')!.status).toBe('down');
+    expect((await request(a).get('/api/health/services').set(auth('wrong'))).status).toBe(401);
+  });
+});
+
 describe('GET /api/health/services — body', () => {
   it('matches the shared schema, lists every registry service in order', async () => {
     const res = await request(app().app).get('/api/health/services').set(auth());

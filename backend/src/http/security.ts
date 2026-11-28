@@ -49,13 +49,14 @@ function limiter(
   limit: number,
   skip?: (req: Request) => boolean,
   keyGenerator?: (req: Request) => string,
-  opts: { skipSuccessfulRequests?: boolean } = {},
+  opts: { skipSuccessfulRequests?: boolean; passOnStoreError?: boolean } = {},
 ): RequestHandler {
   return rateLimit({
     windowMs: windowSec * 1000,
     limit,
     skip,
     skipSuccessfulRequests: opts.skipSuccessfulRequests ?? false,
+    passOnStoreError: opts.passOnStoreError ?? false,
     ...(keyGenerator ? { keyGenerator } : {}),
     standardHeaders: 'draft-7',
     legacyHeaders: false,
@@ -153,7 +154,9 @@ export function rateLimiters(env: Env, redis: Redis) {
       HEALTH_AUTH_FAIL_MAX,
       undefined,
       undefined,
-      { skipSuccessfulRequests: true },
+      // Redis лежить — ліміт пропускаємо: авторизований запит має отримати 200 зі станом
+      // (зокрема `redis: down`), а не 500 від сховища ліміту.
+      { skipSuccessfulRequests: true, passOnStoreError: true },
     ),
     /** Звіти на dev: ≤ 10 на годину з однієї IP (гості теж надсилають). */
     testerReport: limiter(redis, 'tester', 3600, TESTER_REPORTS_PER_HOUR),

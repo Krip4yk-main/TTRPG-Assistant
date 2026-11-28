@@ -16,6 +16,12 @@ import { logger } from '../lib/logger.js';
 export const HEALTH_WS_MAX_CLIENTS = 20;
 /** Redis: лічильник невдалих handshake з адреси (як ліміт 401 у `/api/health/services`). */
 const FAIL_KEY_PREFIX = 'rl:healthws:';
+/** INCR і (для першої невдачі вікна) EXPIRE — одним атомарним кроком. */
+const FAIL_SCRIPT = `
+local n = redis.call('INCR', KEYS[1])
+if n == 1 or redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end
+return n
+`;
 
 /**
  * Адреса клієнта для ліміту невдалих спроб: як `req.ip` в Express — з `X-Forwarded-For` лише за
@@ -60,6 +66,23 @@ export function attachHealthNamespace(
   const probe = createInternalProbe(deps);
   const { redis } = deps;
 
+  /** Скільки невдач з адреси; Redis недоступний — `0` (ліміт пропускаємо, токен перевіряємо). */
+  const failures = async (key: string): Promise<number> => {
+    try {
+      return Number(await redis.get(key)) || 0;
+    } catch {
+      return 0;
+    }
+  };
+  /** Атомарно +1 і TTL вікна з першої невдачі (ключ без TTL неможливий); збій Redis — пропуск. */
+  const countFailure = async (key: string): Promise<void> => {
+    try {
+      await redis.eval(FAIL_SCRIPT, 1, key, String(HEALTH_AUTH_FAIL_WINDOW_SEC));
+    } catch {
+      // ліміт — найкраще зусилля
+    }
+  };
+
   nsp.use((socket, next) => {
     void (async () => {
       const ip = handshakeIp(
@@ -68,15 +91,14 @@ export function attachHealthNamespace(
         deps.env.TRUST_PROXY,
       );
       const failKey = `${FAIL_KEY_PREFIX}${ip}`;
-      const fails = Number(await redis.get(failKey));
-      if (fails >= HEALTH_AUTH_FAIL_MAX) return next(new Error('RATE_LIMITED'));
+      if ((await failures(failKey)) >= HEALTH_AUTH_FAIL_MAX) {
+        return next(new Error('RATE_LIMITED'));
+      }
       // Сесійні cookie не розглядаються взагалі — лише токен.
       if (
         !healthTokenMatches(handshakeToken(socket.handshake.auth, socket.handshake.headers), token)
       ) {
-        // Вікно відраховується від першої невдачі (INCR зберігає TTL).
-        await redis.set(failKey, '0', 'EX', HEALTH_AUTH_FAIL_WINDOW_SEC, 'NX');
-        await redis.incr(failKey);
+        await countFailure(failKey);
         return next(new Error('UNAUTHENTICATED'));
       }
       if (nsp.sockets.size >= maxClients) return next(new Error('TOO_MANY_CLIENTS'));
