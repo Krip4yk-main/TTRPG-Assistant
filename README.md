@@ -44,6 +44,8 @@ npm run dev -w bot
 
 Деплой у кластер: пуш у `beta` (dev) або `main` (prod) запускає `.github/workflows/deploy.yml`, що збирає чотири образи (`backend`, `bot`, `frontend`, `backup`) і пише їх дайджести в гілку `deploy`. Опис для DevOps — [`docs/ops/cluster.md`](docs/ops/cluster.md); налаштування серверів лише в `.env`.
 
+Логи: JSON у stdout із ротацією; необов'язковий збирач в Axiom і архів R2/B2 вмикається ключами в `.env` і `docker compose --profile logs up -d vector` — [`docs/ops/logging.md`](docs/ops/logging.md).
+
 ### Збірка образів
 
 Усі образи збираються з кореня репозиторію (базовий образ `node:26-alpine`, процеси працюють не від root; фронтенд — `nginxinc/nginx-unprivileged`):

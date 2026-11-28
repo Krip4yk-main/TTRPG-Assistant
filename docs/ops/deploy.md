@@ -64,3 +64,7 @@ docker compose -f docker-compose.prod.yml ps
 curl -s http://127.0.0.1:3000/api/health/live   # завжди 200, якщо процес живий
 curl -s http://127.0.0.1:3000/api/health        # повна перевірка: MySQL, Redis, воркер (цикл задач просувався ≤ 5 хв тому); 200 або 503
 ```
+
+## Логи (необов'язково)
+
+Застосунки й так пишуть JSON-логи в stdout із ротацією Docker (10 МБ × 5). Щоб зберігати їх і шукати (Axiom ~30 днів + архів R2/B2 назавжди), задайте в `.env` ключі `AXIOM_*` і `LOG_ARCHIVE_*` та запустіть `docker compose -f docker-compose.prod.yml --profile logs up -d vector`. Без профілю ключі не потрібні. Докладно (запити, архів, збої) — [logging.md](logging.md).
