@@ -379,6 +379,13 @@
       "when": 1795866132447,
       "tag": "0053_plan22_default_view",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "5",
+      "when": 1795886583211,
+      "tag": "0054_plan24_sponsors",
+      "breakpoints": true
     }
   ]
 }

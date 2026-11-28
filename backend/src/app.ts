@@ -15,6 +15,7 @@ import { internalRouter } from './internal/internal.routes.js';
 import { usersRouter } from './users/users.routes.js';
 import { catalogRouter } from './catalog/catalog.routes.js';
 import { adminCatalogRouter } from './catalog/catalog.admin.routes.js';
+import { adminSponsorsRouter, publicSponsorsRouter } from './sponsors/sponsors.routes.js';
 import { profileRouter, publicUsersRouter } from './profiles/profiles.routes.js';
 import { availabilityRouter } from './availability/availability.routes.js';
 import { calendarRouter } from './calendar/calendar.routes.js';
@@ -96,6 +97,8 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(healthRouter(deps));
   // Публічні налаштування для фронтенду: без cookie/CSRF/сесії, кеш на хвилину, загальний ліміт.
   app.use(publicConfigRouter(env, limits.general));
+  // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.
+  app.use(publicSponsorsRouter(deps, limits.general));
   // Поза /api: без сесії, CSRF-cookie та загального rate limiter (лише GET — тіло не потрібне).
   app.use(seoRootRouter(deps));
   // Публічний ICS-фід: без cookie/CSRF/сесії (секрет — у посиланні), під власними лімітами.
@@ -115,10 +118,12 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(express.json({ limit: '100kb' }));
   app.use(csrfProtection(env));
   app.use(loadSession(deps));
-  // Кожна перевірка обкладинки — зовнішній запит: ≤ 20 на годину на користувача.
+  // Кожна перевірка обкладинки, аватара чи логотипа спонсора — зовнішній запит: ≤ 20 на годину на користувача.
   app.post('/api/games', limits.imageCheck);
   app.patch('/api/games/:id', limits.imageCheck);
   app.put('/api/me/avatar', limits.imageCheck);
+  app.post('/api/admin/sponsors', limits.imageCheck);
+  app.patch('/api/admin/sponsors/:id', limits.imageCheck);
   if (!devFeedback) app.post('/api/tester-reports', limits.feedback);
 
   const auth = requireAuth(deps);
@@ -158,6 +163,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/admin/log', adminLogRouter(deps));
   app.use('/api/admin/dead-games', adminDeadGamesRouter(deps));
   app.use('/api/admin/catalog', adminCatalogRouter(deps));
+  app.use('/api/admin/sponsors', adminSponsorsRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
   app.use('/api/admin', adminSanctionsRouter(deps));

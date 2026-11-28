@@ -71,7 +71,7 @@ backup: sha256:<64 hex>
 
 ### Прев'ю посилань, sitemap, robots
 
-Боти прев'ю (Telegram, Discord, Facebook, Twitter, Slack, LinkedIn, WhatsApp) не виконують JS: для сторінок ігор і профілів ingress має віддавати їм мінімальний HTML з OG-метаданими: `/games/<id>` → `/api/og/games/<id>`, `/users/<publicId>` → `/api/og/users/<publicId>`, сторінка спонсорів `/sponsors` → `/api/og/sponsors`. Googlebot отримує звичайний SPA. Готові правила для nginx (`map $http_user_agent`) — у [README, «SEO і прев'ю посилань»](../../README.md#seo-і-превю-посилань). `/sitemap.xml` і `/robots.txt` віддає бекенд (на беті — `Disallow: /`).
+Боти прев'ю (Telegram, Discord, Facebook, Twitter, Slack, LinkedIn, WhatsApp) не виконують JS: для сторінок ігор і профілів ingress має віддавати їм мінімальний HTML з OG-метаданими: `/games/<id>` → `/api/og/games/<id>`, `/users/<publicId>` → `/api/og/users/<publicId>`, сторінка спонсорів `/sponsors` → `/api/og/sponsors`, список спонсорів `/sponsors/list` → `/api/og/sponsors-list`. Googlebot отримує звичайний SPA. Готові правила для nginx (`map $http_user_agent`) — у [README, «SEO і прев'ю посилань»](../../README.md#seo-і-превю-посилань). `/sitemap.xml` і `/robots.txt` віддає бекенд (на беті — `Disallow: /`).
 
 ## Міграції
 

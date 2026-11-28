@@ -75,6 +75,15 @@ example.com {
 		reverse_proxy 127.0.0.1:3000
 	}
 
+	@botSponsorsList {
+		path /sponsors/list
+		header_regexp User-Agent (?i)(TelegramBot|Discordbot|facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp)
+	}
+	handle @botSponsorsList {
+		rewrite * /api/og/sponsors-list
+		reverse_proxy 127.0.0.1:3000
+	}
+
 	# API і сокети → бекенд.
 	handle /api/* {
 		reverse_proxy 127.0.0.1:3000

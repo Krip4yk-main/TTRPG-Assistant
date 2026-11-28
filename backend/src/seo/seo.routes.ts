@@ -20,6 +20,11 @@ export const SPONSORS_OG_IMAGE_PATH = '/assets/promo/nri-promo-og.jpg';
 const SPONSORS_TITLE = `Спонсорам — ${SITE_NAME}`;
 const SPONSORS_DESCRIPTION =
   'НРІ Асистент — безкоштовний український сервіс пошуку настільних рольових ігор для гравців і майстрів. Шукаємо спонсорів: t.me/krip4yk.';
+/** Список спонсорів (`/sponsors/list`, План 24): статичні OG-метадані без даних самих спонсорів. */
+export const SPONSORS_LIST_PATH = '/sponsors/list';
+const SPONSORS_LIST_TITLE = `Спонсори — ${SITE_NAME}`;
+const SPONSORS_LIST_DESCRIPTION =
+  'Спонсори НРІ Асистента — безкоштовного українського сервісу пошуку настільних рольових ігор. Дякуємо всім, хто підтримує проєкт!';
 const SPONSORS_OG_IMAGE_ALT =
   'Промо НРІ Асистента: «Знайди свою партію.» Сервіс пошуку настільних рольових ігор для гравців і майстрів, 10 дизайнів на вибір. Шукаємо спонсорів: t.me/krip4yk.';
 
@@ -174,6 +179,7 @@ export function seoRootRouter(deps: AppDeps): Router {
       entry(''),
       entry('/about'),
       entry(SPONSORS_PATH),
+      entry(SPONSORS_LIST_PATH),
       ...gameRows.map((g) => entry(`/games/${g.id}`, g.updatedAt)),
       ...userRows.map((u) => entry(`/users/${u.publicId}`, u.updatedAt)),
     ];
@@ -205,6 +211,24 @@ export function ogRouter(deps: AppDeps): Router {
         imageHeight: 630,
         imageAlt: SPONSORS_OG_IMAGE_ALT,
         // Тестовий сервер не індексується, як і решта сторінок там.
+        noindex: env.DEPLOY_ENV === 'dev',
+      }),
+    );
+  });
+
+  router.get('/sponsors-list', (_req, res) => {
+    res.set('Cache-Control', CACHE);
+    sendHtml(
+      res,
+      renderOg({
+        title: SPONSORS_LIST_TITLE,
+        url: `${base}${SPONSORS_LIST_PATH}`,
+        type: 'website',
+        description: SPONSORS_LIST_DESCRIPTION,
+        image: `${base}${SPONSORS_OG_IMAGE_PATH}`,
+        imageWidth: 1200,
+        imageHeight: 630,
+        imageAlt: SPONSORS_OG_IMAGE_ALT,
         noindex: env.DEPLOY_ENV === 'dev',
       }),
     );

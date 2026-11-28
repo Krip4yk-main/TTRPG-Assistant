@@ -8,7 +8,7 @@ import { refsOf } from './sanctions.service.js';
 
 /** Цілі записів журналу. */
 export type LogTargetType =
-  'user' | 'complaint' | 'sanction' | 'appeal' | 'rating' | 'game' | 'game_system';
+  'user' | 'complaint' | 'sanction' | 'appeal' | 'rating' | 'game' | 'game_system' | 'sponsor';
 
 export interface LogEntry {
   /** `null` — система (задача строків тощо). */

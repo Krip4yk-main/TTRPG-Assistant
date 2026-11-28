@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { games, gameSystems, genres, userProfiles } from '../../src/db/schema/index.js';
+import { games, gameSystems, genres, sponsors, userProfiles } from '../../src/db/schema/index.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 import { bornYearsAgo } from '../games/fixtures.js';
 
@@ -67,6 +67,7 @@ describe('sitemap.xml / robots.txt', () => {
     expect(res.text).toContain(`<loc>${BASE}/games/${started}</loc>`);
     expect(res.text).toContain(`<loc>${BASE}/about</loc>`);
     expect(res.text).toContain(`<loc>${BASE}/sponsors</loc>`);
+    expect(res.text).toContain(`<loc>${BASE}/sponsors/list</loc>`);
     expect(res.text).toContain('<lastmod>');
     for (const id of [adult, draft, done]) expect(res.text).not.toContain(`/games/${id}<`);
     expect(res.text).not.toContain(del.publicId);
@@ -154,6 +155,43 @@ describe('og previews', () => {
     expect(res.status).toBe(200);
     expect(res.text).toContain('<meta name="robots" content="noindex">');
     expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
+  });
+
+  it('sponsors list page: static og tags, no sponsor data; noindex on dev only', async () => {
+    await db.insert(sponsors).values([
+      { name: 'Прихований', description: 'D', logoUrl: 'https://img.example/d.png' },
+      {
+        name: 'Публічний',
+        description: 'D',
+        logoUrl: 'https://img.example/p.png',
+        status: 'published',
+      },
+    ]);
+    const prodApp = createApp({
+      ...deps,
+      env: { ...deps.env, DEPLOY_ENV: 'prod', PUBLIC_BASE_URL: 'https://nri.example/' },
+    });
+    const res = await request(prodApp).get('/api/og/sponsors-list');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/html/);
+    expect(res.text).toContain('<title>Спонсори — НРІ Асистент</title>');
+    expect(res.text).toContain('<meta property="og:title" content="Спонсори — НРІ Асистент">');
+    expect(res.text).toContain(
+      '<meta property="og:url" content="https://nri.example/sponsors/list">',
+    );
+    expect(res.text).toMatch(/<meta property="og:description" content="[^"]+">/);
+    expect(res.text).toContain(
+      '<meta property="og:image" content="https://nri.example/assets/promo/nri-promo-og.jpg">',
+    );
+    expect(res.text).not.toContain('noindex');
+    expect(res.text).not.toContain('Прихований');
+    const devApp = createApp({ ...deps, env: { ...deps.env, DEPLOY_ENV: 'dev' } });
+    const dev = await request(devApp).get('/api/og/sponsors-list');
+    expect(dev.text).toContain('<meta name="robots" content="noindex">');
+    expect(dev.headers['x-robots-tag']).toBe('noindex, nofollow');
+    const sitemap = await request(app).get('/sitemap.xml');
+    expect(sitemap.text).not.toContain('Прихований');
+    expect(sitemap.text).not.toContain('img.example');
   });
 
   it('escapes game title and builds og tags', async () => {
