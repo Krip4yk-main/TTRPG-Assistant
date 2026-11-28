@@ -527,7 +527,8 @@
 //                                   малюють внутрішні тіні);
 //   <p>-shadow, -shadow-hover, -shadow-press  box-shadow (внутрішні: відблиск, кант, тиснення;
 //                                   зовнішні: тінь ≤ 3px за коробку або м'яке світіння);
-//   <p>-filter-hover, -filter-press filter (напр. brightness);
+//   <p>-filter, -filter-hover, -filter-press  filter (brightness; drop-shadow — тінь, що йде
+//                                   за обрисом таблички з clip-path);
 //   <p>-move-hover, -move-press     transform (підняти / натиснути; без руху при
 //                                   prefers-reduced-motion);
 //   <p>-deco, -deco-hover           фон ::before під текстом (заклепки, самоцвіти, кутики,
@@ -606,8 +607,9 @@
     --sc-b-shadow: var(--sc-btn-outline-shadow, none);
     --sc-b-shadow-hover: var(--sc-btn-outline-shadow-hover, var(--sc-b-shadow));
     --sc-b-shadow-press: var(--sc-btn-outline-shadow-press, var(--sc-b-shadow));
-    --sc-b-filter-hover: var(--sc-btn-outline-filter-hover, none);
-    --sc-b-filter-press: var(--sc-btn-outline-filter-press, none);
+    --sc-b-filter: var(--sc-btn-outline-filter, none);
+    --sc-b-filter-hover: var(--sc-btn-outline-filter-hover, var(--sc-b-filter));
+    --sc-b-filter-press: var(--sc-btn-outline-filter-press, var(--sc-b-filter));
     --sc-b-move-hover: var(--sc-btn-outline-move-hover, none);
     --sc-b-move-press: var(--sc-btn-outline-move-press, none);
     --sc-b-deco: var(--sc-btn-outline-deco, none);
@@ -624,6 +626,7 @@
     color: var(--sc-b-ink);
     text-shadow: var(--sc-b-text-shadow);
     box-shadow: var(--sc-b-shadow);
+    filter: var(--sc-b-filter);
     transition:
       box-shadow 120ms ease,
       border-color 120ms ease,
@@ -710,8 +713,9 @@
   --sc-b-shadow: var(--sc-btn-shadow, none);
   --sc-b-shadow-hover: var(--sc-btn-shadow-hover, var(--sc-b-shadow));
   --sc-b-shadow-press: var(--sc-btn-shadow-press, var(--sc-b-shadow));
-  --sc-b-filter-hover: var(--sc-btn-filter-hover, none);
-  --sc-b-filter-press: var(--sc-btn-filter-press, none);
+  --sc-b-filter: var(--sc-btn-filter, none);
+  --sc-b-filter-hover: var(--sc-btn-filter-hover, var(--sc-b-filter));
+  --sc-b-filter-press: var(--sc-btn-filter-press, var(--sc-b-filter));
   --sc-b-move-hover: var(--sc-btn-move-hover, none);
   --sc-b-move-press: var(--sc-btn-move-press, none);
   --sc-b-deco: var(--sc-btn-deco, none);

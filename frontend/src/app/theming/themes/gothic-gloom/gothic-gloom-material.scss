@@ -17,4 +17,14 @@
       selected-checkmark-color: #fff4dc,
     )
   );
+
+  // Форма кнопок: кнопки — пластини без заокруглення; оформлення рівнів — токени --sc-btn-* у gothic-gloom.less.
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 0,
+      outlined-container-shape: 0,
+      protected-container-shape: 0,
+      text-container-shape: 0,
+    )
+  );
 }

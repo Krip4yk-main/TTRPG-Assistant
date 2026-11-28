@@ -74,6 +74,9 @@
 //   Статус «Моїх ігор» (тло #121115): золото #F1D58A — 13.1, рожеве золото #E0A58A — 8.9, кістка
 //     #B3A78C — 7.9, червоне золото #FF9A8C — 9.2; «Нових: N» #FFF4DC на воску #B5302A … #7A1616 —
 //     5.6 … 9.8.
+//   Рожеве золото #D9967A (акцент: лічильники, підкреслення шапки) — 7.2 на #1A181D; #1A1206 на
+//     ньому — 7.6. Патина (успіх) #7FAE97 — 7.1 на #1A181D; текст #9CC4AE — 9.2 скло / 8.3
+//     на #232127.
 //   Віск #D2463A (обрані прапорці) — 4.3 на полі (іконка ≥ 3); галочка #FFF4DC на воску — 4.1
 //     (іконка). Небезпечні кнопки #B5302A, текст #FFF6F2 — 5.8; червоний текст #FF9A8C — 8.2
 //     сталь / 7.9 оверлей. Вік #FFC9BF на червоній заливці (≈ #3A1A1C) — 10.7.
@@ -114,13 +117,13 @@
   --sc-line: rgba(236, 226, 204, 0.12);
   --sc-outline: #8a7d68;
 
-  // Перший акцент — зелень дата-планшета (текст акценту — світле золото, напр.
-  // заголовки розділів форм), другий — золото (primary:
-  // фокус, посилання, filled-кнопки).
-  --sc-neon-a: #7dffa0;
-  --sc-neon-a-core: #d4ffe0;
+  // Перший акцент — рожеве золото (лічильники, підкреслення активного пункту шапки, межі
+  // статусів; текст акценту — світле золото, напр. заголовки розділів форм), другий — золото
+  // (primary: фокус, посилання, filled-кнопки).
+  --sc-neon-a: #d9967a;
+  --sc-neon-a-core: #f6d9cc;
   --sc-neon-a-text: #f1d58a;
-  --sc-on-neon-a: #04140a;
+  --sc-on-neon-a: #1a1206;
   --sc-neon-b: #d4ac55;
   --sc-neon-b-core: #f1d58a;
   --sc-neon-b-text: #f1d58a;
@@ -131,12 +134,12 @@
 
   .sc-neon-tokens();
 
-  // Стани: зелень планшета (збіг розкладу, набір), золото (частковий збіг, «Нове»), віск (вік,
-  // помилки).
-  --sc-lime: #7dffa0;
-  --sc-lime-text: #a8ffc0;
-  --sc-lime-line: rgba(125, 255, 160, 0.5);
-  --sc-lime-fill: rgba(30, 90, 50, 0.3);
+  // Стани: патина бронзи (збіг розкладу, набір, успіх), золото (частковий збіг, «Нове»), віск
+  // (вік, помилки).
+  --sc-lime: #7fae97;
+  --sc-lime-text: #9cc4ae;
+  --sc-lime-line: rgba(127, 174, 151, 0.5);
+  --sc-lime-fill: rgba(60, 110, 90, 0.25);
   --sc-amber: #d4ac55;
   --sc-amber-text: #f1d58a;
   --sc-amber-line: rgba(212, 172, 85, 0.55);
@@ -168,6 +171,56 @@
   --sc-neon-red-text: #e89a8a;
 
   .sc-base();
+
+  // ---- Кнопки — «гравійована пластина в золотій оправі» (токени .sc-buttons()) ----
+  // Залита — золотий лист (той самий градієнт, що табличка ціни) з темним кантом, відблиском і
+  // гравійованою рамкою всередині (::before, відступ 3px); радіус 0. Текст #1D1406 — 15.1 на
+  // #FBE9B0 / 9.7 на #E2B85A / 5.6 на #B6872C. Наведення — яскравіше; натиснута — тінь 1px,
+  // зсув. Небезпечна — «кривава емаль» #B5302A → #7A1616 у золотій оправі, текст #FFF6F2 —
+  // 5.8 … 10.1. Обведена — чорнена сталь #2C2A30 → #1A181C у золотій лінії (межа #C9A14A,
+  // внутрішня лінія), текст #F1D58A — 9.9 / 12.3. Вимкнена — чорнена сталь #2C2A30, текст
+  // #7D7466, без гравіювання й тіней. Текстова — золоте підкреслення при наведенні.
+  --sc-btn-bg: linear-gradient(170deg, #fbe9b0, #e2b85a 40%, #b6872c 70%, #efd18a);
+  --sc-btn-ink: #1d1406;
+  --sc-btn-text-shadow: 0 1px 0 rgba(255, 245, 210, 0.45);
+  --sc-btn-shadow: inset 0 0 0 1px #5a3f10, inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 2px 0 #000;
+  --sc-btn-shadow-press:
+    inset 0 0 0 1px #5a3f10, inset 0 2px 3px rgba(60, 40, 8, 0.45), 0 1px 0 #000;
+  --sc-btn-filter-hover: brightness(1.06);
+  --sc-btn-move-press: translateY(1px);
+  --sc-btn-deco-inset: 3px;
+  --sc-btn-deco-line: 1px solid rgba(90, 63, 16, 0.45);
+  --sc-btn-danger-bg: radial-gradient(circle at 40% 35%, #b5302a, #7a1616);
+  --sc-btn-danger-ink: #fff6f2;
+  --sc-btn-danger-text-shadow: 0 -1px 0 rgba(30, 4, 4, 0.6);
+  --sc-btn-danger-shadow:
+    inset 0 0 0 1px #c9a14a, inset 0 2px 0 rgba(255, 190, 170, 0.25), 0 2px 0 #000;
+  --sc-btn-danger-shadow-press:
+    inset 0 0 0 1px #c9a14a, inset 0 2px 3px rgba(20, 2, 2, 0.6), 0 1px 0 #000;
+  --sc-btn-danger-deco-line: 1px solid rgba(241, 213, 138, 0.35);
+  --sc-btn-outline-bg: linear-gradient(#2c2a30, #1a181c);
+  --sc-btn-outline-line: #c9a14a;
+  --sc-btn-outline-ink: #f1d58a;
+  --sc-btn-outline-shadow: inset 0 0 0 2px #1a181c, inset 0 0 0 3px rgba(201, 161, 74, 0.4);
+  --sc-btn-outline-shadow-hover: inset 0 0 0 2px #1a181c, inset 0 0 0 3px rgba(201, 161, 74, 0.7);
+  --sc-btn-outline-shadow-press:
+    inset 0 0 0 2px #1a181c, inset 0 0 0 3px rgba(201, 161, 74, 0.7),
+    inset 0 3px 6px rgba(0, 0, 0, 0.5);
+  --sc-btn-text-line: underline 1px #c9a14a;
+  --mat-button-filled-disabled-container-color: #2c2a30;
+  --mat-button-filled-disabled-label-text-color: #7d7466;
+  --sc-toggle-shape: 0;
+  --sc-toggle-bg: linear-gradient(170deg, #fbe9b0, #e2b85a 40%, #b6872c 70%, #efd18a);
+  --sc-toggle-ink: #1d1406;
+  --sc-toggle-shadow: inset 0 0 0 1px #5a3f10, inset 0 0 0 3px rgba(251, 233, 176, 0.35);
+  --sc-dialog-shape: 0;
+  // «Відгук» — золотий лист.
+  --nri-fab-bg: linear-gradient(170deg, #fbe9b0, #e2b85a 40%, #b6872c 70%, #efd18a);
+  --nri-fab-ink: #1d1406;
+  --nri-fab-edge: 1px solid #5a3f10;
+  --nri-fab-shape: 0;
+  --nri-fab-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 2px 0 #000, 0 4px 10px rgba(0, 0, 0, 0.5);
 
   --sc-shadow-panel: 0 22px 36px rgba(0, 0, 0, 0.65);
   --sc-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);

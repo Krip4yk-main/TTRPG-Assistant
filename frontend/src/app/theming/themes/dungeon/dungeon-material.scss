@@ -17,4 +17,14 @@
       selected-checkmark-color: #12180a,
     )
   );
+
+  // Форма кнопок: кнопки — ковані таблички (радіус 2px; фаску малює ::before); оформлення рівнів — токени --sc-btn-* у dungeon.less.
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 2px,
+      outlined-container-shape: 2px,
+      protected-container-shape: 2px,
+      text-container-shape: 2px,
+    )
+  );
 }

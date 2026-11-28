@@ -71,14 +71,16 @@
 //     у світлі; підписи #B9B1A1 — 5.9 плита / 7.1 оверлей / 9.0 поле / 5.2 на #3D3C37;
 //     мітки фактів #AAA290 — 5.0 плита.
 //   Межа полів #8A8476 — 3.4 плита / 4.1 оверлей / 5.1 поле (≥ 3:1 для контурів).
-//   Смолоскип #FF9A3C (primary: фокус, прапорці, filled-кнопки, позначки) — 6.0 плита /
+//   Смолоскип #FF9A3C (primary: фокус, прапорці, позначки; акцент: лічильники) — 6.0 плита /
 //     7.2 оверлей / 8.0 шапка; #1E0F04 на смолоскипі — 8.8. Текст посилань #FFB066 — 7.0 плита
 //     / 8.4 оверлей.
-//   Мох #8FB04E (акцент: обрані прапорці фільтрів, доступність у календарі) — 7.7 на полі
-//     (іконка); #12180A на моху — 7.3; текст моху #B9D77A — 7.9 плита.
+//   #1E0F04 на смолоскипі (лічильники) — 8.8. Мох #8FB04E (обрані прапорці фільтрів) — 7.7 на
+//     полі (іконка); #12180A на моху — 7.3; текст моху #B9D77A — 7.9 плита.
+//   Залита кнопка — бронза #D49248 → #B07032, текст #1E0F04 — 7.1 … 4.63 (див. «Кнопки»).
 //   «Підходить» #E0F0B8 на мохово-зеленій заливці (≈ #3B4527) — 8.4; частковий збіг #FFC98A на
 //     бурштиновій (≈ #4A3A28) — 7.3. Вік #FFC6BB на червоній заливці (≈ #4E2620) — 8.7;
-//     червоний текст #FFB3A6 — 7.4 плита / 8.9 оверлей; #FFF6F2 на #C8463A — 4.5.
+//     червоний текст (іржа) #FF8F7A — 5.7 плита / 6.5 панель / 6.9 оверлей; #FFF6F2 на
+//     #A8322A — 6.25.
 //   Рядок системи (варіанти): бронза #E3B07A — 6.5, кістка #D8CBB0 — 7.9, мідь #E0A582 — 5.9,
 //     золото #E8C27A — 7.5, мох #BCD58A — 7.8, іржа #E89C86 — 5.7 (усе на плиті #34332F).
 //   Ціна: #1F1308 на бронзі #F0C27E … #B07434 — 11.0 … 4.7; «без плати» #EEF6DB на моху
@@ -114,12 +116,13 @@
   --sc-line: rgba(233, 226, 211, 0.13);
   --sc-outline: #8a8476;
 
-  // Перший акцент — мох (позначки, доступність), другий — смолоскип (primary: фокус, посилання,
-  // filled-кнопки).
-  --sc-neon-a: #8fb04e;
-  --sc-neon-a-core: #cfe6a0;
-  --sc-neon-a-text: #b9d77a;
-  --sc-on-neon-a: #12180a;
+  // Перший акцент — смолоскип (увага: лічильники «Нових», «Оцінити», крапка дзвіночка — не
+  // зелений «усе добре»), другий — смолоскип (primary: фокус, посилання; залиті кнопки — бронза,
+  // див. «Кнопки»). Мох лишається для успіху (--sc-lime) і декору.
+  --sc-neon-a: #ff9a3c;
+  --sc-neon-a-core: #ffd27a;
+  --sc-neon-a-text: #ffb066;
+  --sc-on-neon-a: #1e0f04;
   --sc-neon-b: #ff9a3c;
   --sc-neon-b-core: #ffd27a;
   --sc-neon-b-text: #ffb066;
@@ -140,9 +143,10 @@
   --sc-amber-line: rgba(255, 154, 60, 0.55);
   --sc-amber-fill: rgba(255, 154, 60, 0.14);
   --sc-on-amber: #1e0f04;
-  // Заливка небезпечного підтвердження: з --sc-on-red — 4.66:1 (≥ 4.5).
-  --sc-red: #c4443a;
-  --sc-red-text: #ffb3a6;
+  // Іржа: текст #FF8F7A — 6.5 панель / 6.9 оверлей / 5.7 плита (червоніший за колишній майже
+  // білий #FFB3A6); заливка #A8322A з --sc-on-red — 6.25.
+  --sc-red: #a8322a;
+  --sc-red-text: #ff8f7a;
   --sc-red-fill: rgba(120, 30, 20, 0.45);
   --sc-on-red: #fff6f2;
 
@@ -171,6 +175,73 @@
   --dg-chain-reach: 14px;
 
   .sc-base();
+
+  // ---- Кнопки — «кована табличка з заклепками» (токени .sc-buttons(), scene-base.less) ----
+  // Залита — бронзова табличка зі сколотими кутами (фаска 3px — clip-path на ::before, тож кільце
+  // фокусу не обрізане; тінь — drop-shadow за обрисом), темний кант, відблиск угорі, тінь знизу,
+  // дві заклепки біля країв. Текст #1E0F04 — 7.1 на #D49248 / 5.0 на #B87533 / 4.63 на
+  // #B07032 (низ табличка не темніший за #B07032 і при натисканні). Наведення — світліший верх
+  // (#E0A058 — 8.3), натиснута — тиснення без тіні. Небезпечна — іржава табличка #B5453A →
+  // #A8322A → #8A2A20, текст #FFF6F2 — 5.1 / 6.3 / 8.1. Обведена — кам'яна ніша #1F1F1C з межею
+  // #8A8476 (5.1) і внутрішньою тінню, текст смолоскип #FFB066 — 9.2; при наведенні межа
+  // бронзова. Вимкнена — сіре залізо #4A4844, текст #8A8476, без заклепок і тіней.
+  @dg-btn-clip: polygon(
+    3px 0,
+    calc(100% - 3px) 0,
+    100% 3px,
+    100% calc(100% - 3px),
+    calc(100% - 3px) 100%,
+    3px 100%,
+    0 calc(100% - 3px),
+    0 3px
+  );
+  @dg-btn-rivets: ~'radial-gradient(circle at 35% 35%, #e8c08a, #6a4520 70%, transparent 72%) left 7px center / 6px 6px no-repeat, radial-gradient(circle at 35% 35%, #e8c08a, #6a4520 70%, transparent 72%) right 7px center / 6px 6px no-repeat';
+  @dg-btn-edge: ~'linear-gradient(#3a2410, #3a2410) top / 100% 1px no-repeat, linear-gradient(#3a2410, #3a2410) bottom / 100% 1px no-repeat, linear-gradient(#3a2410, #3a2410) left / 1px 100% no-repeat, linear-gradient(#3a2410, #3a2410) right / 1px 100% no-repeat, linear-gradient(rgba(255, 220, 170, 0.45), rgba(255, 220, 170, 0.45)) 0 1px / 100% 1px no-repeat, linear-gradient(rgba(40, 20, 5, 0.45), rgba(40, 20, 5, 0.45)) 0 calc(100% - 1px) / 100% 2px no-repeat';
+
+  --sc-btn-bg: transparent;
+  --sc-btn-ink: #1e0f04;
+  --sc-btn-text-shadow: 0 1px 0 rgba(255, 220, 170, 0.35);
+  --sc-btn-deco-clip: @{dg-btn-clip};
+  --sc-btn-deco:
+    @{dg-btn-rivets}, @{dg-btn-edge}, linear-gradient(180deg, #d49248, #b87533 55%, #b07032);
+  --sc-btn-deco-hover:
+    @{dg-btn-rivets}, @{dg-btn-edge}, linear-gradient(180deg, #e0a058, #bd7a38 55%, #b07032);
+  --sc-btn-filter: drop-shadow(0 2px 0 #0c0d0b);
+  --sc-btn-filter-press: none;
+  --sc-btn-move-press: translateY(1px);
+  --sc-btn-danger-bg: transparent;
+  --sc-btn-danger-ink: #fff6f2;
+  --sc-btn-danger-text-shadow: 0 -1px 0 rgba(40, 8, 4, 0.5);
+  --sc-btn-danger-deco:
+    @{dg-btn-rivets}, @{dg-btn-edge}, linear-gradient(180deg, #b5453a, #a8322a 55%, #8a2a20);
+  --sc-btn-danger-deco-hover:
+    @{dg-btn-rivets}, @{dg-btn-edge}, linear-gradient(180deg, #bf4c40, #a8322a 55%, #8a2a20);
+  --sc-btn-outline-bg: #1f1f1c;
+  --sc-btn-outline-line: #8a8476;
+  --sc-btn-outline-line-hover: #b87533;
+  --sc-btn-outline-ink: #ffb066;
+  --sc-btn-outline-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6);
+  --sc-btn-outline-shadow-press: inset 0 3px 5px rgba(0, 0, 0, 0.75);
+  --sc-btn-text-line: underline 1px;
+  --mat-button-filled-hover-state-layer-opacity: 0;
+  --mat-button-filled-focus-state-layer-opacity: 0;
+  --mat-button-filled-pressed-state-layer-opacity: 0;
+  --mat-button-filled-ripple-color: transparent;
+  --mat-button-filled-disabled-container-color: #4a4844;
+  --mat-button-filled-disabled-label-text-color: #8a8476;
+  --sc-toggle-shape: 2px;
+  --sc-toggle-bg: linear-gradient(180deg, #d49248, #b87533 55%, #b07032);
+  --sc-toggle-ink: #1e0f04;
+  --sc-toggle-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.45), inset 0 -2px 0 rgba(40, 20, 5, 0.45);
+  --sc-dialog-shape: 4px;
+  // «Відгук» — бронзова табличка.
+  --nri-fab-bg: linear-gradient(180deg, #d49248, #b87533 55%, #b07032);
+  --nri-fab-ink: #1e0f04;
+  --nri-fab-edge: 1px solid #3a2410;
+  --nri-fab-shape: 3px;
+  --nri-fab-shadow:
+    inset 0 1px 0 rgba(255, 220, 170, 0.45), inset 0 -2px 0 rgba(40, 20, 5, 0.45), 0 2px 0 #0c0d0b,
+    0 4px 10px rgba(0, 0, 0, 0.5);
 
   // Важкі тіні на темному камені; шапка — 68px + межа 2px.
   --sc-shadow-panel: 0 20px 34px rgba(0, 0, 0, 0.7);
