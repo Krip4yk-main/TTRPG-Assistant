@@ -11,6 +11,16 @@
 x-restart: &restart
   restart: unless-stopped
 
+# Ротація логів контейнерів (json-file) і мітка nri.logs для збирача (профіль logs, див. vector нижче)
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '5'
+  labels:
+    nri.logs: 'true'
+
 # Спільні перевизначення адрес сервісів (мають пріоритет над значеннями з env_file)
 x-backend-env: &backend-env
   DATABASE_URL: mysql://${MYSQL_USER:?set MYSQL_USER in the root .env}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in the root .env}@mysql:3306/nri
@@ -20,7 +30,7 @@ x-backend-env: &backend-env
 
 services:
   mysql:
-    <<: *restart
+    <<: [*restart, *logging]
     image: mysql:8.4
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in the root .env}
@@ -41,7 +51,7 @@ services:
       retries: 20
 
   redis:
-    <<: *restart
+    <<: [*restart, *logging]
     image: redis:8
     volumes:
       - redis_data:/data
@@ -53,6 +63,7 @@ services:
 
   # Одноразова міграція БД перед стартом бекенду
   migrate:
+    <<: *logging
     image: ttrpg-backend
     build:
       context: .
@@ -68,7 +79,7 @@ services:
 
   # API + воркер джобів (воркер працює всередині процесу API, див. backend/src/server.ts)
   backend:
-    <<: *restart
+    <<: [*restart, *logging]
     image: ttrpg-backend
     build:
       context: .
@@ -95,7 +106,7 @@ services:
       start_period: 20s
 
   bot:
-    <<: *restart
+    <<: [*restart, *logging]
     image: ttrpg-bot
     build:
       context: .
@@ -110,7 +121,7 @@ services:
         condition: service_healthy
 
   frontend:
-    <<: *restart
+    <<: [*restart, *logging]
     image: ttrpg-frontend
     build:
       context: .
@@ -129,7 +140,7 @@ services:
   # Разово: docker compose -f docker-compose.prod.yml run --rm backup backup|restore-check
   # Див. docs/ops/backups.md (користувач MySQL `backup`, R2/B2, ручне відновлення).
   backup:
-    <<: *restart
+    <<: [*restart, *logging]
     image: ttrpg-backup
     build:
       context: .
@@ -159,7 +170,41 @@ services:
       mysql:
         condition: service_healthy
 
+  # Збирач логів (План 23): контейнери -> Axiom + щодобовий архів у R2/B2. Лише за профілем logs:
+  #   docker compose -f docker-compose.prod.yml --profile logs up -d vector
+  # Потребує AXIOM_* і LOG_ARCHIVE_* у кореневому .env (обидві групи); порожні значення тут не перевіряються (compose рахує змінні й без профілю).
+  # Docker-сокет змонтовано для читання списку/логів контейнерів: це фактично доступ до Docker на
+  # хості, тому образ закріплено тегом. Див. docs/ops/logging.md. Збирач не збирає власні логи.
+  vector:
+    <<: *restart
+    image: timberio/vector:0.62.0-alpine
+    profiles: [logs]
+    command: ['--config', '/etc/vector/vector.yaml']
+    environment:
+      # Підстановка змінних у конфіг (вимкнена в Vector за замовчуванням)
+      VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: 'true'
+      DEPLOY_ENV: ${DEPLOY_ENV:-prod}
+      AXIOM_TOKEN: ${AXIOM_TOKEN:-}
+      AXIOM_DATASET: ${AXIOM_DATASET:-}
+      AXIOM_URL: ${AXIOM_URL:-https://api.axiom.co}
+      LOG_ARCHIVE_BUCKET: ${LOG_ARCHIVE_BUCKET:-}
+      LOG_ARCHIVE_ENDPOINT: ${LOG_ARCHIVE_ENDPOINT:-}
+      LOG_ARCHIVE_REGION: ${LOG_ARCHIVE_REGION:-auto}
+      LOG_ARCHIVE_ACCESS_KEY_ID: ${LOG_ARCHIVE_ACCESS_KEY_ID:-}
+      LOG_ARCHIVE_SECRET_ACCESS_KEY: ${LOG_ARCHIVE_SECRET_ACCESS_KEY:-}
+      LOG_ARCHIVE_PREFIX: ${LOG_ARCHIVE_PREFIX:-logs}
+    volumes:
+      - ./ops/vector/vector.yaml:/etc/vector/vector.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - vector_data:/var/lib/vector
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
 volumes:
   mysql_data:
   redis_data:
   backups:
+  vector_data:

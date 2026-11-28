@@ -1,0 +1,69 @@
+# Збирач логів (План 23) для docker-compose: контейнери НРІ -> Axiom (пошук ~30 днів) і
+# щодобовий архів у R2/B2 (назавжди). Запуск: docker compose --profile logs up -d vector
+# Усі налаштування — лише зі змінних оточення (кореневий .env). Профіль `logs` вимагає ОБИДВІ групи
+# змінних (AXIOM_* і LOG_ARCHIVE_*): незадані змінні — помилка старту Vector, порожні — помилки відправки; без ключів профіль не вмикайте.
+# Докладно: docs/ops/logging.md
+
+data_dir: /var/lib/vector
+
+sources:
+  containers:
+    type: docker_logs
+    # Лише контейнери з міткою nri.logs=true (її мають усі сервіси compose-файлів; сам vector — ні).
+    include_labels:
+      - nri.logs=true
+
+transforms:
+  normalize:
+    type: remap
+    inputs: [containers]
+    source: |
+      raw = string(.message) ?? ""
+      service = string(.label."com.docker.compose.service") ?? string(.container_name) ?? "unknown"
+      # Рядок pino — JSON-об'єкт: його поля стають полями події. Не JSON — лишається як message.
+      parsed = object(parse_json(raw) ?? null) ?? {}
+      del(.label)
+      del(.source_type)
+      del(.container_created_at)
+      . = merge(., parsed)
+      if exists(.msg) { .message = .msg }
+      if !exists(.service) { .service = service }
+      if !exists(.env) { .env = "${DEPLOY_ENV:-prod}" }
+
+sinks:
+  axiom:
+    type: axiom
+    inputs: [normalize]
+    # API-токен Axiom (Settings -> API tokens) із правом Ingest лише на цей датасет.
+    token: '${AXIOM_TOKEN}'
+    dataset: '${AXIOM_DATASET}'
+    url: '${AXIOM_URL:-https://api.axiom.co}'
+    buffer:
+      type: disk
+      max_size: 536870912
+      when_full: block
+
+  archive:
+    type: aws_s3
+    inputs: [normalize]
+    bucket: '${LOG_ARCHIVE_BUCKET}'
+    endpoint: '${LOG_ARCHIVE_ENDPOINT}'
+    region: '${LOG_ARCHIVE_REGION:-auto}'
+    force_path_style: true
+    auth:
+      access_key_id: '${LOG_ARCHIVE_ACCESS_KEY_ID}'
+      secret_access_key: '${LOG_ARCHIVE_SECRET_ACCESS_KEY}'
+    # Щодобові «папки»: <prefix>/date=РРРР-ММ-ДД/<час>-<uuid>.log.gz
+    key_prefix: '${LOG_ARCHIVE_PREFIX:-logs}/date=%Y-%m-%d/'
+    compression: gzip
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    batch:
+      timeout_secs: 3600
+      max_bytes: 67108864
+    buffer:
+      type: disk
+      max_size: 536870912
+      when_full: block

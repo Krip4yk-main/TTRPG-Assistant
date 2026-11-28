@@ -1,5 +1,16 @@
+# Ротація логів контейнерів і мітка nri.logs для збирача (профіль logs)
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '5'
+  labels:
+    nri.logs: 'true'
+
 services:
   mysql:
+    <<: *logging
     image: mysql:8.4
     restart: unless-stopped
     ports:
@@ -14,12 +25,17 @@ services:
       - ./docker/mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       # Пароль — через MYSQL_PWD у середовищі, а не аргументом (його видно в `ps`).
-      test: ['CMD-SHELL', 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -uroot --silent']
+      test:
+        [
+          'CMD-SHELL',
+          'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -uroot --silent',
+        ]
       interval: 5s
       timeout: 5s
       retries: 20
 
   redis:
+    <<: *logging
     image: redis:8
     restart: unless-stopped
     ports:
@@ -32,6 +48,40 @@ services:
       timeout: 3s
       retries: 20
 
+  # Збирач логів (План 23): контейнери -> Axiom + щодобовий архів у R2/B2. Лише за профілем logs:
+  #   docker compose -f docker-compose.yml --profile logs up -d vector
+  # Потребує AXIOM_* і LOG_ARCHIVE_* у кореневому .env (обидві групи); порожні значення тут не перевіряються (compose рахує змінні й без профілю).
+  # Docker-сокет змонтовано для читання списку/логів контейнерів: це фактично доступ до Docker на
+  # хості, тому образ закріплено тегом. Див. docs/ops/logging.md. Збирач не збирає власні логи.
+  vector:
+    restart: unless-stopped
+    image: timberio/vector:0.62.0-alpine
+    profiles: [logs]
+    command: ['--config', '/etc/vector/vector.yaml']
+    environment:
+      # Підстановка змінних у конфіг (вимкнена в Vector за замовчуванням)
+      VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: 'true'
+      DEPLOY_ENV: ${DEPLOY_ENV:-prod}
+      AXIOM_TOKEN: ${AXIOM_TOKEN:-}
+      AXIOM_DATASET: ${AXIOM_DATASET:-}
+      AXIOM_URL: ${AXIOM_URL:-https://api.axiom.co}
+      LOG_ARCHIVE_BUCKET: ${LOG_ARCHIVE_BUCKET:-}
+      LOG_ARCHIVE_ENDPOINT: ${LOG_ARCHIVE_ENDPOINT:-}
+      LOG_ARCHIVE_REGION: ${LOG_ARCHIVE_REGION:-auto}
+      LOG_ARCHIVE_ACCESS_KEY_ID: ${LOG_ARCHIVE_ACCESS_KEY_ID:-}
+      LOG_ARCHIVE_SECRET_ACCESS_KEY: ${LOG_ARCHIVE_SECRET_ACCESS_KEY:-}
+      LOG_ARCHIVE_PREFIX: ${LOG_ARCHIVE_PREFIX:-logs}
+    volumes:
+      - ./ops/vector/vector.yaml:/etc/vector/vector.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - vector_data:/var/lib/vector
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
 volumes:
   mysql_data:
   redis_data:
+  vector_data:
