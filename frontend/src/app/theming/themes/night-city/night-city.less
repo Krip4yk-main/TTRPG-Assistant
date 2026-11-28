@@ -89,6 +89,68 @@
 
   .sc-base();
 
+  // ---- Кнопки — «скляна панель на затискачах» (токени .sc-buttons(), scene-base.less) ----
+  // Залита — скло з ціановою підсвіткою знизу: по нижньому краю неонова трубка (внутрішня тінь
+  // 2px), по боках — два затискачі (сірі планки 3×12px) з діодами; текст #EEF0F6 — 12.9 на
+  // #1B2A33 / 12.2 на #12303A. Небезпечна — трубка й діоди червоні, текст #FFE0E4 — 13.3 на
+  // #2A1B22 / 13.3 на #3A1219. Обведена — те саме скло без трубки, межа #6B7080 (3.4 на
+  // панелі), сірі діоди; наведення — діоди й межа ціанові; текст #3FE3FF — 9.0 на склі.
+  // Наведення / фокус — трубка яскравіша; натиснута — без зовнішнього світіння. Вимкнена —
+  // плоска #1B1F27, текст #6B7080 (без трубки й діодів).
+  @nc-clamps: ~'linear-gradient(#6b7080, #6b7080) left 5px center / 3px 12px no-repeat, linear-gradient(#6b7080, #6b7080) right 5px center / 3px 12px no-repeat';
+  @nc-diodes-cyan: ~'radial-gradient(circle, #d3f8ff 0 1px, #3fe3ff 1.5px, transparent 2.5px) left 4.5px center / 4px 4px no-repeat, radial-gradient(circle, #d3f8ff 0 1px, #3fe3ff 1.5px, transparent 2.5px) right 4.5px center / 4px 4px no-repeat';
+  @nc-diodes-red: ~'radial-gradient(circle, #ffd9dd 0 1px, #ff4a5c 1.5px, transparent 2.5px) left 4.5px center / 4px 4px no-repeat, radial-gradient(circle, #ffd9dd 0 1px, #ff4a5c 1.5px, transparent 2.5px) right 4.5px center / 4px 4px no-repeat';
+  @nc-diodes-off: ~'radial-gradient(circle, #8a8f9c 0 1px, #4a4f5c 1.5px, transparent 2.5px) left 4.5px center / 4px 4px no-repeat, radial-gradient(circle, #8a8f9c 0 1px, #4a4f5c 1.5px, transparent 2.5px) right 4.5px center / 4px 4px no-repeat';
+
+  --sc-btn-bg: linear-gradient(180deg, #1b2a33, #12303a);
+  --sc-btn-bg-hover: linear-gradient(180deg, #1f2f39, #143845);
+  --sc-btn-ink: #eef0f6;
+  --sc-btn-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 -2px 0 #d3f8ff,
+    0 2px 8px rgba(63, 227, 255, 0.55);
+  --sc-btn-shadow-hover:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 -2px 0 #fff, inset 0 -6px 8px -4px #3fe3ff,
+    0 2px 12px rgba(63, 227, 255, 0.75);
+  --sc-btn-shadow-press:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 -2px 0 #d3f8ff,
+    inset 0 2px 4px rgba(0, 0, 0, 0.45);
+  --sc-btn-deco: @{nc-diodes-cyan}, @{nc-clamps};
+  --sc-btn-move-press: translateY(1px);
+  --sc-btn-danger-bg: linear-gradient(180deg, #2a1b22, #3a1219);
+  --sc-btn-danger-bg-hover: linear-gradient(180deg, #321e27, #44141d);
+  --sc-btn-danger-ink: #ffe0e4;
+  --sc-btn-danger-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 -2px 0 #ffd9dd,
+    0 2px 8px rgba(255, 74, 92, 0.55);
+  --sc-btn-danger-shadow-hover:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 -2px 0 #fff, inset 0 -6px 8px -4px #ff4a5c,
+    0 2px 12px rgba(255, 74, 92, 0.75);
+  --sc-btn-danger-shadow-press:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 -2px 0 #ffd9dd,
+    inset 0 2px 4px rgba(0, 0, 0, 0.45);
+  --sc-btn-danger-deco: @{nc-diodes-red}, @{nc-clamps};
+  --sc-btn-outline-bg: linear-gradient(180deg, rgba(27, 42, 51, 0.7), rgba(18, 48, 58, 0.7));
+  --sc-btn-outline-line: #6b7080;
+  --sc-btn-outline-line-hover: #3fe3ff;
+  --sc-btn-outline-ink: #3fe3ff;
+  --sc-btn-outline-deco: @{nc-diodes-off};
+  --sc-btn-outline-deco-hover: @{nc-diodes-cyan};
+  --sc-btn-outline-shadow-press: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+  --sc-btn-outline-move-press: translateY(1px);
+  --sc-btn-text-glow: 0 0 8px currentColor;
+  --mat-button-filled-disabled-container-color: #1b1f27;
+  --mat-button-filled-disabled-label-text-color: #6b7080;
+  --sc-toggle-shape: 6px;
+  --sc-toggle-bg: linear-gradient(180deg, #1b2a33, #12303a);
+  --sc-toggle-ink: #eef0f6;
+  --sc-toggle-shadow: inset 0 -2px 0 #d3f8ff, inset 0 -6px 8px -4px #3fe3ff;
+  --sc-dialog-shape: 8px;
+  // «Відгук» — скляна панель із трубкою знизу.
+  --nri-fab-bg: linear-gradient(180deg, #1b2a33, #12303a);
+  --nri-fab-ink: #eef0f6;
+  --nri-fab-edge: 1px solid rgba(255, 255, 255, 0.16);
+  --nri-fab-shadow: inset 0 -2px 0 #d3f8ff, 0 2px 10px rgba(63, 227, 255, 0.55);
+
   // ---- Бетонна стіна (лише CSS, без файлів зображень) ----
   // Неонові відсвіти (рожевий угорі ліворуч, ціан праворуч), затемнення згори й знизу,
   // потьоки на бетоні (шум feTurbulence, витягнутий по вертикалі) і бетонні плити 480×360 з

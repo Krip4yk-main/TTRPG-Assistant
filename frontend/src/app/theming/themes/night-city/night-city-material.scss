@@ -1,7 +1,18 @@
 // Material для дизайну «Нічне місто» (бандл `theme-night-city`): спільний Material родини сцени
 // (../scene/scene-material.scss) у темній схемі; шрифти — токени --sc-font-* дизайну (night-city.less).
+// Кнопки — скляні панелі (радіус 6px); оформлення рівнів — токени --sc-btn-* у night-city.less.
+@use '@angular/material' as mat;
 @use '../scene/scene-material' as sc;
 
 :root[data-theme='night-city'] {
   @include sc.material(dark);
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 6px,
+      outlined-container-shape: 6px,
+      protected-container-shape: 6px,
+      text-container-shape: 6px,
+    )
+  );
 }

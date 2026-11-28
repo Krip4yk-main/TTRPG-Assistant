@@ -121,6 +121,81 @@
 
   .sc-base();
 
+  // ---- Кнопки — «голо-табличка» (токени .sc-buttons(), scene-base.less) ----
+  // Табличка зі зрізаними протилежними кутами (як картка) — на ::before (clip-path самої кнопки
+  // обрізав би кільце фокусу); сама кнопка прямокутна й прозора, шар стану Material вимкнено
+  // (його прямокутник виступав би за зрізи) — наведення / натискання — яскравість таблички.
+  // Залита — ціан #5EF2FF → #3CD2E6 зі сканлайнами й хроматичним краєм (рожевий ліворуч,
+  // ціан праворуч); текст #04161B — 13.8 угорі / 10.2 унизу / 8.4 на темній лінії сканлайну.
+  // Небезпечна — та сама табличка червоним #FF6271 → #FF4A5C, текст #1A0408 — 6.8 / 6.0 / 5.2
+  // на сканлайні. Обведена — скло rgba(9,26,38,.6) з краєм ціану 55% (діагоналі — шарами фону)
+  // і кутиками-скобами на цілих кутах; текст #5EF2FF — 13.4 на склі. Вимкнена — плоский
+  // прямокутник rgba(94,242,255,.18), текст #5D7F88 (без сканлайнів, краю й кутиків).
+  @hm-btn-clip: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  @hm-btn-scan: repeating-linear-gradient(0deg, rgba(4, 22, 27, 0.1) 0 1px, transparent 1px 3px);
+  @hm-btn-chroma: ~'linear-gradient(rgba(255, 92, 180, 0.8), rgba(255, 92, 180, 0.8)) left / 1px 100% no-repeat, linear-gradient(#bffaff, #bffaff) right / 1px 100% no-repeat';
+  @hm-btn-diag: linear-gradient(
+    to bottom right,
+    transparent calc(50% - 0.75px),
+    rgba(94, 242, 255, 0.55) calc(50% - 0.75px) calc(50% + 0.75px),
+    transparent calc(50% + 0.75px)
+  );
+  @hm-btn-diag-on: linear-gradient(
+    to bottom right,
+    transparent calc(50% - 0.75px),
+    #5ef2ff calc(50% - 0.75px) calc(50% + 0.75px),
+    transparent calc(50% + 0.75px)
+  );
+  @hm-btn-frame: ~'linear-gradient(rgba(94, 242, 255, 0.55), rgba(94, 242, 255, 0.55)) top / 100% 1px no-repeat, linear-gradient(rgba(94, 242, 255, 0.55), rgba(94, 242, 255, 0.55)) bottom / 100% 1px no-repeat, linear-gradient(rgba(94, 242, 255, 0.55), rgba(94, 242, 255, 0.55)) left / 1px 100% no-repeat, linear-gradient(rgba(94, 242, 255, 0.55), rgba(94, 242, 255, 0.55)) right / 1px 100% no-repeat';
+  @hm-btn-brackets: ~'linear-gradient(#5ef2ff, #5ef2ff) top right / 7px 2px no-repeat, linear-gradient(#5ef2ff, #5ef2ff) top right / 2px 7px no-repeat, linear-gradient(#5ef2ff, #5ef2ff) bottom left / 7px 2px no-repeat, linear-gradient(#5ef2ff, #5ef2ff) bottom left / 2px 7px no-repeat';
+
+  --sc-btn-bg: transparent;
+  --sc-btn-ink: #04161b;
+  --sc-btn-deco-clip: @{hm-btn-clip};
+  --sc-btn-deco: @{hm-btn-chroma}, @{hm-btn-scan}, linear-gradient(180deg, #5ef2ff, #3cd2e6);
+  --sc-btn-filter-hover: brightness(1.08);
+  --sc-btn-filter-press: brightness(0.92);
+  --sc-btn-danger-bg: transparent;
+  --sc-btn-danger-ink: #1a0408;
+  --sc-btn-danger-deco:
+    @{hm-btn-chroma},
+    repeating-linear-gradient(0deg, rgba(26, 4, 8, 0.08) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #ff6271, #ff4a5c);
+  --sc-btn-outline-bg: transparent;
+  --sc-btn-outline-line: transparent;
+  --sc-btn-outline-ink: #5ef2ff;
+  --sc-btn-outline-deco-clip: @{hm-btn-clip};
+  --sc-btn-outline-deco:
+    @{hm-btn-brackets}, @{hm-btn-diag} top left / 8px 8px no-repeat,
+    @{hm-btn-diag} bottom right / 8px 8px no-repeat, @{hm-btn-frame}, rgba(9, 26, 38, 0.6);
+  --sc-btn-outline-deco-hover:
+    @{hm-btn-brackets}, @{hm-btn-diag-on} top left / 8px 8px no-repeat,
+    @{hm-btn-diag-on} bottom right / 8px 8px no-repeat, @{hm-btn-frame},
+    linear-gradient(rgba(94, 242, 255, 0.1), rgba(94, 242, 255, 0.1)), rgba(9, 26, 38, 0.6);
+  --sc-btn-outline-filter-press: brightness(0.9);
+  --mat-button-filled-hover-state-layer-opacity: 0;
+  --mat-button-filled-focus-state-layer-opacity: 0;
+  --mat-button-filled-pressed-state-layer-opacity: 0;
+  --mat-button-filled-ripple-color: transparent;
+  --mat-button-outlined-hover-state-layer-opacity: 0;
+  --mat-button-outlined-focus-state-layer-opacity: 0;
+  --mat-button-outlined-pressed-state-layer-opacity: 0;
+  --mat-button-outlined-ripple-color: transparent;
+  --mat-button-filled-disabled-container-color: rgba(94, 242, 255, 0.18);
+  --mat-button-filled-disabled-label-text-color: #5d7f88;
+  // Перемикачі — прямокутна пластина (як кнопки), вибраний сегмент — ціанова табличка.
+  --sc-toggle-shape: 0;
+  --sc-toggle-bg: @{hm-btn-scan}, linear-gradient(180deg, #5ef2ff, #3cd2e6);
+  --sc-toggle-ink: #04161b;
+  // Діалог — прямокутна пластина (як кнопки й перемикачі).
+  --sc-dialog-shape: 2px;
+  // «Відгук» — ціанова табличка зі сканлайнами.
+  --nri-fab-bg: @{hm-btn-scan}, linear-gradient(180deg, #5ef2ff, #3cd2e6);
+  --nri-fab-ink: #04161b;
+  --nri-fab-edge: 1px solid #bffaff;
+  --nri-fab-shape: 0;
+  --nri-fab-shadow: inset 1px 0 0 rgba(255, 92, 180, 0.8), 0 0 12px rgba(94, 242, 255, 0.4);
+
   // Зрізані кути (голо-панелі, табличка ціни, активний пункт меню).
   --hm-cut: 16px;
 

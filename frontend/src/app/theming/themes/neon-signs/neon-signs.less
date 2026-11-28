@@ -109,6 +109,60 @@
 
   .sc-base();
 
+  // ---- Кнопки — «увімкнена неонова трубка» (токени .sc-buttons(), scene-base.less) ----
+  // Залита — темне скло з серцевиною трубки по краю (2px, внутрішня тінь — розмір Material) і
+  // світінням ціану; текст — серцевина #D6F9FF: 16.4 на #0B161D / 14.9 на #10202A (світіння
+  // букв — декор, контраст рахується без нього). Небезпечна — та сама трубка червона: #FFE0E4 —
+  // 15.2 на #1F0C12 / 14.6 на #24101A. Обведена — «холодна трубка» (рамка ціану 55%, текст
+  // #25DCFF — 11.1 на склі), при наведенні вмикається. Наведення / фокус — світіння ширше,
+  // серцевина біла; натиснута — світіння слабшає, всередині — яскравіше («мерехтить»).
+  // Вимкнена — трубка вимкнена: темне скло #141A20, текст #6F7F88 (4.2, без світіння).
+  --sc-btn-bg: linear-gradient(#10202a, #0b161d);
+  --sc-btn-ink: #d6f9ff;
+  --sc-btn-text-shadow: 0 0 6px rgba(37, 220, 255, 0.7);
+  --sc-btn-shadow:
+    inset 0 0 0 2px #d6f9ff, inset 0 0 8px 2px rgba(37, 220, 255, 0.45), 0 0 4px #25dcff,
+    0 0 12px rgba(37, 220, 255, 0.6);
+  --sc-btn-shadow-hover:
+    inset 0 0 0 2px #fff, inset 0 0 10px 2px rgba(37, 220, 255, 0.55), 0 0 5px #25dcff,
+    0 0 18px rgba(37, 220, 255, 0.75);
+  --sc-btn-shadow-press:
+    inset 0 0 0 2px #d6f9ff, inset 0 0 14px 4px rgba(37, 220, 255, 0.6),
+    0 0 6px rgba(37, 220, 255, 0.4);
+  --sc-btn-danger-bg: linear-gradient(#24101a, #1f0c12);
+  --sc-btn-danger-ink: #ffe0e4;
+  --sc-btn-danger-text-shadow: 0 0 6px rgba(255, 74, 92, 0.7);
+  --sc-btn-danger-shadow:
+    inset 0 0 0 2px #ffe0e4, inset 0 0 8px 2px rgba(255, 74, 92, 0.45), 0 0 4px #ff4a5c,
+    0 0 12px rgba(255, 74, 92, 0.6);
+  --sc-btn-danger-shadow-hover:
+    inset 0 0 0 2px #fff, inset 0 0 10px 2px rgba(255, 74, 92, 0.55), 0 0 5px #ff4a5c,
+    0 0 18px rgba(255, 74, 92, 0.75);
+  --sc-btn-danger-shadow-press:
+    inset 0 0 0 2px #ffe0e4, inset 0 0 14px 4px rgba(255, 74, 92, 0.6),
+    0 0 6px rgba(255, 74, 92, 0.4);
+  --sc-btn-outline-line: rgba(37, 220, 255, 0.55);
+  --sc-btn-outline-line-hover: #25dcff;
+  --sc-btn-outline-ink: #25dcff;
+  --sc-btn-outline-shadow-hover:
+    inset 0 0 6px rgba(37, 220, 255, 0.3), 0 0 8px rgba(37, 220, 255, 0.55);
+  --sc-btn-text-glow: 0 0 8px currentColor;
+  --mat-button-filled-disabled-container-color: #141a20;
+  --mat-button-filled-disabled-label-text-color: #6f7f88;
+  // Вибраний сегмент перемикача — та сама трубка (у групі: світіння лише всередину).
+  --sc-toggle-shape: 10px;
+  --sc-toggle-bg: linear-gradient(#10202a, #0b161d);
+  --sc-toggle-ink: #d6f9ff;
+  --sc-toggle-shadow: inset 0 0 0 2px #d6f9ff, inset 0 0 10px 2px rgba(37, 220, 255, 0.5);
+  --sc-toggle-text-shadow: 0 0 6px rgba(37, 220, 255, 0.7);
+  --sc-dialog-shape: 12px;
+  // «Відгук» — та сама трубка (гнута, пігулка).
+  --nri-fab-bg: linear-gradient(#10202a, #0b161d);
+  --nri-fab-ink: #d6f9ff;
+  --nri-fab-edge: 2px solid #d6f9ff;
+  --nri-fab-shadow:
+    inset 0 0 8px rgba(37, 220, 255, 0.45), 0 0 4px #25dcff, 0 0 12px rgba(37, 220, 255, 0.6);
+
   // ---- Мокра цегляна стіна (лише CSS, без файлів зображень) ----
   // Неонові відсвіти (рожевий угорі ліворуч, ціан праворуч, фіолет нижче), віньєтка, вологі
   // потьоки (шум feTurbulence, витягнутий по вертикалі) і цегла 160×76 (data-URI SVG).

@@ -1,7 +1,18 @@
 // Material для дизайну «Неонові вивіски» (бандл `theme-neon-signs`): спільний Material родини сцени
 // (../scene/scene-material.scss) у темній схемі; шрифти — токени --sc-font-* дизайну (neon-signs.less).
+// Кнопки — гнута трубка (радіус 10px); оформлення рівнів — токени --sc-btn-* у neon-signs.less.
+@use '@angular/material' as mat;
 @use '../scene/scene-material' as sc;
 
 :root[data-theme='neon-signs'] {
   @include sc.material(dark);
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 10px,
+      outlined-container-shape: 10px,
+      protected-container-shape: 10px,
+      text-container-shape: 10px,
+    )
+  );
 }
