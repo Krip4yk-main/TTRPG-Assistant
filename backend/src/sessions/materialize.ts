@@ -174,6 +174,37 @@ async function dropReplacedSessions(
 }
 
 /**
+ * Запланована сесія ваншота вже на часі гри: оновлює лише її тривалість і вікно. `false` —
+ * такої немає (час змінився, сесію скасовано чи її ще не створено).
+ */
+async function keepOneshotSession(tx: Tx, game: GameRow, startsAt: Date): Promise<boolean> {
+  const [s] = await tx
+    .select({ id: gameSessions.id, startWindowMinutes: gameSessions.startWindowMinutes })
+    .from(gameSessions)
+    .where(
+      and(
+        eq(gameSessions.gameId, game.id),
+        eq(gameSessions.status, 'scheduled'),
+        eq(gameSessions.startsAt, startsAt),
+        eq(gameSessions.ruleStartsAt, startsAt),
+      ),
+    )
+    .limit(1)
+    .for('update');
+  if (!s) return false;
+  await tx
+    .update(gameSessions)
+    .set({
+      durationMinutes: game.durationMinutes,
+      startWindowMinutes: game.startWindowMinutes,
+      // Нове вікно — нове нагадування майстру уточнити час.
+      ...(s.startWindowMinutes !== game.startWindowMinutes ? { unpinnedRemindedAt: null } : {}),
+    })
+    .where(eq(gameSessions.id, s.id));
+  return true;
+}
+
+/**
  * Нове правило розкладу (викликати в транзакції, що вже змінила рядок гри, тобто тримає
  * його X-блокування): прибирає майбутні сесії правила, які ще не чіпали (`scheduled`,
  * `origin='rule'`, не перенесені), і матеріалізує нові від `now`. Перенесені, скасовані,
@@ -182,6 +213,8 @@ async function dropReplacedSessions(
  *
  * Ваншот має одну дійсну сесію: новий час замінює її `scheduled`- чи `cancelled`-сесію
  * (навіть перенесену чи минулу), а якщо сесію вже завершено — 409 `SESSION_INVALID_STATE`.
+ * Час той самий (змінились лише тривалість чи вікно початку) — сесія лишається з оновленими
+ * полями: відповіді учасників і нотатки зберігаються.
  */
 export async function replaceRuleSessions(
   tx: Tx,
@@ -195,6 +228,7 @@ export async function replaceRuleSessions(
       .where(and(eq(gameSessions.gameId, game.id), eq(gameSessions.status, 'done')))
       .limit(1);
     if (done) throw new AppError(409, 'SESSION_INVALID_STATE');
+    if (game.startsAt && (await keepOneshotSession(tx, game, game.startsAt))) return [];
     // Скасовані теж: інакше скасована сесія зі старим `rule_starts_at` блокувала б (UNIQUE)
     // нову, якщо час повернули рівно на той самий слот, — і гра лишилась би без сесії.
     const cancelled = await dropReplacedSessions(

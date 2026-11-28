@@ -141,14 +141,16 @@ async function loadForGm(deps: AppDeps, userId: number, sessionId: number): Prom
 
 /**
  * Блокування в порядку гра (FOR SHARE) → сесія (FOR UPDATE). Гра має набирати чи йти,
- * сесія — бути `scheduled`.
+ * сесія — бути `scheduled`. `gameLock: 'update'` — для дій, що змінюють і рядок гри (одразу X:
+ * підвищення S → X у двох паралельних транзакціях — взаємоблокування).
  */
 async function lockScheduled(
   tx: Tx,
   gameId: number,
   sessionId: number,
+  gameLock: 'share' | 'update' = 'share',
 ): Promise<{ game: GameRow; session: SessionRow }> {
-  const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for('share');
+  const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for(gameLock);
   if (!game) throw new AppError(404, 'NOT_FOUND');
   if (!isRunning(game)) throw new AppError(409, 'GAME_INVALID_TRANSITION');
   const [session] = await tx
@@ -206,6 +208,10 @@ async function afterGmSessionChange(
  * навіть минулим; RSVP при цьому лишаються (учасники погодились на це вікно). Уточнення в
  * минуле учасників не сповіщає (подія з `pastPin`). Нагадування майстру уточнити час
  * (`session.time_unpinned`) після перенесення — знову за новим часом.
+ *
+ * Ваншот має одну сесію, тож дата гри — це дата цієї сесії: під блокуванням гри (FOR UPDATE)
+ * перенесення змінює і `games.starts_at` (тривалість, вікно), і слот сесії `rule_starts_at`.
+ * Інакше пошук бачив би стару дату, а зміна тривалості повертала б на неї сесію.
  */
 export async function rescheduleSession(
   deps: AppDeps,
@@ -218,7 +224,14 @@ export async function rescheduleSession(
   const now = new Date();
   const startsAt = new Date(input.startsAt);
   const { from, pastPin } = await deps.db.transaction(async (tx) => {
-    const { session } = await lockScheduled(tx, g.id, sessionId);
+    // `kind` змінюється лише з ваншота на кампейн, тож для кампейну X не знадобиться.
+    const { game, session } = await lockScheduled(
+      tx,
+      g.id,
+      sessionId,
+      g.kind === 'oneshot' ? 'update' : 'share',
+    );
+    const oneshot = game.kind === 'oneshot';
     // Уточнення часу (вікно → точний) — будь-який момент усередині вікна, навіть якщо вікно
     // вже почалось чи минуло (сесію зіграли, а час уточнюють потім); інакше — лише майбутнє.
     const pinInWindow =
@@ -228,18 +241,24 @@ export async function rescheduleSession(
       startsAt <= windowEnd(session.startsAt, session.startWindowMinutes);
     if (startsAt <= now && !pinInWindow) throw new AppError(422, 'GAME_IN_PAST');
     const pastPin = startsAt <= now;
+    const next = {
+      startsAt,
+      durationMinutes: input.durationMinutes ?? session.durationMinutes,
+      startWindowMinutes:
+        input.startWindowMinutes !== undefined
+          ? input.startWindowMinutes
+          : session.startWindowMinutes,
+    };
     await tx
       .update(gameSessions)
       .set({
-        startsAt,
+        ...next,
         rescheduled: true,
         unpinnedRemindedAt: null,
-        ...(input.durationMinutes !== undefined ? { durationMinutes: input.durationMinutes } : {}),
-        ...(input.startWindowMinutes !== undefined
-          ? { startWindowMinutes: input.startWindowMinutes }
-          : {}),
+        ...(oneshot ? { ruleStartsAt: startsAt } : {}),
       })
       .where(eq(gameSessions.id, sessionId));
+    if (oneshot) await tx.update(games).set(next).where(eq(games.id, g.id));
     // RSVP відповідали на старий час — після перенесення учасники відповідають наново.
     // Уточнення часу всередині вікна (майбутнього чи минулого) лише звужує вже погоджене
     // вікно — RSVP лишаються.
@@ -267,6 +286,7 @@ export async function rescheduleSession(
       ...(pastPin ? { pastPin: true } : {}),
     },
   });
+  if (g.kind === 'oneshot') await markOwnChange(deps, userId, 'game', [g.id]);
   await afterGmSessionChange(deps, userId, g.id, sessionId);
   return reload(deps, userId, sessionId);
 }

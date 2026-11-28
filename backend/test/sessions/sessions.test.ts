@@ -1,11 +1,18 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
 import { and, asc, eq } from 'drizzle-orm';
 import { toZoned, zonedToUtc, type SessionDto } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import { patchHooks, ruleHooks } from '../../src/games/games.service.js';
 import { deleteAccount } from '../../src/users/users.service.js';
 import { gameBusyIntervals } from '../../src/calendar/game-busy.service.js';
-import { events, games, gameSessions, sessionAttendance } from '../../src/db/schema/index.js';
+import {
+  events,
+  games,
+  gameSessions,
+  sessionAttendance,
+  sessionRsvp,
+} from '../../src/db/schema/index.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
@@ -477,6 +484,228 @@ describe('oneshot', () => {
         .from(gameSessions)
         .where(and(eq(gameSessions.gameId, s.gameId), eq(gameSessions.status, 'scheduled'))),
     ).toHaveLength(4);
+  });
+});
+
+describe('oneshot: rescheduling its session moves the game date (CODE-01/02)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** «Зараз» бекенду без зміни таймерів (БД і HTTP працюють далі). */
+  const setNow = (at: Date) => vi.useFakeTimers({ toFake: ['Date'], now: at });
+
+  const reschedule = (id: number, cookie: string, body: object) =>
+    call('post', `/api/sessions/${id}/reschedule`, cookie, body);
+  const gameRow = async (id: number) => (await db.select().from(games).where(eq(games.id, id)))[0]!;
+  const searchIds = async (body: object = {}): Promise<number[]> => {
+    const res = await call('post', '/api/games/search', undefined, body);
+    expect(res.status).toBe(200);
+    return res.body.items.map((g: { id: number }) => g.id);
+  };
+  const rsvps = (sessionId: number) =>
+    db.select().from(sessionRsvp).where(eq(sessionRsvp.sessionId, sessionId));
+
+  /** Ваншот через 3 доби, єдину сесію перенесено; учасник відповів на новий час. */
+  async function moved(to: string) {
+    const { gm, gameId } = await oneshot();
+    const p = await userWithAge(25);
+    await join(gm, gameId, p);
+    const [s] = await rows(gameId);
+    const res = await reschedule(s!.id, gm.cookie, { startsAt: to });
+    expect(res.status).toBe(200);
+    const r = await call('put', `/api/sessions/${s!.id}/rsvp`, p.cookie, { status: 'going' });
+    expect(r.status).toBe(200);
+    return { gm, p, gameId, sessionId: s!.id, old: s!.startsAt };
+  }
+
+  it('date, duration, window and the rule slot follow the session; no duplicate session', async () => {
+    const to = kyivAt(8).startsAt;
+    const { gm, gameId } = await oneshot({ startWindowMinutes: 60 });
+    const [s] = await rows(gameId);
+    const res = await reschedule(s!.id, gm.cookie, {
+      startsAt: to,
+      durationMinutes: 180,
+      startWindowMinutes: 120,
+    });
+    expect(res.status).toBe(200);
+    expect(await gameRow(gameId)).toMatchObject({
+      startsAt: new Date(to),
+      durationMinutes: 180,
+      startWindowMinutes: 120,
+    });
+    const list = await call('get', `/api/games/${gameId}/sessions`, gm.cookie);
+    expect(list.body).toHaveLength(1);
+    const [after] = await rows(gameId);
+    expect(after).toMatchObject({ id: s!.id, ruleStartsAt: new Date(to), rescheduled: true });
+    const game = await call('get', `/api/games/${gameId}`, gm.cookie);
+    expect(game.body).toMatchObject({
+      startsAt: to,
+      nextSessionAt: to,
+      nextSessionWindowMinutes: 120,
+    });
+    // Без полів тривалості й вікна вони лишаються.
+    const again = kyivAt(9).startsAt;
+    expect((await reschedule(s!.id, gm.cookie, { startsAt: again })).status).toBe(200);
+    expect(await gameRow(gameId)).toMatchObject({
+      startsAt: new Date(again),
+      durationMinutes: 180,
+      startWindowMinutes: 120,
+    });
+    const p = await userWithAge(25);
+    await join(gm, gameId, p);
+    // Зайнятість: один інтервал, за новим часом.
+    const busy = await gameBusyIntervals(
+      deps,
+      p.id,
+      new Date(Date.now()),
+      new Date(Date.now() + 60 * DAY),
+    );
+    expect(busy.map((b) => b.start.toISOString())).toEqual([again]);
+  });
+
+  it('a later duration or window edit keeps the new date, the session and the answers', async () => {
+    const to = kyivAt(8).startsAt;
+    const { gm, gameId, sessionId } = await moved(to);
+    const d = await call('patch', `/api/games/${gameId}`, gm.cookie, { durationMinutes: 180 });
+    expect(d.status).toBe(200);
+    const w = await call('patch', `/api/games/${gameId}`, gm.cookie, { startWindowMinutes: 60 });
+    expect(w.status).toBe(200);
+    expect(w.body.startsAt).toBe(to);
+    const r = await rows(gameId);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({
+      id: sessionId,
+      startsAt: new Date(to),
+      status: 'scheduled',
+      durationMinutes: 180,
+      startWindowMinutes: 60,
+    });
+    expect((await rsvps(sessionId)).map((x) => x.status)).toEqual(['going']);
+  });
+
+  it('not rescheduled: a duration edit keeps the answers; a new date replaces the session', async () => {
+    const { gm, gameId } = await oneshot();
+    const p = await userWithAge(25);
+    await join(gm, gameId, p);
+    const [s] = await rows(gameId);
+    await call('put', `/api/sessions/${s!.id}/rsvp`, p.cookie, { status: 'going' });
+    await call('patch', `/api/games/${gameId}`, gm.cookie, { durationMinutes: 180 });
+    expect((await rows(gameId)).map((x) => [x.id, x.durationMinutes])).toEqual([[s!.id, 180]]);
+    expect(await rsvps(s!.id)).toHaveLength(1);
+    const to = kyivAt(6).startsAt;
+    await call('patch', `/api/games/${gameId}`, gm.cookie, { startsAt: to, durationMinutes: 240 });
+    const r = await rows(gameId);
+    expect(r.map((x) => [x.startsAt.toISOString(), x.durationMinutes])).toEqual([[to, 240]]);
+    expect(await db.select().from(sessionRsvp)).toHaveLength(0);
+  });
+
+  it('after the old date passed the duration is editable (no 422 GAME_IN_PAST)', async () => {
+    const to = kyivAt(8).startsAt;
+    const { gm, gameId, sessionId, old } = await moved(to);
+    setNow(new Date(old.getTime() + DAY));
+    const res = await call('patch', `/api/games/${gameId}`, gm.cookie, { durationMinutes: 180 });
+    expect(res.status).toBe(200);
+    expect((await rows(gameId)).map((x) => [x.id, x.startsAt.toISOString()])).toEqual([
+      [sessionId, to],
+    ]);
+  });
+
+  it('search, date filter, sort, calendar fit and sitemap use the new date', async () => {
+    const to = kyivAt(8);
+    const { gameId, old } = await moved(to.startsAt);
+    const other = await oneshot({ startsAt: kyivAt(5).startsAt });
+    expect(await searchIds({ sort: 'soonest' })).toEqual([other.gameId, gameId]);
+    const around = (iso: string) => ({
+      dateFrom: new Date(Date.parse(iso) - 3_600_000).toISOString(),
+      dateTo: new Date(Date.parse(iso) + 3_600_000).toISOString(),
+    });
+    expect(await searchIds(around(to.startsAt))).toEqual([gameId]);
+    expect(await searchIds(around(old.toISOString()))).toEqual([]);
+    const free = (weekday: number) => ({
+      calendar: {
+        mode: 'custom',
+        availability: {
+          timezone: TZ,
+          slots: [{ weekday, startMin: 18 * 60, endMin: 24 * 60 }],
+          busyDates: [],
+        },
+      },
+    });
+    expect(await searchIds(free(to.weekday))).toEqual([gameId]);
+    expect(await searchIds(free(toZoned(old, TZ).weekday))).toEqual([]);
+
+    // Стара дата минула — гра далі в пошуку й sitemap; після нової — ні.
+    setNow(new Date(old.getTime() + DAY));
+    await redis.flushdb();
+    expect(await searchIds()).toContain(gameId);
+    expect((await request(app).get('/sitemap.xml')).text).toContain(`/games/${gameId}<`);
+    setNow(new Date(Date.parse(to.startsAt) + DAY));
+    await redis.flushdb();
+    expect(await searchIds()).not.toContain(gameId);
+    expect((await request(app).get('/sitemap.xml')).text).not.toContain(`/games/${gameId}<`);
+  });
+
+  it('moved earlier: the game leaves search once it was played', async () => {
+    const to = kyivAt(1).startsAt;
+    const { gameId, old } = await moved(to);
+    setNow(new Date((Date.parse(to) + old.getTime()) / 2));
+    expect(await searchIds()).not.toContain(gameId);
+  });
+
+  it('pinning to a past time inside the window moves the game date too', async () => {
+    const { gm, gameId } = await oneshot({ startWindowMinutes: 120 });
+    const [s] = await rows(gameId);
+    const pin = new Date(s!.startsAt.getTime() + 30 * 60_000);
+    setNow(new Date(pin.getTime() + 60 * 60_000));
+    const res = await reschedule(s!.id, gm.cookie, {
+      startsAt: pin.toISOString(),
+      startWindowMinutes: null,
+    });
+    expect(res.status).toBe(200);
+    expect(await gameRow(gameId)).toMatchObject({ startsAt: pin, startWindowMinutes: null });
+    const list = await call('get', `/api/games/${gameId}/sessions`, gm.cookie);
+    expect(list.body).toHaveLength(1);
+  });
+
+  it('campaign: rescheduling one session does not touch the rule', async () => {
+    const { gm, gameId, first } = await weekly();
+    const [s] = await rows(gameId);
+    await reschedule(s!.id, gm.cookie, { startsAt: kyivAt(3).startsAt, durationMinutes: 180 });
+    expect(await gameRow(gameId)).toMatchObject({
+      startsAt: new Date(first.startsAt),
+      durationMinutes: 240,
+    });
+    expect((await rows(gameId))[0]!.ruleStartsAt!.toISOString()).toBe(first.startsAt);
+  });
+
+  it('after a reschedule, convert to campaign at the same date does not duplicate the session', async () => {
+    const to = kyivAt(8);
+    const { gm, gameId } = await moved(to.startsAt);
+    const res = await call('post', `/api/games/${gameId}/convert-to-campaign`, gm.cookie, {
+      recurrence: 'weekly',
+      weekdays: [to.weekday],
+      startsAt: to.startsAt,
+    });
+    expect(res.status).toBe(200);
+    const starts = (await rows(gameId)).map((r) => r.startsAt.getTime());
+    expect(new Set(starts).size).toBe(starts.length);
+    expect(starts[0]).toBe(Date.parse(to.startsAt));
+  });
+
+  it('concurrent reschedules: no deadlock, the game date equals the session date', async () => {
+    const { gm, gameId } = await oneshot();
+    const [s] = await rows(gameId);
+    const results = await Promise.all([
+      ...[5, 6, 7, 8].map((d) =>
+        reschedule(s!.id, gm.cookie, { startsAt: kyivAt(d).startsAt, durationMinutes: 180 }),
+      ),
+      call('get', `/api/games/${gameId}/sessions`, gm.cookie),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    const r = await rows(gameId);
+    expect(r).toHaveLength(1);
+    expect((await gameRow(gameId)).startsAt).toEqual(r[0]!.startsAt);
+    expect(r[0]!.ruleStartsAt).toEqual(r[0]!.startsAt);
   });
 });
 

@@ -500,6 +500,15 @@ describe('polls: apply (GM, closed only, idempotent)', () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0]!.startsAt.toISOString()).toBe(poll.options[1]!.startsAt);
     expect(res.body.applied).toEqual({ kind: 'session', sessionId: sessions[0]!.id });
+    // Дата гри — теж: зміна тривалості далі не повертає старої дати й не створює нової сесії.
+    const game = await call('get', `/api/games/${gameId}`, gm.cookie);
+    expect(game.body.startsAt).toBe(poll.options[1]!.startsAt);
+    const edit = await call('patch', `/api/games/${gameId}`, gm.cookie, { durationMinutes: 180 });
+    expect(edit.status).toBe(200);
+    const kept = await db.select().from(gameSessions).where(eq(gameSessions.gameId, gameId));
+    expect(kept.map((s) => [s.id, s.startsAt.toISOString(), s.durationMinutes])).toEqual([
+      [sessions[0]!.id, poll.options[1]!.startsAt, 180],
+    ]);
   });
 
   it('a windowed session gets the exact option time (window cleared): target and oneshot', async () => {
@@ -538,6 +547,11 @@ describe('polls: apply (GM, closed only, idempotent)', () => {
     const [single] = await db.select().from(gameSessions).where(eq(gameSessions.gameId, one));
     expect(single!.startsAt.toISOString()).toBe(poll.options[0]!.startsAt);
     expect(single!.startWindowMinutes).toBeNull();
+    const windowed = await call('get', `/api/games/${one}`, gm.cookie);
+    expect(windowed.body).toMatchObject({
+      startsAt: poll.options[0]!.startsAt,
+      startWindowMinutes: null,
+    });
   });
 });
 
