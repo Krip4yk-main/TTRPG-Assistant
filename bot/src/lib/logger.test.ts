@@ -58,6 +58,18 @@ describe('bot logger', () => {
   });
 });
 
+describe('bot logger errors', () => {
+  it('drops query params and cause messages from serialized errors', () => {
+    const err = Object.assign(new Error('Failed query: select ?\nparams: SecretNick'), {
+      params: ['SecretNick'],
+      cause: new Error("Duplicate entry 'SecretNick'"),
+    });
+    logger.error({ err }, 'failed');
+    expect(out()).not.toContain('SecretNick');
+    expect(cap.lines[0]!.err).toMatchObject({ message: 'Failed query: select ?' });
+  });
+});
+
 describe('bot env: LOG_LEVEL and DEPLOY_ENV', () => {
   const base = {
     TELEGRAM_BOT_TOKEN: '123:abc',

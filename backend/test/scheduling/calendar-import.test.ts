@@ -318,6 +318,25 @@ describe('calendar import limits, rotation, truncation (review fixes)', () => {
     expect(importSlots.inUse).toBe(0);
   });
 
+  it('an unexpected sync error is rethrown sanitized: no message/stack with the secret link', async () => {
+    const u = await userWithAge(25, 'u');
+    const t0 = Date.now();
+    await connect(u.id, new Date(t0));
+    nextFetch = async () => {
+      throw Object.assign(new TypeError(`fetch failed for ${URL_OK}`), {
+        cause: new Error(URL_OK),
+      });
+    };
+    const err = await runCalendarImportSync(deps, new Date(t0 + 3 * HOUR)).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('calendar import: 1 sync error(s), first: TypeError');
+    expect((err as Error).cause).toBeUndefined();
+    expect(`${(err as Error).message} ${(err as Error).stack}`).not.toContain(SECRET);
+  });
+
   it('key rotation: the previous key still decrypts; the next success re-encrypts', async () => {
     const u = await userWithAge(25, 'u');
     const t0 = Date.now();

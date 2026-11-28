@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { REDACTED, isSensitiveLogKey, redactLogKeys, scrubLogText } from './log-redact.js';
+import {
+  REDACTED,
+  compileSecretMatcher,
+  isSensitiveLogKey,
+  redactLogKeys,
+  scrubLogText,
+  serializeErrorForLog,
+} from './log-redact.js';
 
 describe('isSensitiveLogKey', () => {
   it.each([
@@ -20,6 +27,13 @@ describe('isSensitiveLogKey', () => {
     'email',
     'secret',
     'GOOGLE_CLIENT_SECRET',
+    'codeVerifier',
+    'code_verifier',
+    'nonce',
+    'state',
+    'tokenHash',
+    'hash',
+    'signature',
   ])('%s is sensitive', (key) => {
     expect(isSensitiveLogKey(key)).toBe(true);
   });
@@ -89,15 +103,99 @@ describe('scrubLogText', () => {
   });
 
   it('masks registered secret values, also in their JSON-escaped form', () => {
-    expect(scrubLogText('key=s3cr3t-value-0123456789', ['s3cr3t-value-0123456789'])).toBe(
-      `key=${REDACTED}`,
-    );
+    expect(
+      scrubLogText(
+        'key=s3cr3t-value-0123456789',
+        compileSecretMatcher(['s3cr3t-value-0123456789']),
+      ),
+    ).toBe(`key=${REDACTED}`);
     const quoted = 'abc"def\\ghi-0123456789';
     const json = JSON.stringify({ m: `v ${quoted}` });
-    expect(JSON.parse(scrubLogText(json, [quoted]))).toEqual({ m: `v ${REDACTED}` });
+    expect(JSON.parse(scrubLogText(json, compileSecretMatcher([quoted])))).toEqual({
+      m: `v ${REDACTED}`,
+    });
   });
 
   it('ignores too short secret values (would mask ordinary text)', () => {
-    expect(scrubLogText('a b c', ['a', ''])).toBe('a b c');
+    expect(compileSecretMatcher(['a', ''])).toBeNull();
+    expect(scrubLogText('a b c', compileSecretMatcher(['a', '']))).toBe('a b c');
+  });
+});
+
+describe('compileSecretMatcher', () => {
+  it('masks several secrets with one precompiled pattern', () => {
+    const m = compileSecretMatcher(['first-secret-123', 'second.secret*456']);
+    expect(scrubLogText('a first-secret-123 b second.secret*456 c', m)).toBe(
+      `a ${REDACTED} b ${REDACTED} c`,
+    );
+  });
+
+  it('prefers the longer secret when one contains another', () => {
+    const m = compileSecretMatcher(['abcdefgh', 'abcdefgh-ijkl']);
+    expect(scrubLogText('x abcdefgh-ijkl y', m)).toBe(`x ${REDACTED} y`);
+  });
+});
+
+/** Як DrizzleQueryError: повідомлення з SQL і параметрами, `query`/`params`, причина mysql2. */
+function drizzleError(): Error {
+  const cause = Object.assign(
+    new Error("Duplicate entry 'SecretNick' for key 'users.nickname_unique'"),
+    {
+      code: 'ER_DUP_ENTRY',
+      errno: 1062,
+      sqlState: '23000',
+      sqlMessage: "Duplicate entry 'SecretNick' for key 'users.nickname_unique'",
+      sql: "insert into users values ('SecretNick', 'jane@example.com')",
+    },
+  );
+  const params = ['SecretNick', 'jane@example.com', 'tok-SECRET-abc'];
+  const err = new Error(
+    `Failed query: insert into \`users\` (\`nickname\`, \`email\`, \`token\`) values (?, ?, ?)
+params: ${params}`,
+    { cause },
+  );
+  err.name = 'DrizzleQueryError';
+  return Object.assign(err, { query: 'insert into `users` values (?, ?, ?)', params });
+}
+
+describe('serializeErrorForLog', () => {
+  it('drops bound values of DB errors: params, the params part of the message, cause messages', () => {
+    const out = serializeErrorForLog(drizzleError()) as Record<string, unknown>;
+    const text = JSON.stringify(out);
+    for (const s of ['SecretNick', 'jane@example.com', 'tok-SECRET-abc', 'params:']) {
+      expect(text).not.toContain(s);
+    }
+    expect(out).toMatchObject({
+      type: 'DrizzleQueryError',
+      message: expect.stringContaining('Failed query: insert into `users`'),
+      cause: { type: 'Error', code: 'ER_DUP_ENTRY', errno: 1062, sqlState: '23000' },
+    });
+    expect(out.stack).toEqual(expect.stringContaining('    at '));
+  });
+
+  it('a bare mysql2 error keeps only code/errno/sqlState, not its quoted values', () => {
+    const e = Object.assign(new Error("Duplicate entry 'SecretNick' for key 'x'"), {
+      code: 'ER_DUP_ENTRY',
+      errno: 1062,
+      sqlState: '23000',
+      sqlMessage: "Duplicate entry 'SecretNick' for key 'x'",
+      sql: "insert ... 'SecretNick'",
+    });
+    const out = serializeErrorForLog(e) as Record<string, unknown>;
+    expect(JSON.stringify(out)).not.toContain('SecretNick');
+    expect(out).toMatchObject({ code: 'ER_DUP_ENTRY', errno: 1062, sqlState: '23000' });
+  });
+
+  it('keeps ordinary errors readable (message, stack, extra fields)', () => {
+    const out = serializeErrorForLog(Object.assign(new Error('boom'), { status: 502 })) as Record<
+      string,
+      unknown
+    >;
+    expect(out).toMatchObject({ type: 'Error', message: 'boom', status: 502 });
+    expect(String(out.stack)).toMatch(/^Error: boom\n {4}at /);
+  });
+
+  it('non-errors pass through', () => {
+    expect(serializeErrorForLog('x')).toBe('x');
   });
 });

@@ -1,6 +1,12 @@
 import { createRequire } from 'node:module';
 import pino, { type DestinationStream, type Level, type LevelWithSilent, type Logger } from 'pino';
-import { REDACTED, redactLogKeys, scrubLogText } from '@nri/shared';
+import {
+  REDACTED,
+  compileSecretMatcher,
+  redactLogKeys,
+  scrubLogText,
+  serializeErrorForLog,
+} from '@nri/shared';
 
 /**
  * Єдиний логер бота (План 23) — як у бекенді: pino, JSON у stdout, рівень з `LOG_LEVEL`
@@ -50,8 +56,8 @@ function prettyAvailable(): boolean {
   }
 }
 
-const state: { secrets: string[]; stream: { write(s: string): unknown } } = {
-  secrets: [],
+const state: { secrets: RegExp | null; stream: { write(s: string): unknown } } = {
+  secrets: null,
   stream: process.stdout,
 };
 
@@ -83,7 +89,8 @@ export const logger: Logger = pino(
       log: (obj) => redactLogKeys(obj) as Record<string, unknown>,
     },
     serializers: {
-      err: (e: Error) => redactLogKeys(pino.stdSerializers.err(e)) as pino.SerializedError,
+      // Без даних запиту: params/SQL-значення Drizzle, тексти MySQL, повідомлення причин.
+      err: (e: unknown) => serializeErrorForLog(e) as pino.SerializedError,
     },
     hooks: { streamWrite: (s) => scrubLogText(s, state.secrets) },
   },
@@ -97,10 +104,13 @@ export function configureLogger(cfg: {
   secrets: readonly (string | undefined)[];
 }): void {
   logger.level = cfg.level ?? defaultLogLevel(cfg.nodeEnv);
-  state.secrets = cfg.secrets.filter((s): s is string => typeof s === 'string' && s.length > 0);
+  // Один вираз на всі секрети — будується тут раз, а не на кожен рядок логу.
+  state.secrets = compileSecretMatcher(
+    cfg.secrets.filter((s): s is string => typeof s === 'string' && s.length > 0),
+  );
 }
 
-/** Тести: перехоплює вихід логера (уже після редагування); `restore()` повертає як було. */
+/** @internal test-only. Тести: перехоплює вихід логера (уже після редагування); `restore()` повертає як було. */
 export function captureLogs(level: Level = 'trace'): {
   lines: Record<string, unknown>[];
   raw: string[];

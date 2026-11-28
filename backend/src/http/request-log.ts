@@ -15,12 +15,13 @@ const VALID_REQUEST_ID = /^[A-Za-z0-9._:-]{8,128}$/;
 /** Часті опитування моніторингу — на рівні debug, щоб не засмічувати info. */
 const QUIET_ROUTES = new Set(['/api/health', '/api/health/live']);
 
-/** Сегменти з числовим id → `:id`, довгі непрозорі (токени) → `:token`. */
+/** Сегменти з числовим id → `:id`; довші за 24 символи або довгі непрозорі з цифрами (токени) → `:token`. */
 function maskSegments(path: string): string {
   return path
     .split('/')
     .map((seg) => {
       if (/^\d+$/.test(seg)) return ':id';
+      if (seg.length > 24) return ':token';
       if (seg.length >= 16 && /^[A-Za-z0-9_.~-]+$/.test(seg) && /\d/.test(seg)) return ':token';
       return seg;
     })

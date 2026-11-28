@@ -382,6 +382,21 @@ async function syncOne(
  * пише `last_attempt_at`, тож уже оновлені в наступному прогоні не беруться. У лог — лише id
  * користувача й код причини (ніколи посилання). Без ключа шифрування — нічого не робить.
  */
+/**
+ * Помилка для черги задач замість першої зловленої: її текст/стек/причина можуть містити секретне
+ * посилання на календар, а воркер логує й зберігає те, що отримав. Лише тип і коди (code/errno).
+ */
+function sanitizedSyncError(err: unknown, count: number): Error {
+  const name = err instanceof Error ? err.name : 'unknown';
+  const out = new Error(`calendar import: ${count} sync error(s), first: ${name}`);
+  if (err && typeof err === 'object') {
+    const { code, errno } = err as { code?: unknown; errno?: unknown };
+    if (typeof code === 'string') Object.assign(out, { code });
+    if (typeof errno === 'number') Object.assign(out, { errno });
+  }
+  return out;
+}
+
 export async function runCalendarImportSync(
   deps: Deps,
   now: Date,
@@ -406,6 +421,7 @@ export async function runCalendarImportSync(
   let synced = 0;
   let failed = 0;
   let firstError: unknown;
+  let errors = 0;
   const queue = rows.map((r) => r.row);
   const stopAt = Date.now() + RUN_BUDGET_MS;
   const worker = async () => {
@@ -420,6 +436,7 @@ export async function runCalendarImportSync(
         } else synced++;
       } catch (err) {
         failed++;
+        errors++;
         firstError ??= err;
         // Лише тип помилки: у повідомленнях може бути секретне посилання на календар.
         logger.error(
@@ -432,7 +449,7 @@ export async function runCalendarImportSync(
     }
   };
   await Promise.all(Array.from({ length: SYNC_CONCURRENCY }, worker));
-  if (firstError) throw firstError;
+  if (firstError !== undefined) throw sanitizedSyncError(firstError, errors);
   return { synced, failed };
 }
 

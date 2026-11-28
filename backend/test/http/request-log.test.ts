@@ -78,6 +78,11 @@ describe('HTTP request log', () => {
     expect(httpLines()[0]).toMatchObject({ route: '/api/nope/:id/:token', status: 404 });
   });
 
+  it('unmatched paths: any segment longer than 24 characters is masked, even without digits', async () => {
+    await request(app).get('/api/nope/abcdefghijklmnopqrstuvwxyzABCD/short');
+    expect(httpLines()[0]).toMatchObject({ route: '/api/nope/:token/short', status: 404 });
+  });
+
   it('never logs the ICS feed token from /api/cal/… paths', async () => {
     const token = 'Zx9-feedtoken-abcdefghijklmnopqrstuv';
     await request(app).get(`/api/cal/${token}.ics`);

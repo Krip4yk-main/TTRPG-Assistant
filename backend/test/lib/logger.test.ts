@@ -1,6 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { DrizzleQueryError } from 'drizzle-orm';
+import express from 'express';
 import { loadEnv, logSecrets } from '../../src/config/env.js';
 import { captureLogs, configureLogger, defaultLogLevel, logger } from '../../src/lib/logger.js';
+import { errorHandler } from '../../src/http/errors.js';
+import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 
 const INTERNAL_KEY = 'internal-key-SECRET-0123456789abcdefghij';
 const DEV_CODE = 'devcode-Zq8xV3pL0aB7nM2kR5tY9wE1';
@@ -153,5 +158,54 @@ describe('logSecrets', () => {
     expect(secrets).toContain(INTERNAL_KEY);
     expect(secrets).toContain(DEV_CODE);
     expect(secrets).toContain('p'.repeat(32));
+  });
+});
+
+describe('database errors never leak bound values', () => {
+  const NICK = 'LeakyNick01';
+  const MAIL = 'leaky.person@example.com';
+  const TOKEN = 'tok-LEAK-0123456789';
+
+  it('DrizzleQueryError: params, the params part of the message and the cause text are dropped', () => {
+    const cause = Object.assign(new Error(`Duplicate entry '${NICK}' for key 'users.nickname'`), {
+      code: 'ER_DUP_ENTRY',
+      errno: 1062,
+      sqlState: '23000',
+      sqlMessage: `Duplicate entry '${NICK}' for key 'users.nickname'`,
+    });
+    const err = new DrizzleQueryError(
+      'insert into `users` (`nickname`, `email`, `token`) values (?, ?, ?)',
+      [NICK, MAIL, TOKEN],
+      cause,
+    );
+    logger.error({ err }, 'failed');
+    for (const s of [NICK, 'leaky.person', TOKEN]) expect(out()).not.toContain(s);
+    expect(cap.lines[0]!.err).toMatchObject({
+      type: 'DrizzleQueryError',
+      message: expect.stringContaining('Failed query: insert into `users`'),
+      cause: { code: 'ER_DUP_ENTRY', errno: 1062, sqlState: '23000' },
+    });
+  });
+
+  describe('real MySQL error through errorHandler', () => {
+    const depsP = testDeps();
+    afterAll(async () => closeDeps(await depsP));
+
+    it('a duplicate-key failure is logged with codes only', async () => {
+      const deps = await depsP;
+      await resetDb(deps.db);
+      await createUser(deps.db, { nickname: NICK });
+      const app = express();
+      app.get('/boom', async () => {
+        await createUser(deps.db, { nickname: NICK });
+      });
+      app.use(errorHandler);
+      const res = await request(app).get('/boom');
+      expect(res.status).toBe(500);
+      const line = cap.lines.find((l) => l.msg === 'unhandled error');
+      expect(line).toBeDefined();
+      expect(out()).not.toContain(NICK);
+      expect(JSON.stringify(line)).toContain('ER_DUP_ENTRY');
+    });
   });
 });

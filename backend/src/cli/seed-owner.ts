@@ -43,7 +43,7 @@ async function main(): Promise<void> {
   const { db, pool } = createDb(url);
   try {
     const id = await seedOwner(db, nickname);
-    logger.info({ userId: id }, `user "${nickname}" (id ${id}) is now owner`);
+    logger.info({ userId: id }, `user ${id} is now owner`);
   } finally {
     await pool.end();
   }
@@ -51,7 +51,7 @@ async function main(): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err: unknown) => {
-    logger.error(`seed-owner: ${err instanceof Error ? err.message : String(err)}`);
+    logger.error({ err }, 'seed-owner failed');
     process.exit(1);
   });
 }

@@ -85,7 +85,7 @@ async function main(): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err: unknown) => {
-    logger.error(`seed-demo: ${err instanceof Error ? err.message : String(err)}`);
+    logger.error({ err }, 'seed-demo failed');
     process.exit(1);
   });
 }
