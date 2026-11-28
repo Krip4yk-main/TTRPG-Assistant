@@ -10,12 +10,16 @@
 
 ## Увімкнення
 
-1. У кореневому `.env` задайте **усі** змінні (шаблони — `.env*.template`): `AXIOM_TOKEN` (API-токен лише з правом Ingest на датасет), `AXIOM_DATASET`, `LOG_ARCHIVE_BUCKET`, `LOG_ARCHIVE_ENDPOINT`, `LOG_ARCHIVE_ACCESS_KEY_ID`, `LOG_ARCHIVE_SECRET_ACCESS_KEY`; необов'язково `AXIOM_URL`, `LOG_ARCHIVE_REGION` (R2 — `auto`), `LOG_ARCHIVE_PREFIX` (за замовчуванням `logs`, щоб не змішуватись із `nri/` бекапів; бакет можна той самий).
+1. У кореневому `.env` задайте **усі** змінні (шаблони — `.env*.template`): `AXIOM_TOKEN` (API-токен лише з правом Ingest на датасет), `AXIOM_DATASET`, `LOG_ARCHIVE_BUCKET`, `LOG_ARCHIVE_ENDPOINT`, `LOG_ARCHIVE_ACCESS_KEY_ID`, `LOG_ARCHIVE_SECRET_ACCESS_KEY`; необов'язково `AXIOM_URL`, `LOG_ARCHIVE_REGION` (R2 — `auto`; B2 — реальний регіон бакета, напр. `us-west-004`, не `auto`), `LOG_ARCHIVE_PREFIX` (за замовчуванням `logs`, щоб не змішуватись із `nri/` бекапів; бакет можна той самий).
 2. `docker compose -f docker-compose.prod.yml --profile logs up -d vector`.
 
-Без `--profile logs` збирач не запускається, і ключі не потрібні. Незадані змінні зупиняють Vector при старті; порожні проходять перевірку конфігу, але відправка падатиме.
+Без `--profile logs` збирач не запускається, і ключі не потрібні. Незадані або порожні обов'язкові змінні зупиняють Vector при завантаженні конфігу з повідомленням `<ім'я> required`.
+
+Буфери: Axiom — `when_full: drop_newest` (пошук другорядний, збій Axiom не має гальмувати архів); архів — `block` (нічого не втрачаємо, але тривала недоступність R2/B2 після заповнення буфера 512 МБ гальмує збирач, а з ним і Axiom, бо перетворення спільне).
 
 > Vector за замовчуванням не підставляє змінні в конфіг, тому в compose задано `VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true`. Збирач монтує `/var/run/docker.sock` (лише читання, але це доступ до Docker на хості) — образ закріплено тегом, конфіг у `ops/vector/vector.yaml`.
+>
+> Ризик підстановки: цей прапорець розкриває в конфігу будь-яку змінну з оточення контейнера; значення беруться лише з `.env` власника. Альтернатива — secret backends Vector (`SECRET[...]`).
 
 ## Kubernetes
 
