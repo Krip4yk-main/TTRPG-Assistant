@@ -821,13 +821,16 @@
       box-shadow 120ms ease,
       transform 120ms ease;
 
-    // Вибрані (.chosen, .active, .nri-btn-selected) мають власну межу — наведення її не чіпає.
-    &:hover:not(.chosen, .active, .nri-btn-selected) {
-      --mat-button-outlined-outline-color: var(--qb-ink-muted);
-
+    &:hover {
       box-shadow:
         inset 0 0 10px rgba(120, 80, 30, 0.16),
         0 2px 4px rgba(40, 25, 10, 0.45);
+    }
+
+    // Вибрані (.chosen, .active, .nri-btn-selected) мають власну межу — наведення її не чіпає
+    // (тінь-підйом лишається).
+    &:hover:not(.chosen, .active, .nri-btn-selected) {
+      --mat-button-outlined-outline-color: var(--qb-ink-muted);
     }
 
     &:active {
