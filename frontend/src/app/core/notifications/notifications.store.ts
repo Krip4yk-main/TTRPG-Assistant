@@ -31,6 +31,8 @@ export class NotificationsStore {
   private generation = 0;
   /** Номер останнього запиту/зміни лічильника: застаріла відповідь не перезаписує новішу. */
   private unreadSeq = 0;
+  /** Номер останнього запиту першої сторінки: запізніле підмішування старішої не застосовується. */
+  private firstSeq = 0;
 
   readonly unreadCount = this._unread.asReadonly();
   /** Лічильник уже отримано з сервера (після входу). */
@@ -94,6 +96,7 @@ export class NotificationsStore {
   /** Перша сторінка (новіші першими) — замінює список. */
   async loadFirst(): Promise<void> {
     const gen = this.generation;
+    this.firstSeq++;
     this._loading.set(true);
     this._error.set(false);
     try {
@@ -112,13 +115,16 @@ export class NotificationsStore {
   /**
    * Перша сторінка, підмішана згори без дублікатів; довантажене й курсор лишаються. Якщо
    * жодне сповіщення сторінки ще не відоме, а далі є ще — між ними може бути розрив, тож
-   * список замінюється першою сторінкою.
+   * список замінюється першою сторінкою. Відомі сповіщення з діапазону сторінки (id не менший
+   * за найменший на ній; без наступної сторінки — будь-які), яких на ній немає, видалено на
+   * сервері (відкликана заявка, інша вкладка) — прибираємо.
    */
   private async mergeFirst(): Promise<void> {
     const gen = this.generation;
+    const seq = ++this.firstSeq;
     try {
       const page = await firstValueFrom(this.api.list());
-      if (gen !== this.generation) return;
+      if (gen !== this.generation || seq !== this.firstSeq) return;
       const known = new Set(this._items().map((n) => n.id));
       const fresh = page.items.filter((n) => !known.has(n.id));
       if (fresh.length === page.items.length && page.nextCursor !== null) {
@@ -126,8 +132,14 @@ export class NotificationsStore {
         this._nextCursor.set(page.nextCursor);
         return;
       }
-      const byId = new Map(page.items.map((n) => [n.id, n]));
-      this._items.update((items) => [...fresh, ...items.map((n) => byId.get(n.id) ?? n)]);
+      const last = page.nextCursor === null;
+      const oldest = page.items.at(-1)?.id ?? 0;
+      // Сторінка цілком, далі старіші за неї: порядок «новіші першими» зберігається.
+      this._items.update((items) => [
+        ...page.items,
+        ...items.filter((n) => !last && n.id < oldest),
+      ]);
+      if (last) this._nextCursor.set(null);
     } catch {
       // Тихе оновлення: список лишається як був.
     }
@@ -153,7 +165,10 @@ export class NotificationsStore {
     }
   }
 
-  /** Позначити прочитаним: оптимістично; при помилці — перечитати лічильник. */
+  /**
+   * Позначити прочитаним: оптимістично; при помилці — перечитати лічильник. 404 — сповіщення вже
+   * видалено на сервері: прибираємо його зі списку.
+   */
   async markRead(n: NotificationDto): Promise<void> {
     if (n.readAt) return;
     const gen = this.generation;
@@ -163,11 +178,14 @@ export class NotificationsStore {
     try {
       const saved = await firstValueFrom(this.api.markRead(n.id));
       if (gen === this.generation) this.patch(n.id, saved);
-    } catch {
-      if (gen === this.generation) {
+    } catch (err) {
+      if (gen !== this.generation) return;
+      if ((err as { status?: number }).status === 404) {
+        this._items.update((items) => items.filter((x) => x.id !== n.id));
+      } else {
         this.patch(n.id, { readAt: null });
-        void this.refreshUnread();
       }
+      void this.refreshUnread();
     }
   }
 

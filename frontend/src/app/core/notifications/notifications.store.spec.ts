@@ -285,6 +285,91 @@ describe('NotificationsStore', () => {
     expect(store.nextCursor()).toBeNull();
   });
 
+  describe('notifications deleted on the server (CODE-06)', () => {
+    const newEvent = (items: NotificationDto[], nextCursor: number | null) => {
+      events.get(NOTIFICATION_NEW_EVENT)!.next({ id: 0 });
+      http.expectOne('/api/me/notifications/unread-count').flush({ count: 0 });
+      http.expectOne((r) => r.url === '/api/me/notifications').flush({ items, nextCursor });
+    };
+    const openWith = async (items: NotificationDto[], nextCursor: number | null) => {
+      await login(1);
+      store.setPanelOpen(true);
+      await loadFirst(items, nextCursor);
+    };
+    const ids = () => store.items().map((n) => n.id);
+
+    it('missing within the first page range → dropped; older loaded pages stay', async () => {
+      await openWith([notification(5), notification(4), notification(3)], 3);
+      const more = store.loadMore();
+      http
+        .expectOne((r) => r.url === '/api/me/notifications')
+        .flush({ items: [notification(2), notification(1)], nextCursor: 1 });
+      await more;
+      // 4 видалено на сервері; сторінка тепер сягає 2.
+      newEvent([notification(5), notification(3), notification(2)], 2);
+      await flushAsync();
+      expect(ids()).toEqual([5, 3, 2, 1]);
+      expect(store.nextCursor()).toBe(1);
+    });
+
+    it('an older one that moved up onto the first page keeps its place in the order', async () => {
+      await openWith([notification(5), notification(4), notification(3)], 3);
+      newEvent([notification(5), notification(3), notification(2)], 2);
+      await flushAsync();
+      expect(ids()).toEqual([5, 3, 2]);
+    });
+
+    it('the newest one withdrawn → dropped, together with a fresh one added', async () => {
+      await openWith([notification(5), notification(4)], null);
+      newEvent([notification(6), notification(4)], null);
+      await flushAsync();
+      expect(ids()).toEqual([6, 4]);
+    });
+
+    it('the first page is everything: what is not on it is gone, also an empty one', async () => {
+      await openWith([notification(3), notification(2)], 2);
+      newEvent([notification(3)], null);
+      await flushAsync();
+      expect(ids()).toEqual([3]);
+      expect(store.hasMore()).toBe(false);
+      newEvent([], null);
+      await flushAsync();
+      expect(ids()).toEqual([]);
+    });
+
+    it('a late older first page does not drop what a newer one brought', async () => {
+      await openWith([notification(3)], null);
+      const socket = events.get(NOTIFICATION_NEW_EVENT)!;
+      socket.next({ id: 4 });
+      socket.next({ id: 5 });
+      for (const r of http.match('/api/me/notifications/unread-count')) r.flush({ count: 2 });
+      const [older, newer] = http.match((r) => r.url === '/api/me/notifications');
+      newer!.flush({
+        items: [notification(5), notification(4), notification(3)],
+        nextCursor: null,
+      });
+      await flushAsync();
+      older!.flush({ items: [notification(4), notification(3)], nextCursor: null });
+      await flushAsync();
+      expect(ids()).toEqual([5, 4, 3]);
+    });
+
+    it('markRead 404 → the item is removed and the count re-read', async () => {
+      await login(2);
+      await loadFirst([notification(2), notification(1)]);
+      const p = store.markRead(store.items()[0]!);
+      http
+        .expectOne('/api/me/notifications/2/read')
+        .flush({ error: { code: 'NOT_FOUND' } }, { status: 404, statusText: 'Not Found' });
+      await flushAsync();
+      http.expectOne('/api/me/notifications/unread-count').flush({ count: 1 });
+      await p;
+      await flushAsync();
+      expect(ids()).toEqual([1]);
+      expect(store.unreadCount()).toBe(1);
+    });
+  });
+
   it('switching user A → B resets the list and loads the count of B', async () => {
     await login(3);
     await loadFirst([notification(1)]);
