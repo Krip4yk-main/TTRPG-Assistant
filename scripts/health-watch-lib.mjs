@@ -79,8 +79,7 @@ export function diffSnapshots(prev, next) {
 }
 
 /** Переводить подію health.changed у той самий вигляд, що й diffSnapshots (для однакового виводу). */
-export function changesFromEvent(event, snapshot) {
-  const providers = new Map((snapshot?.services ?? []).map((s) => [s.id, s.providerStatus]));
+export function changesFromEvent(event) {
   const changes = (Array.isArray(event?.changes) ? event.changes : [])
     .filter((c) => c && typeof c.id === 'string')
     .map((c) => ({
@@ -88,7 +87,9 @@ export function changesFromEvent(event, snapshot) {
       from: typeof c.from === 'string' ? c.from : null,
       to: typeof c.to === 'string' ? c.to : null,
       message: typeof c.message === 'string' ? c.message : null,
-      providerStatus: providers.get(c.id) ?? null,
+      // Лише те, що прийшло в самій події (поле provider); застарілий статус зі знімка не підставляємо.
+      providerStatus:
+        c.provider && typeof c.provider.status === 'string' ? c.provider.status : null,
       startup: c.startup === true,
     }));
   const overall =
@@ -132,10 +133,14 @@ export function clock(date = new Date()) {
 export function formatChangeLine(change, { time = clock(), color = false } = {}) {
   const from = paint(change.from ?? 'новий', change.from ?? 'unknown', color);
   const to = paint(change.to ?? 'зник', change.to ?? 'unknown', color);
+  // Сервер дописує до message «; provider reports <x>» — показуємо статус провайдера один раз.
+  const reported = /;?\s*provider reports (\S+)\s*$/.exec(change.message ?? '');
+  const message = reported ? change.message.slice(0, reported.index).trim() : change.message;
+  const providerStatus = change.providerStatus ?? reported?.[1] ?? null;
   const notes = [];
   if (change.startup) notes.push('старт');
-  if (change.message) notes.push(change.message);
-  if (change.providerStatus) notes.push(`provider: ${change.providerStatus}`);
+  if (message) notes.push(message);
+  if (providerStatus) notes.push(`provider: ${providerStatus}`);
   const tail = notes.length ? `  (${notes.join('; ')})` : '';
   return `${time}  ${change.id}  ${from} → ${to}${tail}`;
 }

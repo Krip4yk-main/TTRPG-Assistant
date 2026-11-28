@@ -1,8 +1,8 @@
 // Трекер стану сервісів у терміналі (План 25): таблиця на старті, далі лише зміни.
 //
 //   HEALTH_TOKEN=... HEALTH_URL=http://localhost:3000 node scripts/health-watch.mjs
-//   HEALTH_TOKEN=... node scripts/health-watch.mjs --env beta     (адреси — scripts/health-watch.envs.json
-//                                                                  або health-watch.envs.example.json)
+//   HEALTH_TOKEN=... node scripts/health-watch.mjs --env beta     (адреси — scripts/health-watch.envs.json;
+//                                                                  приклад лише для local)
 //   node scripts/health-watch.mjs --poll                          (лише опитування, без WebSocket)
 //
 // Джерело: Socket.IO-простір імен /health, якщо знайдено socket.io-client (необов'язкова залежність,
@@ -39,14 +39,23 @@ function fail(message) {
   process.exit(1);
 }
 
+if (envIdx >= 0 && (!envName || envName.startsWith('--'))) {
+  fail('Після --env потрібна назва середовища, наприклад: --env beta.');
+}
+
 function resolveBaseUrl() {
   if (envName) {
     const dir = new URL('.', import.meta.url);
-    const file = [
-      new URL('health-watch.envs.json', dir),
-      new URL('health-watch.envs.example.json', dir),
-    ].find((u) => existsSync(u));
-    if (!file) fail('Не знайдено scripts/health-watch.envs.example.json.');
+    const local = new URL('health-watch.envs.json', dir);
+    const example = new URL('health-watch.envs.example.json', dir);
+    // Приклад містить лише локальну адресу й заглушки: токен не має піти на чужий хост.
+    const file = existsSync(local) ? local : envName === 'local' ? example : null;
+    if (!file) {
+      fail(
+        `Немає scripts/health-watch.envs.json для середовища «${envName}». ` +
+          'Скопіюйте scripts/health-watch.envs.example.json у scripts/health-watch.envs.json і впишіть справжні адреси.',
+      );
+    }
     const map = JSON.parse(readFileSync(file, 'utf8'));
     if (typeof map[envName] !== 'string') {
       fail(`Невідоме середовище «${envName}». Доступні: ${Object.keys(map).join(', ')}.`);
@@ -56,7 +65,20 @@ function resolveBaseUrl() {
   return process.env.HEALTH_URL ?? '';
 }
 
+function hostIsPlaceholder(url) {
+  try {
+    return new URL(url).hostname.toLowerCase().endsWith('.invalid');
+  } catch {
+    return false;
+  }
+}
+
 const baseUrl = resolveBaseUrl().replace(/\/+$/, '');
+if (hostIsPlaceholder(baseUrl)) {
+  fail(
+    'Адреса середовища — заглушка (.invalid): впишіть справжню в scripts/health-watch.envs.json.',
+  );
+}
 if (!baseUrl) fail('Вкажіть HEALTH_URL (наприклад http://localhost:3000) або --env <назва>.');
 if (!token) fail('Вкажіть HEALTH_TOKEN (той самий, що в env бекенду).');
 
@@ -90,7 +112,7 @@ function onSnapshot(raw) {
 
 function onChanged(event) {
   if (!current) return;
-  printDiff(changesFromEvent(event, current));
+  printDiff(changesFromEvent(event));
   current = applyEvent(current, event);
 }
 

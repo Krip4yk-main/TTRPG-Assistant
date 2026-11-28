@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   applyEvent,
@@ -124,17 +125,103 @@ test('подія health.changed і застосування до знімка', 
       { id: 'b', kind: 'external', from: 'ok', to: 'down', message: 'refused', startup: true },
     ],
   };
-  const d = changesFromEvent(ev, s);
-  assert.equal(
-    formatChangeLine(d.changes[0], { time: 't' }),
-    't  b  ok → down  (старт; refused; provider: operational)',
-  );
+  const d = changesFromEvent(ev);
+  assert.equal(formatChangeLine(d.changes[0], { time: 't' }), 't  b  ok → down  (старт; refused)');
   assert.deepEqual(d.overall, { from: 'ok', to: 'degraded' });
   const next = applyEvent(s, ev);
   assert.equal(next.status, 'degraded');
   assert.equal(next.services.find((x) => x.id === 'b').status, 'down');
   assert.equal(formatQuietLine(next, { time: 't' }), 't  стан без змін, 1 сервісів ok');
 });
+
+test('статус провайдера в рядку зміни друкується один раз', () => {
+  const msg = 'timeout; provider reports major_outage';
+  const line = formatChangeLine(
+    { id: 'discord_api', from: 'ok', to: 'down', message: msg, providerStatus: 'major_outage' },
+    { time: 't' },
+  );
+  assert.equal(line, 't  discord_api  ok → down  (timeout; provider: major_outage)');
+  const fromMessage = formatChangeLine(
+    { id: 'discord_api', from: 'ok', to: 'down', message: msg, providerStatus: null },
+    { time: 't' },
+  );
+  assert.equal(fromMessage, line);
+});
+
+test('WebSocket: застарілий статус провайдера зі знімка в рядку зміни не показується', () => {
+  const provider = { status: 'major_outage', url: 'https://x.test', checkedAt: null };
+  const s = snap('ok', [svc('b', 'ok', { provider })]);
+  const quiet = changesFromEvent(
+    { status: 'ok', previousStatus: 'ok', changes: [{ id: 'b', from: 'down', to: 'ok' }] },
+    s,
+  );
+  assert.equal(formatChangeLine(quiet.changes[0], { time: 't' }), 't  b  down → ok');
+  const withProvider = changesFromEvent(
+    {
+      status: 'degraded',
+      previousStatus: 'ok',
+      changes: [{ id: 'b', from: 'ok', to: 'down', provider: { status: 'partial_outage' } }],
+    },
+    s,
+  );
+  assert.equal(
+    formatChangeLine(withProvider.changes[0], { time: 't' }),
+    't  b  ok → down  (provider: partial_outage)',
+  );
+});
+
+async function runScript(args, env = {}) {
+  const child = spawn(process.execPath, [SCRIPT, ...args], {
+    env: { ...process.env, HEALTH_URL: '', HEALTH_TOKEN: FAKE_TOKEN, ...env },
+  });
+  let out = '';
+  child.stdout.on('data', (d) => (out += d));
+  child.stderr.on('data', (d) => (out += d));
+  const code = await new Promise((resolve) => child.on('close', resolve));
+  return { code, out };
+}
+
+const hasLocalEnvs = existsSync(new URL('./health-watch.envs.json', import.meta.url));
+
+test('скрипт: --env без назви - повідомлення й код != 0', async () => {
+  for (const args of [['--env'], ['--env', '--poll']]) {
+    const { code, out } = await runScript(args);
+    assert.notEqual(code, 0);
+    assert.match(out, /--env/);
+    assert.ok(!out.includes(FAKE_TOKEN));
+  }
+});
+
+test(
+  'скрипт: --env beta без health-watch.envs.json не береться з прикладу',
+  { skip: hasLocalEnvs },
+  async () => {
+    const { code, out } = await runScript(['--env', 'beta']);
+    assert.notEqual(code, 0);
+    assert.match(out, /health-watch\.envs\.json/);
+    assert.ok(!out.includes(FAKE_TOKEN));
+  },
+);
+
+test('приклад середовищ: лише local і заглушки .invalid', () => {
+  const map = JSON.parse(
+    readFileSync(new URL('./health-watch.envs.example.json', import.meta.url), 'utf8'),
+  );
+  for (const [name, url] of Object.entries(map)) {
+    if (name === 'local') assert.match(url, /^http:\/\/localhost[:/]/);
+    else assert.match(new URL(url).hostname, /\.invalid$/, name);
+  }
+});
+
+test(
+  'скрипт: адреса .invalid відхиляється до будь-якого запиту',
+  { skip: hasLocalEnvs },
+  async () => {
+    const { code, out } = await runScript([], { HEALTH_URL: 'https://beta.your-domain.invalid' });
+    assert.notEqual(code, 0);
+    assert.match(out, /\.invalid/);
+  },
+);
 
 test('токен ніколи не потрапляє у вивід бібліотеки', () => {
   const s = snap('ok', [svc('a', 'ok', { message: 'fine' })]);

@@ -65,11 +65,11 @@ type OAuthState = {
   returnTo: string;
 };
 
-// Поля Telegram Login Widget; id/auth_date можуть прийти числом (JSON) — приводимо до рядка.
 /** Сервіс стану (План 25), що відповідає OAuth-провайдеру входу. */
 const oauthHealthId = (provider: string): string =>
   provider === 'google' ? 'google_oauth' : provider === 'discord' ? 'discord_api' : provider;
 
+// Поля Telegram Login Widget; id/auth_date можуть прийти числом (JSON) — приводимо до рядка.
 const telegramBody = z
   .object({
     id: z.union([z.string(), z.number()]),

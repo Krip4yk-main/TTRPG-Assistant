@@ -35,7 +35,7 @@ export function healthRouter(
     if (res.fresh) {
       for (const id of INTERNAL_IDS) {
         const was = last?.[id].status ?? 'ok';
-        if (res.internal[id].status !== was) deps.healthMonitor?.trigger(id);
+        if (res.internal[id].status !== was) void deps.healthMonitor?.trigger(id);
       }
       last = res.internal;
     }

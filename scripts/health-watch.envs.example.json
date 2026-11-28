@@ -1,5 +1,5 @@
 {
   "local": "http://localhost:3000",
-  "beta": "https://beta.example.com",
-  "prod": "https://example.com"
+  "beta": "https://beta.your-domain.invalid",
+  "prod": "https://prod.your-domain.invalid"
 }
