@@ -11,6 +11,10 @@ export interface Reading {
   text: string;
   /** starts[i] — перед літерою i межа слова; starts[length] завжди true. */
   starts: boolean[];
+  /** soft[i] — межа перед літерою i лише через одну цифру між літерами («Анал1з»). */
+  soft: boolean[];
+  /** Велика літера всередині вважається межею. */
+  camel: boolean;
   /** Проміжок (UTF-16) вихідного ніка, з якого взято літеру i. */
   from: number[];
   to: number[];
@@ -66,6 +70,7 @@ const TO_CYRILLIC_SOUND = pairs(
 const DIGITS_LATIN = [
   pairs('0o 1i 3e 4a 5s 6g 7t 8b 9g'),
   pairs('0o 1l 3e 4a 5s 6g 7t 8b 9g'),
+  pairs('0o 1i 3z 4a 5s 6b 7t 8b 9g'),
 ] as const;
 const DIGITS_CYRILLIC = [
   pairs('0о 1и 3з 4ч 5с 6б 7т 8в 9я'),
@@ -135,10 +140,15 @@ interface Variant {
   minLength?: number;
 }
 
+const isLetter = (cell: Cell | undefined): boolean =>
+  cell !== undefined && cell.script !== 'digit' && cell.script !== 'separator';
+
 function build(cells: readonly Cell[], variant: Variant, camel: boolean): Reading {
   const reading: Reading = {
     text: '',
     starts: [],
+    soft: [],
+    camel,
     from: [],
     to: [],
     swapped: [],
@@ -154,6 +164,7 @@ function build(cells: readonly Cell[], variant: Variant, camel: boolean): Readin
   }
 
   let boundary = true;
+  let soft = false;
   let previous: Cell | null = null;
   cells.forEach((cell, i) => {
     let ch = cell.ch;
@@ -163,6 +174,8 @@ function build(cells: readonly Cell[], variant: Variant, camel: boolean): Readin
     }
     if (cell.script === 'separator' || ch === '') {
       boundary = true;
+      // Одна цифра, схожа на літеру, між літерами: чи це межа, вирішує пошук.
+      soft = cell.ch in DIGITS_LATIN[0] && isLetter(cells[i - 1]) && isLetter(cells[i + 1]);
       previous = null;
       return;
     }
@@ -179,29 +192,54 @@ function build(cells: readonly Cell[], variant: Variant, camel: boolean): Readin
     }
     reading.text += ch;
     reading.starts.push(boundary);
+    reading.soft.push(boundary && soft);
     reading.from.push(cell.from);
     reading.to.push(cell.to);
     reading.swapped.push(ch !== cell.ch);
     boundary = false;
+    soft = false;
     previous = cell;
   });
   reading.starts.push(true);
+  reading.soft.push(false);
   return reading;
 }
 
 const VOWELS = /[aeiouyаеиоуюя]/;
 
-/** Стиснути серії однакових літер усередині слова: від `min` повторів — до `keep`; null — нічого стискати. */
-function squeeze(reading: Reading, min: number, keep: number, only?: RegExp): Reading | null {
+interface SqueezeOptions {
+  /** Від скількох повторів. */
+  min: number;
+  /** Скільки лишити. */
+  keep: number;
+  only?: RegExp;
+  /** Лише в кінці слова. */
+  ending?: boolean;
+}
+
+/** Стиснути серії однакових літер усередині слова; null — нічого стискати. */
+function squeeze(reading: Reading, options: SqueezeOptions): Reading | null {
+  const { min, keep, only, ending = false } = options;
   const { text } = reading;
-  const result: Reading = { ...reading, text: '', starts: [], from: [], to: [], swapped: [] };
+  const result: Reading = {
+    ...reading,
+    text: '',
+    starts: [],
+    soft: [],
+    from: [],
+    to: [],
+    swapped: [],
+  };
   for (let i = 0; i < text.length;) {
     let end = i + 1;
     while (end < text.length && text[end] === text[i] && !reading.starts[end]) end++;
-    const kept = end - i >= min && (only?.test(text[i]!) ?? true) ? keep : end - i;
+    const applies =
+      end - i >= min && (only?.test(text[i]!) ?? true) && (!ending || reading.starts[end] === true);
+    const kept = applies ? keep : end - i;
     for (let k = 0; k < kept; k++) {
       result.text += text[i];
       result.starts.push(reading.starts[i + k]!);
+      result.soft.push(reading.soft[i + k]!);
       result.from.push(reading.from[i + k]!);
       result.to.push(reading.to[k === kept - 1 ? end - 1 : i + k]!);
       result.swapped.push(reading.swapped[i + k]!);
@@ -209,6 +247,7 @@ function squeeze(reading: Reading, min: number, keep: number, only?: RegExp): Re
     i = end;
   }
   result.starts.push(true);
+  result.soft.push(false);
   return result.text === text ? null : result;
 }
 
@@ -229,7 +268,10 @@ function variantsOf(cells: readonly Cell[]): Variant[] {
     variants.push({ letter: ({ ch }) => (ch === 'l' ? 'i' : ch), minLength: 5 });
   }
   if (cells.some(({ raw }) => raw === 'I')) {
-    variants.push({ letter: ({ ch, raw }) => (raw === 'I' ? 'l' : ch), minLength: 5 });
+    // «anaI» — підміна, а «AnaI» може бути ім'ям: короткі форми лише серед малих літер.
+    const lowerRest = cells.every(({ upper, raw }) => raw === 'I' || !upper);
+    const minLength = lowerRest ? 4 : 5;
+    variants.push({ letter: ({ ch, raw }) => (raw === 'I' ? 'l' : ch), minLength });
   }
   if ([latin, cyrillic, has('greek')].filter(Boolean).length > 1) {
     for (const map of [TO_LATIN_LOOK, TO_LATIN_SOUND]) {
@@ -256,7 +298,15 @@ export function readingsOf(nick: string): Reading[] {
   const result: Reading[] = [];
   const add = (reading: Reading | null): void => {
     if (!reading || reading.text === '') return;
-    const key = [reading.text, reading.starts.map(Number).join(''), reading.minLength].join('|');
+    const { text, starts, soft, camel, minLength, wholeWordOnly } = reading;
+    const key = [
+      text,
+      starts.map(Number),
+      soft.map(Number),
+      camel,
+      minLength,
+      wholeWordOnly,
+    ].join();
     if (seen.has(key)) return;
     seen.add(key);
     result.push(reading);
@@ -265,13 +315,16 @@ export function readingsOf(nick: string): Reading[] {
     for (const camel of [true, false]) {
       const reading = build(cells, variant, camel);
       add(reading);
-      add(squeeze(reading, 3, 1));
-      add(squeeze(reading, 3, 2));
+      add(squeeze(reading, { min: 3, keep: 1 }));
+      add(squeeze(reading, { min: 3, keep: 2 }));
       // Подвоєні голосні стискаємо лише для довгих форм і лише як ціле слово.
-      const single = squeeze(reading, 2, 1, VOWELS);
+      const single = squeeze(reading, { min: 2, keep: 1, only: VOWELS });
       if (single) {
         add({ ...single, minLength: Math.max(5, single.minLength), wholeWordOnly: true });
       }
+      // Подвоєна остання літера слова («…nn»).
+      const ending = squeeze(reading, { min: 2, keep: 1, ending: true });
+      if (ending) add({ ...ending, wholeWordOnly: true });
     }
   }
   return result;

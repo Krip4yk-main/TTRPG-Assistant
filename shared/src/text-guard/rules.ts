@@ -33,6 +33,13 @@ export interface NicknameRule {
   swear?: boolean;
 }
 
+/** Усі поєднання «початок + кінець» двох переліків форм. */
+const combine = (starts: string, ends: string): string =>
+  starts
+    .split(' ')
+    .flatMap((start) => ends.split(' ').map((end) => start + end))
+    .join(' ');
+
 export const NICKNAME_RULES: readonly NicknameRule[] = [
   // --- Еротика -------------------------------------------------------------------------------
   {
@@ -111,7 +118,7 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     kind: 'word',
     swear: true,
     forms: `хуй хуя хую хуєм хуем хуї хуйня хуїще хуище хуйло хуйлан хуєсос хуесос хуєсоси хуесосы
-      хуєплет хуеплет нахуй похуй похую охуєнний охуенный охуєнно охуенно ахуенный ахуєнний khuy
+      хуєплет хуеплет нахуй похуй похую охуєнний охуенный охуєнно охуенно ахуенный ахуєнний рускийхуй русскийхуй khuy
       huilo huylo xuilo xuylo huesos xuesos pohuy pohui`,
     note: 'Лише слова. Латинські Huy, Hui — імена, тому не входять.',
   },
@@ -148,7 +155,7 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     level: 'suspect',
     forms: `проститутка путана повія соси отсоси відсоси минжа шалава шмара стриптиз стриптизер
       stripper escort сиськи сіськи цицьки boobs boobies tits titties cock cocks dick pussy nude
-      nudes fetish фетиш кончил залупа еротика эротика erotica erotic dickhead creampie rape насильник
+      nudes fetish фетиш кончил залупа еротика эротика erotica erotic dickhead creampie rape orgy оргія оргия насильник
       наложниця`,
     note: 'Двозначні або м’які: ім’я Dick, птах, кішка, жанр.',
   },
@@ -159,14 +166,15 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
       blackcock cocksucker suckmycock pussylover pussyeater eatpussy wetpussy bigtits bigboobs
       hugetits motherfucker cunt cunts penis penises пеніс пенис пеніси vagina вагіна вагина
       клітор клитор clitoris anus анус buttplug assfuck fuckme fuckmehard facesitting sperma
-      сперма спермою jizz hentai хентай futanari yiff bdsm бдсм gloryhole threesome orgy оргія
-      оргия erection ерекція эрекция lolicon shotacon incest інцест инцест rapist
+      сперма спермою jizz hentai хентай futanari yiff bdsm бдсм gloryhole threesome
+      erection ерекція эрекция lolicon shotacon incest інцест инцест rapist
       ґвалтівник гвалтівник згвалтування изнасилование`,
     note: 'Відверті поняття цілим словом (Hancock, therapist, Scunthorpe не збігаються).',
   },
   {
     category: 'erotic',
     kind: 'stem',
+    edge: true,
     forms: `педофил педофіл pedophil paedophil зоофіл зоофил zoophil некрофіл некрофил necrophil
       childporn`,
     note: 'Однозначні корені.',
@@ -231,11 +239,37 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     kind: 'stem',
     forms: `зигхайл зигхаил зіґхайль zigheil zighail siegheil siegheyl sieghail heilhitler hailhitler
       adolfhitler адольфгитлер хайльгитлер meinkampf майнкампф whitepower whitepride кукуксклан
-      куклуксклан kukluxklan judenfrei gasthejews killjews killblacks бейжидов бийжидів
-      смертьжидам россиядлярусских неонацист neonazi смертьхохлам смертьукраинцам
-      смертьукраїнцям хохлоріз хохлорез хохлосвин хохляцк хохлопитек hohlorez khohlorez ukrorez
+      куклуксклан kukluxklan sstotenkopf judenfrei gasthejews killjews killalljews jewkiller kikekiller killkikes killallkikes
+      killblacks бейжидов бийжидів
+      смертьжидам россиядлярусских неонацист neonazi хохлоріз хохлорез хохлосвин хохляцк хохлопитек hohlorez khohlorez ukrorez
       укрорез украинцевнанож`,
     note: 'Гасла й заклики, зокрема проти українців. Сам «хохол» (чубчик, прізвище) не входить.',
+  },
+
+  {
+    category: 'racist',
+    kind: 'stem',
+    forms: [
+      combine('смерть', 'українцям украинцам хохлам хохлу укропам бандерівцям бандеровцам'),
+      combine(
+        'бий бей убий убей вбий вбивай ріж режь резать вішай вешай',
+        'українців украинцев хохлів хохлов укропів укропов бандерівців бандеровцев',
+      ),
+      combine(
+        'українців украинцев хохлів хохлов українці украинцы хохол хохлы хохли укропы',
+        'сдохни сдохните здохни здохніть резать різати режь нанож наножи',
+      ),
+      combine(
+        'kill killall killthe deathto deathtoall fuck hang exterminate',
+        'ukrainians khokhols khokhly hohlov hohols hohly',
+      ),
+      combine('смерть', 'україні украине'),
+      combine('бий бей убий убей знищ уничтожь', 'україну украину'),
+      combine('україна украина', 'здохни сдохни вмри умри капут'),
+      combine('kill fuck burn destroy deathto downwith', 'ukraine ukraina'),
+      combine('ukraine ukraina', 'mustdie mustburn kaput'),
+    ].join(' '),
+    note: 'Заклики проти України й українців (дзеркальні до дозволених проти агресора).',
   },
 
   // --- Російська пропаганда ------------------------------------------------------------------
@@ -264,9 +298,8 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     category: 'propaganda',
     kind: 'word',
     subject: true,
-    forms: `путин путін путина путіна путину путіну путиным путіним путинист путініст путинец
-      путінець путинизм путінізм вовапутин putin putina putinu putinist putinism vladimirputin
-      владимирпутин володимирпутін vladputin запутина запутіна zaputina жириновский жиріновський
+    forms: `путин путін путина путіна путину путіну путиным путіним путинист путініст путинизм путінізм вовапутин putin putina putinu putinist putinism vladimirputin
+      владимирпутин володимирпутін vladputin жириновский жиріновський
       zhirinovsky шойгу shoigu shoygu кадыровец кадировець кадыровцы кадирівець kadyrovets пригожинец
       сталин сталін stalin сталинист сталініст`,
     note: 'Діячі. Прізвища, які мають і звичайні люди (Кадиров, Лавров, Вагнер), самі не входять.',
@@ -276,7 +309,7 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     kind: 'word',
     level: 'suspect',
     subject: true,
-    forms: `ленин ленін lenin сталіна kgb рф срср москвич денацификация денацифікація спецоперация
+    forms: `ленин ленін lenin сталіна kgb рф срср rosiya rosija rosiia денацификация денацифікація спецоперация
       спецоперація гойда redarmy краснаяармия дзержинский чвк`,
     note: 'Двозначне: ім’я, гра про розвідку, слово колискової — лише підозра.',
   },
@@ -295,13 +328,21 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
       ramzankadyrov георгиевскаялента георгіївськастрічка ладабумпутин патриотроссии укронаци
       укрофаш укрорейх путиннаш путинправ путинлучший iloveputin loveputin ilikeputin iloverussia
       loverussia ilikerussia любимыйпутин вставайрусский vivaputin vivarussia goputin zpatriot
-      zпатриот`,
+      zпатриот slavarosiyi slavarosii slavarosiya slavarosija slavarosiji zarosiyu loverosiya
+      loverosija vivarosiya vivarosija rosiyaforever rosijaforever rosiyavpered rosijavpered`,
     note: 'Гасла, військова символіка, «русский мир», псевдодержави, загарбницькі назви.',
   },
   {
     category: 'propaganda',
+    kind: 'stem',
+    edge: true,
+    forms: 'славарф slavarf',
+    note: 'На початку слова: «Ярослава Р. Ф.» не збігається.',
+  },
+  {
+    category: 'propaganda',
     kind: 'exact',
-    forms: 'занаших zanashih zanashikh zovsvo',
+    forms: 'занаших zanashih zanashikh zovsvo запутина запутіна zaputina',
     note: 'Увесь нік — воєнне гасло.',
   },
   {
@@ -313,54 +354,104 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
   },
 ];
 
+/** Звичайні слова, у яких заборонена форма стоїть без меж. Розділені («the_rapist») не рахуються. */
+export const NICKNAME_ALLOW: readonly string[] =
+  `prussia prussian borussia belorussia byelorussia snigger sniggers sniggering therapist
+   therapists`.split(/\s+/);
+
 /**
- * Винятки сильніші за заборони: збіг усередині такого фрагмента не враховується.
+ * Звичайні слова й вислови, які лишаються дозволеними і з розділювачем, великою літерою чи цифрою
+ * всередині («Анал-ітик», «Анал1з», «Ras_Putin»): збіг має починати слово ніка.
  */
-export const NICKNAME_ALLOW: readonly string[] = [
-  // Географія, клуби, тварини, вислови.
-  'prussia prussian borussia belorussia byelorussia',
-  'russianblue russianroulette російськарулетка',
-  'pussyriot pussycat pussywillow',
-  'snigger sniggers sniggering',
-  'dicktracy dickgrayson mobydick',
-  'moscowmule',
-  'therapist therapists',
-  // Проти держави-агресора: усталені слова, що містять назву.
-  `русоріз русорез рашист русня путлер путінхуйло путинхуйло putinhuilo putinhuylo putinkhuylo
-   русскийвоенныйкорабль русскийкорабль російськийкорабль російськийвійськовийкорабль
-   russianwarship fuckputin fuckrussia`,
-].flatMap((line) => line.split(/\s+/));
+export const NICKNAME_ALLOW_SPLIT: readonly string[] = `
+  аналіз аналит аналог аналой анальгін аналекти analys analyz analyt analog analec analis analiz
+  секста секстет секстил секстин сексолог sexta sextet sexto sextup sextil sexolog sexsmith
+  essex sussex middlesex wessex ессекс сассекс міддлсекс вессекс
+  pornsak pornthip porntip pornchai pornic pornov порнов порнюк порник penisola penistone
+  жидач жидко жидк жидецьк жидич жиденк ануськ ануска клітори milford milfred
+  dickens dickenson dickinson dickson dickerson dicktracy dickgrayson mobydick
+  cockatoo cockatiel cockburn cockpit cocktail cockney cockroach cockerel cockade
+  pussyriot pussycat pussywillow
+  russianblue russianroulette російськарулетка moscowmule москвитин
+  rasputin распутін putinbay putinplace putinwork
+  deathtoukraineenem killukraineenem stopkillukrain dontkillukrain
+  русоріз русорез рашист русня путлер сталінград сталинград stalingrad`
+  .trim()
+  .split(/\s+/);
 
-/** Заперечення безпосередньо ПЕРЕД назвою (`subject`): збіг знімається. */
-export const NEGATIONS_BEFORE: readonly string[] =
-  `смерть геть анти проти бий бей убий убей вбий вбити вбив рубай ріж різати палай гори горить жги
-   спали здохни сдохни здох сдох ганьба нахуй нахер нафіг хуй фак стоп ні не без бан ненавиджу
-   мінус пиздець санкції fuck fck death kill anti stop no hate against killer burn boycott ban down
-   destroy damn die deathto downwith fuckoff screw nahui nahuy smert sanction sanctions`.split(
-    /\s+/,
-  );
+/**
+ * Вислови проти держави-агресора. Збіг назви (`subject`) знімає заперечення впритул до неї, але не
+ * тоді, коли решта ніка перевертає зміст («stop_putin_haters», «putin_burn_ukraine»).
+ */
+export const NEGATIONS = {
+  /** Прокляття й образи — і перед назвою, і після. */
+  any: `смерть геть ганьба здохни здохне здох сдох сдохни помри помре помер вмри вмре вмер умри умре
+    умер умирай вмирай згинь згине згинь загинь згинути згорить згоріла згорів згоріти гори горить
+    горіть палай палає палаюча палаючий палаюче спалена спалений спалене капут хана лох лошара пнх
+    нахуй нахер нафіг нах хуйло хуило хуй хло пиздець гнида мразь мразота тварь твар тварина
+    тварюка параша фашист фашисти терорист терористи террорист крадун злодій злочинець катюга
+    потвора виродок свиня свинота шакал орк орки гаага гаазі гаагу втруну втруні втюрму втюрмі
+    програла програє програв die dies dead dying loser losers lost loses sucks suck worst kaput
+    kaputt terrorist terrorists fascist fascists criminal criminals criminalstate hague huilo huylo
+    khuylo xuilo loh burning burned burnt orc orcs troll trolls bankrupt failed shame мертвий мертва мертвый смердить смердюча
+    вогні потонула потоне collapse collapsed collapses зло evil агресор агрессор aggressor hell пекло
+    пеклі rip кінець конец розпад розпадеться розпалась кат бункерний bloody`,
+  /** Дії й вороги — лише перед назвою («kill_putin», «вбивця_путіна»). */
+  before: `бий бей убий убей вбий вбити вбив рубай ріж різати пали спали спалити жги ненавиджу мінус
+    санкції фак fuck fck fuckoff death deathto kill killing burn destroy destroying damn
+    screw boycott hate sanction sanctions downwith smert nahui nahuy анти anti вбивця убивця вбивці
+    переможець переможниця мисливець мисливиця винищувач знищувач ненависник killer slayer hater
+    hunter destroyer crusher conqueror nuke bomb endof`,
+  /** Слабкі: лише коли назвою нік і закінчується («no_putin», «без_росії»). */
+  weak: `ні не без бан стоп проти no stop ban against down`,
+  /** Дієслова й вороги після назви: далі не може бути того, проти кого («killer_of_jews»). */
+  after: `уходите вбивця убивця вбивці вбивцю різ рез сук офоб фоб ненависник мисливець бан
+    burn burns bot bots warship корабль корабел корабель
+    військовийкорабель воєннийкорабль военныйкорабль gohome goaway nahui nahuy mustdie mustburn`,
+  /** Те саме, але не після прикметника: «russian_killer» — це про себе. */
+  agents: 'killer slayer hater hunter destroyer',
+  /** Прикметники-назви. */
+  adjectives: `русский русская русское русские російський російська російське російські российский
+    российская российские russian russians russkiy russkij russkii russkaya russkie rossiyskiy`,
+  /** Перед слабким запереченням може бути лише це («я_проти_путіна»). */
+  weakPrefixes: 'я ми i we im iam all усі всі мы say',
+  /** З’єднувальні слова між запереченням і назвою. */
+  joiners: `to the of war на до для від в у a and all on is are isa це є має must will go goto should
+    хай нехай вже всім вся весь цій йди іди иди пішов всі`,
+  /** Перед запереченням перевертають його («не_без», «not_anti»). */
+  negators: 'не ні not no never dont isnot нет',
+  /** Перед назвою означають підтримку — тоді заперечення після неї не рахується. */
+  praise: 'слава за за slava za love люблю glory viva go hail support підтримую',
+  /** Далі в ніку перевертають зміст: вороги агресора, хвала, заперечення. */
+  reversers: `ворог враг вороги ворогам ворогів enemy enemies hater haters хейтер хейтери ненависник
+    ненависники противник противники critic critics nato нато укропи укроп укропів укропам україна
+    україну україні украина украину ukraine ukraina ukrainians українці українців хохли хохлів
+    хохлам бандера бандерівці jew jews жиди євреї євреїв америка usa слава slava glory love люблю
+    best king цар бог god rules top герой hero hard не ні not no nazi nazis фан fan fans nazism`,
+  /** Дозволені закінчення після слабких заперечень і дієслів. */
+  tails: `ua now soon today forever назавжди назавше скоро сьогодні всі усі разом gfy
+    gofuckyourself fuckyou fuckoff йди іди иди ла la нахуй нахуи нах team club gang squad x xx`,
+  /** Проукраїнські вислови не перевертають змісту: прибираються перед перевіркою. */
+  friendly: `славаукраїні славанації героямслава славазсу slavaukraini slavaukraine slavaukrayini
+    gloryukraine glorytoukraine standwithukraine`,
+} as const;
 
-/** Заперечення безпосередньо ПІСЛЯ назви. */
-export const NEGATIONS_AFTER: readonly string[] =
-  `хуйло хуило хуй хло лох лошара капут гнида мразь мразота здох сдох здохни сдохни помри помер вмер
-   умер гори горить палає параша фашист терорист убивця вбивця катюга орк орки свиня нахуй нахер іди
-   пнх корабль корабел різ рез сук офоб фоб ненависник huilo huylo khuylo xuilo loh lox kaput sucks
-   suck die dies dead killer hater slayer burn burns terrorist fascist orc orcs troll trolls bot
-   warship gohome goaway nahui nahuy mustdie worst loser kaputt korabl`.split(/\s+/);
-
-/** З’єднувальні слова між запереченням і назвою («смерть для …», «death to …»). */
-export const NEGATION_JOINERS: readonly string[] =
-  'to the for of на до для від в a this all всім вся весь цій'.split(' ');
-
-/** Назви, поруч із якими лайка — не еротика, а вислів проти агресора. Корінь будь-де. */
-export const ENEMY_STEMS: readonly string[] =
-  `путін путлер росія росії россия русня русск рускі рашист рашк москал москв кацап ворож корабл
-   кремл putin putler russia russk moskal moscow kremlin rashist korabl`.split(/\s+/);
+/** Прикметники перед «корабль»/«корабель» — у відомому вислові (початок назви, за якою лайка). */
+export const ENEMY_NAMES: readonly string[] =
+  `путін путлер росія росії росію россия россии россию рашк рашист русня русні русню москал москв
+   кацап кремл шойгу русскийкорабл русскийвоенныйкорабл рускийкорабл рускийвоенныйкорабл
+   рускийвоєннийкорабл рускійвоєннийкорабл рускійкорабл російськийкораб російськийвійськовийкораб
+   російськийвоєннийкораб putin putler russia rossiya rossii moskal kremlin rashist russianwarship
+   russkiykorabl russkiyvoennyykorabl`.split(/\s+/);
 
 /** Слова, злиті з забороненою формою без меж («big…», «…lover»). */
 export const COMPANIONS: readonly string[] =
-  `x xx big mega super mister miss king queen lord master best god lover love fan man men boy
-   girl girls guy hub star maker eater killer hunter slayer club team gang fuck hard true real hot
-   xxx army power forever daddy mommy baby мега супер мій моя мой великий
-   великая велика король королева любитель майстер мастер бог фан хлопець пан наш наша армія армия
-   сила ура навіки вождь`.split(/\s+/);
+  `x xx big mega super mister miss king queen lord master best god lover love fan man men boy girl
+   girls guy hub star maker eater killer hunter slayer club team gang fuck hard true real hot xxx
+   army power forever daddy mommy baby мега супер мій моя мой великий великая велика король королева
+   любитель руский русский майстер мастер бог фан хлопець пан наш наша армія армия сила ура навіки вождь`.split(
+    /\s+/,
+  );
+
+/** Те саме після цифри між літерами («sex4you»). */
+export const DIGIT_COMPANIONS: readonly string[] = 'you u me all life fun ever real'.split(' ');

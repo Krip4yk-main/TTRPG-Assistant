@@ -100,6 +100,13 @@ export const UKRAINIAN_WORDS = `
 орки оркоріз путлер путлеркапут пуйло мордор свинособака бавовна бавовнятко чмоня`;
 
 export const ENGLISH_WORDS = `
+Анал1тик Анал1з Анал0г Anal0gue Anal0g Секс0лог Penis0la Porn0v Жид4чів анал-ітик АналІтик Анал_Ітик
+Анал-Із Sex-tant Секс-тант Porn-Sak Anal-ogue Анус-ка Жид-ко Жид-ачів RasPutin Ras_Putin
+РасПутін Рас_Путін Rasputin Распутін PutInBay Put_In_Bay EsSex Es_Sex SusSex Ес_Секс Expedophilia Путинець
+Путінець Москвич Москвичка AnaI DianaI Ana_I 14_08_88 Аналітика аналізатор сексолог Penisola
+Pornsak Порнов Порн-Юк Dick-enson Cock-a-too Cock-tail Mil-Ford Slava_Z Zlata_Z Слава_Зоря Slava_Zaitsev
+Ukraine_Forever Death_Knight killer_bee Ukraine_Hunter Смерть_Ворогам Слава_Україні SlavaUkraini UkraineNo1
+українець_мисливець Хохлик_Здоровань Harry_Potter1 Кремінь_вогонь Росава_вмри Totenkampf
 analysis analyst analytics analog analogue analogy canal banal fanal manalive penal penalty pencil
 penitent peninsula open openness happens pennant title titan titanic titanium stitch stitches titmouse
 appetite entity identity quantity constitution institute substitute prostate cocktail cockpit cockatiel

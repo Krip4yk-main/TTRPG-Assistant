@@ -34,7 +34,7 @@ const { login, call, createGame, userWithAge, validGame } = harness(deps, app);
 const fx = ratingFixtures(db);
 
 /** Заборонений і підозрілий тексти та ніки (мовні, без слів словника). */
-const BAD = 'Только сейчас';
+const BAD = 'Почему только сейчас';
 const ODD = 'Гра про героя на ім’я Алёна';
 const ODD2 = 'Гра про героїню на ім’я Алёна';
 const BAD_NICK = 'Сейчас_Hero';

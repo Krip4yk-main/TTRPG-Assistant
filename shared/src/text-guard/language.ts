@@ -33,7 +33,7 @@ const STRONG_WORDS = words(`
 
 /** Слова, вагомі лише в тексті; у ніку — підозра: короткі, імена чи звичні в суржику. */
 const WEAK_WORDS = words(`
-  кто нет надо будет этот эти этого этому этом этим этих эту может меня тебя себя её неё всё ещё
+  кто нет будет этот эти этого этому этом этим этих эту может меня тебя себя её неё всё ещё
   тогда хотя пусть можно тоже говорит думает читать смотреть играть играет сыграть
   понедельник четверг пятницу субботу воскресенье утром вечером ночью опыт опыта персонажей
   приключений любовь пишите ответить своего своём`);
@@ -41,7 +41,12 @@ const WEAK_WORDS = words(`
 /** Українські слова без і/ї/є/ґ, яких немає в російській. */
 const UKRAINIAN_WORDS = words(`
   що щоб якщо дуже треба буде це цей ця цю цього або але теж коли чому хто зараз потім лише дякую
-  гра гру гри гравець гравця ми ви також привіт його був якщо хочу немає ще вже чи як та бо`);
+  гра гру гри гравець гравця ми ви також привіт його був якщо немає ще вже чи як бо
+  шо може каже кажуть сказав навчу теж гарно трохи добре мене була було були бути має маю мають
+  можна можеш щось хтось десь усе всього поки`);
+
+/** Закінчення й сполучення, яких російська не має. */
+const UKRAINIAN_FORMS = /[аую]вати$|еться$|ння$|[сзц]ьк/;
 
 const BELARUSIAN_WORDS = words(`
   што гэта гэты гэтая каб калі вельмі толькі ёсць няма яго яна яны таксама дзе цяпер гульня
@@ -76,45 +81,103 @@ const LOOKALIKES: Readonly<Record<string, string>> = {
 
 const MAX_MATCHES = 20;
 
-/** Кириличні слова тексту малими літерами, без наголосів і невидимих знаків. */
-function cyrillicWords(text: string): string[] {
+interface Word {
+  text: string;
+  cyrillic: boolean;
+  /** У лапках: цитата чи репліка. */
+  quoted: boolean;
+}
+
+/** Пари лапок; відкриті без закритих — не цитата. */
+const QUOTES: Readonly<Record<string, string>> = {
+  '«': '»',
+  '“': '”',
+  '„': '“',
+  '"': '"',
+};
+
+/** Проміжки тексту в лапках. Лінійно: марний пошук закритої лапки не повторюється. */
+function quotedRanges(text: string): { start: number; end: number }[] {
+  const ranges: { start: number; end: number }[] = [];
+  const unpaired = new Set<string>();
+  for (let i = 0; i < text.length; i++) {
+    const open = text[i]!;
+    const close = QUOTES[open];
+    if (close === undefined || unpaired.has(open)) continue;
+    let end = text.indexOf(close, i + 1);
+    if (end === -1 && open === '„') end = text.indexOf('”', i + 1);
+    if (end === -1) {
+      unpaired.add(open);
+      continue;
+    }
+    ranges.push({ start: i, end });
+    i = end;
+  }
+  return ranges;
+}
+
+/** Слова тексту малими літерами, без наголосів і невидимих знаків. */
+function wordsOf(text: string): Word[] {
   const clean = text
+    // Довгі серії комбінованих знаків NFC обробляє за квадратичний час.
+    .replace(/(\p{M}{2})\p{M}+/gu, '$1')
     .normalize('NFC')
     .toLowerCase()
     .replace(/[\p{M}\p{Cf}]/gu, '');
-  const result: string[] = [];
-  for (const [word] of clean.matchAll(/[\p{L}'’ʼ]+/gu)) {
-    if (!/\p{Script=Cyrillic}/u.test(word)) continue;
-    result.push(/[a-z]/.test(word) ? word.replace(/[a-z]/g, (ch) => LOOKALIKES[ch] ?? ch) : word);
+  const quotes = quotedRanges(clean);
+  let quote = 0;
+  const result: Word[] = [];
+  for (const { 0: word, index } of clean.matchAll(/[\p{L}'’ʼ]+/gu)) {
+    while (quote < quotes.length && quotes[quote]!.end < index) quote++;
+    const quoted = quote < quotes.length && quotes[quote]!.start < index;
+    const cyrillic = /\p{Script=Cyrillic}/u.test(word);
+    const mixed = cyrillic && /[a-z]/.test(word);
+    result.push({
+      text: mixed ? word.replace(/[a-z]/g, (ch) => LOOKALIKES[ch] ?? ch) : word,
+      cyrillic,
+      quoted,
+    });
   }
   return result;
 }
 
 interface Evidence {
+  /** Усі слова, зокрема латиницею, і лише кириличні. */
   total: number;
-  /** Слова-маркери з повторами. */
+  cyrillic: number;
+  /** Слова-маркери поза лапками, з повторами. */
   markers: number;
+  /** Різні маркери: усі та поза лапками. */
   distinct: Set<string>;
-  /** Решта слів із ы/э/ё/ъ. */
-  letters: string[];
+  unquoted: Set<string>;
+  /** Решта слів із ы/э/ё/ъ: усі та скільки поза лапками. */
+  letters: Set<string>;
+  unquotedLetters: number;
   ukrainian: number;
   /** Ознаки білоруської, болгарської, русинської чи іншої кириличної мови. */
   other: boolean;
 }
 
-function evidenceOf(list: readonly string[]): Evidence {
+function evidenceOf(list: readonly Word[]): Evidence {
   const evidence: Evidence = {
     total: list.length,
+    cyrillic: list.filter((word) => word.cyrillic).length,
     markers: 0,
     distinct: new Set(),
-    letters: [],
+    unquoted: new Set(),
+    letters: new Set(),
+    unquotedLetters: 0,
     ukrainian: 0,
     other: false,
   };
-  for (const word of list) {
+  for (const { text: word, cyrillic, quoted } of list) {
+    if (!cyrillic) continue;
     if (STRONG_WORDS.has(word) || WEAK_WORDS.has(word)) {
-      evidence.markers++;
       evidence.distinct.add(word);
+      if (!quoted) {
+        evidence.markers++;
+        evidence.unquoted.add(word);
+      }
       continue;
     }
     const ukrainianLetters = UKRAINIAN_LETTERS.test(word);
@@ -127,10 +190,16 @@ function evidenceOf(list: readonly string[]): Evidence {
       RUSYN_WORDS.has(word)
     ) {
       evidence.other = true;
-    } else if (ukrainianLetters || /['’ʼ]/.test(word) || UKRAINIAN_WORDS.has(word)) {
+    } else if (
+      ukrainianLetters ||
+      /['’ʼ]/.test(word) ||
+      UKRAINIAN_WORDS.has(word) ||
+      UKRAINIAN_FORMS.test(word)
+    ) {
       evidence.ukrainian++;
     } else if (RUSSIAN_LETTERS.test(word)) {
-      evidence.letters.push(word);
+      evidence.letters.add(word);
+      if (!quoted) evidence.unquotedLetters++;
     }
   }
   return evidence;
@@ -138,16 +207,19 @@ function evidenceOf(list: readonly string[]): Evidence {
 
 const SHORT_TEXT_WORDS = 12;
 
-/** Сильний доказ: кілька різних маркерів, помітна частка тексту, жодної ознаки іншої мови. */
-function isStrong({ total, markers, distinct, letters, ukrainian, other }: Evidence): boolean {
-  if (other) return false;
-  const share = (markers + letters.length) / total;
-  if (total <= SHORT_TEXT_WORDS) return ukrainian === 0 && distinct.size >= 2 && share >= 0.25;
-  // Довгий текст без жодного українського слова — не українська, навіть із суржиком.
-  if (ukrainian === 0) return distinct.size >= 2 && share >= 0.08;
+/**
+ * Сильний доказ: щонайменше три різні маркери поза лапками (два з них однозначні), помітна частка
+ * всіх слів і жодної ознаки іншої мови. Решта — лише підозра: хибна заборона гірша за пропуск.
+ */
+function isStrong(evidence: Evidence): boolean {
+  const { total, cyrillic, markers, unquoted, unquotedLetters, ukrainian, other } = evidence;
+  const strong = [...unquoted].filter((word) => STRONG_WORDS.has(word)).length;
+  // Вкраплення в текст латиницею — не російський текст.
+  if (cyrillic * 2 < total || other || unquoted.size < 3 || strong < 2) return false;
+  const russian = markers + unquotedLetters;
+  if (total <= SHORT_TEXT_WORDS) return ukrainian === 0 && russian / total >= 0.25;
   // Українська з цитатою чи суржик мають помітно більше українських слів.
-  if (ukrainian * 4 > markers + letters.length) return false;
-  return distinct.size >= 3 && share >= 0.1;
+  return ukrainian * 4 <= russian && russian / total >= 0.1;
 }
 
 function verdictOf(evidence: Evidence): LanguageResult {
@@ -161,14 +233,12 @@ function verdictOf(evidence: Evidence): LanguageResult {
 
 /** Російська в публічному тексті. Лінійний час. */
 export function textLanguage(text: string): LanguageResult {
-  return verdictOf(evidenceOf(cyrillicWords(text)));
+  return verdictOf(evidenceOf(wordsOf(text)));
 }
 
 /** Російська в ніку: однозначне слово цілим словом — заборона, решта — підозра. */
 export function nicknameLanguage(nick: string): LanguageResult {
-  const list = cyrillicWords(
-    nick.replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 ').replace(/[_.\-\p{N}]/gu, ' '),
-  );
+  const list = wordsOf(nick.replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 ').replace(/[_.\-\p{N}]/gu, ' '));
   const evidence = evidenceOf(list);
   const strong = [...evidence.distinct].filter((word) => STRONG_WORDS.has(word));
   if (strong.length > 0 && !evidence.other && evidence.ukrainian === 0) {

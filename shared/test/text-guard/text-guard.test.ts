@@ -88,7 +88,15 @@ describe('checkNickname: звичайні ніки', () => {
   });
 
   it('порожній, довгий і дивний рядок не ламають перевірку', () => {
-    for (const nick of ['', '___', '🐉🐉🐉', '\ud800', 'a'.repeat(10_000), '7'.repeat(500)]) {
+    for (const nick of [
+      '',
+      '___',
+      '🐉🐉🐉',
+      '\ud800',
+      'a'.repeat(10_000),
+      '7'.repeat(500),
+      '1488'.repeat(500) + '1',
+    ]) {
       expect(checkNickname(nick).verdict).toBe('ok');
     }
   });
@@ -175,7 +183,8 @@ describe('checkPublicText', () => {
     const missed = unexpected(RUSSIAN_TEXTS, checkPublicText, 'block', 'suspect');
     expect(missed.length / RUSSIAN_TEXTS.length).toBeLessThanOrEqual(0.05);
     const unblocked = unexpected(RUSSIAN_TEXTS, checkPublicText, 'block');
-    expect(unblocked.length / RUSSIAN_TEXTS.length).toBeLessThanOrEqual(0.55);
+    // Короткі тексти й тексти з двома маркерами — лише підозра (хибна заборона гірша за пропуск).
+    expect(unblocked.length / RUSSIAN_TEXTS.length).toBeLessThanOrEqual(0.8);
     expect(checkPublicText(RUSSIAN_TEXTS.join('\n')).verdict).toBe('block');
   });
 
@@ -184,7 +193,20 @@ describe('checkPublicText', () => {
       expect(checkPublicText(text).verdict).toBe('suspect');
     }
     expect(checkPublicText('').verdict).toBe('ok');
-    expect(checkPublicText('Только сейчас').verdict).toBe('block');
+    expect(checkPublicText('Только сейчас').verdict).toBe('suspect');
+    expect(checkPublicText('Почему только сейчас').verdict).toBe('block');
+    expect(checkPublicText('Надо мною небо').verdict).toBe('ok');
+  });
+
+  it('цитата в лапках не забороняє, але лишається підозрою; незакриті лапки — не цитата', () => {
+    for (const text of [
+      '«Почему только сейчас»',
+      '"Почему только сейчас"',
+      '“Почему только сейчас”',
+    ]) {
+      expect(checkPublicText(text).verdict).toBe('suspect');
+    }
+    expect(checkPublicText('«Почему только сейчас').verdict).toBe('block');
   });
 
   it('ознака іншої мови знімає заборону', () => {
@@ -204,6 +226,9 @@ describe('checkPublicText', () => {
       "я'",
       'а́',
       'aя',
+      'а' + String.fromCodePoint(0x301, 0x316).repeat(5_000),
+      '«',
+      '"',
       '🐉',
     ].map((text) => text.repeat(Math.ceil(10_240 / text.length)).slice(0, 10_240));
     for (const input of inputs) checkPublicText(input);

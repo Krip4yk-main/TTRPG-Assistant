@@ -3,6 +3,22 @@ const lines = (text: string): string[] => text.trim().split('\n');
 
 /** Українською: сленг, суржик, цитати, назви. Жодної заборони. */
 export const UKRAINIAN_TEXTS = lines(`
+Привид шепоче: «Кто здесь?»
+Куратор сказав: «Почему ты здесь?»
+Куратор сказав: «Почему ты здесь, что тебе нужно, кто тебя прислал?»
+Чорнобиль, зона. Бармен каже: «Что надо, сталкер?»
+Гурт «Океан» — «Когда тебе хорошо»
+Фраза дня: "Никогда больше"
+«Что, где, когда, почему?»
+Можно без опыта, навчу
+Надо тоже гарно пограти
+Кто може, тоже приходьте
+Все хорошо, только приходьте вчасно
+Спасибо мастеру, очень сподобалось
+Майстер просто супер, спасибо, понравилось
+Потому шо так надо
+Розклад: понедельник, четверг
+Надо мною лише небо
 Прокляття Страда
 Шукаю гравців
 Набір у нову кампанію
@@ -94,6 +110,9 @@ export const RUSSIAN_TEXTS = lines(`
 
 /** Іншими мовами: жодної заборони. */
 export const OTHER_TEXTS = lines(`
+The old radio whispers "Кто здесь?" and then falls silent for the rest of the night.
+The NPC only says "хорошо, спасибо" in every scene.
+A broken voice repeats почему, зачем, никогда while the party crosses the long dark bridge to the castle.
 Looking for players for a weekly Dungeons and Dragons campaign, beginners are welcome.
 A dark fantasy one-shot about a village that never wakes up.
 Great game master, fun story, would play again!
