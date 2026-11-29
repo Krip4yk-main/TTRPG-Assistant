@@ -299,7 +299,9 @@ describe('SessionsList', () => {
       http.expectOne(URL).flush(all, { headers });
       await settle();
       // Нові раніші відсунули 22 за першу сторінку — беремо далі.
-      expectEarlier().flush({ items: [old(26, '9-27'), e1], nextCursor: 'p1' });
+      const first = expectEarlier();
+      expect(first.request.params.get('limit')).toBe('100');
+      first.flush({ items: [old(26, '9-27'), e1], nextCursor: 'p1' });
       await settle();
       const second = expectEarlier();
       expect(second.request.params.get('cursor')).toBe('p1');
@@ -356,6 +358,89 @@ describe('SessionsList', () => {
       expect(past()).toEqual([1, 21, 22, 23]);
       expect(buttons(22)).toEqual([]);
       expect(document.activeElement).toBe(row(22));
+    });
+
+    it('the earlier pages cannot be refetched after finishing: the row stays, with the fresh state', async () => {
+      const forgotten: SessionDto = { ...e2, status: 'scheduled', doneAt: null };
+      await open(true, [forgotten, done]);
+      dialogOpen.mockReturnValueOnce({ afterClosed: () => of(e2) });
+      row(22)!.querySelector<HTMLButtonElement>('button[data-action="finish"]')!.click();
+      await settle();
+      http.expectOne(URL).flush([done], { headers });
+      await settle();
+      expectEarlier().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+      await settle();
+      await settle();
+      expect(past()).toEqual([1, 22]);
+      expect(row(22)!.querySelector('.status')!.getAttribute('data-status')).toBe('done');
+      // Сторінки ще не завантажено — кнопка лишається, повтору рядка немає.
+      button()!.click();
+      await settle();
+      expectEarlier().flush({ items: [e1, e2], nextCursor: 'c1' });
+      await settle();
+      expect(past()).toEqual([1, 21, 22]);
+      // І наступне оновлення рядка не губить.
+      const reload = fixture.componentInstance.reload();
+      http.expectOne(URL).flush([done], { headers });
+      await settle();
+      expectEarlier().flush({ items: [e1, e2], nextCursor: 'c1' });
+      await reload;
+      await settle();
+      expect(past()).toEqual([1, 21, 22]);
+    });
+
+    it('a kept row is a target of the next reload', async () => {
+      const forgotten: SessionDto = { ...e2, status: 'scheduled', doneAt: null };
+      await open(true, [forgotten, done]);
+      dialogOpen.mockReturnValueOnce({ afterClosed: () => of(e2) });
+      row(22)!.querySelector<HTMLButtonElement>('button[data-action="finish"]')!.click();
+      await settle();
+      http.expectOne(URL).flush([done], { headers });
+      await settle();
+      expectEarlier().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+      await settle();
+      await settle();
+      const reload = fixture.componentInstance.reload();
+      http.expectOne(URL).flush([done], { headers });
+      await settle();
+      expectEarlier().flush({ items: [e1, e2], nextCursor: null });
+      await reload;
+      await settle();
+      expect(past()).toEqual([1, 21, 22]);
+    });
+
+    it('the list itself cannot be reread after finishing: the shown row gets the fresh state', async () => {
+      await open(true, [{ ...e2, status: 'scheduled', doneAt: null }, done]);
+      dialogOpen.mockReturnValueOnce({ afterClosed: () => of(e2) });
+      row(22)!.querySelector<HTMLButtonElement>('button[data-action="finish"]')!.click();
+      await settle();
+      http.expectOne(URL).flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+      await settle();
+      await settle();
+      expect(buttons(22)).toEqual([]);
+    });
+
+    it('a successful reload clears the error of «show earlier»; a failed refetch does not', async () => {
+      await showFirstPage();
+      button()!.click();
+      await settle();
+      expectEarlier().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+      await settle();
+      const alert = () => el.querySelector('.earlier [role="alert"]');
+      const bad = fixture.componentInstance.reload();
+      http.expectOne(URL).flush(all, { headers });
+      await settle();
+      expectEarlier().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+      await bad;
+      await settle();
+      expect(alert()).not.toBeNull();
+      const good = fixture.componentInstance.reload();
+      http.expectOne(URL).flush(all, { headers });
+      await settle();
+      expectEarlier().flush({ items: [e1, e2], nextCursor: 'c1' });
+      await good;
+      await settle();
+      expect(alert()).toBeNull();
     });
 
     it('earlier rows follow the same action rules; a summary edit updates the row', async () => {

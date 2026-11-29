@@ -570,7 +570,7 @@ export class SessionsList {
       if (!result) return;
       // Завершення зсуває вікно матеріалізації — беремо список із сервера. Стара сесія після
       // завершення переходить до раніших — дозавантажуємо до неї, щоб рядок не зник.
-      await this.load(this.gameId(), true, s);
+      if (!(await this.load(this.gameId(), true, s))) this.keepRow(result);
       this.message.set({ kind: 'info', key: `sessions.done.${done}` });
       this.changed.emit();
       this.focus(`[data-session-id="${s.id}"]`);
@@ -639,7 +639,7 @@ export class SessionsList {
         // Поки чекали, список почали перечитувати — продовжимо вже від його стану.
         if (seq !== this.loadSeq) continue;
         this.earlier.set({
-          items: [...items, ...page.items],
+          items: [...items.filter((x) => !page.items.some((y) => y.id === x.id)), ...page.items],
           floor: page.items.at(-1) ?? floor,
           cursor: page.nextCursor,
         });
@@ -678,12 +678,13 @@ export class SessionsList {
       const listed = await firstValueFrom(this.api.listPage(gameId));
       const loaded = this.earlier();
       const missing = keep && !listed.items.some((s) => s.id === keep.id) ? keep : null;
-      const target = [loaded.floor, missing].filter((p) => p !== null).sort(comparePos)[0];
+      // `items` можуть сягати глибше за `floor`: рядок, доданий `keepRow`.
+      const target = [...loaded.items, missing].filter((p) => p !== null).sort(comparePos)[0];
       let earlier = NO_EARLIER;
       let earlierError: unknown = null;
       if (listed.hasEarlier && target) {
         try {
-          earlier = await this.refetchEarlier(gameId, loaded.items.length, target);
+          earlier = await this.refetchEarlier(gameId, target);
         } catch (err) {
           // Список свіжий; раніші лишаються, якими були.
           earlier = loaded;
@@ -694,6 +695,7 @@ export class SessionsList {
       this.now.set(Date.now());
       this.listed.set(listed);
       this.earlier.set(earlier);
+      if (earlierError === null) this.earlierFailed.set(false);
       if (!this.isGm()) this.seen.track([...listed.items, ...earlier.items]);
       if (earlierError !== null) throw earlierError;
       return true;
@@ -707,25 +709,27 @@ export class SessionsList {
     }
   }
 
-  /** Раніші сесії наново, до позиції `target` (скільки їх уже показано — орієнтир сторінки). */
-  private async refetchEarlier(
-    gameId: number,
-    loadedCount: number,
-    target: SessionPos,
-  ): Promise<EarlierSessions> {
+  /** Раніші сесії наново, до позиції `target`: найбільшими сторінками — менше послідовних запитів. */
+  private async refetchEarlier(gameId: number, target: SessionPos): Promise<EarlierSessions> {
     const items: SessionDto[] = [];
     let cursor: string | null = null;
     do {
-      const limit = Math.min(
-        EARLIER_SESSIONS_PAGE_MAX,
-        Math.max(EARLIER_SESSIONS_PAGE, loadedCount - items.length),
-      );
       const page: EarlierSessionsDto = await firstValueFrom(
-        this.api.earlier(gameId, cursor, limit),
+        this.api.earlier(gameId, cursor, EARLIER_SESSIONS_PAGE_MAX),
       );
       items.push(...page.items);
       cursor = page.nextCursor;
     } while (cursor !== null && comparePos(items.at(-1)!, target) > 0);
     return { items, floor: items.at(-1) ?? null, cursor };
+  }
+
+  /**
+   * Список після дії не перечитався (повністю чи лише раніші): рядок показуємо з відповіді самої
+   * дії — щойно завершена стара сесія не зникає.
+   */
+  private keepRow(dto: SessionDto): void {
+    if (dto.gameId !== this.gameId() || !this.listed()) return;
+    if (this.sessions()?.some((x) => x.id === dto.id)) this.patch(dto.id, dto);
+    else this.earlier.update((e) => ({ ...e, items: [...e.items, dto] }));
   }
 }
