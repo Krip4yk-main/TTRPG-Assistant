@@ -422,7 +422,7 @@ export function authRouter(deps: AppDeps): Router {
       }
       if (u.status === 'deleted') {
         await grantRestore(req, res, u, st.returnTo);
-        return res.redirect(ACCOUNT_RESTORE_PATH);
+        return res.redirect(withReturnTo(ACCOUNT_RESTORE_PATH, st.returnTo));
       }
       await startSession(req, res, userId);
       return res.redirect(

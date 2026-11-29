@@ -121,7 +121,7 @@ async function deletedHero(patch: Partial<typeof users.$inferInsert> = {}) {
 async function granted(a = app, returnTo = '') {
   const b = await browser(a);
   const res = await google(b.agent, returnTo);
-  expect(res.headers.location).toBe('/account/restore');
+  expect(res.headers.location).toBe(`/account/restore${returnTo && `?returnTo=${returnTo}`}`);
   return { ...b, res };
 }
 
