@@ -319,6 +319,11 @@ export class GameForm {
   /** Канал нових ігор налаштовано (немає — галочки в формі теж немає, і поле не шлемо). */
   protected readonly channelEnabled = this.publicConfig.gamesChannelEnabled;
   protected readonly game = signal<GameDto | null>(null);
+  /** Опублікована гра зі згодою: її допис може бути в каналі. */
+  protected readonly maybePosted = computed(() => {
+    const g = this.game();
+    return g?.showInChannel === true && g.status !== 'draft';
+  });
   protected readonly gameId = signal<number | null>(null);
   protected readonly loadingGame = signal(false);
   protected readonly loadError = signal<string | null>(null);
@@ -433,6 +438,8 @@ export class GameForm {
   /** Початкові значення — для скидання форми при зміні `id`. */
   private readonly defaults = this.form.getRawValue();
   private prefilling = false;
+  /** Згода на показ у каналі до вікової позначки; `null` — позначки немає. */
+  private consentBeforeAge: boolean | null = null;
   private marked: AbstractControl[] = [];
   private loadSeq = 0;
   /** Автозбереження ввімкнено (гру завантажено, вона не завершена/скасована). */
@@ -443,6 +450,8 @@ export class GameForm {
 
   constructor() {
     this.catalogStore.load().catch(() => this.loadError.set('errors.INTERNAL'));
+    // Старт міг не дочекатися налаштувань, а без них галочки каналу немає.
+    void this.publicConfig.ensureLoaded();
 
     focusFieldFromFragment(() => this.ready(), TEXT_FIELD_SELECTORS);
 
@@ -462,13 +471,21 @@ export class GameForm {
         ]);
       }
     });
-    // Гру з віковою позначкою в канал не публікуємо: галочка знімається й недоступна.
+    // Гру з віковою позначкою в канал не публікуємо: галочка знімається й недоступна; «Без
+    // обмежень» повертає те, що було.
     this.c.ageRating.valueChanges.pipe(takeUntilDestroyed()).subscribe((r) => {
       if (this.closed()) return;
-      if (r === 'none') this.c.showInChannel.enable({ emitEvent: false });
-      else {
-        this.c.showInChannel.setValue(false, { emitEvent: false });
-        this.c.showInChannel.disable({ emitEvent: false });
+      const box = this.c.showInChannel;
+      if (r === 'none') {
+        box.enable({ emitEvent: false });
+        if (this.consentBeforeAge !== null) {
+          box.setValue(this.consentBeforeAge, { emitEvent: false });
+        }
+        this.consentBeforeAge = null;
+      } else {
+        this.consentBeforeAge ??= box.value;
+        box.setValue(false, { emitEvent: false });
+        box.disable({ emitEvent: false });
       }
     });
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.validate());
@@ -510,6 +527,7 @@ export class GameForm {
     this.setApiErrors({});
     this.submitted.set(false);
     this.prefilling = true;
+    this.consentBeforeAge = null;
     this.form.enable({ emitEvent: false });
     this.c.customWarnings.clear({ emitEvent: false });
     this.c.channelLinks.clear({ emitEvent: false });
@@ -727,6 +745,8 @@ export class GameForm {
       fieldErrors[this.controlName(d.field)] = 'errors.GAME_FIELD_LOCKED';
     } else if (code === 'AGE_RESTRICTED_CREATE') {
       fieldErrors['ageRating'] = 'errors.AGE_RESTRICTED_CREATE';
+    } else if (code === 'CHANNEL_DISABLED') {
+      fieldErrors['showInChannel'] = 'errors.CHANNEL_DISABLED';
     } else if (code === 'GAME_IN_PAST' && !this.isDraft() && this.startUnchanged()) {
       // Опублікована гра, дату не змінювали (напр. лише вікно чи тривалість): правило з минулою
       // першою сесією змінити не можна — пояснюємо, що треба обрати нову дату.
@@ -1245,7 +1265,7 @@ export class GameForm {
         const el = this.host.nativeElement.querySelector<HTMLElement>(
           '[aria-invalid="true"], .field-error',
         );
-        const box = el?.closest('.field, fieldset');
+        const box = el?.closest('.field, .channel-consent, fieldset');
         const target =
           el?.classList.contains('field-error') === true
             ? (box?.querySelector<HTMLElement>('.custom-warning-input, .custom-input') ??

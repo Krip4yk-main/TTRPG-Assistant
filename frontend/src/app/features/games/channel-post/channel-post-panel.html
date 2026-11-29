@@ -1,0 +1,32 @@
+@if (view(); as v) {
+  <section
+    class="channel-post nri-card"
+    [class.nri-alert]="v.tone === 'alert'"
+    [class.nri-muted]="v.tone === 'soft'"
+    [attr.aria-label]="'games.details.channelPost.title' | translate"
+  >
+    <p>
+      <strong>{{ 'games.details.channelPost.title' | translate }}.</strong>
+      {{ v.key | translate }}
+      @if (v.url) {
+        <a [href]="v.url" target="_blank" rel="noopener noreferrer">{{
+          'games.details.channelPost.open' | translate
+        }}</a>
+      }
+    </p>
+    @if (v.frozen) {
+      <p class="frozen">{{ 'games.details.channelPost.frozen' | translate }}</p>
+    }
+    @if (v.canRemove) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="channel-remove"
+        [disabled]="busy()"
+        (click)="removePost.emit()"
+      >
+        {{ 'games.details.channelPost.remove' | translate }}
+      </button>
+    }
+  </section>
+}

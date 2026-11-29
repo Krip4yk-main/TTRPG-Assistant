@@ -118,6 +118,7 @@ function game(overrides: Partial<GameDto> = {}): GameDto {
 const open = vi.fn();
 /** Канал нових ігор налаштовано на бекенді (`gamesChannelEnabled`). */
 const channelOn = signal(false);
+const loadConfig = vi.fn(() => Promise.resolve());
 
 describe('GameForm', () => {
   let fixture: ComponentFixture<GameForm>;
@@ -158,7 +159,10 @@ describe('GameForm', () => {
         provideRouter([]),
         provideTranslateService(),
         { provide: MatDialog, useValue: { open } },
-        { provide: PublicConfigStore, useValue: { gamesChannelEnabled: channelOn.asReadonly() } },
+        {
+          provide: PublicConfigStore,
+          useValue: { gamesChannelEnabled: channelOn.asReadonly(), ensureLoaded: loadConfig },
+        },
         {
           provide: SocketService,
           useValue: {
@@ -191,6 +195,7 @@ describe('GameForm', () => {
   beforeEach(() => {
     open.mockReset();
     channelOn.set(false);
+    loadConfig.mockClear();
     localStorage.clear();
   });
   afterEach(() => {
@@ -1210,7 +1215,44 @@ describe('GameForm', () => {
       await settle();
     });
 
-    it('an age mark unchecks and disables it with the reason; "none" brings it back', async () => {
+    it('asks for the config again, and the checkbox appears once it comes', async () => {
+      await setup();
+      expect(loadConfig).toHaveBeenCalledTimes(1);
+      expect(box()).toBeNull();
+      channelOn.set(true);
+      await settle();
+      box()!.click();
+      await settle();
+      await fillValid();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect(req.request.body).toMatchObject({ showInChannel: true });
+      req.flush(game());
+      await settle();
+    });
+
+    it('the whole explanation describes the checkbox', async () => {
+      channelOn.set(true);
+      await setup();
+      for (const k of ['hint', 'hintAfter', 'hintLimits']) {
+        expect(hint()).toContain(`games.form.channel.${k}`);
+      }
+      expect(box()!.getAttribute('aria-describedby')!.split(' ')).toEqual(['channel-consent-hint']);
+    });
+
+    it('the explanation tells what stays in the channel and when the post goes', () => {
+      const text = uk.games.form.channel.hintAfter;
+      for (const part of [
+        '«Набір закрито»',
+        '«Гру скасовано»',
+        'знімете галочку',
+        '«Оголошення прибрано»',
+      ]) {
+        expect(text).toContain(part);
+      }
+    });
+
+    it('an age mark unchecks and disables it with the reason; "none" brings the old value back', async () => {
       channelOn.set(true);
       await setup();
       box()!.click();
@@ -1220,9 +1262,69 @@ describe('GameForm', () => {
       expect(box()!.checked).toBe(false);
       expect(box()!.disabled).toBe(true);
       expect(hint()).toContain('games.form.channel.ageBlocked');
+      expect(hint()).not.toContain('games.form.channel.ageRemoves');
+      await choose('ageRating', 'games.ageRating.18+');
       await choose('ageRating', 'games.ageRating.none');
       expect(box()!.disabled).toBe(false);
+      expect(box()!.checked).toBe(true);
       expect(hint()).toContain('games.form.channel.hint');
+    });
+
+    it('without the consent an age mark and back leave it off', async () => {
+      channelOn.set(true);
+      await setup();
+      await choose('ageRating', 'games.ageRating.16+');
+      await choose('ageRating', 'games.ageRating.none');
+      expect(box()!.checked).toBe(false);
+    });
+
+    it('a published game with the consent: an age mark says the post will be removed', async () => {
+      channelOn.set(true);
+      await setup(5, game({ id: 5, status: 'recruiting', showInChannel: true }));
+      await choose('ageRating', 'games.ageRating.16+');
+      expect(hint()).toContain('games.form.channel.ageRemoves');
+      await submit();
+      const req = http.expectOne('/api/games/5');
+      expect(req.request.body).toMatchObject({ ageRating: '16+', showInChannel: false });
+      req.flush(game({ id: 5 }));
+      await settle();
+    });
+
+    it('a draft restored with an age mark: «none» brings the saved consent back', async () => {
+      channelOn.set(true);
+      localStorage.setItem(
+        'nri.gameDraft.1.5',
+        JSON.stringify({
+          v: 1,
+          savedAt: Date.now(),
+          updatedAt: game().updatedAt,
+          values: { ageRating: '16+', showInChannel: false },
+        }),
+      );
+      await setup(5, game({ id: 5, showInChannel: true }));
+      expect(box()!.disabled).toBe(true);
+      await choose('ageRating', 'games.ageRating.none');
+      expect(box()!.checked).toBe(true);
+    });
+
+    it('CHANNEL_DISABLED is shown at the checkbox, focused and cleared by unchecking', async () => {
+      channelOn.set(true);
+      await setup();
+      box()!.click();
+      await settle();
+      await fillValid();
+      await submit();
+      http
+        .expectOne('/api/games')
+        .flush({ error: { code: 'CHANNEL_DISABLED' } }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      const error = q<HTMLElement>('.channel-consent .field-error');
+      expect(error.textContent).toContain('errors.CHANNEL_DISABLED');
+      expect(box()!.getAttribute('aria-describedby')!.split(' ')).toContain(error.id);
+      expect(document.activeElement).toBe(box());
+      box()!.click();
+      await settle();
+      expect(el.querySelector('.channel-consent .field-error')).toBeNull();
     });
 
     it('a draft saved before the plan (no key) restores without touching the consent', async () => {

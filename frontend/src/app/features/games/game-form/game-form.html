@@ -474,18 +474,29 @@
 
         @if (channelEnabled()) {
           <div class="channel-consent">
-            <mat-checkbox formControlName="showInChannel" aria-describedby="channel-consent-hint">{{
-              'games.form.channel.label' | translate
-            }}</mat-checkbox>
-            <p id="channel-consent-hint" class="nri-muted hint">
+            <mat-checkbox
+              formControlName="showInChannel"
+              [aria-describedby]="
+                'channel-consent-hint' + (apiError('showInChannel') ? ' channel-consent-error' : '')
+              "
+              >{{ 'games.form.channel.label' | translate }}</mat-checkbox
+            >
+            <div id="channel-consent-hint" class="nri-muted hint">
               @if (value().ageRating !== 'none') {
-                {{ 'games.form.channel.ageBlocked' | translate }}
+                <p>{{ 'games.form.channel.ageBlocked' | translate }}</p>
+                @if (maybePosted()) {
+                  <p class="age-removes">{{ 'games.form.channel.ageRemoves' | translate }}</p>
+                }
               } @else {
-                {{ 'games.form.channel.hint' | translate }}
+                <p>{{ 'games.form.channel.hint' | translate }}</p>
+                <p>{{ 'games.form.channel.hintAfter' | translate }}</p>
+                <p>{{ 'games.form.channel.hintLimits' | translate }}</p>
               }
-            </p>
+            </div>
             @if (apiError('showInChannel'); as key) {
-              <p class="field-error" role="alert">{{ key | translate }}</p>
+              <p id="channel-consent-error" class="field-error" role="alert">
+                {{ key | translate }}
+              </p>
             }
           </div>
         }

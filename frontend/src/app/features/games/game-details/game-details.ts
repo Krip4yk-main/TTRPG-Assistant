@@ -73,6 +73,7 @@ import {
 import { SessionsList } from '../../sessions/sessions-list/sessions-list';
 import { PollsPanel, type PollsPanelHandle } from '../../scheduling/polls-panel/polls-panel';
 import { openPauseDialog, openResumeDialog, resumedNoticeKey } from '../pause/pause-flow';
+import { ChannelPostPanel } from '../channel-post/channel-post-panel';
 import { PausePanel, type PauseAction } from '../pause/pause-panel';
 import { CalendarPin } from '../../calendar/calendar-pin/calendar-pin';
 import { NoteEditor } from '../../notes/note-editor/note-editor';
@@ -109,7 +110,12 @@ interface Notice {
 
 /** Повна гра для показу; приватні поля — лише для майстра й учасників. */
 type FullGame = PublicGameDto &
-  Partial<Pick<GameDto, 'address' | 'channelLinks' | 'pauseReason' | 'pauseNote'>>;
+  Partial<
+    Pick<
+      GameDto,
+      'address' | 'channelLinks' | 'pauseReason' | 'pauseNote' | 'showInChannel' | 'channelPost'
+    >
+  >;
 
 /**
  * Сторінка гри (`/games/:id`, публічна). Обмежена гра (16+/18+/21+ для гостя чи молодшого) —
@@ -134,6 +140,7 @@ type FullGame = PublicGameDto &
     BlockMark,
     BlockedBadge,
     PausePanel,
+    ChannelPostPanel,
     PollsPanel,
     GameShare,
   ],
@@ -733,6 +740,40 @@ export class GameDetails {
     await this.sessionsList()?.reload();
     this.notice.set({ kind: 'info', key });
     this.focusNotice();
+  }
+
+  /** «Прибрати з каналу» закритої гри: інших полів уже не змінити, тож шлемо лише згоду. */
+  protected async removeFromChannel(): Promise<void> {
+    const g = this.game();
+    if (!g || this.busy() || !this.isGm()) return;
+    // Кнопку вимикаємо лише на час запиту: після «Скасувати» діалог вертає на неї фокус.
+    const ref = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+      data: {
+        title: 'games.details.channelPost.confirm.title',
+        text: 'games.details.channelPost.confirm.text',
+        confirm: 'games.details.channelPost.confirm.confirm',
+      },
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+    });
+    if (!(await firstValueFrom(ref.afterClosed())) || this.busy()) return;
+    this.busy.set(true);
+    this.notice.set(null);
+    try {
+      this.quiet();
+      await firstValueFrom(this.api.update(g.id, { showInChannel: false }));
+      await this.load(g.id, true);
+      this.notice.set({ kind: 'info', key: 'games.details.channelPost.removed' });
+      this.focusNotice();
+    } catch (err) {
+      const { code } = toApiError(err);
+      if (code !== 'UNAUTHENTICATED') {
+        this.notice.set({ kind: 'error', key: `errors.${code}` });
+        this.focusNotice();
+      }
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   /** Діалог скарги на гру; після надсилання — повідомлення на сторінці. */

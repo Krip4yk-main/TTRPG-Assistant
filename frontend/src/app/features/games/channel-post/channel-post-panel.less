@@ -1,0 +1,20 @@
+// Сторінка гри сама розставляє відступи: порожній блок місця не займає.
+:host {
+  display: contents;
+}
+
+.channel-post {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    color: var(--nri-primary-text);
+  }
+}

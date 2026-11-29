@@ -12,6 +12,7 @@ import type { ApplicationDto, CatalogDto, GameViewDto, MeDto, PublicGameDto } fr
 import type { GameShare } from '../game-share/game-share';
 import { GameDetails } from './game-details';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 import { browserZone } from '../../../core/i18n/dates';
 import { ApplyDialog } from '../../applications/apply-dialog/apply-dialog';
@@ -114,6 +115,14 @@ const application: ApplicationDto = {
   membership: null,
 };
 
+/** Канал нових ігор налаштовано. */
+const publicConfig = {
+  loaded: () => true,
+  gamesChannelEnabled: () => true,
+  gamesChannelUrl: () => 'https://t.me/nri_games',
+  ensureLoaded: vi.fn(() => Promise.resolve()),
+};
+
 describe('GameDetails', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
@@ -146,6 +155,7 @@ describe('GameDetails', () => {
     await TestBed.configureTestingModule({
       providers: [
         { provide: MatDialog, useValue: { open: dialogOpen } },
+        { provide: PublicConfigStore, useValue: publicConfig },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter(
@@ -667,59 +677,137 @@ describe('GameDetails', () => {
   });
 
   describe('Telegram channel post (Plan 34)', () => {
-    const asGm = (channelPost?: { state: string; url: string | null } | null) =>
-      open(me, (r) =>
-        r.flush({
-          ...game,
-          gm: { ...game.gm, publicId: me.publicId },
-          showInChannel: true,
-          ...(channelPost === undefined ? {} : { channelPost }),
-        }),
-      );
-    const flushGmLists = async () => {
+    const own = { ...game, gm: { ...game.gm, publicId: me.publicId }, showInChannel: true };
+    const posted = { state: 'posted', url: 'https://t.me/nri_games/12' } as const;
+    const closed = { ...own, status: 'cancelled', channelPost: posted } as const;
+    const asGm = async (patch: object = {}) => {
+      await open(me, (r) => r.flush({ ...own, ...patch }));
       http.expectOne('/api/games/7/members').flush([]);
       http.expectOne('/api/games/7/sessions').flush([]);
       flushNotesAndCalendar(true);
       await settle();
     };
+    const block = () => el().querySelector<HTMLElement>('.channel-post');
+    const remove = () => el().querySelector<HTMLButtonElement>('button.channel-remove');
+    const key = (k: string) => `games.details.channelPost.state.${k}`;
 
-    it('the GM sees the state with a link to the post', async () => {
-      await asGm({ state: 'posted', url: 'https://t.me/nri_games/12' });
-      await flushGmLists();
-      const block = el().querySelector<HTMLElement>('.channel-post')!;
-      expect(block.textContent).toContain('games.details.channelPost.posted');
-      const a = block.querySelector<HTMLAnchorElement>('a')!;
+    it('the GM sees the state with a safe link to the post; the config is asked for again', async () => {
+      publicConfig.ensureLoaded.mockClear();
+      await asGm({ channelPost: posted });
+      expect(block()!.textContent).toContain(key('posted'));
+      expect(block()!.classList).not.toContain('nri-alert');
+      const a = block()!.querySelector<HTMLAnchorElement>('a')!;
       expect(a.href).toBe('https://t.me/nri_games/12');
       expect(a.rel).toContain('noopener');
+      expect(a.target).toBe('_blank');
+      expect(publicConfig.ensureLoaded).toHaveBeenCalled();
     });
 
-    it('pending and failed have their own text; failed has no link', async () => {
-      await asGm({ state: 'failed', url: 'https://t.me/nri_games/12' });
-      await flushGmLists();
-      const block = el().querySelector<HTMLElement>('.channel-post')!;
-      expect(block.textContent).toContain('games.details.channelPost.failed');
-      expect(block.querySelector('a')).toBeNull();
+    it('a failed update keeps the link and is an alert', async () => {
+      await asGm({ channelPost: { ...posted, state: 'failed', reason: 'error' } });
+      expect(block()!.textContent).toContain(key('failed.update'));
+      expect(block()!.classList).toContain('nri-alert');
+      expect(block()!.querySelector('a')!.href).toBe('https://t.me/nri_games/12');
     });
 
-    it('a posted state without a public link shows text only', async () => {
-      await asGm({ state: 'pending', url: null });
-      await flushGmLists();
-      const block = el().querySelector<HTMLElement>('.channel-post')!;
-      expect(block.textContent).toContain('games.details.channelPost.pending');
-      expect(block.querySelector('a')).toBeNull();
+    it('waiting is a soft text without a link', async () => {
+      await asGm({ channelPost: { state: 'pending', url: null } });
+      expect(block()!.textContent).toContain(key('pending.other'));
+      expect(block()!.classList).toContain('nri-muted');
+      expect(block()!.querySelector('a')).toBeNull();
     });
 
-    it('nothing for the GM without a post, nor for a stranger', async () => {
-      await asGm(null);
-      await flushGmLists();
-      expect(el().querySelector('.channel-post')).toBeNull();
+    it('consent on but nothing posted: the reason', async () => {
+      await asGm({ channelPost: null, freeSlots: 0 });
+      expect(block()!.textContent).toContain(key('empty.full'));
     });
 
-    it('a stranger never sees the block even if the field leaks', async () => {
-      await open(me, (r) =>
-        r.flush({ ...game, channelPost: { state: 'posted', url: 'https://t.me/nri_games/12' } }),
+    it('consent on, nothing posted and no recruiting', async () => {
+      await asGm({ channelPost: null, status: 'started' });
+      expect(block()!.textContent).toContain(key('empty.notAccepting'));
+    });
+
+    it('the unknown outcome is shown with the consent off', async () => {
+      await asGm({
+        showInChannel: false,
+        channelPost: { state: 'failed', reason: 'unknown', url: null },
+      });
+      expect(block()!.textContent).toContain(key('failed.unknownOff'));
+    });
+
+    it('nothing for the GM without the consent and a post', async () => {
+      await asGm({ showInChannel: false, channelPost: null });
+      expect(block()).toBeNull();
+    });
+
+    it('a stranger never sees the block even if the fields leak', async () => {
+      await open(me, (r) => r.flush({ ...game, showInChannel: true, channelPost: posted }));
+      expect(block()).toBeNull();
+    });
+
+    it('no «Remove» while the game can be edited', async () => {
+      await asGm({ channelPost: posted });
+      expect(remove()).toBeNull();
+    });
+
+    it('a closed game: «Remove» sends only the consent after a confirmation, then reloads', async () => {
+      await asGm(closed);
+      nextDialog(false);
+      remove()!.click();
+      await settle();
+      expect(dialogOpen).toHaveBeenLastCalledWith(
+        ConfirmDialog,
+        expect.objectContaining({ restoreFocus: true }),
       );
-      expect(el().querySelector('.channel-post')).toBeNull();
+      http.expectNone('/api/games/7');
+      // Діалог вертає фокус на кнопку — вона не вимкнена.
+      expect(remove()!.disabled).toBe(false);
+
+      nextDialog(true);
+      remove()!.click();
+      await settle();
+      const req = expectGame();
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ showInChannel: false });
+      expect(remove()!.disabled).toBe(true);
+      const after = { ...closed, showInChannel: false };
+      req.flush(after);
+      await settle();
+      expectGame().flush({ ...after, channelPost: { ...posted, state: 'removing' } });
+      await settle();
+      await settle();
+      expect(remove()).toBeNull();
+      expect(block()!.textContent).toContain(key('removing.other'));
+      const notice = el().querySelector<HTMLElement>('.notice-area')!;
+      expect(notice.textContent).toContain('games.details.channelPost.removed');
+      expect(document.activeElement).toBe(notice);
+    });
+
+    it('«Remove»: the button is enabled while the confirmation is open', async () => {
+      await asGm(closed);
+      const answer = new Subject<boolean>();
+      dialogOpen.mockReturnValueOnce({ afterClosed: () => answer });
+      remove()!.click();
+      await settle();
+      expect(remove()!.disabled).toBe(false);
+      answer.next(false);
+      await settle();
+    });
+
+    it('«Remove» refused: the error is shown and focused, the button works again', async () => {
+      await asGm(closed);
+      nextDialog(true);
+      remove()!.click();
+      await settle();
+      expectGame().flush(
+        { error: { code: 'GAME_INVALID_TRANSITION' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await settle();
+      const notice = el().querySelector<HTMLElement>('.notice-area')!;
+      expect(notice.textContent).toContain('errors.GAME_INVALID_TRANSITION');
+      expect(document.activeElement).toBe(notice);
+      expect(remove()!.disabled).toBe(false);
     });
   });
 
