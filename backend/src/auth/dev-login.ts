@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { and, eq } from 'drizzle-orm';
-import { devCodeLoginSchema, devLoginSchema, type EventType } from '@nri/shared';
+import { devCodeLoginSchema, devLoginSchema, newTour, type EventType } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { DevLoginCode, Env } from '../config/env.js';
 import { authIdentities, events, users } from '../db/schema/index.js';
@@ -173,7 +173,13 @@ async function devSignIn(
       db.transaction(async (tx) => {
         await tx
           .update(users)
-          .set({ status: 'active', nickname, birthDate: '2000-01-01' })
+          .set({
+            status: 'active',
+            nickname,
+            birthDate: '2000-01-01',
+            // Тестери бачать навчання як справжні новачки; паралельний вхід його не скидає.
+            ...(created.isNew ? { tour: newTour() } : {}),
+          })
           .where(eq(users.id, created.userId));
         await assertNicknameNotReserved(tx, nickname);
       }),

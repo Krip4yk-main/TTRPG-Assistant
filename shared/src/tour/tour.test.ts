@@ -307,7 +307,8 @@ describe('the other role', () => {
     const s = run(donePlayer(), startRole('gm'), 'viewSwitch', 'createGame', type('decline'));
     expect(tourRoleTraining(s)).toEqual(['gm']);
     expect(tourRoleOffer(s)).toBeNull();
-    expect(run(s, startRole('gm'))).toMatchObject({ run: GM, step: GM[0] });
+    // Продовжуємо з першого непобаченого; побачені — за «Назад».
+    expect(run(s, startRole('gm'))).toMatchObject({ run: GM, step: 'applications' });
   });
 
   it('a repeated or resumed training keeps the step', () => {

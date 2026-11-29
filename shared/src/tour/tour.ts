@@ -255,7 +255,11 @@ export function applyTour(
         return state.status === 'active' ? state : show(keys, { step: state.step });
       }
       if (!tourRoleTraining(state, steps).includes(role)) return state;
-      return show(keys, { role: 'both', offeredOtherRole: true });
+      return show(keys, {
+        role: 'both',
+        offeredOtherRole: true,
+        step: firstUnseen(keys, state.seen),
+      });
     }
     case 'dismissRoleOffer':
       return state.offeredOtherRole ? state : { ...state, offeredOtherRole: true };

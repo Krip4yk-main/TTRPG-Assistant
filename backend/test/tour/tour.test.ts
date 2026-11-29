@@ -13,7 +13,8 @@ import {
   eraseAccount,
   eraseDeletedAccount,
 } from '../../src/users/users.service.js';
-import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
+import { changeTour } from '../../src/tour/tour.service.js';
+import { closeDeps, createUser, DEADLOCK, failingDb, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
 const deps = await testDeps();
@@ -111,19 +112,24 @@ describe('POST /api/me/tour', () => {
   });
 
   it('a postpone lasts 24 h of the server', async () => {
+    // Нерухомий годинник (після тесту його відновлює test/setup/clock.ts).
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
     const u = await newcomer();
     await act(u.cookie, { type: 'start', role: 'gm' });
     await act(u.cookie, see('createGame'));
     const p = await act(u.cookie, { type: 'postpone' });
     const until = Date.parse(p.state!.postponedUntil!);
     expect(until - Date.parse(p.serverNow)).toBe(TOUR_POSTPONE_MS);
+    vi.setSystemTime(until - 1);
     expect((await get(u.cookie)).due).toBe(false);
     vi.setSystemTime(until);
-    try {
-      expect(await get(u.cookie)).toMatchObject({ due: true, step: 'createGame' });
-    } finally {
-      vi.setSystemTime(until - TOUR_POSTPONE_MS);
-    }
+    expect(await get(u.cookie)).toMatchObject({ due: true, step: 'createGame' });
+  });
+
+  it('a deadlock is retried', async () => {
+    const u = await newcomer();
+    const once = { db: failingDb(db, DEADLOCK, 1) };
+    expect((await changeTour(once, u.id, { type: 'decline' })).state!.status).toBe('declined');
   });
 
   it('parallel tabs lose no step', async () => {

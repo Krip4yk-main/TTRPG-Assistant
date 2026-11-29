@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
+import { newTour } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import { DEV_LOGIN_CODE_ATTEMPTS } from '../../src/http/security.js';
 import { authIdentities, events, sessions, users } from '../../src/db/schema/index.js';
@@ -70,9 +71,13 @@ describe('beta (DEPLOY_ENV=dev) dev login by code', () => {
     expect(res.body.user).toMatchObject({ nickname: 'Tester', role: 'user' });
     expect((res.headers['set-cookie'] as unknown as string[]).join(';')).toMatch(/nri_sid=/);
     const [u] = await db.select().from(users).where(eq(users.nickname, 'Tester'));
-    expect(u).toMatchObject({ status: 'active', role: 'user' });
+    expect(u).toMatchObject({ status: 'active', role: 'user', tour: newTour() });
     const ids = await db.select().from(authIdentities).where(eq(authIdentities.userId, u!.id));
     expect(ids).toEqual([expect.objectContaining({ provider: 'dev', subject: 'Tester' })]);
+    // Наявний акаунт: навчання не чіпаємо.
+    await db.update(users).set({ tour: null });
+    await codeLogin(app, { code: CODE_ALICE, nickname: 'Tester' }, nextIp());
+    expect((await db.select().from(users)).map((x) => x.tour)).toEqual([null]);
   });
 
   it('a deleted account: a restore grant instead of a session, still journalled (Plan 31)', async () => {

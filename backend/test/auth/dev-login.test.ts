@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
+import { newTour } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import { isLocalRequest } from '../../src/auth/dev-login.js';
 import { authIdentities, textAlerts, users } from '../../src/db/schema/index.js';
@@ -95,14 +96,22 @@ describe('POST /api/auth/dev-login', () => {
     expect(res.status).toBe(200);
     expect((res.headers['set-cookie'] as unknown as string[]).join(';')).toMatch(/nri_sid=/);
     const [u] = await db.select().from(users).where(eq(users.nickname, 'Hero'));
-    expect(u).toMatchObject({ status: 'active', birthDate: '2000-01-01', role: 'user' });
+    expect(u).toMatchObject({
+      status: 'active',
+      birthDate: '2000-01-01',
+      role: 'user',
+      tour: newTour(),
+    });
     const ids = await db.select().from(authIdentities).where(eq(authIdentities.userId, u!.id));
     expect(ids).toHaveLength(1);
     expect(ids[0]).toMatchObject({ provider: 'dev', subject: 'Hero' });
-    // повторний вхід — той самий користувач
+    // повторний вхід — той самий користувач; навчання наявного не чіпаємо
+    await db.update(users).set({ tour: null });
     const again = await post(app, { nickname: 'Hero' });
     expect(again.status).toBe(200);
-    expect(await db.select().from(users)).toHaveLength(1);
+    const all = await db.select().from(users);
+    expect(all).toHaveLength(1);
+    expect(all[0]!.tour).toBeNull();
   });
 
   it('404 when NODE_ENV=production or DEV_LOGIN_ENABLED=false', async () => {
