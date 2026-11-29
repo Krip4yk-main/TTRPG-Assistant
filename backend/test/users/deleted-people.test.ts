@@ -1,15 +1,19 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, inArray, sql } from 'drizzle-orm';
 import type { NotificationParams } from '@nri/shared';
 import { createApp, type AppDeps } from '../../src/app.js';
+import { linkIdentity } from '../../src/auth/identity.service.js';
+import { createSession } from '../../src/auth/session.service.js';
 import {
   replaceAvailability,
   updateCalendarSettings,
 } from '../../src/availability/availability.service.js';
+import { issueCalendarFeed } from '../../src/calendar/calendar-feed.service.js';
 import { pinGame } from '../../src/calendar/game-busy.service.js';
 import {
   authIdentities,
   availabilitySlots,
+  calendarFeeds,
   calendarImports,
   calendarPinnedGames,
   entityViews,
@@ -19,11 +23,13 @@ import {
   notes,
   notificationPrefs,
   notifications,
+  sessions,
   telegramOutbox,
   userProfiles,
   userSettings,
   users,
 } from '../../src/db/schema/index.js';
+import { logger } from '../../src/lib/logger.js';
 import { addToBlacklist } from '../../src/members/members.service.js';
 import { putGamePrivateNote } from '../../src/notes/notes.service.js';
 import {
@@ -31,6 +37,7 @@ import {
   markRead,
   putPrefs,
 } from '../../src/notifications/notifications.service.js';
+import { findStoredPerson, lastStoredIds } from '../../src/notifications/people.js';
 import { claimOutbox } from '../../src/notifications/telegram-outbox.js';
 import { setProfileGameHidden, updateProfile } from '../../src/profiles/profiles.service.js';
 import { putCalendarImport } from '../../src/scheduling/ical/calendar-import.service.js';
@@ -48,7 +55,7 @@ import {
   unlinkIdentity,
 } from '../../src/users/users.service.js';
 import { markViewedByUser } from '../../src/views/views.service.js';
-import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
+import { closeDeps, createUser, DEADLOCK, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
 const base = await testDeps();
@@ -180,6 +187,94 @@ describe('stored copies of a deleted person in notifications', () => {
     });
   }
 
+  /** Стирання, під час якого (до блокування рядка) `during` встигає щось записати. */
+  async function eraseWhile(d: AppDeps, userId: number, during: () => Promise<unknown>) {
+    let erased: Promise<unknown>;
+    await db.transaction(async (tx) => {
+      await tx.select().from(users).where(eq(users.id, userId)).for('update');
+      erased = eraseAccount(d, userId);
+      erased.catch(() => {});
+      // Перший пошук уже відбувся, стирання чекає на рядок.
+      await new Promise((r) => setTimeout(r, 400));
+      await during();
+    });
+    await erased!;
+  }
+
+  it('a notification created between the search and the lock is scrubbed after the commit', async () => {
+    const { who, viewer, original } = await setup();
+    const other = await createUser(db, { nickname: 'Other2' });
+    await eraseWhile(deps, who.id, () => mentions(viewer.id, who, other));
+    const left = await stored();
+    for (const list of [left.notifications, left.outbox]) {
+      expect(list).toHaveLength(8);
+      expect(list[4]).toEqual({ gameTitle: 'Гра', gameId: 1, actor: null });
+      expect(list[7]).toMatchObject({ reason: original[3]!.reason });
+      expect(JSON.stringify(list)).not.toContain('ерой');
+    }
+  });
+
+  /** БД, у якій `times` перших `update` поза транзакцією падає з `err`. */
+  function failingUpdates(err: unknown, times: number) {
+    const state = { left: times };
+    const failing = new Proxy(db, {
+      get(target, prop) {
+        if (prop === 'update' && state.left > 0) {
+          return () => {
+            state.left--;
+            throw err;
+          };
+        }
+        const v = Reflect.get(target, prop) as unknown;
+        return typeof v === 'function' ? (v as (...a: never[]) => unknown).bind(target) : v;
+      },
+    });
+    return { state, failing };
+  }
+
+  it('a deadlock in the scrub after the commit is retried', async () => {
+    const { who, viewer } = await setup();
+    const other = await createUser(db, { nickname: 'Other2' });
+    const { state, failing } = failingUpdates(DEADLOCK, 1);
+    await eraseWhile({ ...deps, db: failing }, who.id, () => mentions(viewer.id, who, other));
+    expect(state.left).toBe(0);
+    expect(JSON.stringify(await stored())).not.toContain('ерой');
+  });
+
+  it('a failure of the scrub after the commit is logged, the account stays erased', async () => {
+    const { who, viewer } = await setup();
+    const other = await createUser(db, { nickname: 'Other2' });
+    const { failing } = failingUpdates(new Error('boom'), 99);
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    try {
+      await eraseWhile({ ...deps, db: failing }, who.id, () => mentions(viewer.id, who, other));
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: who.id }),
+        expect.stringContaining('scrub'),
+      );
+    } finally {
+      log.mockRestore();
+    }
+    expect(await userRow(who.id)).toMatchObject({ status: 'deleted', birthDate: null });
+  });
+
+  it('the search can be limited to rows after the first pass', async () => {
+    const { who } = await setup();
+    const all = await findStoredPerson(db, who.publicId);
+    expect(all.notifications.length).toBeGreaterThan(1);
+    const [n, o] = [all.notifications[0]!, all.outbox[1]!];
+    const later = await findStoredPerson(db, who.publicId, { notifications: n, outbox: o });
+    expect(later.notifications).toEqual(all.notifications.filter((id) => id > n));
+    expect(later.outbox).toEqual(all.outbox.filter((id) => id > o));
+    // Межа — найбільший id таблиці, а не знайденого (останній рядок цієї людини не називає).
+    const ids = async (t: typeof notifications | typeof telegramOutbox) =>
+      (await db.select({ id: t.id }).from(t)).map((r) => r.id);
+    expect(await lastStoredIds(db)).toEqual({
+      notifications: Math.max(...(await ids(notifications))),
+      outbox: Math.max(...(await ids(telegramOutbox))),
+    });
+  });
+
   it('a page costs one extra query, and none when nobody is named', async () => {
     const { viewer } = await setup();
     let selects = 0;
@@ -198,16 +293,8 @@ describe('stored copies of a deleted person in notifications', () => {
     expect(selects).toBe(1);
   });
 
-  it('no other store keeps the nickname after a full life of an account', async () => {
-    const who = await hero('Zzunique');
-    const cookie = await login(who.id);
-    const g = await createGame(cookie, {}, true);
-    const p = await userWithAge(30, 'Player');
-    await db.insert(gmBlacklist).values({ gmUserId: p.id, userId: who.id });
-    await addToBlacklist(deps, who.id, p.publicId);
-    await changeNickname(deps, who.id, 'Zzunique2');
-    await markViewedByUser(deps, who.id, { entityType: 'game', ids: [g] });
-    await eraseAccount(deps, who.id);
+  /** Текстові й JSON-стовпці всієї БД, де є `needle`. */
+  async function columnsWith(needle: string): Promise<string[]> {
     const [tables] = (await db.execute(sql`
       SELECT c.table_name AS t, c.column_name AS c FROM information_schema.columns c
       JOIN information_schema.tables x USING (table_schema, table_name)
@@ -218,11 +305,33 @@ describe('stored copies of a deleted person in notifications', () => {
     const hits: string[] = [];
     for (const { t, c } of tables) {
       const [rows] = (await db.execute(
-        sql.raw(`SELECT 1 FROM \`${t}\` WHERE \`${c}\` LIKE '%Zzunique%' LIMIT 1`),
+        sql.raw(`SELECT 1 FROM \`${t}\` WHERE \`${c}\` LIKE '%${needle}%' LIMIT 1`),
       )) as unknown as [unknown[]];
       if (rows.length) hits.push(`${t}.${c}`);
     }
-    expect(hits).toEqual([]);
+    return hits;
+  }
+
+  it('erasing leaves neither the current nor a former nickname in any column of the database', async () => {
+    const who = await hero('Zzunique');
+    const other = await createUser(db, { nickname: 'Other' });
+    const viewer = await createUser(db, { nickname: 'Viewer' });
+    const cookie = await login(who.id);
+    const g = await createGame(cookie, {}, true);
+    const p = await userWithAge(30, 'Player');
+    await db.insert(gmBlacklist).values({ gmUserId: p.id, userId: who.id });
+    await addToBlacklist(deps, who.id, p.publicId);
+    // Сповіщення, створені до й після перейменування.
+    await mentions(viewer.id, who, other);
+    await changeNickname(deps, who.id, 'Zzunique2');
+    await mentions(viewer.id, await userRow(who.id), other);
+    await markViewedByUser(deps, who.id, { entityType: 'game', ids: [g] });
+    // Перевірка не порожня: до стирання нік справді лежить у кількох місцях.
+    expect(await columnsWith('Zzunique')).toEqual(
+      expect.arrayContaining(['users.nickname', 'notifications.payload', 'telegram_outbox.params']),
+    );
+    await eraseAccount(deps, who.id);
+    expect(await columnsWith('Zzunique')).toEqual([]);
     expect(await db.select().from(events)).not.toEqual([]);
   });
 });
@@ -235,7 +344,12 @@ describe('requests in flight during the deletion write nothing', () => {
         sql`SELECT COUNT(*) AS n FROM ${t as never} WHERE user_id = ${id}`,
       )) as unknown as [{ n: number }[]]
     )[0][0]!.n;
-  const writers: [string, (c: Ctx) => Promise<unknown>, ((c: Ctx) => Promise<unknown>)?][] = [
+  const writers: [
+    string,
+    (c: Ctx) => Promise<unknown>,
+    ((c: Ctx) => Promise<unknown>)?,
+    number?,
+  ][] = [
     [
       'profile',
       (c) => updateProfile(deps, c.id, { bio: 'late', city: undefined }),
@@ -325,9 +439,22 @@ describe('requests in flight during the deletion write nothing', () => {
       async (c) =>
         2 - (await db.select().from(authIdentities).where(eq(authIdentities.userId, c.id))).length,
     ],
+    [
+      'link',
+      (c) => linkIdentity(deps, c.id, { provider: 'telegram', subject: 'late' }),
+      async (c) =>
+        (await db.select().from(authIdentities).where(eq(authIdentities.userId, c.id))).length - 2,
+      404,
+    ],
+    ['calendar feed', (c) => issueCalendarFeed(deps, c.id), (c) => count(calendarFeeds, c.id)],
+    [
+      'session',
+      (c) => createSession(deps, c.id, { userAgent: 'late' }),
+      async () => (await db.select().from(sessions).where(eq(sessions.userAgent, 'late'))).length,
+    ],
   ];
 
-  it.each(writers)('%s', async (_name, write, leftovers) => {
+  it.each(writers)('%s', async (_name, write, leftovers, status = 401) => {
     const gm = await userWithAge(30, 'Gm');
     const gameId = await createGame(gm.cookie, {}, true);
     const other = await createUser(db, { nickname: 'Other' });
@@ -344,7 +471,7 @@ describe('requests in flight during the deletion write nothing', () => {
       await new Promise((r) => setTimeout(r, 250));
     });
     const r = await result!;
-    if (_name !== 'views') expect(r).toMatchObject({ status: 401 });
+    if (_name !== 'views') expect(r).toMatchObject({ status });
     expect(await leftovers!(ctx)).toBe(0);
   });
 });

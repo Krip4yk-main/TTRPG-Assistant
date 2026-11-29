@@ -44,7 +44,13 @@ import {
 import { logEvent } from '../events/events.service.js';
 import { AppError } from '../http/errors.js';
 import { assertImageUrl } from '../http/image-url.js';
-import { findStoredPerson, scrubStoredPerson, type StoredPerson } from '../notifications/people.js';
+import {
+  findStoredPerson,
+  lastStoredIds,
+  scrubStoredPerson,
+  type StoredIds,
+  type StoredPerson,
+} from '../notifications/people.js';
 import { cancelPendingOutbox } from '../notifications/telegram-outbox.js';
 import {
   leaveCandidates,
@@ -458,6 +464,8 @@ async function removeAccount(
   // FK-каскади не спрацьовують: профіль і календар стираємо явно, а вихід з ігор, заявки й
   // скасування своїх активних ігор (рішення R8) — спільний каскад `leave-cascade.ts` (той самий,
   // що для глобального бану), з його порядком блокувань: ігри → `users` → заявки/членства.
+  // Межа — до першого пошуку: усе пізніше дочистить повторний.
+  const searched = mode === 'erase' ? await lastStoredIds(db) : { notifications: 0, outbox: 0 };
   const result = await retryDeadlock(async () => {
     const lockIds = deleted ? [] : await leaveCandidates(db, userId);
     const stored = mode === 'erase' ? await storedPerson(db, userId) : null;
@@ -526,9 +534,35 @@ async function removeAccount(
     ...(result.soft ? {} : { payload: { erased: true } }),
   });
   if (result.cascade) await pingLeaveCascade(deps, userId, result.cascade);
-  // Сповіщення, створені між пошуком і блокуванням рядка (пізніші людини вже не називають).
-  if (mode === 'erase') {
-    await scrubStoredPerson(db, result.publicId, await findStoredPerson(db, result.publicId));
+  if (mode === 'erase') await scrubLateMentions(deps, userId, result.publicId, searched);
+}
+
+/**
+ * Рядки, що їхні транзакції отримали id до першого пошуку, а закомітились після нього: повторний
+ * пошук захоплює й стільки id перед межею.
+ */
+const LATE_COMMIT_IDS = 1000;
+
+/**
+ * Сповіщення, створені між пошуком і блокуванням рядка (пізніші людини вже не називають). Акаунт
+ * уже стерто: збій тут не псує відповіді, лише пишеться в журнал.
+ */
+async function scrubLateMentions(
+  deps: AppDeps,
+  userId: number,
+  publicId: string,
+  searched: StoredIds,
+): Promise<void> {
+  const after = {
+    notifications: searched.notifications - LATE_COMMIT_IDS,
+    outbox: searched.outbox - LATE_COMMIT_IDS,
+  };
+  try {
+    await retryDeadlock(async () =>
+      scrubStoredPerson(deps.db, publicId, await findStoredPerson(deps.db, publicId, after)),
+    );
+  } catch (err) {
+    logger.error({ err, userId }, 'account erase: scrub of late notifications failed');
   }
 }
 

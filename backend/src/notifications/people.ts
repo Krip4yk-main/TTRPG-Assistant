@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, max, sql } from 'drizzle-orm';
 import type { NotificationActor, NotificationParams } from '@nri/shared';
 import type { Db } from '../db/client.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -45,17 +45,38 @@ export interface StoredPerson {
   outbox: number[];
 }
 
-/** Рядки (чужі сповіщення), де збережено цю людину: звичайне читання, поза транзакцією. */
-export async function findStoredPerson(db: Db, publicId: string): Promise<StoredPerson> {
+/** Межі першого пошуку: найбільші id обох таблиць. */
+export interface StoredIds {
+  notifications: number;
+  outbox: number;
+}
+
+export async function lastStoredIds(db: Db): Promise<StoredIds> {
+  const [n] = await db.select({ id: max(notifications.id) }).from(notifications);
+  const [o] = await db.select({ id: max(telegramOutbox.id) }).from(telegramOutbox);
+  return { notifications: n?.id ?? 0, outbox: o?.id ?? 0 };
+}
+
+/**
+ * Рядки (чужі сповіщення), де збережено цю людину: звичайне читання, поза транзакцією. `after` —
+ * лише рядки з більшими id (повторний пошук не читає обидві таблиці вдруге).
+ */
+export async function findStoredPerson(
+  db: Db,
+  publicId: string,
+  after: StoredIds = { notifications: 0, outbox: 0 },
+): Promise<StoredPerson> {
   const pattern = `%"${publicId}"%`;
   const inNotifications = await db
     .select({ id: notifications.id })
     .from(notifications)
-    .where(sql`${notifications.payload} LIKE ${pattern}`);
+    .where(
+      and(gt(notifications.id, after.notifications), sql`${notifications.payload} LIKE ${pattern}`),
+    );
   const inOutbox = await db
     .select({ id: telegramOutbox.id })
     .from(telegramOutbox)
-    .where(sql`${telegramOutbox.params} LIKE ${pattern}`);
+    .where(and(gt(telegramOutbox.id, after.outbox), sql`${telegramOutbox.params} LIKE ${pattern}`));
   return { notifications: inNotifications.map((r) => r.id), outbox: inOutbox.map((r) => r.id) };
 }
 
