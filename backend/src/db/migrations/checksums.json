@@ -55,5 +55,6 @@
   "0053_plan22_default_view.sql": "2a66c2be903d18e5330e85c9f0c61725781f3b4680c5e6d7dfaa44a1e4dbc408",
   "0054_plan24_sponsors.sql": "be992ef9274c9d725ceaeeb112626475f9c335b8c06568a6019821bfa9309e3b",
   "0055_plan30_application_questions.sql": "8434d2a979f9ebb82900e6c9a4d6eee4a06da868705ce26ccba96ea7a31736c7",
-  "0056_plan30_hidden_profile_games.sql": "0f1ab76282c70ca69d2d2129fac3448aec690334f53b62fbf2607b92bcce8eb3"
+  "0056_plan30_hidden_profile_games.sql": "0f1ab76282c70ca69d2d2129fac3448aec690334f53b62fbf2607b92bcce8eb3",
+  "0057_plan31_deleted_nickname.sql": "e955b6ad6c78064ee5d6be3681b3e876f7bc14b671c8d1d3808db0bf96104420"
 }

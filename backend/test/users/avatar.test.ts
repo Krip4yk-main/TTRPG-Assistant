@@ -6,7 +6,7 @@ import { linkIdentity, resolveLogin } from '../../src/auth/identity.service.js';
 import { createSession } from '../../src/auth/session.service.js';
 import { authIdentities, users } from '../../src/db/schema/index.js';
 import { ImageUrlError } from '../../src/http/image-url.js';
-import { deleteAccount } from '../../src/users/users.service.js';
+import { eraseAccount } from '../../src/users/users.service.js';
 import { effectiveAvatar } from '../../src/users/avatar.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 
@@ -201,11 +201,11 @@ describe('PUT /api/me/avatar', () => {
   });
 });
 
-describe('deleteAccount', () => {
+describe('eraseAccount', () => {
   it('clears avatar, source and custom url', async () => {
     const { userId, cookie } = await activeUser(TG);
     await put(cookie, { source: 'custom', customUrl: 'https://img.example.com/me.png' });
-    await deleteAccount(deps, userId);
+    await eraseAccount(deps, userId);
     expect(await userRow(userId)).toMatchObject({
       avatarUrl: null,
       avatarSource: 'auto',

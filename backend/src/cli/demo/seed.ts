@@ -621,9 +621,18 @@ class Seeder {
   private async createUsers(): Promise<void> {
     const r = this.rng;
     const existing = await this.db
-      .select({ nickname: users.nickname, publicId: users.publicId })
+      .select({
+        nickname: users.nickname,
+        deletedNickname: users.deletedNickname,
+        publicId: users.publicId,
+      })
       .from(users);
-    const takenNick = new Set(existing.flatMap((u) => (u.nickname ? [foldKey(u.nickname)] : [])));
+    // Ніки видалених акаунтів теж зайняті (зарезервовані до відновлення).
+    const takenNick = new Set(
+      existing.flatMap((u) =>
+        [u.nickname, u.deletedNickname].flatMap((n) => (n ? [foldKey(n)] : [])),
+      ),
+    );
     const takenPid = new Set(existing.map((u) => u.publicId));
     const nick = this.nicknameMaker(takenNick);
     const pid = this.publicIdMaker(takenPid);

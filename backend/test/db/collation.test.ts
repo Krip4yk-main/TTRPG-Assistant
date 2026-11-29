@@ -12,11 +12,11 @@ afterAll(async () => {
 });
 
 describe('users.nickname collation', () => {
-  it('is explicitly utf8mb4_0900_ai_ci', async () => {
+  it('is explicitly utf8mb4_0900_ai_ci (the reserved nickname too)', async () => {
     const [rows] = (await db.execute(
-      sql`SHOW FULL COLUMNS FROM users LIKE 'nickname'`,
+      sql`SHOW FULL COLUMNS FROM users WHERE Field IN ('nickname', 'deleted_nickname')`,
     )) as unknown as [{ Collation: string }[]];
-    expect(rows[0]!.Collation).toBe('utf8mb4_0900_ai_ci');
+    expect(rows.map((r) => r.Collation)).toEqual(['utf8mb4_0900_ai_ci', 'utf8mb4_0900_ai_ci']);
   });
 
   it('treats nicknames case-insensitively as duplicates', async () => {

@@ -26,6 +26,7 @@ import { upsertTombstone } from '../auth/identity.service.js';
 import {
   authIdentities,
   availabilityBusyDates,
+  calendarFeeds,
   calendarPinnedGames,
   availabilitySlots,
   sessions,
@@ -44,7 +45,9 @@ import {
   runLeaveCascade,
 } from './leave-cascade.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
+import { assertNicknameNotReserved } from './nickname.js';
 import { deleteCalendarImportTx } from '../scheduling/ical/calendar-import.service.js';
+import { evictSitemap } from '../seo/sitemap-cache.js';
 import { logger } from '../lib/logger.js';
 
 type Provider = typeof authIdentities.$inferSelect.provider;
@@ -189,6 +192,7 @@ export async function completeProfile(
           ...(input.timezone ? { timezone: input.timezone } : {}),
         })
         .where(and(eq(users.id, userId), eq(users.status, 'pending')));
+      await assertNicknameNotReserved(tx, input.nickname);
       return r;
     });
     if (res.affectedRows === 0) throw new AppError(400, 'VALIDATION', { reason: 'ALREADY_ACTIVE' });
@@ -208,11 +212,14 @@ export async function changeNickname(
 ): Promise<MeDto> {
   const { db } = deps;
   try {
-    const [r] = await db
-      .update(users)
-      .set({ nickname })
-      .where(and(eq(users.id, userId), eq(users.status, 'active')));
-    if (r.affectedRows === 0) throw new AppError(401, 'UNAUTHENTICATED');
+    await db.transaction(async (tx) => {
+      const [r] = await tx
+        .update(users)
+        .set({ nickname })
+        .where(and(eq(users.id, userId), eq(users.status, 'active')));
+      if (r.affectedRows === 0) throw new AppError(401, 'UNAUTHENTICATED');
+      await assertNicknameNotReserved(tx, nickname);
+    });
   } catch (err) {
     if (isDuplicateKey(err)) throw new AppError(409, 'NICKNAME_TAKEN');
     throw err;
@@ -378,12 +385,29 @@ export async function unlinkIdentity(
   await logEvent(db, { type: 'identity.unlinked', userId, payload: { provider } });
 }
 
+/**
+ * Видалення, яке можна скасувати (План 31): дані й способи входу лишаються, профіль ховається —
+ * `nickname` і `avatar_url` стають NULL (нік — у `deleted_nickname`, зарезервований), тож усі
+ * споживачі показують «Видалений користувач». Каскад виходу, відкликання сесій, скасування
+ * Telegram-черги, зняття ролі й вимкнення ICS-посилання відновлення не повертає. Надгробки не
+ * створюються: ідентичність і так зайнята цим акаунтом. Незавершена реєстрація (`pending`)
+ * стирається повністю.
+ */
 export async function deleteAccount(deps: AppDeps, userId: number): Promise<void> {
+  await removeAccount(deps, userId, 'soft');
+}
+
+/** Повне стирання («Стерти назавжди»): дані й способи входу видаляються, лишаються надгробки. */
+export async function eraseAccount(deps: AppDeps, userId: number): Promise<void> {
+  await removeAccount(deps, userId, 'erase');
+}
+
+async function removeAccount(deps: AppDeps, userId: number, mode: 'soft' | 'erase'): Promise<void> {
   const { db, env } = deps;
   const now = new Date();
   // Хеші токенів збираємо в транзакції (до видалення рядків), щоб відкликання
   // не залежало лише від Redis-сету `usess:`. Рядок `users` лишається надгробком, тож
-  // FK-каскади не спрацьовують: профіль і календар видаляємо явно, а вихід з ігор, заявки й
+  // FK-каскади не спрацьовують: профіль і календар стираємо явно, а вихід з ігор, заявки й
   // скасування своїх активних ігор (рішення R8) — спільний каскад `leave-cascade.ts` (той самий,
   // що для глобального бану), з його порядком блокувань: ігри → `users` → заявки/членства.
   const lockIds = await leaveCandidates(db, userId);
@@ -392,25 +416,32 @@ export async function deleteAccount(deps: AppDeps, userId: number): Promise<void
     const [u] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
     if (!u || u.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
     if (u.role === 'owner') throw new AppError(409, 'OWNER_CANNOT_DELETE');
-    const identities = await tx
-      .select()
-      .from(authIdentities)
-      .where(eq(authIdentities.userId, userId));
-    for (const i of identities) {
-      await upsertTombstone(tx, env.IDENTITY_PEPPER, userId, u.isBanned, i);
+    const soft = mode === 'soft' && u.status === 'active';
+    if (!soft) {
+      const identities = await tx
+        .select()
+        .from(authIdentities)
+        .where(eq(authIdentities.userId, userId));
+      for (const i of identities) {
+        await upsertTombstone(tx, env.IDENTITY_PEPPER, userId, u.isBanned, i);
+      }
+      await tx.delete(authIdentities).where(eq(authIdentities.userId, userId));
     }
-    await tx.delete(authIdentities).where(eq(authIdentities.userId, userId));
     await cancelPendingOutbox(tx, userId, 'unlinked');
     const sess = await tx
       .select({ tokenHash: sessions.tokenHash })
       .from(sessions)
       .where(eq(sessions.userId, userId));
     await tx.delete(sessions).where(eq(sessions.userId, userId));
-    await tx.delete(userProfiles).where(eq(userProfiles.userId, userId));
-    await tx.delete(availabilitySlots).where(eq(availabilitySlots.userId, userId));
-    await tx.delete(availabilityBusyDates).where(eq(availabilityBusyDates.userId, userId));
+    await tx.delete(calendarFeeds).where(eq(calendarFeeds.userId, userId));
+    // Закріплення зникають разом із членством (каскад завершує його нижче).
     await tx.delete(calendarPinnedGames).where(eq(calendarPinnedGames.userId, userId));
-    await deleteCalendarImportTx(tx, userId);
+    if (!soft) {
+      await tx.delete(userProfiles).where(eq(userProfiles.userId, userId));
+      await tx.delete(availabilitySlots).where(eq(availabilitySlots.userId, userId));
+      await tx.delete(availabilityBusyDates).where(eq(availabilityBusyDates.userId, userId));
+      await deleteCalendarImportTx(tx, userId);
+    }
     const cascade = await runLeaveCascade(tx, userId, active, now, 'account_deleted');
     await tx
       .update(users)
@@ -419,18 +450,24 @@ export async function deleteAccount(deps: AppDeps, userId: number): Promise<void
         role: 'user',
         nickname: null,
         avatarUrl: null,
-        avatarSource: 'auto',
-        customAvatarUrl: null,
-        myLimits: [],
-        birthDate: null,
-        birthDateChangedAt: null,
         deletedAt: now,
+        ...(soft
+          ? { deletedNickname: u.nickname }
+          : {
+              deletedNickname: null,
+              avatarSource: 'auto' as const,
+              customAvatarUrl: null,
+              myLimits: [],
+              birthDate: null,
+              birthDateChangedAt: null,
+            }),
       })
       .where(eq(users.id, userId));
     return { tokenHashes: sess.map((r) => r.tokenHash), cascade };
   });
   await revokeTokenHashes(deps, result.tokenHashes);
   await revokeAllUserSessions(deps, userId);
+  await evictSitemap(deps);
   await logLeaveCascade(db, userId, result.cascade, 'account_deleted');
   await logEvent(db, { type: 'user.deleted', userId });
   await pingLeaveCascade(deps, userId, result.cascade);

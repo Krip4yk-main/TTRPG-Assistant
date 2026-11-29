@@ -73,6 +73,7 @@ export async function findDemo(q: Q): Promise<DemoFootprint> {
         id: authIdentities.userId,
         subject: authIdentities.subject,
         nickname: users.nickname,
+        deletedNickname: users.deletedNickname,
       })
       .from(authIdentities)
       .innerJoin(users, eq(users.id, authIdentities.userId))
@@ -83,7 +84,7 @@ export async function findDemo(q: Q): Promise<DemoFootprint> {
         ),
       )
   )
-    .filter((r) => r.nickname === r.subject && !regUsers.includes(r.id))
+    .filter((r) => (r.nickname ?? r.deletedNickname) === r.subject && !regUsers.includes(r.id))
     .map((r) => r.id);
   const manifests = await q
     .select({ id: events.id, payload: events.payload })

@@ -17,6 +17,11 @@ export const users = mysqlTable('users', {
   /** Незмінний публічний ідентифікатор (URL профілю `/users/<publicId>`). */
   publicId: char('public_id', { length: 10 }).notNull().unique(),
   nickname: varchar('nickname', { length: 32 }).unique(),
+  /**
+   * Нік м'яко видаленого акаунта (План 31): зарезервований до відновлення чи «Стерти назавжди»,
+   * нікому не показується. Зайнятість — `assertNicknameNotReserved`. В активних — NULL.
+   */
+  deletedNickname: varchar('deleted_nickname', { length: 32 }).unique(),
   /** Ефективний аватар (обчислюється з `avatarSource`, див. `users/avatar.ts`); його читають усі споживачі. */
   avatarUrl: varchar('avatar_url', { length: 512 }),
   /** Обране джерело аватара; `auto` — аватар провайдера, з яким створено акаунт. */

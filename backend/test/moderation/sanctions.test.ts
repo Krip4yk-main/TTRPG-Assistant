@@ -15,7 +15,7 @@ import {
   users,
 } from '../../src/db/schema/index.js';
 import { linkIdentity, resolveLogin } from '../../src/auth/identity.service.js';
-import { deleteAccount, unlinkIdentity } from '../../src/users/users.service.js';
+import { eraseAccount, unlinkIdentity } from '../../src/users/users.service.js';
 import { runDispatch } from '../../src/notifications/dispatcher.js';
 import { activeSanctions } from '../../src/moderation/sanctions.enforce.js';
 import { expireSanctions, expireSlot } from '../../src/moderation/sanctions.jobs.js';
@@ -301,10 +301,10 @@ describe('RF 3 — ban evasion', () => {
     expect((await resolveLogin(deps, tg('777'))).userId).toBe(other.id);
   });
 
-  it('banning a deleted account marks its tombstones', async () => {
+  it('banning an erased account marks its tombstones', async () => {
     const admin = await user('Admin', 'admin');
     const u = await withIdentities('Gone', tg('555'));
-    await deleteAccount(deps, u.id);
+    await eraseAccount(deps, u.id);
     const [t] = await db.select().from(identityTombstones);
     expect(t).toMatchObject({ userId: u.id, isBanned: false });
     const res = await impose(admin.cookie, u.publicId, {

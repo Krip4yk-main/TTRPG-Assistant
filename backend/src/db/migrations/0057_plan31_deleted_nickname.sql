@@ -1,0 +1,2 @@
+ALTER TABLE `users` ADD `deleted_nickname` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL;--> statement-breakpoint
+ALTER TABLE `users` ADD CONSTRAINT `users_deleted_nickname_unique` UNIQUE(`deleted_nickname`);

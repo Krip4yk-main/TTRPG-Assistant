@@ -7,6 +7,7 @@ import type { AppDeps } from '../app.js';
 import type { DevLoginCode, Env } from '../config/env.js';
 import { authIdentities, events, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
+import { assertNicknameNotReserved } from '../users/nickname.js';
 import { getMe } from '../users/users.service.js';
 import { isDuplicateKey } from '../db/errors.js';
 import { resolveLogin } from './identity.service.js';
@@ -159,12 +160,15 @@ async function devSignIn(
     displayName: nickname,
   });
   try {
-    await db
-      .update(users)
-      .set({ status: 'active', nickname, birthDate: '2000-01-01' })
-      .where(eq(users.id, created.userId));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({ status: 'active', nickname, birthDate: '2000-01-01' })
+        .where(eq(users.id, created.userId));
+      await assertNicknameNotReserved(tx, nickname);
+    });
   } catch (err) {
-    // Гонка за нікнейм: прибираємо лише те, що створив цей запит.
+    // Гонка за нікнейм або нік видаленого акаунта: прибираємо лише те, що створив цей запит.
     if (created.isNew) {
       await db.delete(authIdentities).where(eq(authIdentities.userId, created.userId));
       await db.delete(users).where(eq(users.id, created.userId));

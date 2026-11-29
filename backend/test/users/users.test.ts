@@ -19,7 +19,12 @@ import {
   userProfiles,
   users,
 } from '../../src/db/schema/index.js';
-import { changeBirthDate, completeProfile, deleteAccount } from '../../src/users/users.service.js';
+import {
+  changeBirthDate,
+  completeProfile,
+  deleteAccount,
+  eraseAccount,
+} from '../../src/users/users.service.js';
 import { ageOn, localDate } from '@nri/shared';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 
@@ -705,7 +710,7 @@ describe('PUT /api/me/limits', () => {
 describe('DELETE /api/me', () => {
   const ident = { provider: 'telegram' as const, subject: '777', displayName: 'T' };
 
-  it('deletes unbanned account; re-login creates a NEW pending user', async () => {
+  it('eraseAccount: wipes an unbanned account; re-login creates a NEW pending user', async () => {
     const { userId } = await resolveLogin(deps, ident);
     await db
       .update(users)
@@ -718,12 +723,12 @@ describe('DELETE /api/me', () => {
       })
       .where(eq(users.id, userId));
     const cookie = await login(userId);
-    const res = await call('delete', '/api/me', cookie);
-    expect(res.status).toBe(204);
+    await eraseAccount(deps, userId);
     const [row] = await db.select().from(users).where(eq(users.id, userId));
     expect(row).toMatchObject({
       status: 'deleted',
       nickname: null,
+      deletedNickname: null,
       avatarUrl: null,
       birthDate: null,
       myLimits: [],
@@ -745,13 +750,13 @@ describe('DELETE /api/me', () => {
     expect(again.userId).not.toBe(userId);
   });
 
-  it('deleting a banned user keeps the ban on the identity', async () => {
+  it('erasing a banned user keeps the ban on the identity', async () => {
     const { userId } = await resolveLogin(deps, ident);
     await db
       .update(users)
       .set({ status: 'active', nickname: 'Hero', isBanned: true })
       .where(eq(users.id, userId));
-    await deleteAccount(deps, userId);
+    await eraseAccount(deps, userId);
     const [t] = await db.select().from(identityTombstones);
     expect(t!.isBanned).toBe(true);
     await expect(resolveLogin(deps, ident)).rejects.toMatchObject({ code: 'IDENTITY_BANNED' });
@@ -780,13 +785,13 @@ describe('DELETE /api/me', () => {
     expect(row!.status).toBe('active');
   });
 
-  it('staff ⇒ Telegram holds on deletion: a deleted moderator/admin loses the role with the identities', async () => {
+  it('staff ⇒ Telegram holds on erasure: an erased moderator/admin loses the role with the identities', async () => {
     for (const role of ['moderator', 'admin'] as const) {
       const u = await createUser(db, { nickname: `Del${role}`, role });
       await db
         .insert(authIdentities)
         .values({ userId: u.id, provider: 'telegram', subject: `del-${role}` });
-      await deleteAccount(deps, u.id);
+      await eraseAccount(deps, u.id);
       const [row] = await db.select().from(users).where(eq(users.id, u.id));
       expect(row).toMatchObject({ status: 'deleted', role: 'user' });
       expect(await db.select().from(authIdentities).where(eq(authIdentities.userId, u.id))).toEqual(
@@ -795,14 +800,14 @@ describe('DELETE /api/me', () => {
     }
   });
 
-  it('re-deleting an identity keeps an earlier ban', async () => {
+  it('re-erasing an identity keeps an earlier ban', async () => {
     const hash = subjectHash('telegram', '777', deps.env.IDENTITY_PEPPER);
     await db
       .insert(identityTombstones)
       .values({ provider: 'telegram', subjectHash: hash, isBanned: true });
     const u = await createUser(db, { nickname: 'Hero' });
     await db.insert(authIdentities).values({ userId: u.id, provider: 'telegram', subject: '777' });
-    await deleteAccount(deps, u.id);
+    await eraseAccount(deps, u.id);
     const rows = await db.select().from(identityTombstones);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.isBanned).toBe(true);
@@ -839,7 +844,7 @@ describe('DELETE /api/me', () => {
     return r!.id;
   }
 
-  it('removes profile and availability, ends active memberships (no FK cascade on a tombstone)', async () => {
+  it('eraseAccount: removes profile and availability, ends active memberships (no FK cascade on a tombstone)', async () => {
     const u = await createUser(db, { nickname: 'Hero' });
     const other = await createUser(db, { nickname: 'Other' });
     const theirGame = await insertGame(other.id);
@@ -857,7 +862,7 @@ describe('DELETE /api/me', () => {
       .values({ userId: u.id, weekday: 1, startMin: 0, endMin: 60 });
     await db.insert(availabilityBusyDates).values({ userId: u.id, date: '2030-01-01' });
     await db.insert(gameMembers).values({ gameId: theirGame, userId: u.id });
-    await deleteAccount(deps, u.id);
+    await eraseAccount(deps, u.id);
     expect(await db.select().from(userProfiles).where(eq(userProfiles.userId, u.id))).toHaveLength(
       0,
     );

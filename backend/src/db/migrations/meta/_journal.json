@@ -400,6 +400,13 @@
       "when": 1795940616699,
       "tag": "0056_plan30_hidden_profile_games",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "5",
+      "when": 1795946015457,
+      "tag": "0057_plan31_deleted_nickname",
+      "breakpoints": true
     }
   ]
 }
