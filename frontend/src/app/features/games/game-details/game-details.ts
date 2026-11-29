@@ -79,6 +79,7 @@ import { NotesApi } from '../../../core/notes/notes.api';
 import { ChangeWatcher, type ChangeHandle } from '../../../core/realtime/change-watcher';
 import { HIGHLIGHT_MS } from '../../../core/realtime/highlight';
 import { UpdateBanner } from '../../../shared/update-banner/update-banner';
+import { GameShare, type GameShareResult } from '../game-share/game-share';
 import { GmRating } from '../../ratings/gm-rating/gm-rating';
 import { BlockedBadge } from '../../../shared/blocked-badge/blocked-badge';
 import {
@@ -96,6 +97,8 @@ const PAUSE_LINK_ACTIONS: readonly PauseAction[] = ['resume', 'recruit', 'finish
 interface Notice {
   kind: 'error' | 'info';
   key: string;
+  /** Підстановки в текст. */
+  params?: Record<string, string>;
   /** Показати посилання на «Мої заявки». */
   link?: boolean;
   /** Не озвучувати (те саме вже озвучено інакше, напр. на старті ефекту заявки). */
@@ -129,6 +132,7 @@ type FullGame = PublicGameDto &
     BlockedBadge,
     PausePanel,
     PollsPanel,
+    GameShare,
   ],
   templateUrl: './game-details.html',
   styleUrl: './game-details.less',
@@ -250,8 +254,18 @@ export class GameDetails {
 
   /** Учасник може вийти, поки гра набирає, триває чи на паузі (як на бекенді). */
   protected readonly canLeave = computed(
-    () => !this.isGm() && this.relation() === 'member' && this.membersManageable(),
+    () =>
+      this.signedIn() && !this.isGm() && this.relation() === 'member' && this.membersManageable(),
   );
+
+  protected readonly canWithdraw = computed(
+    () => this.signedIn() && !this.isGm() && this.relation() === 'pending',
+  );
+  /** Ділитися можна опублікованою грою (і гостю); чернеткою й закритою адміністрацією — ні. */
+  protected readonly canShare = computed(() => {
+    const g = this.game();
+    return !!g && g.status !== 'draft' && !g.closedByAdmin;
+  });
 
   protected readonly paused = computed(() => this.game()?.status === 'paused');
   /** «Створити копію»: нова чернетка майстра → одразу її форма редагування. */
@@ -734,6 +748,15 @@ export class GameDetails {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** «Скопіювати посилання» з меню «Поділитися»: не вдалося — саме посилання в повідомленні. */
+  protected shared({ copied, url }: GameShareResult): void {
+    this.notice.set(
+      copied
+        ? { kind: 'info', key: 'games.share.copied' }
+        : { kind: 'error', key: 'games.share.copyFailed', params: { url } },
+    );
   }
 
   protected async retry(): Promise<void> {

@@ -1,0 +1,27 @@
+@if (native()) {
+  <button mat-stroked-button type="button" class="share" (click)="share()">
+    <mat-icon aria-hidden="true">share</mat-icon>
+    {{ 'games.share.button' | translate }}
+  </button>
+} @else {
+  <button mat-stroked-button type="button" class="share" [matMenuTriggerFor]="menu">
+    <mat-icon aria-hidden="true">share</mat-icon>
+    {{ 'games.share.button' | translate }}
+  </button>
+  <mat-menu #menu="matMenu">
+    <button mat-menu-item type="button" class="share-copy" (click)="copy()">
+      <mat-icon aria-hidden="true">link</mat-icon>
+      <span>{{ 'games.share.copy' | translate }}</span>
+    </button>
+    <a
+      mat-menu-item
+      class="share-telegram"
+      [href]="telegramUrl()"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <mat-icon aria-hidden="true">send</mat-icon>
+      <span>{{ 'games.share.telegram' | translate }}</span>
+    </a>
+  </mat-menu>
+}

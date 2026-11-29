@@ -206,32 +206,11 @@
                 <mat-icon aria-hidden="true">how_to_reg</mat-icon>
                 {{ 'games.details.member' | translate }}
               </span>
-              @if (canLeave()) {
-                <button
-                  mat-button
-                  type="button"
-                  class="leave nri-danger"
-                  [disabled]="busy()"
-                  (click)="leave()"
-                >
-                  <mat-icon aria-hidden="true">logout</mat-icon>
-                  {{ 'games.details.leave' | translate }}
-                </button>
-              }
             } @else if (relation() === 'pending') {
               <span class="badge relation" data-relation="pending">
                 <mat-icon aria-hidden="true">hourglass_top</mat-icon>
                 {{ 'games.details.pending' | translate }}
               </span>
-              <button
-                mat-button
-                type="button"
-                class="withdraw nri-danger"
-                [disabled]="busy()"
-                (click)="withdraw()"
-              >
-                {{ 'games.details.withdraw' | translate }}
-              </button>
             } @else if (paused() || held()) {
               <!-- На паузі й після ваншота заявки не приймаються — кнопки немає, лише пояснення. -->
               <p class="nri-muted apply-hint" tabindex="-1">{{ closedKey() | translate }}</p>
@@ -249,6 +228,33 @@
               @if (applyBlock(); as hint) {
                 <p id="game-apply-hint" class="nri-muted apply-hint">{{ hint | translate }}</p>
               }
+            }
+            @if (canShare()) {
+              <nri-game-share [game]="g" [accepting]="accepting()" (result)="shared($event)" />
+            }
+            <!-- Небезпечні дії — після другорядних (action-rank.ts). -->
+            @if (canLeave()) {
+              <button
+                mat-button
+                type="button"
+                class="leave nri-danger"
+                [disabled]="busy()"
+                (click)="leave()"
+              >
+                <mat-icon aria-hidden="true">logout</mat-icon>
+                {{ 'games.details.leave' | translate }}
+              </button>
+            }
+            @if (canWithdraw()) {
+              <button
+                mat-button
+                type="button"
+                class="withdraw nri-danger"
+                [disabled]="busy()"
+                (click)="withdraw()"
+              >
+                {{ 'games.details.withdraw' | translate }}
+              </button>
             }
             @if (canComplain()) {
               <button
@@ -274,7 +280,7 @@
                 [class.nri-notice]="n.kind === 'info'"
                 [attr.role]="n.kind === 'error' ? 'alert' : null"
               >
-                {{ n.key | translate }}
+                {{ n.key | translate: n.params }}
                 @if (n.link) {
                   <a routerLink="/my-applications">{{
                     'games.details.myApplications' | translate

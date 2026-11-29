@@ -7,7 +7,8 @@ import { Meta, Title } from '@angular/platform-browser';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
-import type { ApplicationDto, CatalogDto, MeDto, PublicGameDto } from '@nri/shared';
+import type { ApplicationDto, CatalogDto, GameViewDto, MeDto, PublicGameDto } from '@nri/shared';
+import type { GameShare } from '../game-share/game-share';
 import { GameDetails } from './game-details';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
@@ -536,6 +537,48 @@ describe('GameDetails', () => {
         // Кнопка зникла — фокус не губиться.
         expect(document.activeElement).toBe(el().querySelector('.apply-hint'));
       });
+    });
+
+    it('«Поділитися» — and for a guest; the copy result is shown on the page', async () => {
+      const guestView: PublicGameDto = { ...game };
+      delete guestView.viewer;
+      await open(null, (r) => r.flush(guestView));
+      expect(el().querySelector('nri-game-share button.share')).not.toBeNull();
+      const share = harness.fixture.debugElement.query(
+        (d) => (d.nativeElement as Element).tagName === 'NRI-GAME-SHARE',
+      ).componentInstance as GameShare;
+      share.result.emit({ copied: true, url: 'https://x/games/7' });
+      await settle();
+      expect(el().querySelector('.notice-area .nri-notice')!.textContent).toContain(
+        'games.share.copied',
+      );
+      share.result.emit({ copied: false, url: 'https://x/games/7' });
+      await settle();
+      expect(el().querySelector('.notice-area [role="alert"]')!.textContent).toContain(
+        'games.share.copyFailed',
+      );
+    });
+
+    it('pending: «Поділитися» stands before the dangerous «withdraw»', async () => {
+      await open(me, (r) =>
+        r.flush({ ...game, viewer: { relation: 'pending', applicationId: 5 } }),
+      );
+      const buttons = [...el().querySelectorAll('.actions button')].map((b) => b.className);
+      const at = (c: string) => buttons.findIndex((n) => n.split(' ').includes(c));
+      expect(at('share')).toBeGreaterThanOrEqual(0);
+      expect(at('withdraw')).toBeGreaterThan(at('share'));
+    });
+
+    it.each([
+      ['a draft', { status: 'draft' }],
+      ['closed by admin', { status: 'cancelled', closedByAdmin: true }],
+    ])('no «Поділитися»: %s', async (_, patch) => {
+      await open(me, (r) =>
+        r.flush({ ...game, ...patch, gm: { ...game.gm, publicId: me.publicId } } as GameViewDto),
+      );
+      expect(el().querySelector('.game')).not.toBeNull();
+      expect(el().querySelector('nri-game-share')).toBeNull();
+      http.match(() => true);
     });
 
     it('guest gets a login link that returns to the game', async () => {
