@@ -379,6 +379,69 @@ describe('NotificationsStore', () => {
       expect(store.loading()).toBe(false);
     });
 
+    it.each([
+      [
+        'the list was cut down to the first page',
+        { items: [notification(9), notification(8)], nextCursor: 8 },
+        [9, 8],
+        8,
+      ],
+      ['everything fits the first page', { items: [notification(5)], nextCursor: null }, [5], null],
+    ])('a late loadMore is dropped: %s', async (_, first, ids, cursor) => {
+      for (const ok of [true, false]) {
+        await login(2);
+        await loadFirst([notification(5), notification(4)], 4);
+        store.setPanelOpen(true);
+        const p = store.loadMore();
+        const old = http.expectOne('/api/me/notifications?cursor=4');
+        events.get(NOTIFICATION_NEW_EVENT)!.next({ id: 9 });
+        http.expectOne('/api/me/notifications/unread-count').flush({ count: 2 });
+        http.expectOne('/api/me/notifications').flush(first);
+        await flushAsync();
+        expect(store.loading()).toBe(true);
+        if (ok) old.flush({ items: [notification(3)], nextCursor: 3 });
+        else old.flush(null, { status: 500, statusText: 'Server Error' });
+        await p;
+        expect(store.items().map((n) => n.id)).toEqual(ids);
+        expect(store.nextCursor()).toBe(cursor);
+        expect(store.loading()).toBe(false);
+        expect(store.error()).toBe(false);
+        auth.setMe(null);
+        TestBed.tick();
+      }
+    });
+
+    it('a late loadMore does not switch off the indicator of a newer loadFirst', async () => {
+      await login(2);
+      await loadFirst([notification(5), notification(4)], 4);
+      const more = store.loadMore();
+      const old = http.expectOne('/api/me/notifications?cursor=4');
+      const p = store.loadFirst();
+      const fresh = http.expectOne('/api/me/notifications');
+      old.flush({ items: [notification(3)], nextCursor: null });
+      await more;
+      expect(store.loading()).toBe(true);
+      fresh.flush({ items: [notification(5)], nextCursor: null });
+      await p;
+      expect(store.loading()).toBe(false);
+    });
+
+    it('an older merge still applies when the newest one failed', async () => {
+      await login(2);
+      await loadFirst([notification(5), notification(4)]);
+      store.setPanelOpen(true);
+      const reqs = [6, 7].map((id) => {
+        events.get(NOTIFICATION_NEW_EVENT)!.next({ id });
+        http.expectOne('/api/me/notifications/unread-count').flush({ count: 2 });
+        return http.expectOne('/api/me/notifications');
+      });
+      reqs[1]!.flush(null, { status: 500, statusText: 'Server Error' });
+      await flushAsync();
+      reqs[0]!.flush({ items: [notification(6), notification(5)], nextCursor: null });
+      await flushAsync();
+      expect(store.items().map((n) => n.id)).toEqual([6, 5]);
+    });
+
     it('a slow loadFirst still applies when the newer merge failed', async () => {
       await login(2);
       await loadFirst([notification(5), notification(4)]);

@@ -31,10 +31,12 @@ export class NotificationsStore {
   private generation = 0;
   /** Номер останнього запиту/зміни лічильника: застаріла відповідь не перезаписує новішу. */
   private unreadSeq = 0;
-  /** Номер останнього запиту першої сторінки: запізніле підмішування старішої не застосовується. */
+  /** Номер останнього запиту першої сторінки. */
   private firstSeq = 0;
   /** Номер запиту першої сторінки, чию відповідь застосовано останньою: старішу вже не беремо. */
   private firstApplied = 0;
+  /** Номер останнього завантаження з індикатором: раніше, закінчившись, його не вимикає. */
+  private loadingSeq = 0;
 
   readonly unreadCount = this._unread.asReadonly();
   /** Лічильник уже отримано з сервера (після входу). */
@@ -99,6 +101,7 @@ export class NotificationsStore {
   async loadFirst(): Promise<void> {
     const gen = this.generation;
     const seq = ++this.firstSeq;
+    const load = ++this.loadingSeq;
     this._loading.set(true);
     this._error.set(false);
     try {
@@ -113,7 +116,7 @@ export class NotificationsStore {
     } catch {
       if (gen === this.generation && seq >= this.firstApplied) this._error.set(true);
     } finally {
-      if (gen === this.generation) this._loading.set(false);
+      if (load === this.loadingSeq) this._loading.set(false);
     }
   }
 
@@ -129,7 +132,7 @@ export class NotificationsStore {
     const seq = ++this.firstSeq;
     try {
       const page = await firstValueFrom(this.api.list());
-      if (gen !== this.generation || seq !== this.firstSeq) return;
+      if (gen !== this.generation || seq < this.firstApplied) return;
       this.firstApplied = seq;
       const known = new Set(this._items().map((n) => n.id));
       const fresh = page.items.filter((n) => !known.has(n.id));
@@ -156,18 +159,21 @@ export class NotificationsStore {
     const cursor = this._nextCursor();
     if (cursor === null || this._loading()) return;
     const gen = this.generation;
+    const load = ++this.loadingSeq;
     this._loading.set(true);
     this._error.set(false);
+    // Поки летів запит, перша сторінка могла замінити список: ця відповідь йому вже не продовження.
+    const stale = () => gen !== this.generation || this._nextCursor() !== cursor;
     try {
       const page = await firstValueFrom(this.api.list(cursor));
-      if (gen !== this.generation) return;
+      if (stale()) return;
       const known = new Set(this._items().map((n) => n.id));
       this._items.update((items) => [...items, ...page.items.filter((n) => !known.has(n.id))]);
       this._nextCursor.set(page.nextCursor);
     } catch {
-      if (gen === this.generation) this._error.set(true);
+      if (!stale()) this._error.set(true);
     } finally {
-      if (gen === this.generation) this._loading.set(false);
+      if (load === this.loadingSeq) this._loading.set(false);
     }
   }
 
@@ -246,6 +252,7 @@ export class NotificationsStore {
 
   private reset(): void {
     this.generation++;
+    this.loadingSeq++;
     this._unread.set(0);
     this._unreadKnown.set(false);
     this._items.set([]);
