@@ -128,6 +128,19 @@ describe('renderNotification', () => {
     });
     expect(permanent.text).toContain('безстрокове обмеження «блокування акаунта»');
     expect(permanent.text).not.toContain('{');
+    expect(permanent.text).not.toContain('стерто');
+    // Постійний бан — з датою стирання даних; давній бан — без «накладено».
+    const wipeAt = '2026-12-31T10:00:00.000Z';
+    const ban = { sanctionType: 'global_ban' as const, endsAt: null, reason: 'Шахрайство', wipeAt };
+    const wipe = 'дані акаунта буде стерто назавжди: чт, 31 грудня о 12:00.';
+    const fresh = render('sanction.imposed', ban).text.split('\n');
+    expect(fresh[0]).toContain('накладено безстрокове');
+    expect(fresh[1]).toBe('Причина: Шахрайство');
+    expect(fresh[2]).toContain(wipe);
+    const old = render('sanction.imposed', { ...ban, reminder: true }).text;
+    expect(old).toContain('досі діє');
+    expect(old).not.toContain('накладено');
+    expect(old).toContain(wipe);
     const lifted = render('sanction.lifted', { sanctionType: 'warning' });
     expect(lifted.text.split('\n')[0]).toBe('✅ Обмеження «попередження» з вашого акаунта знято.');
   });

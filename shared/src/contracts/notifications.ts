@@ -191,6 +191,10 @@ export interface NotificationParams {
   accepted?: boolean;
   /** Кінець санкції (ISO UTC); `null` — назавжди (`sanction.imposed`). */
   endsAt?: string | null;
+  /** Постійний бан (`sanction.imposed`): коли дані акаунта буде стерто (ISO UTC). */
+  wipeAt?: string;
+  /** Нагадування про чинний бан (`sanction.imposed`): попередження про `wipeAt` раніше не було. */
+  reminder?: boolean;
   /** Причина паузи кампейну (`game.paused`). */
   pauseReason?: PauseReason;
   /** Пояснення майстра до паузи (`game.paused`); `null` — без пояснення. */

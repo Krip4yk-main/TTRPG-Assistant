@@ -1,0 +1,1 @@
+ALTER TABLE `sanctions` ADD `wipe_notified_at` datetime(3);

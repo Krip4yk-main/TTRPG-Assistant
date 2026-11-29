@@ -70,12 +70,14 @@ import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
 import { applyLimitsConsent, legalState, recordRegistration } from './legal.service.js';
 import { assertUpdated, liveUser } from './live-account.js';
+import { clearGameContacts, gamesWithContacts } from './game-contacts.js';
 import { assertNicknameNotReserved } from './nickname.js';
 import {
   consumeOrAbort,
   lockDeletedAccount,
   type DeletedAccountAccess,
 } from './restore.service.js';
+import { isErased } from './restorable.js';
 import { deleteCalendarImportTx } from '../scheduling/ical/calendar-import.service.js';
 import { evictSitemap } from '../seo/sitemap-cache.js';
 import { anonymiseTextAlerts, nicknameTarget, syncTextAlerts } from '../text-guard/alerts.js';
@@ -484,11 +486,35 @@ export async function eraseDeletedAccount(
   await removeAccount(deps, access.userId, 'erase', access);
 }
 
+/** Право на дію з забаненим акаунтом (екран бану, стирання постійного бану). */
+export interface BannedAccountAccess {
+  userId: number;
+  /** Остання перевірка під X рядка користувача (забанений, не стертий); відмова — виняток. */
+  guard: (tx: Tx, u: typeof users.$inferSelect) => Promise<void>;
+  /** Одноразове гасіння дозволу. */
+  consume?: () => Promise<boolean>;
+  /** Стирання системою (строк постійного бану минув). */
+  system?: boolean;
+}
+
+/**
+ * Видалення чи стирання забаненого акаунта (План 38): бан лишається, надгробки — з позначкою бану.
+ * Уже видаленому каскад не повторюється; у забаненого він порожній (його зробив бан).
+ */
+export async function removeBannedAccount(
+  deps: AppDeps,
+  mode: 'soft' | 'erase',
+  access: BannedAccountAccess,
+): Promise<void> {
+  await removeAccount(deps, access.userId, mode, undefined, access);
+}
+
 async function removeAccount(
   deps: AppDeps,
   userId: number,
   mode: 'soft' | 'erase',
   deleted?: DeletedAccountAccess,
+  banned?: BannedAccountAccess,
 ): Promise<void> {
   const { db, env } = deps;
   const now = new Date();
@@ -500,11 +526,16 @@ async function removeAccount(
   // Межа — до першого пошуку: усе пізніше дочистить повторний.
   const searched = mode === 'erase' ? await lastStoredIds(db) : { notifications: 0, outbox: 0 };
   const result = await retryDeadlock(async () => {
-    const lockIds = deleted ? [] : await leaveCandidates(db, userId);
+    const contacts = await gamesWithContacts(db, userId);
+    const lockIds = deleted ? contacts : [...(await leaveCandidates(db, userId)), ...contacts];
     const stored = mode === 'erase' ? await storedPerson(db, userId) : null;
     return db.transaction(async (tx) => {
       const active = await lockLeaveGames(tx, userId, lockIds);
-      const u = deleted ? await lockDeletedAccount(tx, deleted) : await lockLiveAccount(tx, userId);
+      const u = deleted
+        ? await lockDeletedAccount(tx, deleted)
+        : banned
+          ? await lockBannedAccount(tx, banned)
+          : await lockLiveAccount(tx, userId);
       if (u.role === 'owner') throw new AppError(409, 'OWNER_CANNOT_DELETE');
       const soft = mode === 'soft' && u.status === 'active';
       if (!soft) await erasePersonalData(tx, env.IDENTITY_PEPPER, u);
@@ -525,11 +556,14 @@ async function removeAccount(
             tx.select({ id: games.id }).from(games).where(eq(games.gmUserId, userId)),
           ),
         );
+      // Адреси й канали зв'язку — в усіх своїх іграх, хоч би якого статусу (План 38).
+      await clearGameContacts(tx, userId);
       // Закріплення зникають разом із членством (каскад завершує його нижче).
       await tx.delete(calendarPinnedGames).where(eq(calendarPinnedGames.userId, userId));
-      const cascade = deleted
-        ? null
-        : await runLeaveCascade(tx, userId, active, now, 'account_deleted');
+      const cascade =
+        u.status === 'deleted'
+          ? null
+          : await runLeaveCascade(tx, userId, active, now, 'account_deleted');
       const hide = (patch: Partial<typeof users.$inferInsert>) =>
         tx
           .update(users)
@@ -564,6 +598,7 @@ async function removeAccount(
         });
       }
       if (deleted) await consumeOrAbort(deleted);
+      if (banned?.consume) await consumeOrAbort({ consume: banned.consume });
       return { tokenHashes: sess.map((r) => r.tokenHash), cascade, soft, publicId: u.publicId };
     });
   });
@@ -574,7 +609,9 @@ async function removeAccount(
   await logEvent(db, {
     type: 'user.deleted',
     userId,
-    ...(result.soft ? {} : { payload: { erased: true } }),
+    ...(result.soft
+      ? {}
+      : { payload: { erased: true, ...(banned?.system ? { reason: 'ban_wipe' } : {}) } }),
   });
   if (result.cascade) {
     await pingLeaveCascade(deps, userId, result.cascade);
@@ -620,6 +657,18 @@ async function storedPerson(db: AppDeps['db'], userId: number): Promise<StoredPe
 async function lockLiveAccount(tx: Tx, userId: number): Promise<typeof users.$inferSelect> {
   const [u] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
   if (!u || u.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
+  return u;
+}
+
+async function lockBannedAccount(
+  tx: Tx,
+  access: BannedAccountAccess,
+): Promise<typeof users.$inferSelect> {
+  const [u] = await tx.select().from(users).where(eq(users.id, access.userId)).for('update');
+  if (!u || !u.isBanned || u.status === 'pending' || isErased(u)) {
+    throw new AppError(404, 'NOT_FOUND');
+  }
+  await access.guard(tx, u);
   return u;
 }
 

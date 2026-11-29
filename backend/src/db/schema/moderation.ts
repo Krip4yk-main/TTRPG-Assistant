@@ -105,6 +105,11 @@ export const sanctions = mysqlTable(
     endsAt: datetime('ends_at', { fsp: 3 }),
     liftedAt: datetime('lifted_at', { fsp: 3 }),
     liftedBy: staffRef('lifted_by'),
+    /**
+     * Постійний бан: коли людину попереджено про стирання даних (План 38). 30 днів рахуються не
+     * раніше від цього моменту; NULL — ще не попереджено, стирання немає.
+     */
+    wipeNotifiedAt: datetime('wipe_notified_at', { fsp: 3 }),
     complaintId: id('complaint_id').references((): AnyMySqlColumn => complaints.id, {
       onDelete: 'set null',
     }),

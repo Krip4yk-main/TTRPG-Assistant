@@ -123,6 +123,8 @@ type Policy = { mode: 'local'; ownerKey: string | undefined } | { mode: 'beta' }
  */
 async function devSignIn(
   deps: AppDeps,
+  req: Request,
+  res: Response,
   nickname: string,
   policy: Policy,
 ): Promise<{ userId: number; created: boolean; deleted: UserRow | null }> {
@@ -157,7 +159,7 @@ async function devSignIn(
     ) {
       throw new AppError(403, 'FORBIDDEN');
     }
-    if (u.isBanned) throw await bannedError(deps, u.id);
+    if (u.isBanned) throw await bannedError(deps, req, res, u.id);
     return { userId, created: false, deleted: u.status === 'deleted' ? u : null };
   }
 
@@ -212,7 +214,10 @@ export function devLoginRouter(
     router.post('/dev-login', async (req, res) => {
       if (!isLocalRequest(req)) throw new AppError(404, 'NOT_FOUND');
       const { nickname, ownerKey } = bodySchema.parse(req.body);
-      const { userId, deleted } = await devSignIn(deps, nickname, { mode: 'local', ownerKey });
+      const { userId, deleted } = await devSignIn(deps, req, res, nickname, {
+        mode: 'local',
+        ownerKey,
+      });
       if (deleted) await offerRestore(req, res, deleted);
       await startSession(req, res, userId);
       res.json({ user: await getMe(deps, userId) });
@@ -233,7 +238,9 @@ export function devLoginRouter(
       );
       if (codeIndex === -1) throw new AppError(403, 'FORBIDDEN');
       const { nickname } = devCodeLoginSchema.parse(raw);
-      const { userId, created, deleted } = await devSignIn(deps, nickname, { mode: 'beta' });
+      const { userId, created, deleted } = await devSignIn(deps, req, res, nickname, {
+        mode: 'beta',
+      });
       const codeLabel = env.DEV_LOGIN_CODES[codeIndex]!.label;
       // Журнал — до сесії і без «тихого» logEvent: не вдалося записати — входу немає (500).
       await db.insert(events).values({

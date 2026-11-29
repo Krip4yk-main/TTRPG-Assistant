@@ -30,7 +30,8 @@ import {
   readRestoreGrant,
   type RestoreGrant,
 } from './restore-grant.js';
-import { bannedError, issueAppealToken } from '../appeals/appeals.service.js';
+import { dropBanDataGrant } from '../appeals/ban-data-grant.js';
+import { bannedError, issueBanAccess } from '../appeals/appeals.service.js';
 import { verifyTelegramLogin } from './providers/telegram.js';
 import { defaultOAuthProviders } from './providers/index.js';
 import { logoutHandlers, requireAuth } from './session.middleware.js';
@@ -115,8 +116,9 @@ export function authRouter(deps: AppDeps): Router {
       ip: req.ip,
     });
     setSessionCookie(res, token, expiresAt, env);
-    // Вхід в акаунт гасить дозвіл на відновлення, що міг лишитися в цьому браузері.
+    // Вхід в акаунт гасить дозволи, що могли лишитися в цьому браузері від іншого.
     await dropRestoreGrant(deps, req, res);
+    await dropBanDataGrant(deps, req, res);
   };
 
   /** Дозвіл на відновлення видаленого акаунта (План 31): сесії немає, кука — в цього браузера. */
@@ -169,7 +171,7 @@ export function authRouter(deps: AppDeps): Router {
     const { userId } = await resolveLogin(deps, identity);
     const [u] = await db.select().from(users).where(eq(users.id, userId));
     if (!u || isErased(u)) throw new AppError(401, 'UNAUTHENTICATED');
-    if (u.isBanned) throw await bannedError(deps, userId);
+    if (u.isBanned) throw await bannedError(deps, req, res, userId);
     if (u.status === 'deleted') await offerRestore(req, res, u, identity.subject);
     // Ідентичність перевірена підписом віджета — лише тут (і в прив'язці нижче) бутстрап власника.
     // Збій бутстрапу (наприклад, взаємне блокування) не має ламати сам вхід.
@@ -213,7 +215,9 @@ export function authRouter(deps: AppDeps): Router {
     } catch (err) {
       if (!(err instanceof AppError)) throw err;
       await dropRestoreGrant(deps, req, res);
-      if (found && err.code === 'ACCOUNT_BANNED') throw await bannedError(deps, found.grant.userId);
+      if (found && err.code === 'ACCOUNT_BANNED') {
+        throw await bannedError(deps, req, res, found.grant.userId);
+      }
       throw err;
     }
   };
@@ -414,7 +418,12 @@ export function authRouter(deps: AppDeps): Router {
       const [u] = await db.select().from(users).where(eq(users.id, userId));
       if (!u || isErased(u)) return res.redirect(errorUrl(st, 'UNAUTHENTICATED'));
       if (u.isBanned) {
-        const { appealToken, appealSent, appealStatus } = await issueAppealToken(deps, userId);
+        const { appealToken, appealSent, appealStatus } = await issueBanAccess(
+          deps,
+          req,
+          res,
+          userId,
+        );
         const sent = appealSent ? `&sent=1&appealStatus=${appealStatus}` : '';
         return res.redirect(
           withReturnTo(`/login?error=ACCOUNT_BANNED&appeal=${appealToken}${sent}`, st.returnTo),

@@ -138,6 +138,7 @@ export function renderNotification(
       ? t(`notify.sanction.types.${params.sanctionType}`)
       : t('notify.sanction.types.unknown'),
     until: formatWhen(params.endsAt ?? undefined, tz) ?? t('notify.unknownTime'),
+    wipe: formatWhen(params.wipeAt, tz) ?? t('notify.unknownTime'),
   };
 
   const parts: string[] = [];
@@ -157,6 +158,8 @@ export function renderNotification(
     }
     // Безстрокова санкція — без «до …».
     if (kind === 'sanction.imposed' && !params.endsAt) key = 'notify.sanction.imposed_permanent';
+    // Бан давній, нове лише попередження про стирання даних.
+    if (kind === 'sanction.imposed' && params.reminder) key = 'notify.sanction.imposed_reminder';
     // Рішення по апеляції — окремий текст для прийнятої й відхиленої.
     if (kind === 'appeal.decided' && params.accepted !== undefined) {
       key = params.accepted ? 'notify.appeal.decided_accepted' : 'notify.appeal.decided_rejected';
@@ -250,6 +253,8 @@ export function renderNotification(
     if (withReason.includes(kind) && params.reason) {
       parts.push(t('notify.reason', { reason: params.reason }));
     }
+    // Постійний бан: коли дані акаунта буде стерто.
+    if (kind === 'sanction.imposed' && params.wipeAt) parts.push(t('notify.sanction.wipe', vars));
     // Пауза кампейну: причина зі списку й пояснення майстра — окремим рядком.
     if (kind === 'game.paused') {
       const label = params.pauseReason

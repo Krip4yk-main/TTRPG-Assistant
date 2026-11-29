@@ -18,6 +18,7 @@ import {
   TERM_CHANGES_EVERY_MS,
   TERM_CHANGES_JOB,
 } from '../games/term-changes.js';
+import { BAN_WIPE_EVERY_MS, BAN_WIPE_JOB, runBanWipe } from '../moderation/ban-wipe.js';
 import { DIGEST_EVERY_MS, DIGEST_JOB, sendModerationDigest } from '../moderation/digest.js';
 import {
   runStaffTelegramReminders,
@@ -106,6 +107,12 @@ export function registerJobs(): void {
     await expireSanctions(deps, expireSlot(job.runAt));
   });
   registerRecurring(EXPIRE_JOB, { everyMs: EXPIRE_EVERY_MS });
+
+  // Постійний бан: попередження про стирання даних і саме стирання через 30 днів після нього.
+  registerHandler(BAN_WIPE_JOB, async (deps) => {
+    await runBanWipe(deps);
+  });
+  registerRecurring(BAN_WIPE_JOB, { everyMs: BAN_WIPE_EVERY_MS });
 
   registerHandler(DAILY_JOB, async (deps) => {
     await runDaily(deps);

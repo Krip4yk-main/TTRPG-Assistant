@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { Request, Response } from 'express';
 import { eq } from 'drizzle-orm';
 import { appealInputSchema } from '@nri/shared';
 import type { BannedLoginDetails } from '@nri/shared';
@@ -6,6 +7,7 @@ import type { AppDeps } from '../app.js';
 import { users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { logEvent } from '../events/events.service.js';
+import { issueBanDataGrant } from './ban-data-grant.js';
 import { isErased } from '../users/restorable.js';
 import { banAppealStatus, createBanAppeal } from '../moderation/appeals.service.js';
 
@@ -27,12 +29,27 @@ export async function issueAppealToken(
   return { appealToken, appealSent: appealStatus !== null, appealStatus };
 }
 
-/** 403 ACCOUNT_BANNED із токеном апеляції в `details`. */
+type BanDeps = Pick<AppDeps, 'db' | 'redis' | 'env'>;
+
+/** Доступ екрана бану: токен апеляції й (окремо, в куці) дозвіл на дії зі своїми даними. */
+export async function issueBanAccess(
+  deps: BanDeps,
+  req: Request,
+  res: Response,
+  userId: number,
+): Promise<BannedLoginDetails> {
+  await issueBanDataGrant(deps, req, res, userId);
+  return issueAppealToken(deps, userId);
+}
+
+/** 403 ACCOUNT_BANNED із доступом екрана бану (`issueBanAccess`). */
 export async function bannedError(
-  deps: Pick<AppDeps, 'db' | 'redis'>,
+  deps: BanDeps,
+  req: Request,
+  res: Response,
   userId: number,
 ): Promise<AppError> {
-  return new AppError(403, 'ACCOUNT_BANNED', await issueAppealToken(deps, userId));
+  return new AppError(403, 'ACCOUNT_BANNED', await issueBanAccess(deps, req, res, userId));
 }
 
 /**

@@ -463,6 +463,13 @@
       "when": 1795993858533,
       "tag": "0065_plan38_legal",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "5",
+      "when": 1795994258993,
+      "tag": "0066_plan38_ban_wipe",
+      "breakpoints": true
     }
   ]
 }

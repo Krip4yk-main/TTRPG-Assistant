@@ -37,14 +37,14 @@ export function loadSession(deps: AppDeps): RequestHandler {
 }
 
 export function requireAuth(deps: AppDeps): RequestHandler {
-  return async (req, _res, next) => {
+  return async (req, res, next) => {
     if (!req.user) throw new AppError(401, 'UNAUTHENTICATED');
     // isBanned береться з кешованого SessionUser; banUser скидає кеш, а прямий SQL
     // (повз banUser) обмежений TTL кешу (≤5 хв).
     if (req.user.isBanned) {
       await revokeAllUserSessions(deps, req.user.userId);
       // Токен апеляції — фронтенд покаже форму після бану посеред сесії.
-      throw await bannedError(deps, req.user.userId);
+      throw await bannedError(deps, req, res, req.user.userId);
     }
     next();
   };

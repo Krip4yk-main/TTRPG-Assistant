@@ -59,7 +59,7 @@ export async function lockDeletedAccount(tx: Tx, access: DeletedAccountAccess): 
  * Гасить дозвіл останньою дією транзакції: рішення вже ухвалено під блокуванням рядка, тож два
  * паралельні запити не виграють обидва, а тимчасова помилка БД (відкат, повтор) дозвіл не спалює.
  */
-export async function consumeOrAbort(access: DeletedAccountAccess): Promise<void> {
+export async function consumeOrAbort(access: Pick<DeletedAccountAccess, 'consume'>): Promise<void> {
   if (!(await access.consume())) throw new AppError(404, 'NOT_FOUND');
 }
 

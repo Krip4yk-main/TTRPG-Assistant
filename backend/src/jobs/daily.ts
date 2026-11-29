@@ -17,6 +17,7 @@ import { purgeRsvpDeclineNotices } from '../scheduling/reschedule.service.js';
 import { materializeSessions } from '../sessions/materialize.js';
 import { sessionsChanged } from '../realtime/game-rooms.js';
 import { anonymiseErasedAuthors } from '../text-guard/alerts.js';
+import { clearDeletedGmContacts } from '../users/game-contacts.js';
 import { logger } from '../lib/logger.js';
 
 export const DAILY_JOB = 'maintenance.daily';
@@ -176,6 +177,7 @@ export async function runDaily(deps: AppDeps, now = new Date()): Promise<void> {
     ['purgeReminderLog', () => purgeReminderLog(deps, now)],
     ['purgeTelegramOutbox', () => purgeTelegramOutbox(deps, now)],
     ['purgeRsvpDeclineNotices', () => purgeRsvpDeclineNotices(deps, now)],
+    ['clearDeletedGmContacts', () => clearDeletedGmContacts(deps.db)],
     ['anonymiseErasedAuthors', () => anonymiseErasedAuthors(deps)],
     [
       'purgeFinishedJobs',
