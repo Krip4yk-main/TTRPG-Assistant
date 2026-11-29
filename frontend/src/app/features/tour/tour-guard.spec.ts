@@ -1,63 +1,55 @@
+import { Component, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TOUR_STEPS, TOUR_WELCOME, THEME_IDS, type TourStepKey } from '@nri/shared';
 import uk from '../../../assets/i18n/uk.json';
-import questBoardShell from '../../theming/themes/quest-board/shell/quest-board-shell.html' with {
-  loader: 'text',
-};
-import sceneShell from '../../theming/themes/scene/shell/scene-shell.html' with { loader: 'text' };
-import fallbackShell from '../../theming/fallback/shell/fallback-shell.html' with {
-  loader: 'text',
-};
-import questBoardItem from '../../theming/themes/quest-board/my-game-item/quest-board-my-game-item.html' with {
-  loader: 'text',
-};
-import sceneItem from '../../theming/themes/scene/my-game-item/scene-my-game-item.html' with {
-  loader: 'text',
-};
-import fallbackItem from '../../theming/fallback/my-game-item/fallback-my-game-item.html' with {
-  loader: 'text',
-};
-import searchPage from '../search/search-page/search-page.html' with { loader: 'text' };
-import calendarPage from '../calendar/calendar-page/calendar-page.html' with { loader: 'text' };
-import notificationSettings from '../notifications/notification-settings/notification-settings.html' with {
-  loader: 'text',
-};
-import accountSettings from '../account/account-settings/account-settings.html' with {
-  loader: 'text',
-};
 import { routes } from '../../app.routes';
+import { FALLBACK_SLOTS } from '../../theming/fallback/fallback-slots';
+import type { ThemeSlots } from '../../theming/slots';
+import { THEMES } from '../../theming/theme.registry';
 import common from './i18n/tour.uk.json';
 import { TOUR_MENU_ANCHOR, TOUR_STEP_VIEWS } from './tour-steps';
 import { TOUR_TEXT_SOURCE, fillText, loadTourTexts } from './tour-texts';
 
-/** Де шукати якір: у шаблоні сторінки; у кожній оболонці; у кожному варіанті рядка гри. */
-const SHELLS = { questBoardShell, sceneShell, fallbackShell };
-/** Резервна оболонка меню не має: усе одразу на екрані. */
-const MENU_SHELLS = { questBoardShell, sceneShell };
-const ITEMS = { questBoardItem, sceneItem, fallbackItem };
-const ANCHOR_HOMES: Record<string, Record<string, string>> = {
-  'nav-games': SHELLS,
-  'nav-gm-games': SHELLS,
-  'nav-new-game': SHELLS,
-  'view-switch': SHELLS,
-  bell: SHELLS,
-  'nav-menu': MENU_SHELLS,
-  'gm-applications': ITEMS,
-  'gm-sessions': ITEMS,
-  'search-filters': { searchPage },
-  'search-empty': { searchPage },
-  'game-card': { searchPage },
-  'calendar-editor': { calendarPage },
-  'notify-telegram': { notificationSettings },
-  'account-profile': { accountSettings },
-};
+/** Скомпільований компонент: статичні атрибути шаблону (разом із вкладеними) і залежності. */
+interface Compiled {
+  consts: unknown[] | (() => unknown[]) | null;
+  directiveDefs: unknown[] | (() => unknown[]) | null;
+}
+const listOf = (v: unknown[] | (() => unknown[]) | null) =>
+  (typeof v === 'function' ? v() : v) ?? [];
 
-const tags = (html: string, name: string) =>
-  (html.match(/<[a-z-]+(?:\s[^>]*)?>/gi) ?? []).filter(
-    (tag) =>
-      tag.includes(`data-tour="${name}"`) ||
-      (tag.includes('[attr.data-tour]') && tag.includes(`'${name}'`)),
-  );
+/** Якорі `data-tour` компонента; `deep` — і вкладених компонентів. По разу на елемент. */
+function anchorsOf(cmp: unknown, deep: boolean, seen = new Set<unknown>()): Element[] {
+  const def = (cmp as { ɵcmp?: Compiled }).ɵcmp ?? (cmp as Compiled);
+  if (!('consts' in def) || seen.has(def)) return []; // директива чи pipe
+  seen.add(def);
+  const own = listOf(def.consts)
+    .filter((c): c is unknown[] => Array.isArray(c) && c.includes('data-tour'))
+    .map((c) => ({
+      name: String(c[c.indexOf('data-tour') + 1]),
+      menuItem: c.includes('mat-menu-item'),
+    }));
+  const inner = deep ? listOf(def.directiveDefs).flatMap((d) => anchorsOf(d, true, seen)) : [];
+  return [...own, ...inner];
+}
+interface Element {
+  name: string;
+  menuItem: boolean;
+}
+
+/** Усі варіанти слоту: кожного дизайну з реєстру й резервний. */
+async function variants(slot: keyof ThemeSlots): Promise<[string, Element[]][]> {
+  const all: [string, ThemeSlots][] = [['fallback', FALLBACK_SLOTS]];
+  for (const t of Object.values(THEMES)) all.push([t.id, await t.loadSlots()]);
+  return all.map(([id, slots]) => [id, anchorsOf(slots[slot], false)]);
+}
+/** Якорі сторінки за маршрутом кроку (сторінка й усе, що в ній). */
+async function pageAnchors(route: string): Promise<Element[]> {
+  const found = routes.find((r) => `/${r.path}` === route);
+  expect(found?.loadComponent, `сторінка ${route}`).toBeDefined();
+  return anchorsOf(await (found!.loadComponent!() as Promise<Type<unknown>>), true);
+}
+const has = (list: Element[], name: string) => list.some((a) => a.name === name);
 
 type Leaf = [path: string, text: string];
 function leaves(node: unknown, path = ''): Leaf[] {
@@ -72,30 +64,50 @@ const at = (root: unknown, path: string): unknown =>
 const KEYS = TOUR_STEPS.map((s) => s.key) as TourStepKey[];
 
 describe('навчання: кроки не застарівають', () => {
-  const used = new Set([
-    TOUR_MENU_ANCHOR,
-    ...KEYS.flatMap((k) => TOUR_STEP_VIEWS[k].anchors.map((a) => a.name)),
-  ]);
-
-  it.each([...used])('якір %s є в шаблонах своїх сторінок і всіх оболонок', (name) => {
-    const homes = ANCHOR_HOMES[name];
-    expect(homes, `додайте ${name} до ANCHOR_HOMES`).toBeDefined();
-    for (const [file, html] of Object.entries(homes!)) {
-      expect(tags(html, name).length, `${name} у ${file}`).toBeGreaterThan(0);
-    }
+  it('страж бачить атрибути компонентів', () => {
+    /* eslint-disable no-restricted-syntax -- приклад для самої перевірки */
+    @Component({
+      selector: 'nri-guard-probe',
+      template: '@if (true) { <i data-tour="probe"></i> }',
+    })
+    class Probe {}
+    /* eslint-enable no-restricted-syntax */
+    expect(has(anchorsOf(Probe, true), 'probe')).toBe(true);
+    expect(has(anchorsOf(Probe, true), 'інший')).toBe(false);
   });
 
-  it.each(['nav-games', 'nav-gm-games', 'nav-new-game'])(
-    'посилання %s є і в рядку навігації, і в меню вузького екрана',
-    (name) => {
-      for (const [file, html] of Object.entries(MENU_SHELLS)) {
-        const found = tags(html, name);
-        const inMenu = found.filter((t) => t.includes('mat-menu-item'));
-        expect(inMenu.length, file).toBeGreaterThan(0);
-        expect(found.length - inMenu.length, file).toBe(inMenu.length);
+  it.each(KEYS)(
+    '%s: кожен якір — на сторінці кроку чи в усіх оболонках або рядках гри',
+    async (key) => {
+      const { anchors, route } = TOUR_STEP_VIEWS[key];
+      const page = route ? await pageAnchors(route) : [];
+      const shells = await variants('shell');
+      const items = await variants('my-game-item');
+      for (const { name } of anchors) {
+        if (has(page, name)) continue;
+        // Рядок гри — лише на сторінці «Мої ігри».
+        const homes = route === '/my-games' && items.some(([, l]) => has(l, name)) ? items : shells;
+        expect(
+          homes.filter(([, l]) => !has(l, name)).map(([id]) => id),
+          `немає ${name}`,
+        ).toEqual([]);
       }
     },
   );
+
+  it('оболонки з меню: елементи кроків меню — і в рядку навігації, і в меню', async () => {
+    const menu = (await variants('shell')).filter(([, l]) => has(l, TOUR_MENU_ANCHOR));
+    expect(menu.length).toBe(Object.keys(THEMES).length); // без меню — лише резервна
+    const names = KEYS.filter((k) => TOUR_STEP_VIEWS[k].menu).map(
+      (k) => TOUR_STEP_VIEWS[k].anchors.find((a) => a.name.startsWith('nav-'))!.name,
+    );
+    for (const [id, list] of menu) {
+      for (const name of names) {
+        const kinds = new Set(list.filter((a) => a.name === name).map((a) => a.menuItem));
+        expect([...kinds].sort(), `${id}: ${name}`).toEqual([false, true]);
+      }
+    }
+  });
 
   it('кожен крок має опис місця, і навпаки; сторінки кроків існують', () => {
     expect(Object.keys(TOUR_STEP_VIEWS).sort()).toEqual([...KEYS].sort());
@@ -113,13 +125,14 @@ describe('навчання: кроки не застарівають', () => {
     expect(Object.keys(common.steps).sort()).toEqual(KEYS.filter((k) => k !== TOUR_WELCOME).sort());
     for (const key of KEYS) {
       const own = key === TOUR_WELCOME ? common.welcome : common.steps[key];
-      const names = TOUR_STEP_VIEWS[key].names ?? {};
+      const { names = {}, shortNames = {} } = TOUR_STEP_VIEWS[key];
+      for (const name of Object.keys(shortNames)) expect(names).toHaveProperty(name);
       for (const [path, text] of leaves(own)) {
         if (path === 'title' || path === 'text') expect(text, `${key}.${path}`).not.toBe('');
         const known = ['nickname', 'postpone', 'decline', ...Object.keys(names)];
         for (const p of params(text)) expect(known, `${key}.${path}`).toContain(p);
       }
-      for (const [name, id] of Object.entries(names)) {
+      for (const [name, id] of [...Object.entries(names), ...Object.entries(shortNames)]) {
         expect(typeof at(uk, id), `${key}: ${name} → ${id}`).toBe('string');
       }
     }

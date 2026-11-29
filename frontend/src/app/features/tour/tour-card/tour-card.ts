@@ -15,13 +15,14 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslateService } from '@ngx-translate/core';
-import { TOUR_ROLE_CHOICES, TOUR_WELCOME } from '@nri/shared';
+import { TOUR_ROLE_CHOICES, TOUR_WELCOME, type TourStepKey } from '@nri/shared';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
+import { ViewModeStore } from '../../../core/view-mode/view-mode.store';
 import { TourDom } from '../tour-dom';
 import { type Box, TOUR_SHEET_QUERY, placeCard, scrollDelta, unionBox } from '../tour-placement';
 import { TOUR_STEP_VIEWS } from '../tour-steps';
-import { fillText } from '../tour-texts';
+import { type TourTexts, fillText } from '../tour-texts';
 import { TourService } from '../tour.service';
 
 /** Відступ рамки від елемента. */
@@ -36,6 +37,21 @@ const sameBox = (a: Box | null, b: Box | null) =>
     a.top === b.top &&
     a.width === b.width &&
     a.height === b.height);
+
+/** Тексти кроку (частини, яких у кроку немає, — порожні). */
+function textsOf(
+  texts: TourTexts,
+  key: TourStepKey,
+): {
+  title: string;
+  lead: string;
+  text: string;
+  note?: string;
+  channel?: string;
+  telegram?: string;
+} {
+  return key === TOUR_WELCOME ? texts.welcome : texts.steps[key];
+}
 
 /**
  * Картка кроку й підсвітка елемента. Немодальна: сторінкою можна користуватись, підсвічений
@@ -64,6 +80,7 @@ export class TourCard {
 
   private readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
   private readonly cardEl = viewChild<ElementRef<HTMLElement>>('card');
+  private readonly body = viewChild<ElementRef<HTMLElement>>('body');
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   protected readonly hole = signal<Box | null>(null, { equal: sameBox });
@@ -74,6 +91,10 @@ export class TourCard {
   protected readonly sheet = signal(false);
   /** Місце під карткою-смугою в кінці сторінки: до низу можна догортати. */
   protected readonly spacer = signal(0);
+
+  /** Текст не вміщується: унизу є ще. */
+  protected readonly more = signal(false);
+  private readonly shortLabels = signal(false);
 
   protected readonly view = computed(() => {
     const card = this.tour.card();
@@ -86,42 +107,61 @@ export class TourCard {
       postpone: ui.postpone,
       decline: ui.decline,
       ...Object.fromEntries(
-        Object.entries(TOUR_STEP_VIEWS[key].names ?? {}).map(([name, id]) => [
-          name,
-          this.translate.instant(id) as string,
-        ]),
+        Object.entries({
+          ...TOUR_STEP_VIEWS[key].names,
+          ...(this.shortLabels() ? TOUR_STEP_VIEWS[key].shortNames : null),
+        }).map(([name, id]) => [name, this.translate.instant(id) as string]),
       ),
     };
     const fill = (text: string | undefined) => (text ? fillText(text, params) : '');
-    const own: { title: string; lead: string; text: string; note?: string; channel?: string } =
-      key === TOUR_WELCOME ? texts.welcome : texts.steps[key];
+    const own = textsOf(texts, key);
     const title = fill(own.title);
     const welcome = key === TOUR_WELCOME;
-    const paragraphs = card.resume
-      ? [fillText(texts.resume.text, { step: title })]
+    const ask = card.leaveTo ? texts.leave : card.resume ? texts.resume : null;
+    const target = card.leaveTo ? textsOf(texts, card.leaveTo).title : title;
+    const paragraphs = ask
+      ? [fillText(ask.text, { step: fill(target) })]
       : [
           fill(own.text),
-          welcome ? '' : fill(own.note),
+          welcome || (key === 'viewSwitch' && this.mode() === 'gm') ? '' : fill(own.note),
           // Канал — лише коли його налаштовано.
           this.config.gamesChannelEnabled() ? fill(own.channel) : '',
+          this.canLinkTelegram() ? fill(own.telegram) : '',
         ].filter((p) => p !== '');
     return {
       key,
       ui,
       guide: texts.guide,
-      title: card.resume ? texts.resume.title : title,
-      lead: card.resume ? texts.resume.lead : fill(own.lead),
+      title: ask?.title ?? title,
+      lead: ask?.lead ?? fill(own.lead),
       paragraphs,
       progress: position ? fillText(ui.stepOf, { n: position.n, total: position.total }) : null,
       roles:
-        welcome && !card.resume
+        welcome && !ask
           ? TOUR_ROLE_CHOICES.map((id) => ({ id, label: texts.welcome.roles[id] }))
           : null,
-      welcomeNote: welcome ? fill(own.note) : '',
-      back: !card.first && !card.resume,
-      nextLabel: card.resume ? ui.resume : welcome ? null : card.last ? ui.finish : ui.next,
+      welcomeNote: welcome && !ask ? fill(own.note) : '',
+      leaving: card.leaveTo !== null,
+      back: !card.first && !ask,
+      nextLabel: card.leaveTo
+        ? ui.leave
+        : card.resume
+          ? ui.resume
+          : welcome
+            ? null
+            : card.last
+              ? ui.finish
+              : ui.next,
     };
   });
+
+  protected readonly mode = inject(ViewModeStore).mode;
+  /** Telegram можна прив'язати й ще не прив'язано. */
+  private readonly canLinkTelegram = computed(
+    () =>
+      this.config.telegramLogin() &&
+      !this.auth.me()?.identities.some((i) => i.provider === 'telegram'),
+  );
 
   private returnFocus: HTMLElement | null = null;
   private frame: number | null = null;
@@ -150,6 +190,7 @@ export class TourCard {
       doc.removeEventListener('transitionend', schedule, { capture: true });
       doc.removeEventListener('keydown', this.onKeydown);
       this.win.removeEventListener('resize', this.onResize);
+      this.destroyed = true;
       mutations.disconnect();
       this.resizes?.disconnect();
       if (this.frame !== null) this.win.cancelAnimationFrame(this.frame);
@@ -161,7 +202,7 @@ export class TourCard {
     let shown: string | null = null;
     effect(() => {
       const card = this.tour.card();
-      const id = card && `${card.key}:${card.resume}`;
+      const id = card && `${card.key}:${card.resume}:${card.leaveTo}`;
       if (!this.view() || id === shown) return;
       shown = id;
       untracked(() => this.onStep());
@@ -184,11 +225,7 @@ export class TourCard {
         this.raise();
         this.focusHeading();
         this.update();
-        // Меню, яке відкрив чи закрив крок, забирає фокус собі трохи згодом.
-        setTimeout(() => {
-          if (!this.cardHasFocus()) this.focusHeading();
-          this.schedule();
-        }, 150);
+        this.keepFocus();
       },
       { injector: this.injector },
     );
@@ -208,6 +245,15 @@ export class TourCard {
 
   private focusHeading(): void {
     this.heading()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** Меню, яке навчання відкрило чи закрило, забирає фокус собі трохи згодом. */
+  private keepFocus(): void {
+    setTimeout(() => {
+      if (this.destroyed) return;
+      if (!this.cardHasFocus()) this.focusHeading();
+      this.schedule();
+    }, 150);
   }
 
   private cardHasFocus(): boolean {
@@ -235,9 +281,28 @@ export class TourCard {
     });
   };
 
+  private width = this.win.innerWidth;
+  private destroyed = false;
+
   private readonly onResize = () => {
     this.needReveal = true; // поворот екрана
     this.schedule();
+    const { innerWidth } = this.win;
+    const card = this.tour.card();
+    if (innerWidth === this.width || !card || this.tour.busy()) return;
+    this.width = innerWidth;
+    // Навігація перейшла з рядка в меню чи навпаки: відкрите меню закриваємо, потрібне — відкриваємо.
+    const focused = this.cardHasFocus();
+    const stale = () => this.destroyed || this.tour.card() !== card;
+    this.dom.closeMenu();
+    if (card.resume || card.leaveTo) return;
+    void this.dom.reveal(TOUR_STEP_VIEWS[card.key], stale).then(() => {
+      if (stale()) return;
+      this.raise();
+      if (focused) this.focusHeading();
+      this.schedule();
+      if (focused) this.keepFocus();
+    });
   };
 
   private readonly onKeydown = (e: KeyboardEvent) => {
@@ -257,7 +322,16 @@ export class TourCard {
     const size = { width: el.offsetWidth, height: el.offsetHeight };
     const screen = { width: this.doc.documentElement.clientWidth, height: this.win.innerHeight };
     this.spacer.set(sheet ? size.height : 0);
-    const anchors = card.resume ? [] : this.dom.find(TOUR_STEP_VIEWS[card.key]);
+    const anchors = card.resume || card.leaveTo ? [] : this.dom.find(TOUR_STEP_VIEWS[card.key]);
+    // Під час переходу меню відкриває вже наступний крок.
+    if (!this.tour.busy() && this.dom.menuInTheWay(anchors)) {
+      const focused = this.cardHasFocus();
+      this.dom.closeMenu();
+      if (focused) this.keepFocus();
+    }
+    this.shortLabels.set(this.dom.shortViewLabels());
+    const body = this.body()?.nativeElement;
+    this.more.set(!!body && body.scrollHeight - body.scrollTop - body.clientHeight > 8);
     this.observe(anchors, el);
     if (this.needReveal && anchors.length > 0) {
       this.needReveal = false;
@@ -298,6 +372,8 @@ export class TourCard {
     const top = scrollDelta(el.getBoundingClientRect(), from, to - REVEAL_MARGIN);
     if (top === 0) return;
     const calm = this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.win.scrollBy({ top, behavior: calm ? 'auto' : 'smooth' });
+    // Далекий елемент — одразу: плавна прокрутка довгої сторінки триває понад секунду.
+    const far = Math.abs(top) > this.win.innerHeight;
+    this.win.scrollBy({ top, behavior: calm || far ? 'instant' : 'smooth' });
   }
 }

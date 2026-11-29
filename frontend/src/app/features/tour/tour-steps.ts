@@ -25,6 +25,8 @@ export interface TourStepView {
   menu?: boolean;
   /** Підстановки текстів: ім'я → ключ `uk.json` (назви кнопок сайту завжди справжні). */
   names?: Readonly<Record<string, string>>;
+  /** Те саме для вузького екрана, де перемикач виду показує короткі підписи. */
+  shortNames?: Readonly<Record<string, string>>;
 }
 
 export const TOUR_STEP_VIEWS: Readonly<Record<TourStepKey, TourStepView>> = {
@@ -55,11 +57,12 @@ export const TOUR_STEP_VIEWS: Readonly<Record<TourStepKey, TourStepView>> = {
   calendar: {
     route: '/calendar',
     anchors: [{ name: 'calendar-editor' }],
-    names: { calendar: 'account.profile.calendar' },
+    names: { calendar: 'account.profile.calendar', save: 'common.save' },
   },
   viewSwitch: {
     anchors: [{ name: 'view-switch' }],
     names: { player: 'shell.viewMode.player', gm: 'shell.viewMode.gm' },
+    shortNames: { player: 'shell.viewMode.playerShort', gm: 'shell.viewMode.gmShort' },
   },
   createGame: {
     view: 'gm',

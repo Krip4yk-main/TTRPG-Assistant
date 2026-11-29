@@ -4,9 +4,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import type { TourAction, TourDto } from '@nri/shared';
 import { AuthStore } from '../../core/auth/auth.store';
-import { bothViewsPage } from '../../core/view-mode/view-mode-routing';
+import { bothViewsPage, gmPage } from '../../core/view-mode/view-mode-routing';
+import { UnsavedChanges } from '../../core/unsaved/unsaved-changes';
 import { ViewModeStore } from '../../core/view-mode/view-mode.store';
 import { type FakeTourDom, tourDtoOf, tourMe, tourProviders } from '../../../testing/tour-testing';
+import { TOUR_TEXT_SOURCE } from './tour-texts';
 import { TOUR_RETRY_MS, TOUR_START_DELAY_MS, TourService } from './tour.service';
 
 const leave = signal(true);
@@ -68,7 +70,9 @@ describe('TourService', () => {
   };
 
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'],
+    });
     sessionStorage.clear();
     leave.set(true);
     setup = tourProviders({ 'night-city': { guide: 'Диспетчер' } });
@@ -83,6 +87,7 @@ describe('TourService', () => {
           { path: 'calendar', children: [], canDeactivate: [() => leave()] },
           { path: 'my-games', children: [], data: bothViewsPage() },
           { path: 'settings/notifications', children: [] },
+          { path: 'games/new', children: [], data: gmPage() },
           { path: 'games/:id', children: [] },
         ]),
       ],
@@ -174,8 +179,58 @@ describe('TourService', () => {
       expect(card()).toBeNull();
       dom[flag] = false;
       await pass(TOUR_RETRY_MS);
+      await answerGet(tourDtoOf(['welcome']));
       expect(card()?.key).toBe('welcome');
       await answerPosts(tourDtoOf(['welcome']));
+    });
+
+    it('поки чекали, показали деінде (due:false) чи закінчили — не відкриває', async () => {
+      dom.isTyping = true;
+      tour.start();
+      await answerGet(tourDtoOf(['welcome']));
+      await pass(TOUR_START_DELAY_MS + TOUR_RETRY_MS);
+      dom.isTyping = false;
+      await pass(TOUR_RETRY_MS);
+      await answerGet(tourDtoOf(['welcome'], { due: false }));
+      await pass(60_000);
+      expect(card()).toBeNull();
+    });
+
+    it('один запит: старт, перевірка користувача й розділ налаштувань', async () => {
+      tour.start();
+      TestBed.tick();
+      void tour.ensureLoaded();
+      await flush();
+      await answerGet(tourDtoOf([], { due: false })); // expectOne
+      void tour.ensureLoaded();
+      await flush();
+      http.expectNone('/api/me/tour');
+    });
+
+    it('щойно створений рушій (ефект іще не біг) — теж один запит', async () => {
+      const fresh = TestBed.runInInjectionContext(() => new TourService());
+      fresh.start();
+      TestBed.tick();
+      await flush();
+      await answerGet(tourDtoOf([], { due: false }));
+    });
+
+    it('щойно ввійшли й перейшли на головну — запит один', async () => {
+      await go('/login');
+      tour.start();
+      await answerGet(tourDtoOf(['welcome']));
+      await go('/'); // без другого GET
+      await pass(TOUR_START_DELAY_MS);
+      expect(card()?.key).toBe('welcome');
+      await answerPosts(tourDtoOf(['welcome']));
+    });
+
+    it('розділ налаштувань раніше за хост — теж один запит', async () => {
+      void tour.ensureLoaded();
+      tour.start();
+      TestBed.tick();
+      await flush();
+      await answerGet(tourDtoOf([], { due: false }));
     });
 
     it('пішли з головної до показу — скасовано', async () => {
@@ -364,6 +419,46 @@ describe('TourService', () => {
       expect(TestBed.inject(ViewModeStore).mode()).toBe('player');
     });
 
+    it('наприкінці вид не повертає, якщо для цього треба піти зі сторінки', async () => {
+      const view = TestBed.inject(ViewModeStore);
+      await openGm();
+      void tour.next();
+      await answerPosts(tourDtoOf([...GM]));
+      await go('/games/new');
+      tour.postpone();
+      await answerPosts(tourDtoOf([...GM]));
+      expect(router.url).toBe('/games/new');
+      expect(view.mode()).toBe('gm');
+    });
+
+    it('open() з налаштувань посеред показу теж не веде зі сторінки', async () => {
+      await openGm();
+      void tour.next();
+      await answerPosts(tourDtoOf([...GM]));
+      await go('/games/new');
+      void tour.open({ type: 'reset' });
+      await answerPosts(tourDtoOf(['welcome']));
+      expect(router.url).toBe('/games/new');
+      expect(card()?.key).toBe('welcome');
+    });
+
+    it('рядок показали, а людина пішла з виду — більше не пропонує', async () => {
+      const view = TestBed.inject(ViewModeStore);
+      tour.start();
+      await answerGet(tourDtoOf([], { due: false, roleOffer: 'gm' }));
+      TestBed.tick();
+      view.setMode('gm');
+      TestBed.tick();
+      await flush();
+      expect(tour.offer()).toBe('gm');
+      view.setMode('player');
+      TestBed.tick();
+      expect(tour.offer()).toBeNull();
+      expect(await answerPosts(tourDtoOf([], { due: false }))).toEqual([
+        { type: 'dismissRoleOffer' },
+      ]);
+    });
+
     it('рядок-пропозиція — при перемиканні на вид іншої ролі, раз; власне перемикання навчання не рахується', async () => {
       const view = TestBed.inject(ViewModeStore);
       tour.start();
@@ -391,7 +486,104 @@ describe('TourService', () => {
     });
   });
 
+  describe('незбережене на сторінці', () => {
+    const openDirty = async () => {
+      TestBed.inject(UnsavedChanges).add(() => true);
+      await openAt('welcome');
+      void tour.chooseRole('player');
+      await answerPosts(tourDtoOf([...PLAYER], { step: 'myGames' }));
+      expect(card()?.key).toBe('myGames'); // переходу немає — не питає
+      void tour.next();
+      await answerPosts(tourDtoOf([...PLAYER]));
+    };
+
+    it('перед переходом питає; «Залишитись» лишає крок і сторінку', async () => {
+      await openDirty();
+      expect(card()).toMatchObject({ key: 'myGames', leaveTo: 'calendar' });
+      expect(router.url).toBe('/');
+      tour.stay();
+      await answerPosts(tourDtoOf([...PLAYER]));
+      expect(card()).toMatchObject({ key: 'myGames', leaveTo: null });
+      expect(router.url).toBe('/');
+    });
+
+    it('«Перейти без збереження» веде далі', async () => {
+      await openDirty();
+      void tour.next();
+      await answerPosts(tourDtoOf([...PLAYER]));
+      expect(card()).toMatchObject({ key: 'calendar', leaveTo: null });
+      expect(router.url).toBe('/calendar');
+    });
+
+    it('ще нічого не показано (налаштування) — «Залишитись» переносить', async () => {
+      TestBed.inject(UnsavedChanges).add(() => true);
+      tour.start();
+      await answerGet(tourDtoOf([], { due: false }));
+      void tour.open({ type: 'startNew' });
+      await answerPosts(tourDtoOf(['calendar', 'profile']));
+      expect(card()).toMatchObject({ leaveTo: 'calendar' });
+      tour.stay();
+      expect(card()).toBeNull();
+      expect(await answerPosts(tourDtoOf([]))).toEqual([{ type: 'postpone' }]);
+    });
+  });
+
   describe('перезавантаження вкладки', () => {
+    const store = ({ ago = 0, ...over }: { ago?: number } & Record<string, unknown>) =>
+      sessionStorage.setItem(
+        'nri.tour',
+        JSON.stringify({
+          u: 1,
+          step: 'search',
+          at: Date.now() - ago * 60_000,
+          left: true,
+          ...over,
+        }),
+      );
+    const navType = (type: string) =>
+      vi
+        .spyOn(performance, 'getEntriesByType')
+        .mockReturnValue([{ type }] as unknown as PerformanceEntryList);
+    const opens = async () => {
+      tour.start();
+      await answerGet(tourDtoOf([...PLAYER], { due: false }));
+      await pass(TOUR_START_DELAY_MS);
+      const open = card() !== null;
+      if (open) await answerPosts(tourDtoOf([...PLAYER]));
+      return open;
+    };
+
+    it.each([
+      ['перезавантаження — завжди', 'reload', { at: 0, left: false }, true],
+      ['повернення за кілька хвилин', 'navigate', { ago: 9 }, true],
+      ['вкладка, відкрита знову згодом', 'back_forward', { ago: 11 }, false],
+      ['копія відкритої вкладки', 'navigate', { left: false }, false],
+    ])('%s', async (_, type, over, expected) => {
+      navType(type);
+      store(over);
+      expect(await opens()).toBe(expected);
+      if (!expected) expect(sessionStorage.getItem('nri.tour')).toBeNull();
+    });
+
+    it('не продовжує — вид повертає на місці', async () => {
+      navType('navigate');
+      const view = TestBed.inject(ViewModeStore);
+      view.setMode('gm');
+      store({ at: 0, viewBefore: 'player', viewSet: 'gm' });
+      expect(await opens()).toBe(false);
+      expect(view.mode()).toBe('player');
+    });
+
+    it('закінчено деінде — запис прибрано, вид повернуто', async () => {
+      const view = TestBed.inject(ViewModeStore);
+      view.setMode('gm');
+      store({ viewBefore: 'player', viewSet: 'gm' });
+      tour.start();
+      await answerGet(tourDtoOf([], { due: false }));
+      expect(view.mode()).toBe('player');
+      expect(sessionStorage.getItem('nri.tour')).toBeNull();
+    });
+
     it('закриття вкладки надсилає postpone запитом, що переживає сторінку', async () => {
       const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response());
       await openAt('welcome');
@@ -402,6 +594,7 @@ describe('TourService', () => {
       expect(init).toMatchObject({ method: 'POST', keepalive: true });
       expect(JSON.parse(String(init!.body))).toEqual({ action: { type: 'postpone' } });
       expect(Object.keys(init!.headers!)).toContain('X-CSRF-Token');
+      expect(JSON.parse(sessionStorage.getItem('nri.tour')!)).toMatchObject({ left: true });
       tour.decline();
       await answerPosts(tourDtoOf([]));
       window.dispatchEvent(new Event('pagehide'));
@@ -413,7 +606,14 @@ describe('TourService', () => {
       view.setMode('gm');
       sessionStorage.setItem(
         'nri.tour',
-        JSON.stringify({ u: 1, step: 'myGames', viewBefore: 'player', viewSet: 'gm' }),
+        JSON.stringify({
+          u: 1,
+          step: 'myGames',
+          viewBefore: 'player',
+          viewSet: 'gm',
+          at: Date.now(),
+          left: true,
+        }),
       );
       await go('/account');
       tour.start();
@@ -429,7 +629,10 @@ describe('TourService', () => {
     });
 
     it('показ іншого користувача чи закінчений деінде — ні', async () => {
-      sessionStorage.setItem('nri.tour', JSON.stringify({ u: 2, step: 'search' }));
+      sessionStorage.setItem(
+        'nri.tour',
+        JSON.stringify({ u: 2, step: 'search', at: Date.now(), left: true }),
+      );
       tour.start();
       await answerGet(tourDtoOf([...PLAYER], { due: false }));
       await pass(10_000);
@@ -445,12 +648,23 @@ describe('TourService', () => {
 
     it('на сторінці входу не відкривається', async () => {
       sessionStorage.setItem('nri.tour', JSON.stringify({ u: 1, step: 'search' }));
+      navType('reload');
       await go('/login');
       tour.start();
       await answerGet(tourDtoOf([...PLAYER], { due: false }));
       await pass(10_000);
       expect(card()).toBeNull();
     });
+  });
+
+  it('налаштування: тексти не завантажились — повідомляє про збій', async () => {
+    vi.spyOn(TestBed.inject(TOUR_TEXT_SOURCE), 'common').mockRejectedValue(new Error('x'));
+    tour.start();
+    await answerGet(tourDtoOf([], { due: false }));
+    const opened = tour.open({ type: 'reset' });
+    await answerPosts(tourDtoOf(['welcome']));
+    expect(await opened).toBe(false);
+    expect(card()).toBeNull();
   });
 
   it('налаштування: збій не відкриває нічого', async () => {

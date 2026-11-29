@@ -125,7 +125,7 @@
       @if (items().length > 0) {
         <ul class="cards nri-card-grid">
           @for (game of items(); track game.id) {
-            <li [attr.data-tour]="$first ? 'game-card' : null">
+            <li data-tour="game-card">
               <nri-game-card [game]="game" [guest]="!signedIn()" />
             </li>
           }

@@ -62,6 +62,9 @@ describe('TourDom', () => {
     await dom.reveal(menuStep, never);
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(dom.find(menuStep)).toEqual([item]);
+    expect(dom.menuInTheWay([item!])).toBe(true); // не в меню — уже на сторінці
+    expect(dom.menuInTheWay([button])).toBe(false);
+    button.dataset['hidden'] = ''; // екран став широким — закривається однаково
     dom.closeMenu();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     dom.closeMenu();

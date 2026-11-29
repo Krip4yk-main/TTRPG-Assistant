@@ -22,6 +22,7 @@ import {
 } from '@nri/shared';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { NotificationsApi } from '../../../core/notifications/notifications.api';
 
 type TelegramPrefs = Record<NotificationCategory, boolean>;
@@ -100,6 +101,7 @@ export class NotificationSettings {
   });
 
   constructor() {
+    trackUnsaved(() => this.dirty());
     void this.load();
   }
 

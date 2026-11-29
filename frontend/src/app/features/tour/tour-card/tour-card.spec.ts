@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import uk from '../../../../assets/i18n/uk.json';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
+import { ViewModeStore } from '../../../core/view-mode/view-mode.store';
 import common from '../i18n/tour.uk.json';
 import { tourMe, tourProviders } from '../../../../testing/tour-testing';
 import type { TourTexts } from '../tour-texts';
@@ -16,6 +17,7 @@ const state = (over: Partial<TourCardState> = {}): TourCardState => ({
   first: false,
   last: false,
   resume: false,
+  leaveTo: null,
   ...over,
 });
 
@@ -27,12 +29,14 @@ describe('TourCard', () => {
   const texts = signal<TourTexts | null>(common);
   const busy = signal(false);
   const channel = signal(false);
+  const telegramLogin = signal(true);
   const tour = {
     card,
     texts,
     busy,
     next: vi.fn(),
     back: vi.fn(),
+    stay: vi.fn(),
     postpone: vi.fn(),
     decline: vi.fn(),
     chooseRole: vi.fn(),
@@ -55,13 +59,14 @@ describe('TourCard', () => {
     vi.clearAllMocks();
     texts.set(common);
     channel.set(false);
+    telegramLogin.set(true);
     setup = tourProviders();
     await TestBed.configureTestingModule({
       imports: [TourCard],
       providers: [
         ...setup.providers,
         { provide: TourService, useValue: tour },
-        { provide: PublicConfigStore, useValue: { gamesChannelEnabled: channel } },
+        { provide: PublicConfigStore, useValue: { gamesChannelEnabled: channel, telegramLogin } },
       ],
     }).compileComponents();
     TestBed.inject(AuthStore).setMe(tourMe);
@@ -135,6 +140,77 @@ describe('TourCard', () => {
     expect(text()).toContain('«Календар доступності»');
     expect(q('.next')!.textContent).toContain('Продовжити');
     expect(q('.back')).toBeNull();
+  });
+
+  it('незбережене — питання з назвою наступного кроку: залишитись чи перейти', async () => {
+    await create(state({ key: 'calendar', leaveTo: 'notifications' }));
+    expect(text()).toContain('Незбережене зникне');
+    expect(text()).toContain('«Сповіщення й Telegram»');
+    expect(q('.back')).toBeNull();
+    q('.stay')!.click();
+    q('.next')!.click();
+    expect(tour.stay).toHaveBeenCalledTimes(1);
+    expect(tour.next).toHaveBeenCalledTimes(1);
+  });
+
+  it('прив’язати Telegram радить, лише коли є куди й ще не прив’язано', async () => {
+    const line = 'Прив’яжіть Telegram';
+    await create(state({ key: 'notifications' }));
+    expect(text()).toContain(line);
+    telegramLogin.set(false);
+    await fixture.whenStable();
+    expect(text()).not.toContain(line);
+    telegramLogin.set(true);
+    TestBed.inject(AuthStore).setMe({
+      ...tourMe,
+      identities: [{ provider: 'telegram', displayName: null }],
+    });
+    await fixture.whenStable();
+    expect(text()).not.toContain(line);
+  });
+
+  it('перемикач: підписи як на екрані; у виді майстра без рядка «Далі відкриємо…»', async () => {
+    setup.dom.short = true;
+    await create(state({ key: 'viewSwitch' }));
+    await fixture.whenStable();
+    expect(text()).toContain(`«${uk.shell.viewMode.gmShort}»`);
+    expect(text()).not.toContain(`«${uk.shell.viewMode.gm}»`);
+    expect(text()).toContain('Далі відкриємо');
+    TestBed.inject(ViewModeStore).setMode('gm');
+    await fixture.whenStable();
+    expect(text()).not.toContain('Далі відкриємо');
+  });
+
+  it('елемент з’явився на сторінці — відкрите навчанням меню закриває; поворот — теж', async () => {
+    setup.dom.inTheWay = true;
+    busy.set(true); // меню відкриває наступний крок — не чіпаємо
+    await create(state({ key: 'applications' }));
+    expect(setup.dom.closeMenu).not.toHaveBeenCalled();
+    busy.set(false);
+    document.dispatchEvent(new Event('scroll'));
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    expect(setup.dom.closeMenu).toHaveBeenCalled();
+    setup.dom.inTheWay = false;
+    setup.dom.closeMenu.mockClear();
+    setup.dom.reveal.mockClear();
+    window.dispatchEvent(new Event('resize')); // ширина та сама
+    expect(setup.dom.closeMenu).not.toHaveBeenCalled();
+    vi.stubGlobal('innerWidth', window.innerWidth + 300);
+    window.dispatchEvent(new Event('resize'));
+    expect(setup.dom.closeMenu).toHaveBeenCalledTimes(1);
+    expect(setup.dom.reveal).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('довгий текст — унизу видно, що є ще', async () => {
+    await create(state());
+    const body = q('.body')!;
+    expect(body.classList.contains('more')).toBe(false);
+    Object.defineProperty(body, 'scrollHeight', { value: 500, configurable: true });
+    document.dispatchEvent(new Event('scroll'));
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    await fixture.whenStable();
+    expect(body.classList.contains('more')).toBe(true);
   });
 
   it('рядок про канал — лише коли канал налаштовано', async () => {

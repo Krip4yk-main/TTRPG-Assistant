@@ -8,6 +8,7 @@ import { APPLICATION_CONSTRAINT_MAX, APPLICATION_CONSTRAINTS_MAX } from '@nri/sh
 import { firstValueFrom } from 'rxjs';
 import { AuthApi } from '../../../core/auth/auth.api';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 
 /** Рядки поля → унікальні непорожні межі (по одній на рядок). */
 export function parseLimits(text: string): string[] {
@@ -49,6 +50,13 @@ export class MyLimits {
   protected readonly control = new FormControl(this.initial.join('\n'), { nonNullable: true });
   protected readonly saving = signal(false);
   protected readonly status = signal<'saved' | 'error' | 'invalid' | null>(null);
+
+  constructor() {
+    trackUnsaved(
+      () =>
+        parseLimits(this.control.value).join('\n') !== (this.auth.me()?.myLimits ?? []).join('\n'),
+    );
+  }
 
   protected async save(): Promise<void> {
     if (this.saving()) return;

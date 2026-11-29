@@ -75,6 +75,10 @@ export class FakeTourDom {
   find = vi.fn(() => this.anchors);
   reveal = vi.fn(() => Promise.resolve());
   closeMenu = vi.fn();
+  short = false;
+  inTheWay = false;
+  menuInTheWay = () => this.inTheWay;
+  shortViewLabels = () => this.short;
   overlayOpen = () => this.busy;
   typing = () => this.isTyping;
   hidden = () => this.isHidden;

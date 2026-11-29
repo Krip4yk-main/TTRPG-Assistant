@@ -24,6 +24,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { AvailabilityDto } from '@nri/shared';
 import { firstValueFrom, map } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { AvailabilityApi } from '../../../core/availability/availability.api';
 import { CalendarApi } from '../../../core/calendar/calendar.api';
 import { formatHours } from '../../../core/i18n/duration';
@@ -221,6 +222,7 @@ export class AvailabilityEditor {
   protected readonly dirty = computed(() => this.serialize() !== this.snapshot());
 
   constructor() {
+    trackUnsaved(() => this.mode() === 'save' && this.state() === 'ready' && this.dirty());
     effect(() => {
       const initial = this.initial();
       untracked(() => {

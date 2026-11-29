@@ -32,6 +32,13 @@ describe('placeCard', () => {
     expect(placeCard(null, card, view)).toEqual({ left: 520, top: 608 });
   });
 
+  it('тісне вікно (масштаб 200%): кут, де накриває найменше', () => {
+    const small = { width: 640, height: 360 };
+    const menu = { left: 425, top: 56, width: 151, height: 108 };
+    const p = placeCard(menu, { width: 400, height: 293 }, small);
+    expect(overlaps(menu, p)).toBe(false);
+  });
+
   it('картка, вища за вікно (масштаб 200%), починається згори', () => {
     expect(placeCard(null, { width: 400, height: 500 }, { width: 700, height: 450 }).top).toBe(12);
   });

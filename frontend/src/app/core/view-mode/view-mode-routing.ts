@@ -126,6 +126,12 @@ export class ViewModeRouting {
     });
   }
 
+  /** Чи перемкне `switchTo(mode)` вид без переходу на іншу сторінку. */
+  canSwitchInPlace(mode: ViewMode): boolean {
+    const page = pageView(this.router.routerState.snapshot.root);
+    return mode === this.store.mode() || !page || page.view === mode;
+  }
+
   /** Перемикач виду в каркасі. `false` — перехід скасовано, вид не змінився. */
   async switchTo(mode: ViewMode): Promise<boolean> {
     if (mode === this.store.mode()) return true;

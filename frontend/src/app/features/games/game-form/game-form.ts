@@ -75,6 +75,7 @@ import { GamesApi } from '../../../core/games/games.api';
 import { fromIsoDate, provideUkDates } from '../../../core/i18n/dates';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
+import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
 import { TextCheck } from '../../../shared/text-check/text-check';
 import { WarningChip } from '../../../shared/warning-chip/warning-chip';
@@ -449,6 +450,7 @@ export class GameForm {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    trackUnsaved(() => this.hasChanges());
     this.catalogStore.load().catch(() => this.loadError.set('errors.INTERNAL'));
     // Старт міг не дочекатися налаштувань, а без них галочки каналу немає.
     void this.publicConfig.ensureLoaded();

@@ -65,6 +65,11 @@
   padding: var(--nri-space-md) var(--nri-space-md) 0;
   overflow-wrap: anywhere;
 
+  // Текст не вміщується — низ тане: є що гортати.
+  &.more {
+    mask-image: linear-gradient(black calc(100% - 40px), transparent);
+  }
+
   p {
     margin: 0 0 var(--nri-space-sm);
     line-height: 1.5;

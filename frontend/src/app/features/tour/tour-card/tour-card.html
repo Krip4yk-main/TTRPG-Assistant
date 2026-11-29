@@ -23,7 +23,7 @@
       [style.left.px]="sheet() ? null : spot().left"
       [style.top.px]="sheet() ? null : spot().top"
     >
-      <div class="body">
+      <div #body class="body" [class.more]="more()">
         <p class="nri-tour-guide">
           <!-- Прикраса дизайну (провідник): малює бандл дизайну. -->
           <span class="nri-tour-mark" aria-hidden="true"></span>
@@ -71,6 +71,11 @@
         </div>
         @if (v.nextLabel; as label) {
           <div class="group main">
+            @if (v.leaving) {
+              <button mat-stroked-button type="button" class="stay" (click)="tour.stay()">
+                {{ v.ui.stay }}
+              </button>
+            }
             @if (v.back) {
               <button
                 mat-stroked-button

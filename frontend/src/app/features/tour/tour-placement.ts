@@ -21,7 +21,7 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v,
 
 /**
  * Місце картки на широкому екрані: під елементом, праворуч, ліворуч чи над ним — де вміщується;
- * ніде (елемент майже на весь екран) — у правому нижньому куті. Без елемента — знизу по центру.
+ * ніде (елемент майже на весь екран) — у куті, де накриває найменше. Без елемента — знизу по центру.
  */
 export function placeCard(
   anchor: Box | null,
@@ -43,7 +43,16 @@ export function placeCard(
   if (anchor.top - GAP - card.height >= MARGIN) {
     return { left, top: anchor.top - GAP - card.height };
   }
-  return { left: maxLeft, top: maxTop };
+  // Ніде не вміщується: кут, де накриває найменше (за рівних — правий нижній).
+  const covered = (p: { left: number; top: number }) =>
+    Math.max(0, Math.min(p.left + card.width, right) - Math.max(p.left, anchor.left)) *
+    Math.max(0, Math.min(p.top + card.height, bottom) - Math.max(p.top, anchor.top));
+  return [
+    { left: maxLeft, top: maxTop },
+    { left: MARGIN, top: maxTop },
+    { left: maxLeft, top: MARGIN },
+    { left: MARGIN, top: MARGIN },
+  ].reduce((best, p) => (covered(p) < covered(best) ? p : best));
 }
 
 /** Спільна рамка елементів, обрізана вікном; поза вікном — `null`. */

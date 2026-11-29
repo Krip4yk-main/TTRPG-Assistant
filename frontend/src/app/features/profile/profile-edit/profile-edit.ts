@@ -35,6 +35,7 @@ import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { MyLimits } from '../my-limits/my-limits';
 import { AvatarPicker } from '../avatar-picker/avatar-picker';
 import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
+import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
 import { ProfileApi } from '../../../core/profile/profile.api';
 
@@ -111,6 +112,7 @@ export class ProfileEdit {
   });
 
   constructor() {
+    trackUnsaved(() => this.state() === 'ready' && this.form.dirty);
     focusFieldFromFragment(() => this.state() === 'ready', { bio: 'textarea[name="bio"]' });
     // Прихований опис мовою не перевіряють: перемикач знімає відмову, інакше форма лишилась би
     // хибною, доки не змінити текст.

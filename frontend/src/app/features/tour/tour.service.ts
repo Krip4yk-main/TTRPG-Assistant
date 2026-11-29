@@ -15,7 +15,14 @@ import {
 import { type Subscription, filter, firstValueFrom, timeout } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth.store';
 import { TourApi } from '../../core/tour/tour.api';
-import { clearRun, readRun, writeRun } from '../../core/tour/tour-run-storage';
+import {
+  type StoredRun,
+  canResume,
+  clearRun,
+  readRun,
+  writeRun,
+} from '../../core/tour/tour-run-storage';
+import { UnsavedChanges } from '../../core/unsaved/unsaved-changes';
 import { ViewModeRouting } from '../../core/view-mode/view-mode-routing';
 import { ViewModeStore } from '../../core/view-mode/view-mode.store';
 import { ThemeService } from '../../theming/theme.service';
@@ -26,6 +33,8 @@ import { TOUR_TEXT_SOURCE, type TourTexts, loadTourTexts } from './tour-texts';
 /** Пауза перед автозапуском (сторінка вже показана й спокійна) і між спробами, коли заважають. */
 export const TOUR_START_DELAY_MS = 1200;
 export const TOUR_RETRY_MS = 1000;
+/** Щойно прочитаний стан при заході на головну не перечитуємо. */
+const FRESH_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 /** Повтор дії, що закінчує чи переносить навчання, якщо мережа підвела. */
 const RETRY_ACTION_MS = 5_000;
@@ -39,11 +48,23 @@ export interface TourCardState {
   last: boolean;
   /** «Продовжимо навчання?» — крок на іншій сторінці чи в іншому виді: спершу згода. */
   resume: boolean;
+  /** «Незбережене зникне» — крок, на сторінку якого треба піти; спершу згода. */
+  leaveTo: TourStepKey | null;
 }
 
 interface Run {
   steps: readonly TourStepKey[];
   index: number;
+  /** Картку якогось кроку вже показано (є куди «Залишитись»). */
+  shown: boolean;
+}
+
+/** Що відкрити саме. */
+interface Plan {
+  dto: TourDto;
+  key: TourStepKey | null;
+  stored: StoredRun | null;
+  here: () => boolean;
 }
 
 /** Сторінки, де навчання саме не продовжується після перезавантаження. */
@@ -67,6 +88,7 @@ export class TourService {
   private readonly theme = inject(ThemeService);
   private readonly source = inject(TOUR_TEXT_SOURCE);
   private readonly dom = inject(TourDom);
+  private readonly unsaved = inject(UnsavedChanges);
   private readonly win = inject(DOCUMENT).defaultView;
 
   private readonly dtoState = signal<TourDto | null>(null);
@@ -91,6 +113,10 @@ export class TourService {
   private readonly userId = computed(() => (this.auth.isActive() ? this.auth.me()!.id : null));
 
   private started = false;
+  private lastUser: number | null | undefined;
+  private loading: Promise<boolean> | null = null;
+  private pendingIndex = 0;
+  private loadedAt = -Infinity;
   private run: Run | null = null;
   /** Скасовує переходи й відповіді, що належать попередньому показу чи користувачу. */
   private token = 0;
@@ -139,6 +165,7 @@ export class TourService {
 
   /** Для налаштувань: стан, якщо його ще немає (збій — лишається `null`, розділу немає). */
   async ensureLoaded(): Promise<void> {
+    this.start();
     if (!this.dtoState() && this.userId() !== null) await this.load();
   }
 
@@ -157,13 +184,16 @@ export class TourService {
       this.close();
       return;
     }
-    this.run = { steps: dto.steps, index };
+    // Доки кроку не відкрито, «зараз» — вітання.
+    this.run.steps = dto.steps;
+    this.run.index = 0;
     await this.enter(index);
   }
 
   async next(): Promise<void> {
     if (!this.run || this.busyState()) return;
-    if (this.cardState()?.resume) await this.enter(this.run.index);
+    if (this.cardState()?.leaveTo) await this.enter(this.pendingIndex, true);
+    else if (this.cardState()?.resume) await this.enter(this.run.index);
     else if (this.run.index + 1 < this.run.steps.length) await this.enter(this.run.index + 1);
     else this.end({ type: 'finish' });
   }
@@ -171,6 +201,13 @@ export class TourService {
   async back(): Promise<void> {
     if (!this.run || this.busyState() || this.run.index === 0) return;
     await this.enter(this.run.index - 1);
+  }
+
+  /** «Залишитись» на сторінці з незбереженим. */
+  stay(): void {
+    if (!this.run) return;
+    if (this.run.shown) this.show(false);
+    else this.postpone();
   }
 
   postpone(): void {
@@ -190,8 +227,7 @@ export class TourService {
     const token = this.token;
     const dto = await this.post(action);
     if (!dto) return false;
-    if (token === this.token) await this.begin(dto, dto.step, false);
-    return true;
+    return token !== this.token || dto.steps.length === 0 || this.begin(dto, dto.step, null);
   }
 
   showOffer(): Promise<boolean> {
@@ -207,6 +243,9 @@ export class TourService {
   // ---- Коли відкривати ----
 
   private onUser(id: number | null): void {
+    if (id === this.lastUser) return;
+    this.lastUser = id;
+    this.loading = null;
     if (this.run) this.close(false);
     this.cancelTimer();
     this.token++;
@@ -218,12 +257,22 @@ export class TourService {
     if (id !== null) void this.load().then((ok) => ok && this.consider(this.router.url === '/'));
   }
 
+  private load(): Promise<boolean> {
+    if (this.loading) return this.loading;
+    const request = this.fetchDto().finally(() => {
+      if (this.loading === request) this.loading = null;
+    });
+    this.loading = request;
+    return request;
+  }
+
   /** Перечитати стан; `false` — збій (зокрема бекенд без навчання) чи застаріла відповідь. */
-  private async load(): Promise<boolean> {
+  private async fetchDto(): Promise<boolean> {
     const seq = ++this.loadSeq;
     try {
       const dto = await firstValueFrom(this.api.get().pipe(timeout(REQUEST_TIMEOUT_MS)));
       if (seq !== this.loadSeq || !isTourDto(dto)) return false;
+      this.loadedAt = performance.now();
       this.setDto(dto);
       return true;
     } catch {
@@ -263,39 +312,67 @@ export class TourService {
     if (path !== '/') this.cancelTimer();
     if (homeVisit) {
       this.cancelTimer();
-      void this.load().then((ok) => ok && this.consider(true));
+      if (performance.now() - this.loadedAt < FRESH_MS) this.consider(true);
+      else void this.load().then((ok) => ok && this.consider(true));
     }
   }
 
   private consider(homeVisit: boolean): void {
-    const dto = this.dtoState();
-    const id = this.userId();
-    if (!dto || id === null || this.run || this.timer) return;
-    const stored = readRun(id);
-    const resumeAt = stored ? dto.steps.find((k) => k === stored.step) : undefined;
-    if (stored && !resumeAt) clearRun(); // закінчено в іншій вкладці
-    if (stored && resumeAt) {
-      this.viewBefore = stored.viewBefore;
-      this.viewSet = stored.viewSet;
-      this.schedule(dto, resumeAt, () => !QUIET_PAGES.test(pathOf(this.router.url)));
-    } else if (dto.due && homeVisit && dto.steps.length > 0) {
-      this.schedule(dto, dto.step, () => pathOf(this.router.url) === '/');
-    }
+    if (this.run || this.timer) return;
+    const plan = this.plan(homeVisit);
+    if (plan) this.schedule(plan, homeVisit);
   }
 
-  private schedule(dto: TourDto, key: TourStepKey | null, here: () => boolean): void {
-    const attempt = () => {
+  private plan(homeVisit: boolean): Plan | null {
+    const dto = this.dtoState();
+    const id = this.userId();
+    if (!dto || id === null) return null;
+    const stored = readRun(id);
+    if (stored) {
+      const key = dto.steps.find((k) => k === stored.step);
+      if (key && canResume(stored)) {
+        const here = () => !QUIET_PAGES.test(pathOf(this.router.url));
+        return { dto, key, stored, here };
+      }
+      // Закінчено деінде, вкладку відкрито знову чи скопійовано: далі вирішує сервер.
+      clearRun();
+      this.restoreView(stored.viewBefore, stored.viewSet);
+    }
+    if (!dto.due || !homeVisit || dto.steps.length === 0) return null;
+    return { dto, key: dto.step, stored: null, here: () => pathOf(this.router.url) === '/' };
+  }
+
+  private schedule(first: Plan, homeVisit: boolean): void {
+    let plan: Plan | null = first;
+    let waited = false;
+    const attempt = async () => {
       this.timer = null;
-      if (!here()) return;
-      const blocked =
-        this.router.currentNavigation() !== null ||
-        this.dom.hidden() ||
-        this.dom.overlayOpen() ||
-        this.dom.typing();
-      if (blocked) this.timer = setTimeout(attempt, TOUR_RETRY_MS);
-      else void this.begin(dto, key, true);
+      if (!plan?.here()) return;
+      if (!this.interrupted() && waited) {
+        // Поки чекали, навчання могли показати чи закінчити деінде.
+        waited = false;
+        const user = this.lastUser;
+        if (!(await this.load()) || user !== this.lastUser || this.run || this.timer) return;
+        plan = this.plan(homeVisit);
+        if (!plan?.here()) return;
+      }
+      if (this.interrupted()) {
+        waited = true;
+        this.timer = setTimeout(() => void attempt(), TOUR_RETRY_MS);
+        return;
+      }
+      await this.begin(plan.dto, plan.key, plan);
     };
-    this.timer = setTimeout(attempt, TOUR_START_DELAY_MS);
+    this.timer = setTimeout(() => void attempt(), TOUR_START_DELAY_MS);
+  }
+
+  private interrupted(): boolean {
+    return (
+      this.router.currentNavigation() !== null ||
+      this.dom.hidden() ||
+      this.dom.overlayOpen() ||
+      this.dom.typing()
+    );
   }
 
   private cancelTimer(): void {
@@ -305,15 +382,20 @@ export class TourService {
 
   // ---- Показ ----
 
-  private async begin(dto: TourDto, key: TourStepKey | null, auto: boolean): Promise<void> {
-    if (this.run || dto.steps.length === 0) return;
+  /** `auto` — відкривається саме. `false` — тексти не завантажились. */
+  private async begin(dto: TourDto, key: TourStepKey | null, auto: Plan | null): Promise<boolean> {
+    if (this.run || dto.steps.length === 0) return true;
     const token = ++this.token;
-    if (!(await this.loadTexts()) || token !== this.token) return;
+    if (!(await this.loadTexts())) return false;
+    if (token !== this.token) return true;
     const index = Math.max(0, key ? dto.steps.indexOf(key) : 0);
-    this.run = { steps: dto.steps, index };
+    this.viewBefore = auto?.stored?.viewBefore ?? null;
+    this.viewSet = auto?.stored?.viewSet ?? null;
+    this.run = { steps: dto.steps, index, shown: false };
     this.win?.addEventListener('pagehide', this.onPageHide);
     if (auto && this.mustMove(TOUR_STEP_VIEWS[dto.steps[index]!])) this.show(true);
     else await this.enter(index);
+    return true;
   }
 
   private mustMove(step: TourStepView): boolean {
@@ -323,12 +405,24 @@ export class TourService {
     );
   }
 
-  private async enter(index: number): Promise<void> {
+  /** Чи веде крок на іншу сторінку. */
+  private leavesPage(step: TourStepView): boolean {
+    if (step.route) return step.route !== pathOf(this.router.url);
+    return !!step.view && !this.viewRouting.canSwitchInPlace(step.view);
+  }
+
+  private async enter(index: number, agreed = false): Promise<void> {
     const run = this.run;
     if (!run) return;
     const token = this.token;
     const cancelled = () => token !== this.token;
-    const step = TOUR_STEP_VIEWS[run.steps[index]!];
+    const key = run.steps[index]!;
+    const step = TOUR_STEP_VIEWS[key];
+    if (!agreed && this.leavesPage(step) && this.unsaved.any()) {
+      this.pendingIndex = index;
+      this.cardState.set({ ...this.describe(run), resume: false, leaveTo: key });
+      return;
+    }
     this.busyState.set(true);
     this.dom.closeMenu();
     await this.prepare(step, cancelled);
@@ -357,20 +451,23 @@ export class TourService {
     }
   }
 
-  private show(resume: boolean): void {
-    const run = this.run!;
+  private describe(run: Run): Omit<TourCardState, 'resume' | 'leaveTo'> {
     const key = run.steps[run.index]!;
-    this.cardState.set({
+    return {
       key,
       position: run.steps.length > 1 ? { n: run.index + 1, total: run.steps.length } : null,
       first: run.index === 0,
       last: key !== TOUR_WELCOME && run.index === run.steps.length - 1,
-      resume,
-    });
-    const u = this.userId();
-    if (u !== null) {
-      writeRun({ u, step: key, viewBefore: this.viewBefore, viewSet: this.viewSet });
-    }
+    };
+  }
+
+  private show(resume: boolean): void {
+    const run = this.run!;
+    const card = this.describe(run);
+    const { key } = card;
+    run.shown = true;
+    this.cardState.set({ ...card, resume, leaveTo: null });
+    this.remember(key, false);
     const token = this.token;
     void this.post({ type: 'see', key }).then((dto) => {
       // Закінчено в іншій вкладці.
@@ -394,18 +491,38 @@ export class TourService {
     clearRun();
     const { viewBefore, viewSet } = this;
     this.viewBefore = this.viewSet = null;
-    // Вид повертаємо, лише якщо відтоді його не перемкнула сама людина.
-    const mode = this.viewMode.mode();
-    if (!restoreView || !viewBefore || viewBefore === mode || viewSet !== mode) return;
-    this.knownMode = viewBefore;
-    this.viewRouting.switchTo(viewBefore).catch(() => undefined);
+    if (restoreView) this.restoreView(viewBefore, viewSet);
   }
 
   /**
-   * Вкладку закривають (чи перезавантажують): на сервері — «Перенести». Після перезавантаження
-   * показ продовжується із `sessionStorage`; перенесений стан йому не заважає — кроки рахуються.
+   * Вид до навчання — лише якщо його відтоді не перемкнула сама людина й для цього не треба
+   * йти зі сторінки.
    */
-  private readonly onPageHide = () => this.api.actAndLeave({ type: 'postpone' });
+  private restoreView(before: ViewMode | null, set: ViewMode | null): void {
+    const mode = this.viewMode.mode();
+    if (!before || before === mode || set !== mode) return;
+    if (!this.viewRouting.canSwitchInPlace(before)) return;
+    this.knownMode = before;
+    this.viewRouting.switchTo(before).catch(() => undefined);
+  }
+
+  private remember(step: TourStepKey, left: boolean): void {
+    const u = this.userId();
+    if (u === null) return;
+    const { viewBefore, viewSet } = this;
+    writeRun({ u, step, viewBefore, viewSet, at: Date.now(), left });
+  }
+
+  /**
+   * Сторінку залишають: на сервері — «Перенести», у вкладці — позначка часу. Перезавантаження чи
+   * швидке повернення продовжує показ; перенесений стан йому не заважає — кроки рахуються.
+   */
+  private readonly onPageHide = () => {
+    const run = this.run;
+    if (!run) return;
+    this.remember(run.steps[run.index]!, true);
+    this.api.actAndLeave({ type: 'postpone' });
+  };
 
   // ---- Вид і пропозиція ----
 
@@ -413,6 +530,12 @@ export class TourService {
     const known = this.knownMode;
     this.knownMode = mode;
     if (known === null || known === mode || this.run) return;
+    if (this.armed() && this.armed() !== mode) {
+      // Рядок бачили й пішли з виду, не відповівши: більше не пропонуємо.
+      if (this.offer()) this.dismissOffer();
+      else this.armed.set(null);
+      return;
+    }
     const role = this.dtoState()?.roleOffer;
     if (role === mode) this.arm(role);
   }

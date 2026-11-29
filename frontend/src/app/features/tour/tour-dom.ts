@@ -11,7 +11,8 @@ const POLL_MS = 50;
 @Injectable({ providedIn: 'root' })
 export class TourDom {
   private readonly doc = inject(DOCUMENT);
-  private menuOpenedByTour = false;
+  /** Кнопка меню, яке відкрило навчання. */
+  private openedMenu: HTMLElement | null = null;
 
   /** Видимі елементи кроку: першого з `anchors`, що є на екрані; у меню — ще його кнопка. */
   find(step: TourStepView): HTMLElement[] {
@@ -39,16 +40,33 @@ export class TourDom {
     const button = step.menu ? this.menuButton() : null;
     if (!button) return;
     if (button.getAttribute('aria-expanded') !== 'true') button.click();
-    this.menuOpenedByTour = true;
+    this.openedMenu = button;
     await this.until(shown, MENU_WAIT_MS, cancelled);
   }
 
   /** Меню, яке відкрило навчання, закриває теж воно. */
   closeMenu(): void {
-    if (!this.menuOpenedByTour) return;
-    this.menuOpenedByTour = false;
-    const button = this.menuButton();
-    if (button?.getAttribute('aria-expanded') === 'true') button.click();
+    const button = this.openedMenu;
+    this.openedMenu = null;
+    // Кнопка могла вже сховатись (екран став широким) — меню однаково закривається нею.
+    if (button?.isConnected && button.getAttribute('aria-expanded') === 'true') button.click();
+  }
+
+  /** Меню відкрите, а елемент кроку тим часом з'явився на самій сторінці. */
+  menuInTheWay(found: readonly HTMLElement[]): boolean {
+    const el = found[0];
+    return (
+      this.openedMenu?.getAttribute('aria-expanded') === 'true' &&
+      !!el &&
+      el.dataset['tour'] !== TOUR_MENU_ANCHOR &&
+      !el.closest('.cdk-overlay-pane')
+    );
+  }
+
+  /** Перемикач виду показує короткі підписи (вузький екран). */
+  shortViewLabels(): boolean {
+    const label = this.doc.querySelector('[data-tour="view-switch"] .short');
+    return !!label && this.doc.defaultView?.getComputedStyle(label).display !== 'none';
   }
 
   /** Відкрито діалог, меню чи іншу накладку сайту (підказки не рахуються). */
