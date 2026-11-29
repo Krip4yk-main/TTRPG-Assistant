@@ -4,11 +4,12 @@ import {
   leaveGameInputSchema,
   LEFT_MEMBERS_LIMIT,
   type BlacklistEntryDto,
+  type GameBanDto,
   type LeftMemberDto,
   type MemberDto,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
-import { cancelPendingOfUser, type Tx } from '../applications/applications.rules.js';
+import { cancelPendingOfUser, lockUser, type Tx } from '../applications/applications.rules.js';
 import {
   calendarPinnedGames,
   gameBans,
@@ -292,7 +293,57 @@ export async function banMember(
   if (cancelled.length) applicationsChanged(deps, gameId, [gmUserId, target.id]);
 }
 
-// ---------- чорний список майстра ----------
+/** Заблоковані в грі — лише майстру цієї гри, новіші першими. */
+export async function listGameBans(
+  deps: AppDeps,
+  gmUserId: number,
+  gameId: number,
+): Promise<GameBanDto[]> {
+  assertGm(await findGame(deps, gameId), gmUserId);
+  const rows = await deps.db
+    .select({
+      publicId: users.publicId,
+      nickname: users.nickname,
+      avatarUrl: users.avatarUrl,
+      createdAt: gameBans.createdAt,
+    })
+    .from(gameBans)
+    .innerJoin(users, eq(users.id, gameBans.userId))
+    .where(eq(gameBans.gameId, gameId))
+    .orderBy(desc(gameBans.createdAt), desc(gameBans.userId));
+  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+}
+
+/**
+ * Зняти бан у грі (з видаленого — теж можна). Людина лише знову може подати заявку: ні членство,
+ * ні скасована чи відхилена заявка не повертаються, і її не сповіщають.
+ */
+export async function unbanMember(
+  deps: AppDeps,
+  gmUserId: number,
+  gameId: number,
+  publicId: string,
+): Promise<void> {
+  assertGm(await findGame(deps, gameId), gmUserId);
+  const [u] = await deps.db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.publicId, publicId));
+  if (!u) throw new AppError(404, 'NOT_FOUND');
+  const [res] = await deps.db
+    .delete(gameBans)
+    .where(and(eq(gameBans.gameId, gameId), eq(gameBans.userId, u.id)));
+  if (res.affectedRows === 0) throw new AppError(404, 'NOT_FOUND');
+  await logEvent(deps.db, {
+    type: 'member.unbanned',
+    userId: gmUserId,
+    entityType: 'game',
+    entityId: gameId,
+    payload: { gameId, memberId: u.id },
+  });
+}
+
+// ---------- список блокувань (загальний; `gm_blacklist`) ----------
 
 export async function listBlacklist(deps: AppDeps, gmUserId: number): Promise<BlacklistEntryDto[]> {
   const rows = await deps.db
@@ -310,8 +361,9 @@ export async function listBlacklist(deps: AppDeps, gmUserId: number): Promise<Bl
 }
 
 /**
- * Додає до чорного списку (ідемпотентно): блокує нові заявки на всі ігри майстра, але не
- * виключає з поточних — виключення окремою дією (рішення власника).
+ * Блокує користувача (ідемпотентно; будь-хто будь-кого, крім себе й видаленого): нові заявки на
+ * всі ігри того, хто заблокував, відхиляються, але наявні заявки й членства лишаються — це окремі
+ * дії (рішення власника). Заблокованого не сповіщають.
  */
 export async function addToBlacklist(
   deps: AppDeps,
@@ -322,6 +374,9 @@ export async function addToBlacklist(
   if (target.id === gmUserId) throw new AppError(400, 'VALIDATION');
   const [res] = await deps.db.transaction(async (tx) => {
     await assertLiveUser(tx, gmUserId);
+    // Видалення, що летіло поруч: заблокувати можна лише живого.
+    const u = await lockUser(tx, target.id);
+    if (!u || u.status === 'deleted') throw new AppError(404, 'NOT_FOUND');
     return tx.insert(gmBlacklist).ignore().values({ gmUserId, userId: target.id });
   });
   if (res.affectedRows > 0) {

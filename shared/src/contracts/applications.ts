@@ -108,6 +108,16 @@ export const constraintResponseInputSchema = z
   });
 export type ConstraintResponseInput = z.input<typeof constraintResponseInputSchema>;
 
+/** Де майстер блокує заявника: у грі цієї заявки чи в усіх своїх іграх (загальний список). */
+export const APPLICATION_BAN_SCOPES = ['game', 'all'] as const;
+export type ApplicationBanScope = (typeof APPLICATION_BAN_SCOPES)[number];
+
+/** Тіло `POST /api/applications/:id/ban`. */
+export const applicationBanInputSchema = z
+  .object({ scope: z.enum(APPLICATION_BAN_SCOPES) })
+  .strict();
+export type ApplicationBanInput = z.input<typeof applicationBanInputSchema>;
+
 /** Обмеження гравця з відповіддю майстра (`null` — ще не відповів). */
 export interface ApplicationConstraintDto {
   id: string;

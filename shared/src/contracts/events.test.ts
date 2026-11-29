@@ -13,6 +13,7 @@ describe('EVENT_TYPES', () => {
       'member.left',
       'member.kicked',
       'member.banned',
+      'member.unbanned',
       'gm.blacklisted',
       'gm.unblacklisted',
       'session.rescheduled',

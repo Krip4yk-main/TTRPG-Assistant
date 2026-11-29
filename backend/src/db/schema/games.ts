@@ -290,7 +290,10 @@ export const gameBans = mysqlTable(
   (t) => [primaryKey({ columns: [t.gameId, t.userId] })],
 );
 
-/** Чорний список майстра: блокує заявки на всі його ігри. */
+/**
+ * Загальний список блокувань: `gm_user_id` — хто заблокував (будь-хто, не лише майстер; назва — від
+ * чорного списку майстра), `user_id` — кого. Блокує заявки на всі ігри того, хто заблокував.
+ */
 export const gmBlacklist = mysqlTable(
   'gm_blacklist',
   {

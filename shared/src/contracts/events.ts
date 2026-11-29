@@ -44,6 +44,8 @@ export const EVENT_TYPES = [
   'member.left',
   'member.kicked',
   'member.banned',
+  'member.unbanned',
+  /** Загальний список блокувань (назва — від чорного списку майстра). */
   'gm.blacklisted',
   'gm.unblacklisted',
   // сесії

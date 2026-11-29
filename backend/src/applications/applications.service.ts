@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import {
   APPLICATION_QUICK_WITHDRAW_MS,
   APPLICATION_REJECT_COOLDOWN_MS,
   APPLICATION_WITHDRAW_COOLDOWN_MS,
+  applicationBanInputSchema,
   applicationInputSchema,
   type ApplicationCooldownDetails,
   constraintResponseInputSchema,
@@ -17,7 +18,7 @@ import {
   type QuestionsChangedDetails,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
-import { isDuplicateKey } from '../db/errors.js';
+import { isDuplicateKey, retryDeadlock } from '../db/errors.js';
 import {
   applicationConstraintResponses,
   events,
@@ -42,6 +43,7 @@ import {
   sanctionActiveError,
 } from '../moderation/sanctions.enforce.js';
 import { applicationsChanged, memberJoined } from '../realtime/game-rooms.js';
+import { assertLiveUser } from '../users/live-account.js';
 import { markOwnChange, seenFor } from '../views/views.service.js';
 
 type ApplicationRow = typeof gameApplications.$inferSelect;
@@ -550,6 +552,136 @@ export async function rejectApplication(
     payload: { gameId: app.gameId, applicantId: app.userId },
   });
   await afterChange(deps, gmUserId, id, app.gameId, app.userId);
+  return dtoById(deps, id);
+}
+
+/**
+ * «Заблокувати» заявника: у цій грі (`game` → `game_bans`) чи в усіх іграх майстра (`all` → список
+ * блокувань; решта його `pending`-заявок на ігри майстра теж відхиляються). Для заявника це
+ * звичайне відхилення. Наявного членства в інших іграх майстра не чіпає (як чорний список).
+ *
+ * Порядок блокувань — як у затвердженні: ігри (FOR SHARE) → користувачі (FOR SHARE) → заявки
+ * (FOR UPDATE). Подання бере рядок заявника X, тож або вже закомічене (заявку відхилено тут), або
+ * бачить бан. Гра, заявку на яку подано вже після читання кандидатів, не блокується: для
+ * відхилення це не потрібно.
+ *
+ * Повтор після успіху повертає поточний стан; закрита інакше заявка — 409 `APPLICATION_CLOSED`
+ * без блокування.
+ */
+export async function banApplicant(
+  deps: AppDeps,
+  gmUserId: number,
+  id: number,
+  body: unknown,
+): Promise<ApplicationDto> {
+  const { db } = deps;
+  const { scope } = applicationBanInputSchema.parse(body);
+  const app = await loadForGm(deps, gmUserId, id);
+  const { userId } = app;
+  // Ця заявка й (для `all`) решта `pending` цієї людини на ігри цього майстра.
+  const targets = (q: Tx | AppDeps['db']) =>
+    q
+      .select({ id: gameApplications.id, gameId: gameApplications.gameId })
+      .from(gameApplications)
+      .innerJoin(games, eq(games.id, gameApplications.gameId))
+      .where(
+        or(
+          eq(gameApplications.id, id),
+          scope === 'all'
+            ? and(
+                eq(gameApplications.userId, userId),
+                eq(gameApplications.status, 'pending'),
+                eq(games.gmUserId, gmUserId),
+              )
+            : undefined,
+        ),
+      );
+  const now = new Date();
+  const { rejected, blocked } = await retryDeadlock(async () => {
+    // До транзакції: неблокувальне читання в ній зафіксувало б знімок ще до блокувань.
+    const known = await targets(db);
+    return db.transaction(async (tx) => {
+      await tx
+        .select({ id: games.id })
+        .from(games)
+        .where(inArray(games.id, [...new Set(known.map((t) => t.gameId))]))
+        .orderBy(asc(games.id))
+        .for('share');
+      await assertLiveUser(tx, gmUserId);
+      const u = await lockUser(tx, userId);
+      const ids = (await targets(tx)).map((t) => t.id);
+      const apps = await tx
+        .select()
+        .from(gameApplications)
+        .where(inArray(gameApplications.id, ids))
+        .orderBy(asc(gameApplications.id))
+        .for('update');
+      const locked = apps.find((a) => a.id === id);
+      if (locked?.status === 'rejected') {
+        const [done] =
+          scope === 'game'
+            ? await tx
+                .select({ id: gameBans.userId })
+                .from(gameBans)
+                .where(and(eq(gameBans.gameId, app.gameId), eq(gameBans.userId, userId)))
+                .for('share')
+            : await tx
+                .select({ id: gmBlacklist.userId })
+                .from(gmBlacklist)
+                .where(and(eq(gmBlacklist.gmUserId, gmUserId), eq(gmBlacklist.userId, userId)))
+                .for('share');
+        if (done) return { rejected: [], blocked: false };
+      }
+      if (locked?.status !== 'pending' || !u || u.status === 'deleted') {
+        throw new AppError(409, 'APPLICATION_CLOSED');
+      }
+      const [ins] =
+        scope === 'game'
+          ? await tx.insert(gameBans).ignore().values({ gameId: app.gameId, userId })
+          : await tx.insert(gmBlacklist).ignore().values({ gmUserId, userId });
+      const pending = apps.filter((a) => a.status === 'pending');
+      await tx
+        .update(gameApplications)
+        .set({ status: 'rejected', decidedAt: now, decidedBy: gmUserId })
+        .where(
+          inArray(
+            gameApplications.id,
+            pending.map((a) => a.id),
+          ),
+        );
+      return { rejected: pending, blocked: ins.affectedRows > 0 };
+    });
+  });
+  for (const a of rejected) {
+    await logEvent(db, {
+      type: 'application.rejected',
+      userId: gmUserId,
+      entityType: 'application',
+      entityId: a.id,
+      payload: { gameId: a.gameId, applicantId: userId },
+    });
+  }
+  if (blocked) {
+    // Журнал: жодна з цих подій нікого не сповіщає (не був учасником, скасованих заявок немає).
+    await logEvent(
+      db,
+      scope === 'game'
+        ? {
+            type: 'member.banned',
+            userId: gmUserId,
+            entityType: 'game',
+            entityId: app.gameId,
+            payload: {
+              gameId: app.gameId,
+              memberId: userId,
+              wasMember: false,
+              cancelledApplicationIds: [],
+            },
+          }
+        : { type: 'gm.blacklisted', userId: gmUserId, entityType: 'user', entityId: userId },
+    );
+  }
+  for (const a of rejected) await afterChange(deps, gmUserId, a.id, a.gameId, userId);
   return dtoById(deps, id);
 }
 

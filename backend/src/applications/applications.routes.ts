@@ -4,6 +4,7 @@ import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import {
   approveApplication,
+  banApplicant,
   createApplication,
   listGameApplications,
   listMyApplications,
@@ -39,6 +40,9 @@ export function applicationsRouter(deps: AppDeps): Router {
   });
   router.post('/:id/reject', auth, requireActive, async (req, res) => {
     res.json(await rejectApplication(deps, req.user!.userId, numericId(req.params.id)));
+  });
+  router.post('/:id/ban', auth, requireActive, async (req, res) => {
+    res.json(await banApplicant(deps, req.user!.userId, numericId(req.params.id), req.body));
   });
   router.put('/:id/constraints/:constraintId', auth, requireActive, async (req, res) => {
     res.json(

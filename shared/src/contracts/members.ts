@@ -61,13 +61,16 @@ export interface LeftMemberDto {
   returned: boolean;
 }
 
-/** Запис чорного списку майстра (`GET /api/me/blacklist`). */
+/** Запис власного списку блокувань (`GET /api/me/blacklist`; у видаленого ні ніка, ні аватара). */
 export interface BlacklistEntryDto {
   publicId: string;
   nickname: string | null;
   avatarUrl: string | null;
   createdAt: string;
 }
+
+/** Заблокований у грі (`GET /api/games/:id/bans`, лише майстру цієї гри). */
+export type GameBanDto = BlacklistEntryDto;
 
 /** Попередження у відповіді на `POST /api/games/:id/start`. */
 export const START_WARNINGS = ['BELOW_MIN_PLAYERS'] as const;

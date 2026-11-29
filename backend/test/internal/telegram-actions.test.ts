@@ -93,6 +93,20 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     expect(await appStatus(appId)).toBe('rejected');
   });
 
+  it.each(['game', 'all'])('after a ban (%s) both buttons answer «rejected»', async (scope) => {
+    const { gm, gameId, appId } = await withApplication();
+    const ban = await call('post', `/api/applications/${appId}/ban`, gm.cookie, { scope });
+    expect(ban.status).toBe(200);
+    for (const a of ['approve', 'reject']) {
+      const res = await action({ telegramId: '9001', action: a, id: appId });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ok: true, result: 'rejected', theme: 'quest-board' });
+    }
+    expect(await appStatus(appId)).toBe('rejected');
+    const members = await db.select().from(gameMembers).where(eq(gameMembers.gameId, gameId));
+    expect(members).toEqual([]);
+  });
+
   it('the answer carries the design of the presser (unknown → quest-board)', async () => {
     const { gm, appId } = await withApplication();
     const reject = async (uiTheme: string | null) => {

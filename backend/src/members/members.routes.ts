@@ -6,11 +6,13 @@ import {
   banMember,
   kickMember,
   leaveGame,
+  listGameBans,
   listLeftMembers,
   listMembers,
+  unbanMember,
 } from './members.service.js';
 
-/** Монтується на `/api/games/:id`: склад, вихід, виключення й бан у грі. */
+/** Монтується на `/api/games/:id`: склад, вихід, виключення, бан у грі та його зняття. */
 export function gameMembersRouter(deps: AppDeps): Router {
   const router = Router({ mergeParams: true });
   const auth = requireAuth(deps);
@@ -32,6 +34,13 @@ export function gameMembersRouter(deps: AppDeps): Router {
   });
   router.post('/members/:publicId/ban', auth, requireActive, async (req, res) => {
     await banMember(deps, req.user!.userId, id(req), String(req.params.publicId));
+    res.status(204).end();
+  });
+  router.get('/bans', auth, requireActive, async (req, res) => {
+    res.json(await listGameBans(deps, req.user!.userId, id(req)));
+  });
+  router.delete('/bans/:publicId', auth, requireActive, async (req, res) => {
+    await unbanMember(deps, req.user!.userId, id(req), String(req.params.publicId));
     res.status(204).end();
   });
   return router;
