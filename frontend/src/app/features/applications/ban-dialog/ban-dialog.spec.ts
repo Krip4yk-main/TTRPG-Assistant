@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import type { ApplicationDto } from '@nri/shared';
@@ -17,7 +17,7 @@ describe('BanDialog', () => {
     await TestBed.configureTestingModule({
       imports: [BanDialog],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', children: [] }]),
         provideTranslateService({ fallbackLang: 'uk' }),
         { provide: MAT_DIALOG_DATA, useValue: { name: 'Frodo', publicId: 'pppppppppp', send } },
         { provide: MatDialogRef, useValue: { close } },
@@ -64,7 +64,7 @@ describe('BanDialog', () => {
   });
 
   it('заявку вже закрито: нікого не заблоковано, посилання на профіль замість кнопки', async () => {
-    const { el, confirm } = await create();
+    const { el, settle, confirm } = await create();
     send.mockRejectedValueOnce(httpError(409, 'APPLICATION_CLOSED'));
     await confirm();
     expect(close).not.toHaveBeenCalled();
@@ -75,6 +75,9 @@ describe('BanDialog', () => {
     expect(link.getAttribute('href')).toBe('/users/pppppppppp');
     expect(document.activeElement).toBe(link);
     expect(el.querySelector('button.nri-danger-filled')).toBeNull();
+    link.click();
+    await settle();
+    expect(TestBed.inject(Router).url).toBe('/users/pppppppppp');
   });
 
   it('інша помилка лишає діалог відкритим, спробувати можна ще раз', async () => {

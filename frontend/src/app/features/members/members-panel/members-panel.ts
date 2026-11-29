@@ -237,11 +237,17 @@ export class MembersPanel {
       this.focus(next ? `[data-ban-id="${next.publicId}"] button.unban` : '#members-title');
       this.message.set({ kind: 'info', key: 'members.bans.done', name });
     } catch (err) {
-      const { code } = toApiError(err);
+      const { status, code } = toApiError(err);
       if (code === 'UNAUTHENTICATED') return;
-      this.message.set({ kind: 'error', key: blockErrorKey(err) });
-      // Уже знято (інша вкладка) — рядка може не стати разом із кнопкою.
+      // Список міг змінитись — рядка може не стати разом із кнопкою.
       await this.loadBans(gameId);
+      // 404 і рядка немає — блокування вже зняли деінде: бажаний стан досягнуто.
+      const lifted = status === 404 && !this.bans()?.some((x) => x.publicId === b.publicId);
+      this.message.set(
+        lifted
+          ? { kind: 'info', key: 'members.bans.done', name }
+          : { kind: 'error', key: blockErrorKey(err) },
+      );
       this.focus(this.bans()?.length ? 'details.bans summary' : '#members-title');
     } finally {
       this.busy.set(false);
@@ -280,7 +286,10 @@ export class MembersPanel {
     try {
       list = await firstValueFrom(this.api.bans(gameId));
     } catch (err) {
-      unauthenticated = toApiError(err).code === 'UNAUTHENTICATED';
+      const { status, code } = toApiError(err);
+      unauthenticated = code === 'UNAUTHENTICATED';
+      // Сервер старої версії ще не знає цього шляху — блоку просто немає.
+      if (status === 404 && !this.bans()) list = [];
     }
     if (seq !== this.bansSeq || gameId !== this.gameId() || !this.isGm()) return true;
     if (list) this.bans.set(list);

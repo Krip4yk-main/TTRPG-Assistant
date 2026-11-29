@@ -90,7 +90,7 @@ describe('MembersPanel', () => {
       leftRequest().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
     }
     if (isGm && bans) bansRequest().flush(bans);
-    else if (isGm) bansRequest().flush('Not Found', { status: 404, statusText: 'x' });
+    else if (isGm) bansRequest().flush('Bad Gateway', { status: 502, statusText: 'x' });
     await settle();
   }
 
@@ -168,7 +168,29 @@ describe('MembersPanel', () => {
       expect(document.activeElement).toBe(el.querySelector('#members-title'));
     });
 
-    it('404 (lifted in another tab): the error is shown and the list is read again', async () => {
+    it('404 but the ban is still listed, or the list is unknown: an error, the row stays', async () => {
+      await create(true, true, [], [banned('dddddddddd', 'Gollum')]);
+      const notFound = [
+        { error: { code: 'NOT_FOUND' } },
+        { status: 404, statusText: 'x' },
+      ] as const;
+      for (const again of ['listed', 'unknown']) {
+        nextDialog(true);
+        await unban('dddddddddd');
+        http.expectOne('/api/games/3/bans/dddddddddd').flush(...notFound);
+        await settle();
+        if (again === 'listed') bansRequest().flush([banned('dddddddddd', 'Gollum')]);
+        else bansRequest().flush(...notFound);
+        await settle();
+        await settle();
+        expect(el.querySelector('[role="alert"]')!.textContent).toContain(
+          'members.blocking.notFound',
+        );
+        expect(banRow('dddddddddd')).not.toBeNull();
+      }
+    });
+
+    it('404 and the row is gone (lifted in another tab): a success', async () => {
       await create(true, true, [], [banned('dddddddddd', 'Gollum')]);
       nextDialog(true);
       await unban('dddddddddd');
@@ -179,14 +201,40 @@ describe('MembersPanel', () => {
       bansRequest().flush([]);
       await settle();
       await settle();
-      expect(el.querySelector('[role="alert"]')!.textContent).toContain(
-        'members.blocking.notFound',
-      );
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+      expect(el.textContent).toContain('members.bans.done');
       expect(el.querySelector('details.bans')).toBeNull();
       expect(document.activeElement).toBe(el.querySelector('#members-title'));
     });
 
-    it('a server without the endpoint: a clear error with a retry, the members stay', async () => {
+    it('a failed request: the error and the list read again', async () => {
+      await create(true, true, [], [banned('dddddddddd', 'Gollum')]);
+      nextDialog(true);
+      await unban('dddddddddd');
+      http.expectOne('/api/games/3/bans/dddddddddd').error(new ProgressEvent('error'));
+      await settle();
+      bansRequest().flush([]);
+      await settle();
+      await settle();
+      expect(el.querySelector('[role="alert"]')!.textContent).toContain('shell.connectionError');
+      expect(document.activeElement).toBe(el.querySelector('#members-title'));
+    });
+
+    it('a server without the endpoint (404): no block and no error', async () => {
+      await create(true);
+      fixture.componentRef.setInput('gameId', 4);
+      await settle();
+      http.expectOne('/api/games/4/members').flush(members);
+      http.expectOne('/api/games/4/members/left').flush([]);
+      http
+        .expectOne('/api/games/4/bans')
+        .flush({ error: { code: 'NOT_FOUND' } }, { status: 404, statusText: 'x' });
+      await settle();
+      expect(el.querySelector('.bans-error')).toBeNull();
+      expect(el.querySelector('details.bans')).toBeNull();
+    });
+
+    it('the list fails to load: a clear error with a retry, the members stay', async () => {
       await create(true, true, [], null);
       expect(el.querySelector('.bans-error')!.textContent).toContain('members.bans.loadError');
       expect(row('aaaaaaaaaa')).not.toBeNull();

@@ -19,7 +19,7 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
-import { blockErrorKey } from '../../../core/members/block-error';
+import { blockErrorKey, liftBlock } from '../../../core/members/block-error';
 import { MembersApi } from '../../../core/members/members.api';
 import { ProfileApi } from '../../../core/profile/profile.api';
 import { SeoService } from '../../../core/seo/seo.service';
@@ -170,7 +170,7 @@ export class ProfilePage {
     const same = () => this.profile()?.publicId === p.publicId;
     try {
       if (block) await firstValueFrom(this.members.addToBlacklist(p.publicId));
-      else await firstValueFrom(this.members.removeFromBlacklist(p.publicId));
+      else await firstValueFrom(liftBlock(this.members.removeFromBlacklist(p.publicId)));
       if (same()) {
         this.setBlocked(block);
         this.notice.set({ key: `profile.page.block.done.${action}`, name });
@@ -178,7 +178,7 @@ export class ProfilePage {
     } catch (err) {
       const { code } = toApiError(err);
       if (code === 'UNAUTHENTICATED' || !same()) return;
-      // Людину щойно видалили або блокування зняли в іншій вкладці — показуємо чинний стан.
+      // Людину щойно видалили — показуємо чинний стан.
       if (code === 'NOT_FOUND') await this.refresh(p.publicId);
       if (same()) this.notice.set({ key: blockErrorKey(err), error: true });
     } finally {

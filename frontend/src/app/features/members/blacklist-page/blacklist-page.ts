@@ -16,7 +16,7 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { formatDateTime, viewerTimeZone } from '../../../core/i18n/dates';
-import { blockErrorKey } from '../../../core/members/block-error';
+import { blockErrorKey, liftBlock } from '../../../core/members/block-error';
 import { MembersApi } from '../../../core/members/members.api';
 import {
   ConfirmDialog,
@@ -85,7 +85,7 @@ export class BlacklistPage {
     this.busyId.set(e.publicId);
     this.message.set(null);
     try {
-      await firstValueFrom(this.api.removeFromBlacklist(e.publicId));
+      await firstValueFrom(liftBlock(this.api.removeFromBlacklist(e.publicId)));
       const list = this.entries() ?? [];
       const index = list.findIndex((x) => x.publicId === e.publicId);
       const rest = list.filter((x) => x.publicId !== e.publicId);

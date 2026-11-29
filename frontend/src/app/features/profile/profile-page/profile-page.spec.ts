@@ -312,7 +312,7 @@ describe('ProfilePage', () => {
       expect(button()!.textContent).toContain('profile.page.block.block');
     });
 
-    it('a failed request keeps the state and says why; 404 re-reads the profile', async () => {
+    it('a failed request keeps the state and says why; unblock 404 is a success', async () => {
       await open(me, 'zzzzzzzzzz', { ...other, blockedByMe: true });
       answer(true);
       await click();
@@ -327,9 +327,49 @@ describe('ProfilePage', () => {
         .expectOne('/api/me/blacklist/zzzzzzzzzz')
         .flush({ error: { code: 'NOT_FOUND' } }, { status: 404, statusText: 'x' });
       await settle();
+      expect(el().querySelector('.notice-area [role="alert"]')).toBeNull();
+      expect(el().querySelector('.notice-area')!.textContent).toContain(
+        'profile.page.block.done.unblock',
+      );
+      expect(button()!.textContent).toContain('profile.page.block.block');
+    });
+
+    it('block 404 (deleted meanwhile) says why and re-reads the profile', async () => {
+      await open(me, 'zzzzzzzzzz', other);
+      answer(true);
+      await click();
+      http
+        .expectOne('/api/me/blacklist/zzzzzzzzzz')
+        .flush({ error: { code: 'NOT_FOUND' } }, { status: 404, statusText: 'x' });
+      await settle();
       http.expectOne('/api/users/zzzzzzzzzz').flush(other);
       await settle();
-      expect(button()!.textContent).toContain('profile.page.block.block');
+      await settle();
+      expect(el().querySelector('.notice-area')!.textContent).toContain(
+        'members.blocking.notFound',
+      );
+    });
+
+    it('another profile: the notice is gone, a late answer does not touch it', async () => {
+      await open(me, 'zzzzzzzzzz', other);
+      answer(true);
+      await click();
+      http.expectOne('/api/me/blacklist/zzzzzzzzzz').flush({});
+      await settle();
+      expect(el().querySelector('.profile-notice')).not.toBeNull();
+      await click();
+      const late = http.expectOne('/api/me/blacklist/zzzzzzzzzz');
+      await harness.navigateByUrl('/users/yyyyyyyyyy', ProfilePage);
+      await settle();
+      http
+        .expectOne('/api/users/yyyyyyyyyy')
+        .flush({ ...other, publicId: 'yyyyyyyyyy', blockedByMe: true });
+      await settle();
+      expect(el().querySelector('.profile-notice')).toBeNull();
+      late.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      expect(el().querySelector('.profile-notice')).toBeNull();
+      expect(button()!.textContent).toContain('profile.page.block.unblock');
     });
   });
 
