@@ -6,7 +6,9 @@
 //   --nri-tour-bg / -ink / -muted / -edge / -shape / -sheet-shape / -shadow — картка;
 //   --nri-tour-head — місце зверху під прикрасу; --nri-tour-lead / -lead-style — репліка;
 //   --nri-tour-ring / -ring-outer / -ring-glow — лінія підсвітки, контур довкола неї й світіння;
-//   --nri-tour-dim — затемнення решти.
+//   --nri-tour-dim — затемнення решти;
+//   --nri-tour-offer-bg / -offer-edge — рядок-пропозиція (`.nri-tour-offer`; текст — -ink).
+// Місце токенів: `:root[data-theme]`, а ті, що залежать від локального паперу дизайну, — на картці.
 // Прикраса виступає за край не більше ніж на 12px (відступ картки від краю вікна).
 :host {
   display: block;
@@ -163,5 +165,20 @@
 @media (max-width: 399px) {
   .group {
     --mat-button-text-horizontal-padding: 4px;
+  }
+}
+
+// Висококонтрастний режим: шари й прикраси дизайну — геть, проста рамка.
+@media (forced-colors: active) {
+  :host .nri-tour-layer .nri-tour-card {
+    border: 2px solid CanvasText;
+    background: Canvas;
+    filter: none;
+
+    &::before,
+    &::after,
+    .nri-tour-mark {
+      display: none;
+    }
   }
 }

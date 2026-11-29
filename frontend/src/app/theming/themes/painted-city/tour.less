@@ -2,7 +2,7 @@
 // (токени верхнього міста .pc-upper() — спільне правило в painted-city.less), згори праворуч —
 // свіжий мазок маджентою з патьоками. Контраст на #FBF3DF: текст #1B140C — 16.6, підписи #4B3C27 —
 // 9.6, репліка #B0186A — 5.9.
-@pc-tour-stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='40' viewBox='0 0 132 40'%3E%3Cpath d='M2 7C30 1 92 3 130 5l-3 5 4 3c-9 1-13 1-18 1v11a3 3 0 0 1-6 0V14H83v19a3.5 3.5 0 0 1-7 0V15c-9 0-17 1-24 1v7a2.5 2.5 0 0 1-5 0v-7c-14 1-30 2-45 2l5-5z' fill='%23ff4fae'/%3E%3Cpath d='M10 8c30-4 70-4 112-1' fill='none' stroke='%23ffd0e8' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+@pc-tour-stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='44' viewBox='0 0 140 44'%3E%3Cg fill='%23ff4fae'%3E%3Cpath d='M2 8C14 3 30 2 60 2.5C84 3 100 3 112 4L136 3.5L116 6L139 7L118 8.6L133 10L112 11L128 13.4L104 13.5C82 15 60 15.5 40 15.5C26 16 14 15.5 6 14L10 11.5Z'/%3E%3Cpath d='M34 14C36.5 18 36.6 22 36.2 25.5C35.8 28 37.6 29 37.6 31.2A2.9 2.9 0 0 1 31.8 31.2C31.8 29 33.4 28 33.2 25.5C33 22 32.6 18 31.5 14Z'/%3E%3Cpath d='M66 13C68.6 19 68.4 27 68 32.5C67.8 35.5 70.2 36.8 70.2 39.4A3.8 3.8 0 0 1 62.6 39.4C62.6 36.8 64.8 35.5 64.6 32.5C64.2 27 63.6 19 62 13Z'/%3E%3Cpath d='M92 13C94 16 93.8 18 93.6 20C93.5 21.8 94.9 22.6 94.9 24.4A2.4 2.4 0 0 1 90.1 24.4C90.1 22.6 91.3 21.8 91.2 20C91 18 90.4 15 89 13Z'/%3E%3C/g%3E%3Cpath d='M12 7.5C34 4.5 70 4.5 98 6.5' fill='none' stroke='%23ffd0e8' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
 
 @{pc} {
   --nri-tour-ring: #35e0c2;
@@ -27,9 +27,18 @@
     display: block;
     top: -10px;
     right: 18px;
-    width: 132px;
-    height: 40px;
+    width: 140px;
+    height: 44px;
     background: @pc-tour-stroke 0 0 / 100% 100% no-repeat;
+  }
+
+  // Смуга на вузькому екрані: мазок — усередині картки.
+  .nri-tour-card.sheet {
+    --nri-tour-head: 34px;
+
+    .nri-tour-mark {
+      top: 2px;
+    }
   }
 
   // Золота планка — на верхньому краї рядка-пропозиції.

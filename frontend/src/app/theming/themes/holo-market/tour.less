@@ -1,13 +1,13 @@
 // «Голо-ринок»: картка навчання (план 35) — голограма зі зрізаними кутами, сканлайнами й
 // хроматичним краєм над шайбою-проєктором. Скло непрозоре, щоб сторінка не просвічувала під
-// текстом. Контраст на #0F2230: текст #EAF7FA — 14.8, підписи #9DBFCB — 8.3, репліка #5EF2FF — 12.2.
+// текстом. Контраст на #0F2230: текст #EAF7FA — 14.8, підписи #9DBFCB — 8.3, репліка #C8AFFF (не колір дій) — 8.6.
 @{hm} {
   --nri-tour-bg: none;
   --nri-tour-edge: 0;
   --nri-tour-shape: 0;
   --nri-tour-sheet-shape: 0;
   --nri-tour-shadow: none;
-  --nri-tour-lead: #5ef2ff;
+  --nri-tour-lead: #c8afff;
   --nri-tour-lead-style: normal;
   --nri-tour-ring: #5ef2ff;
   --nri-tour-ring-outer: #070914;
@@ -72,8 +72,8 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.2);
   }
 
+  // Смуга стоїть на краю вікна — шайбі місця немає.
   .nri-tour-card.sheet .nri-tour-mark {
-    bottom: 0;
-    height: 3px;
+    display: none;
   }
 }
