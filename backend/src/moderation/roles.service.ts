@@ -12,6 +12,7 @@ import { evictUserSessionCache } from '../auth/session.service.js';
 import { authIdentities, notifications, sanctions, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { complaintsAboutUser, complaintVisibleTo, type StaffViewer } from './complaints.service.js';
+import { leaveNotesOf } from './leave-notes.js';
 import { writeLog } from './log.js';
 import { assertCan, assertCanActOn, type Role } from './permissions.js';
 import { runAfterCommit, sanctionDto } from './sanctions.service.js';
@@ -101,7 +102,7 @@ export async function searchUsers(
 /**
  * `GET /api/admin/users/:publicId` (модератор+): роль, санкції (новіші першими; лише людей
  * видимої переглядачу ролі), скарги на людину (видимі ролі переглядача; скаржники — лише для
- * адміна/власника).
+ * адміна/власника), пояснення для адміністрації при виходах з ігор (`leaveNotesOf`).
  */
 export async function adminUserCard(
   deps: Pick<AppDeps, 'db'>,
@@ -113,7 +114,8 @@ export async function adminUserCard(
   if (!u || u.status === 'pending') throw new AppError(404, 'NOT_FOUND');
   // Санкції — за тим самим правилом рангу, що й скарги/апеляції: модератор не бачить санкцій
   // модераторів і адмінів, адмін — адмінів (власник — усі).
-  const ids = complaintVisibleTo(viewer.role, u.role)
+  const visible = complaintVisibleTo(viewer.role, u.role);
+  const ids = visible
     ? await deps.db
         .select({ id: sanctions.id })
         .from(sanctions)
@@ -134,6 +136,7 @@ export async function adminUserCard(
     createdAt: u.createdAt.toISOString(),
     sanctions: list,
     complaints: await complaintsAboutUser(deps.db, viewer, u.id),
+    leaveNotes: visible ? await leaveNotesOf(deps.db, viewer, u.id) : [],
   };
 }
 

@@ -236,6 +236,16 @@ export interface AdminUserDto {
   sanctions: SanctionDto[];
   /** Скарги на цю людину; `reporter` прихований для модераторів. */
   complaints: ComplaintDto[];
+  /** Пояснення для адміністрації при виходах з ігор, новіші першими. */
+  leaveNotes: AdminLeaveNoteDto[];
+}
+
+/** Пояснення для адміністрації при виході з гри (картка користувача, лише персоналу). */
+export interface AdminLeaveNoteDto {
+  id: number;
+  game: { id: number; title: string };
+  leftAt: string;
+  note: string;
 }
 
 /** Рядок журналу дій адміністрації. `actor` = null — система. */

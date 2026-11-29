@@ -2163,7 +2163,10 @@
       "liftText": "Санкцію буде знято достроково; людина отримає сповіщення.",
       "lifted": "Санкцію знято.",
       "complaints": "Скарги на людину",
-      "noComplaints": "Скарг немає."
+      "noComplaints": "Скарг немає.",
+      "leaveNotes": "Пояснення при виході з ігор",
+      "noLeaveNotes": "Пояснень немає.",
+      "leaveNoteGame": "Гра"
     },
     "appeals": {
       "filter": {

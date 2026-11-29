@@ -4,16 +4,19 @@ import { createApp } from '../../src/app.js';
 import {
   authIdentities,
   complaints,
+  gameMembers,
   moderationLog,
   notifications,
   users,
 } from '../../src/db/schema/index.js';
+import { LEAVE_NOTES_LIMIT } from '../../src/moderation/leave-notes.js';
 import { ROLE_RANK } from '../../src/moderation/permissions.js';
 import { runStaffTelegramReminders } from '../../src/moderation/staff-telegram.js';
 import { imposeSanction } from '../../src/moderation/sanctions.service.js';
 import { deleteAccount } from '../../src/users/users.service.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 import { bornYearsAgo, harness } from '../games/fixtures.js';
+import { ratingFixtures } from '../ratings/fixtures.js';
 
 const deps = await testDeps();
 const { db, redis } = deps;
@@ -349,6 +352,109 @@ describe('admin users: search and card', () => {
     });
     const card = await call('get', `/api/admin/users/${admin.publicId}`, mod.cookie);
     expect(card.body.complaints).toEqual([]);
+  });
+
+  describe('leave notes for the administration', () => {
+    const note = (gameId: number, userId: number, patch: Record<string, unknown> = {}) =>
+      db.insert(gameMembers).values({
+        gameId,
+        userId,
+        leftAt: new Date(),
+        leftReason: 'left',
+        leaveNoteGm: 'текст майстру',
+        leaveNoteAdmin: 'текст адміністрації',
+        ...patch,
+      });
+    const card = async (cookie: string, publicId: string) =>
+      (await call('get', `/api/admin/users/${publicId}`, cookie)).body;
+
+    it('moderator+ sees the note with the game and the date, newest first; empty → the GM note', async () => {
+      const mod = await user('moderator');
+      const gm = await user();
+      const p = await user();
+      const game = ratingFixtures(db).game;
+      const g1 = await game(gm.id, { title: 'Перша' });
+      const g2 = await game(gm.id, { title: 'Друга' });
+      const t1 = new Date('2026-11-01T10:00:00.000Z');
+      const t2 = new Date('2026-11-02T10:00:00.000Z');
+      await note(g1, p.id, { leftAt: t1 });
+      // Обіцянка форми: порожнє «для адміністрації» — побачить пояснення для майстра.
+      await note(g2, p.id, { leftAt: t2, leaveNoteAdmin: null });
+      const body = await card(mod.cookie, p.publicId);
+      expect(body.leaveNotes).toEqual([
+        {
+          id: expect.any(Number),
+          game: { id: g2, title: 'Друга' },
+          leftAt: t2.toISOString(),
+          note: 'текст майстру',
+        },
+        {
+          id: expect.any(Number),
+          game: { id: g1, title: 'Перша' },
+          leftAt: t1.toISOString(),
+          note: 'текст адміністрації',
+        },
+      ]);
+    });
+
+    it('no notes: active membership, kick, exit without a text, notes of other people', async () => {
+      const mod = await user('moderator');
+      const gm = await user();
+      const p = await user();
+      const other = await user();
+      const g = await ratingFixtures(db).game(gm.id);
+      await note(g, p.id, { leftAt: null, leftReason: null });
+      await note(g, p.id, { leftReason: 'kicked' });
+      await note(g, p.id, { leaveNoteGm: null, leaveNoteAdmin: null });
+      await note(g, other.id);
+      expect((await card(mod.cookie, p.publicId)).leaveNotes).toEqual([]);
+    });
+
+    it('rank rule of the card: notes by a moderator are hidden from moderators', async () => {
+      const mod = await user('moderator');
+      const mod2 = await user('moderator');
+      const admin = await user('admin');
+      const gm = await user();
+      const g = await ratingFixtures(db).game(gm.id);
+      await note(g, mod2.id);
+      expect((await card(mod.cookie, mod2.publicId)).leaveNotes).toEqual([]);
+      expect((await card(admin.cookie, mod2.publicId)).leaveNotes).toHaveLength(1);
+    });
+
+    it('staff who is the GM of that game never sees the note; nor does an equal rank of the GM', async () => {
+      const owner = await user('owner');
+      const admin = await user('admin');
+      const mod = await user('moderator');
+      const mod2 = await user('moderator');
+      const p = await user();
+      const game = ratingFixtures(db).game;
+      await note(await game(mod.id), p.id, { leaveNoteAdmin: 'про модератора' });
+      await note(await game(owner.id), p.id, { leaveNoteAdmin: 'про власника' });
+      const notes = async (cookie: string) =>
+        (await card(cookie, p.publicId)).leaveNotes.map((n: { note: string }) => n.note);
+      expect(await notes(mod.cookie)).toEqual([]);
+      expect(await notes(mod2.cookie)).toEqual([]);
+      expect(await notes(admin.cookie)).toEqual(['про модератора']);
+      expect(await notes(owner.cookie)).toEqual(['про модератора']);
+    });
+
+    it('non-staff get no card at all; the list is bounded', async () => {
+      const mod = await user('moderator');
+      const gm = await user();
+      const p = await user();
+      const g = await ratingFixtures(db).game(gm.id);
+      for (let i = 0; i < LEAVE_NOTES_LIMIT + 2; i++) {
+        await note(g, p.id, { leftAt: new Date(Date.now() - i * 1000), leaveNoteAdmin: `n${i}` });
+      }
+      for (const u of [gm, p]) {
+        const res = await call('get', `/api/admin/users/${p.publicId}`, u.cookie);
+        expect(res.status).toBe(403);
+        expect(JSON.stringify(res.body)).not.toContain('n0');
+      }
+      const { leaveNotes } = await card(mod.cookie, p.publicId);
+      expect(leaveNotes).toHaveLength(LEAVE_NOTES_LIMIT);
+      expect(leaveNotes[0].note).toBe('n0');
+    });
   });
 });
 

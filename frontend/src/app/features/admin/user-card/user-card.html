@@ -172,6 +172,26 @@
           }
         </ul>
       </section>
+
+      <section class="block" aria-labelledby="user-leave-notes">
+        <h2 id="user-leave-notes">{{ 'admin.users.leaveNotes' | translate }}</h2>
+        <ul class="list">
+          @for (n of u.leaveNotes; track n.id) {
+            <li class="nri-card item leave-note" [attr.data-leave-note]="n.id">
+              <div class="item-head">
+                <h3>
+                  {{ 'admin.users.leaveNoteGame' | translate }}
+                  <a [routerLink]="['/games', n.game.id]">{{ n.game.title }}</a>
+                </h3>
+                <span class="nri-muted">{{ n.leftAt | adminDate }}</span>
+              </div>
+              <p class="text">{{ n.note }}</p>
+            </li>
+          } @empty {
+            <li class="nri-muted">{{ 'admin.users.noLeaveNotes' | translate }}</li>
+          }
+        </ul>
+      </section>
     }
   }
 }
