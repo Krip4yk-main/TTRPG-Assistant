@@ -59,9 +59,11 @@ import {
   leaveCandidates,
   lockLeaveGames,
   logLeaveCascade,
+  cascadeGameIds,
   pingLeaveCascade,
   runLeaveCascade,
 } from './leave-cascade.js';
+import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
 import { assertUpdated, liveUser } from './live-account.js';
 import { assertNicknameNotReserved } from './nickname.js';
@@ -554,7 +556,10 @@ async function removeAccount(
     userId,
     ...(result.soft ? {} : { payload: { erased: true } }),
   });
-  if (result.cascade) await pingLeaveCascade(deps, userId, result.cascade);
+  if (result.cascade) {
+    await pingLeaveCascade(deps, userId, result.cascade);
+    await syncChannelPost(deps, cascadeGameIds(result.cascade));
+  }
   if (mode === 'erase') await scrubLateMentions(deps, userId, result.publicId, searched);
 }
 

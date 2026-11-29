@@ -458,9 +458,21 @@ export interface GameViewerDto {
   wasMember?: true;
 }
 
-/** Стан допису гри в Telegram-каналі; `removing` — прибирається. */
+/**
+ * Чому допису немає чи він чекає: `links` — у назві, системі чи місті є посилання, згадка, тег,
+ * команда, телефон або пошта; `text` — текст заборонено правилами; `limit` — вичерпано денну межу
+ * нових дописів майстра; `unknown` — невідомо, чи вийшов допис (може бути в каналі, навіть якщо
+ * показ уже вимкнено); `error` — Telegram відмовив.
+ */
+export type GameChannelPostReason = 'links' | 'text' | 'limit' | 'unknown' | 'error';
+
+/**
+ * Стан допису гри в Telegram-каналі; `removing` — прибирається; `blocked` — не публікується з
+ * `reason` (`links`, `text`).
+ */
 export interface GameChannelPostDto {
-  state: 'pending' | 'posted' | 'removing' | 'failed';
+  state: 'pending' | 'posted' | 'removing' | 'failed' | 'blocked';
+  reason?: GameChannelPostReason;
   /** Посилання на допис; `null` — його ще немає або канал без публічної назви. */
   url: string | null;
 }

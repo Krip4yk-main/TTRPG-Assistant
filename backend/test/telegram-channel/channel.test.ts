@@ -19,6 +19,8 @@ import {
   CHANNEL_MAX_ATTEMPTS,
   CHANNEL_RECONCILE_EVERY_MS,
   CHANNEL_RECONCILE_JOB,
+  CHANNEL_DAILY_POSTS,
+  CHANNEL_REMOVAL_REVIVE_MS,
   CHANNEL_REPOST_MS,
   CHANNEL_REVIVE_MS,
   CHANNEL_SEATS_EVERY_MS,
@@ -444,6 +446,114 @@ describe('прибирання', () => {
   });
 });
 
+describe('закрита гра, тексти й склад', () => {
+  it.each(['finish', 'cancel'])('%s: майстер може лише зняти показ', async (action) => {
+    const { gm, id } = await posted();
+    if (action === 'finish') await call('post', `/api/games/${id}/start`, gm.cookie);
+    expect((await call('post', `/api/games/${id}/${action}`, gm.cookie)).status).toBe(200);
+    const updatedAt = (await db.select().from(games).where(eq(games.id, id)))[0]!.updatedAt;
+    for (const body of [
+      { showInChannel: true },
+      { title: 'Інша' },
+      { showInChannel: false, title: 'Інша' },
+      {},
+    ]) {
+      expect((await call('patch', `/api/games/${id}`, gm.cookie, body)).status).toBe(409);
+    }
+    const other = await userWithAge(30);
+    const alien = await call('patch', `/api/games/${id}`, other.cookie, { showInChannel: false });
+    expect(alien.status).toBe(403);
+    const res = await call('patch', `/api/games/${id}`, gm.cookie, { showInChannel: false });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ showInChannel: false, channelPost: { state: 'removing' } });
+    expect((await db.select().from(games).where(eq(games.id, id)))[0]!.updatedAt).toEqual(
+      updatedAt,
+    );
+    expect(await claim()).toMatchObject([{ gameId: id, action: 'delete' }]);
+  });
+
+  it('посилання в назві: не публікується, майстер бачить причину; прибрав — публікується', async () => {
+    const { gm, id } = await published({ title: 'Грай на evil.com' });
+    expect(await claim()).toEqual([]);
+    const own = (await call('get', `/api/games/${id}`, gm.cookie)).body;
+    expect(own.channelPost).toEqual({ state: 'blocked', reason: 'links', url: null });
+    await call('patch', `/api/games/${id}`, gm.cookie, { title: 'Гра №2' });
+    expect(await claim()).toMatchObject([{ action: 'send' }]);
+  });
+
+  it('посилання з’явилось у назві опублікованої — допис прибирається з причиною', async () => {
+    const { gm, id } = await posted();
+    const res = await call('patch', `/api/games/${id}`, gm.cookie, { title: 'Пиши @evil' });
+    expect(res.body.channelPost).toMatchObject({ state: 'removing', reason: 'links' });
+    expect(await claim()).toMatchObject([{ action: 'delete' }]);
+  });
+
+  it('без згоди чи з вимкненим каналом причини немає', async () => {
+    const gm = await userWithAge(30);
+    const id = await createGame(gm.cookie, { title: 'evil.com' }, true);
+    expect((await call('get', `/api/games/${id}`, gm.cookie)).body.channelPost).toBeNull();
+    await db.update(games).set({ showInChannel: true }).where(eq(games.id, id));
+    const off = harness(deps, offApp);
+    expect((await off.call('get', `/api/games/${id}`, gm.cookie)).body.channelPost).toBeNull();
+  });
+
+  it('вступ, вихід, виключення й бан учасника — звірення одразу', async () => {
+    const { gm, id, messageId } = await posted();
+    const dirty = async () => (await row(id))!.dirty;
+    /** Бот відредагував: далі рядок чистий. */
+    const settle = async () => {
+      expect(await dirty()).toBe(true);
+      expect(await claim(plus(CHANNEL_SEATS_EVERY_MS + 60_000))).toHaveLength(1);
+      await markChannelSent(deps, id, { action: 'edit', messageId });
+      expect(await dirty()).toBe(false);
+    };
+    const join = async () => {
+      const p = await userWithAge(30);
+      const body = { warningsAccepted: true, answers: [] };
+      const app = await call('post', `/api/games/${id}/applications`, p.cookie, body);
+      expect(app.status).toBe(201);
+      const res = await call('post', `/api/applications/${app.body.id}/approve`, gm.cookie);
+      expect(res.status).toBe(200);
+      await settle();
+      return p;
+    };
+    const a = await join();
+    const note = { noteForGm: 'Змінились обставини, перепрошую' };
+    expect((await call('post', `/api/games/${id}/leave`, a.cookie, note)).status).toBeLessThan(300);
+    await settle();
+    for (const action of ['kick', 'ban']) {
+      const p = await join();
+      const res = await call('post', `/api/games/${id}/members/${p.publicId}/${action}`, gm.cookie);
+      expect(res.status).toBeLessThan(300);
+      await settle();
+    }
+  });
+
+  it('видалення акаунта майстра — допис одразу йде на прибирання', async () => {
+    const { gm, id } = await posted();
+    await deleteAccount(deps, gm.id);
+    expect(await row(id)).toMatchObject({ state: 'removing', dirty: true });
+  });
+
+  it('багато закритих ігор не затримують тих, що тривають', async () => {
+    const closed = await posted();
+    await db.update(games).set({ status: 'finished' }).where(eq(games.id, closed.id));
+    const open = await posted();
+    await db.update(games).set({ title: 'Нова' }).where(eq(games.id, open.id));
+    await db
+      .update(channelPosts)
+      .set({ checkedAt: null })
+      .where(eq(channelPosts.gameId, closed.id));
+    await db
+      .update(channelPosts)
+      .set({ checkedAt: plus(0) })
+      .where(eq(channelPosts.gameId, open.id));
+    await reconcileChannelPosts(deps, new Date(), 1);
+    expect((await row(open.id))!.dirty).toBe(true);
+    expect((await row(closed.id))!.dirty).toBe(true);
+  });
+});
+
 describe('видача й звіти', () => {
   it('лише з внутрішнім ключем; маршрути', async () => {
     const { id } = await published();
@@ -484,9 +594,13 @@ describe('видача й звіти', () => {
     await reconcileChannelPosts(deps, later);
     expect(await claim(later)).toEqual([]);
     const own = await call('get', `/api/games/${id}`, gm.cookie);
-    expect(own.body.channelPost).toEqual({ state: 'failed', url: null });
-    await call('patch', `/api/games/${id}`, gm.cookie, { showInChannel: false });
-    expect((await row(id))!.state).toBe('removed');
+    expect(own.body.channelPost).toEqual({ state: 'failed', reason: 'unknown', url: null });
+    // Згоду знято — позначка лишається: допис може бути в каналі.
+    const off = await call('patch', `/api/games/${id}`, gm.cookie, { showInChannel: false });
+    expect(off.body.channelPost).toEqual({ state: 'failed', reason: 'unknown', url: null });
+    expect(await row(id)).toMatchObject({ state: 'removed', dirty: false });
+    await reconcileChannelPosts(deps, later);
+    expect((await row(id))!.lastError).toBe(OUTCOME_UNKNOWN);
     await call('patch', `/api/games/${id}`, gm.cookie, { showInChannel: true });
     expect(await claim()).toHaveLength(1);
   });
@@ -549,7 +663,7 @@ describe('видача й звіти', () => {
     await markChannelFailed(deps, id, { action: 'delete', retryable: false });
     await reconcileChannelPosts(deps);
     expect(await claim()).toEqual([]);
-    const later = plus(CHANNEL_REVIVE_MS + 1000);
+    const later = plus(CHANNEL_REMOVAL_REVIVE_MS + 1000);
     await reconcileChannelPosts(deps, later);
     expect(await claim(later)).toMatchObject([{ action: 'delete' }]);
   });
@@ -603,6 +717,126 @@ describe('видача й звіти', () => {
       messageGone: true,
     });
     expect(await row(closed.id)).toMatchObject({ state: 'removed', dirty: false });
+  });
+
+  it('недосяжний старий канал не затримує нового', async () => {
+    const a = await posted();
+    const b = await published();
+    const moved = { ...deps, env: { ...deps.env, TELEGRAM_GAMES_CHANNEL_ID: '@new_channel' } };
+    await db.update(games).set({ showInChannel: false }).where(eq(games.id, a.id));
+    await reconcileChannelPosts(moved);
+    const [item] = await claimChannelPosts(moved, { limit: 1 });
+    const [other] = await claimChannelPosts(moved, { limit: 1 });
+    expect([item!.gameId, other!.gameId].sort()).toEqual([a.id, b.id].sort());
+    await markChannelFailed(moved, b.id, { action: 'send', retryable: true, rateLimited: true });
+    await markChannelFailed(moved, a.id, {
+      action: 'delete',
+      retryable: true,
+      channelUnreachable: true,
+    });
+    expect(await claimChannelPosts(moved, {}, plus(5000))).toMatchObject([
+      { gameId: b.id, chatId: '@new_channel' },
+    ]);
+  });
+
+  it('канал змінили: гра, що набирає, публікується в новому; закрита лишається в старому', async () => {
+    const open = await posted();
+    const closed = await posted();
+    await call('post', `/api/games/${closed.id}/cancel`, closed.gm.cookie);
+    const moved = { ...deps, env: { ...deps.env, TELEGRAM_GAMES_CHANNEL_ID: '@new_channel' } };
+    await reconcileChannelPosts(moved);
+    const items = await claimChannelPosts(moved, {});
+    expect(items.sort((x, y) => x.gameId - y.gameId)).toMatchObject([
+      { gameId: open.id, action: 'send', chatId: '@new_channel', messageId: null },
+      { gameId: closed.id, action: 'edit', chatId: CHAT, messageId: 100 + closed.id },
+    ]);
+  });
+
+  it('запізнілий звіт «не вийшло» знімає невідомість: публікація повертається в чергу', async () => {
+    const { gm, id } = await published();
+    await claim();
+    const now = plus(CHANNEL_LOCK_MS + 1000);
+    await claim(now);
+    expect((await row(id))!.lastError).toBe(OUTCOME_UNKNOWN);
+    await markChannelFailed(deps, id, { action: 'send', retryable: true, error: 'e' }, now);
+    expect(await row(id)).toMatchObject({ state: 'pending', dirty: true, dayPosts: 0 });
+    expect(await claim(plus(10 * 60_000, now))).toHaveLength(1);
+    // Те саме, коли згоду вже знято: лишається просто «немає».
+    await claim(plus(CHANNEL_LOCK_MS + 11 * 60_000, now));
+    await call('patch', `/api/games/${id}`, gm.cookie, { showInChannel: false });
+    await markChannelFailed(deps, id, { action: 'send', retryable: false });
+    expect(await row(id)).toMatchObject({ state: 'removed', lastError: null, dirty: false });
+  });
+
+  it('після невдачі новий текст — нова спроба без очікування доби; лише місця — ні', async () => {
+    const { gm, id } = await posted();
+    await call('patch', `/api/games/${id}`, gm.cookie, { title: 'Нова' });
+    await claim();
+    await markChannelFailed(deps, id, { action: 'edit', retryable: false });
+    const member = await createUser(db);
+    await db.insert(gameMembers).values({ gameId: id, userId: member.id });
+    await reconcileChannelPosts(deps);
+    expect(await claim()).toEqual([]);
+    const own = (await call('get', `/api/games/${id}`, gm.cookie)).body.channelPost;
+    expect(own).toMatchObject({ state: 'failed', reason: 'error' });
+    await call('patch', `/api/games/${id}`, gm.cookie, { title: 'Ще новіша' });
+    expect(await claim()).toMatchObject([{ action: 'edit' }]);
+  });
+
+  it('не більше 5 нових дописів майстра за добу, зокрема двома ботами й повторами', async () => {
+    const gm = await userWithAge(30);
+    const ids: number[] = [];
+    for (let i = 0; i <= CHANNEL_DAILY_POSTS; i++) {
+      ids.push(await createGame(gm.cookie, { showInChannel: true, title: `Гра №${i}` }, true));
+    }
+    const other = await published();
+    const sent = (await Promise.all([claim(undefined, 4), claim(undefined, 4)])).flat();
+    const own = sent.filter((i) => i.gameId !== other.id);
+    expect(own).toHaveLength(CHANNEL_DAILY_POSTS);
+    expect(sent).toHaveLength(CHANNEL_DAILY_POSTS + 1);
+    const [late] = ids.filter((id) => !sent.some((i) => i.gameId === id));
+    const dto = async () => (await call('get', `/api/games/${late}`, gm.cookie)).body.channelPost;
+    expect(await dto()).toEqual({ state: 'pending', reason: 'limit', url: null });
+    await reconcileChannelPosts(deps);
+    expect(await claim()).toEqual([]);
+    for (const i of own) {
+      await markChannelSent(deps, i.gameId, { action: 'send', messageId: 100 + i.gameId });
+    }
+    const day = plus(24 * 60 * 60_000 + 5000);
+    expect(await claim(day)).toMatchObject([{ gameId: late, action: 'send' }]);
+  });
+
+  it('публікація, що не вийшла, до межі не рахується; повторний показ тієї ж гри — рахується', async () => {
+    const { gm, id } = await published();
+    let now = new Date();
+    for (let i = 1; i <= CHANNEL_DAILY_POSTS; i++) {
+      const [item] = await claim(now);
+      expect(item).toMatchObject({ action: 'send' });
+      if (i === 1) {
+        await markChannelFailed(
+          deps,
+          id,
+          { action: 'send', retryable: true, rateLimited: true },
+          now,
+        );
+        expect((await row(id))!.dayPosts).toBe(0);
+        now = plus(2000, now);
+        expect(await claim(now)).toHaveLength(1);
+      }
+      await markChannelSent(deps, id, { action: 'send', messageId: i }, now);
+      await db.update(games).set({ showInChannel: false }).where(eq(games.id, id));
+      await reconcileChannelPosts(deps, now);
+      expect(await claim(now)).toMatchObject([{ action: 'delete' }]);
+      await markChannelSent(deps, id, { action: 'delete', messageId: i }, now);
+      await db.update(games).set({ showInChannel: true }).where(eq(games.id, id));
+      now = plus(CHANNEL_REPOST_MS, now);
+      await reconcileChannelPosts(deps, now);
+    }
+    expect((await row(id))!.dayPosts).toBe(CHANNEL_DAILY_POSTS);
+    expect(await claim(now)).toEqual([]);
+    expect((await call('get', `/api/games/${id}`, gm.cookie)).body.channelPost.reason).toBe(
+      'limit',
+    );
   });
 
   it('невідомий наслідок публікації — без повтору', async () => {

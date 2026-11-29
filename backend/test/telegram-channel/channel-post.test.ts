@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicGameDto } from '@nri/shared';
-import { channelPost, type ChannelGame } from '../../src/telegram-channel/channel-post.js';
+import {
+  channelPost,
+  channelTextProblem,
+  type ChannelGame,
+} from '../../src/telegram-channel/channel-post.js';
 import { channelPostUrl, channelUrl } from '../../src/telegram-channel/channel-url.js';
 import { loadEnv } from '../../src/config/env.js';
 import { TEST_NOW } from '../test-now.js';
@@ -107,7 +111,10 @@ describe('channelPost — текст', () => {
 
   it('назва — один рядок, без знаків, що перевертають текст', () => {
     const rlo = String.fromCodePoint(0x202e);
-    expect(lines({ title: `Назва\nГру скасовано ${rlo}txet` })[0]).toBe('Назва Гру скасовано txet');
+    const zwsp = String.fromCodePoint(0x200b);
+    expect(lines({ title: `На${zwsp}зва\nГру скасовано ${rlo}txet` })[0]).toBe(
+      'Назва Гру скасовано txet',
+    );
   });
 
   it.each([
@@ -162,6 +169,25 @@ describe('channelPost — чого в каналі немає', () => {
       restricted: true as const,
     };
     expect(post(game({}, { view: restricted }))).toBeNull();
+  });
+
+  it.each([
+    { title: 'Грай на evil.com' },
+    { system: null, systemOther: 'пиши @evil' },
+    { city: 'Львів #казино' },
+  ])('посилання чи контакти: %o', (patch) => {
+    expect(post(game(patch))).toBeNull();
+    expect(channelTextProblem(view(patch))).toBe('links');
+  });
+
+  it('місто онлайн-гри в допис не йде, тож і не заважає', () => {
+    expect(post(game({ format: 'online', city: 'evil.com' }))).not.toBeNull();
+  });
+
+  it('система чи місто, заборонені правилами', () => {
+    const systemOther = 'Набираем игроков, будем играть каждую неделю, будет весело';
+    expect(post(game({ system: null, systemOther }))).toBeNull();
+    expect(channelTextProblem(view({ systemOther }))).toBe('text');
   });
 
   it('закрита адміністрацією; майстра позначено заблокованим', () => {

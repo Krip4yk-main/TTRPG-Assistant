@@ -3,6 +3,7 @@ import {
   asc,
   desc,
   eq,
+  gt,
   inArray,
   isNotNull,
   isNull,
@@ -19,12 +20,14 @@ import {
   channelSentSchema,
   type ChannelPostItem,
   type GameChannelPostDto,
+  type GameChannelPostReason,
   type GameTextField,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
+import type { Db } from '../db/client.js';
 import { channelPosts, games, sanctions, textAlerts, users } from '../db/schema/index.js';
-import { isTransientDbError } from '../db/errors.js';
+import { isTransientDbError, retryDeadlock } from '../db/errors.js';
 import { openGamePredicate } from '../games/games.search.js';
 import { loadGames, toGameDto } from '../games/games.service.js';
 import { toGameView } from '../games/games.visibility.js';
@@ -33,7 +36,12 @@ import { logger } from '../lib/logger.js';
 import { activeAt, isPaid } from '../moderation/sanctions.enforce.js';
 import { outboxBackoffMs } from '../notifications/telegram-outbox.js';
 import { checkField, gameTexts } from '../text-guard/texts.js';
-import { CHANNEL_REMOVED_TEXT, channelPost, type ChannelPost } from './channel-post.js';
+import {
+  CHANNEL_REMOVED_TEXT,
+  channelPost,
+  channelTextProblem,
+  type ChannelPost,
+} from './channel-post.js';
 import { channelPostUrl } from './channel-url.js';
 
 export const CHANNEL_RECONCILE_JOB = 'telegram.channel_reconcile';
@@ -49,10 +57,17 @@ export const CHANNEL_SEATS_EVERY_MS = 10 * 60_000;
 export const CHANNEL_REPOST_MS = 60 * 60_000;
 /** Канал недосяжний (немає прав тощо): наступна спроба. */
 export const CHANNEL_UNREACHABLE_MS = 15 * 60_000;
-/** Після вичерпаних спроб — знову через добу. */
+/** Після вичерпаних спроб — знову через добу (або щойно змінився текст). */
 export const CHANNEL_REVIVE_MS = 24 * 60 * 60_000;
+/** Те саме для прибирання: зайвий допис не має висіти добу. */
+export const CHANNEL_REMOVAL_REVIVE_MS = 60 * 60_000;
+/** Нових дописів одного майстра за добу. */
+export const CHANNEL_DAILY_POSTS = 5;
+const DAY_MS = 24 * 60 * 60_000;
 /** `last_error` публікації без відповіді: допис міг з'явитися, тож сама не повторюється. */
 export const OUTCOME_UNKNOWN = 'outcome unknown';
+/** `last_error` публікації, що чекає наступної доби. */
+export const DAILY_LIMIT = 'daily limit';
 
 const LAST_ERROR_MAX = 255;
 
@@ -68,7 +83,12 @@ const plus = (d: Date, ms: number): Date => new Date(d.getTime() + ms);
 interface Desired {
   post: ChannelPost | null;
   consent: boolean;
+  gmUserId: number;
+  /** Тексти незакритої гри не дають її показати (решта причин майстру видна й так). */
+  problem: 'links' | 'text' | null;
 }
+
+const NO_CATALOG_REFS = { contentWarningIds: [], lineWarningIds: [], veilWarningIds: [] };
 
 /** Що має бути в каналі для кожної гри зараз (ігор, яких немає, у відповіді немає). */
 async function desiredPosts(deps: Deps, ids: number[], now: Date): Promise<Map<number, Desired>> {
@@ -104,28 +124,33 @@ async function desiredPosts(deps: Deps, ids: number[], now: Date): Promise<Map<n
   for (const l of loaded) {
     const { row } = l;
     // Теми каталогу в допис не входять.
-    const dto = toGameDto(
-      l,
-      { contentWarningIds: [], lineWarningIds: [], veilWarningIds: [] },
-      now,
-    );
+    const dto = toGameDto(l, NO_CATALOG_REFS, now);
     const texts = gameTexts(row);
+    const textBlocked = alerts.some(
+      (a) =>
+        a.gameId === row.id &&
+        checkField(a.field, texts[a.field as GameTextField] ?? []).verdict === 'block',
+    );
     const post = channelPost(
       {
         view: toGameView(dto, row.gmUserId, null, false, now),
         consent: row.showInChannel,
         gmBlocked: gone.has(row.gmUserId) || (isPaid(row.priceUah) && noPaidGms.has(row.gmUserId)),
         dead: row.deadAt !== null,
-        textBlocked: alerts.some(
-          (a) =>
-            a.gameId === row.id &&
-            checkField(a.field, texts[a.field as GameTextField] ?? []).verdict === 'block',
-        ),
+        textBlocked,
       },
       env.PUBLIC_BASE_URL,
       now,
     );
-    out.set(row.id, { post, consent: row.showInChannel });
+    out.set(row.id, {
+      post,
+      consent: row.showInChannel,
+      gmUserId: row.gmUserId,
+      problem:
+        row.status === 'finished' || row.status === 'cancelled'
+          ? null
+          : (channelTextProblem(dto) ?? (textBlocked ? 'text' : null)),
+    });
   }
   return out;
 }
@@ -136,18 +161,38 @@ function needsWork(row: PostRow, post: ChannelPost | null): boolean {
   return post === null || post.hash !== row.contentHash;
 }
 
-/** Зміна рядка під бажаний стан; `null` — усе вже так. Виданий боту рядок не чіпаємо. */
-function transition(row: PostRow, d: Desired, now: Date): PostPatch | null {
+/**
+ * Зміна рядка під бажаний стан; `null` — усе вже так. Виданий боту рядок не чіпаємо. Канал у
+ * налаштуваннях змінили: гра, що набирає, публікується в новому, а старий допис забуваємо (решта
+ * ігор живуть у старому).
+ */
+function transition(row: PostRow, d: Desired, channelId: string, now: Date): PostPatch | null {
   if (row.lockedUntil !== null) return null;
   const { post } = d;
-  const need = needsWork(row, post);
   const fresh = { attempts: 0, lastError: null };
+  if (row.messageId !== null && row.chatId !== channelId && post?.open) {
+    return {
+      state: 'pending',
+      dirty: true,
+      messageId: null,
+      chatId: null,
+      postedAt: null,
+      nextTryAt: now,
+      ...fresh,
+      ...UNKNOWN_TEXT,
+    };
+  }
+  const need = needsWork(row, post);
   if (row.state === 'failed') {
+    if (row.messageId === null && row.lastError === OUTCOME_UNKNOWN) {
+      // Згоду знято: позначка лишається (допис може бути в каналі); нова згода — нова спроба.
+      return d.consent ? null : { state: 'removed', attempts: 0 };
+    }
     if (row.messageId === null && !d.consent) return { state: 'removed', ...fresh };
-    if (row.messageId === null && row.lastError === OUTCOME_UNKNOWN) return null;
-    // Прибрати зайве — одразу, навіть якщо не вдавалося правити.
+    // Прибрати зайве — одразу, навіть якщо не вдавалося правити; новий текст — нова спроба.
     const removal = row.messageId !== null && post === null && row.lastAction !== 'delete';
-    if (need && !removal && row.nextTryAt > now) return null;
+    const changed = post !== null && post.baseHash !== row.attemptHash;
+    if (need && !removal && !changed && row.nextTryAt > now) return null;
   }
   const idle = row.messageId === null ? 'removed' : 'posted';
   if (!need) {
@@ -172,6 +217,8 @@ function transition(row: PostRow, d: Desired, now: Date): PostPatch | null {
 async function reconcileGames(deps: Deps, ids: number[], now: Date): Promise<void> {
   if (ids.length === 0) return;
   const { db } = deps;
+  const channelId = deps.env.TELEGRAM_GAMES_CHANNEL_ID;
+  if (!channelId) return;
   const desired = await desiredPosts(deps, ids, now);
   const known = await db.select().from(channelPosts).where(inArray(channelPosts.gameId, ids));
   const rowOf = new Map(known.map((r) => [r.gameId, r]));
@@ -179,8 +226,8 @@ async function reconcileGames(deps: Deps, ids: number[], now: Date): Promise<voi
   for (const [gameId, d] of desired) {
     try {
       const row = rowOf.get(gameId);
-      if (row ? !transition(row, d, now) : !d.consent) continue;
-      await db.transaction(async (tx) => {
+      if (row ? !transition(row, d, channelId, now) : !d.consent) continue;
+      await inReadCommitted(db, async (tx) => {
         if (!row) {
           await tx
             .insert(channelPosts)
@@ -188,8 +235,13 @@ async function reconcileGames(deps: Deps, ids: number[], now: Date): Promise<voi
             .onDuplicateKeyUpdate({ set: { gameId: sql`${channelPosts.gameId}` } });
         }
         const locked = await lockRow(tx, gameId);
-        const patch = locked && transition(locked, d, now);
+        // Під блокуванням рядка — свіжий стан гри: застаріле рішення не затирає новішого.
+        const actual = (await desiredPosts(inTx(deps, tx), [gameId], now)).get(gameId);
+        const patch = locked && actual && transition(locked, actual, channelId, now);
         if (patch) {
+          if (locked.messageId !== null && patch.messageId === null) {
+            logger.warn({ gameId }, 'telegram channel: channel changed, old post forgotten');
+          }
           await tx.update(channelPosts).set(patch).where(eq(channelPosts.gameId, gameId));
         }
       });
@@ -202,6 +254,12 @@ async function reconcileGames(deps: Deps, ids: number[], now: Date): Promise<voi
   if (failure) throw failure;
 }
 
+const inReadCommitted = <T>(db: Db, run: (tx: Tx) => Promise<T>): Promise<T> =>
+  retryDeadlock(() => db.transaction(run, { isolationLevel: 'read committed' }));
+
+/** Ті самі читання в транзакції. */
+const inTx = (deps: Deps, tx: Tx): Deps => ({ env: deps.env, db: tx as unknown as Db });
+
 async function lockRow(tx: Tx, gameId: number): Promise<PostRow | undefined> {
   const [row] = await tx
     .select()
@@ -213,12 +271,14 @@ async function lockRow(tx: Tx, gameId: number): Promise<PostRow | undefined> {
 
 /** Статуси, у яких гра може з'явитися в каналі вперше чи знову. */
 const RECRUITS: SQL = inArray(games.status, ['recruiting', 'started']);
+const CLOSED: SQL = inArray(games.status, ['draft', 'finished', 'cancelled']);
 
 /**
  * Періодичне звірення каналу з іграми (раз на 2 хв): змін багато (склад, бани, тривоги, вік,
- * детектор «мертвих»), і жоден їхній запис про канал знати не мусить. Три обмежені вибірки: дописи,
+ * детектор «мертвих»), і жоден їхній запис про канал знати не мусить. Обмежені вибірки: дописи,
  * які вже не можна показувати (поза чергою); нові ігри зі згодою; решта — по колу, найдавніше
- * звірені першими (завершені ігри теж: майстра можуть заблокувати пізніше).
+ * звірені першими, двома колами: ігри, що тривають, і закриті (їх дедалі більше, а майстра можуть
+ * заблокувати й пізніше) — друге перше не затримує.
  */
 export async function reconcileChannelPosts(
   deps: Deps,
@@ -263,37 +323,77 @@ export async function reconcileChannelPosts(
     )
     .orderBy(desc(games.id))
     .limit(limit);
-  const round = await posts()
-    .where(or(ne(channelPosts.state, 'removed'), and(eq(games.showInChannel, true), RECRUITS)))
-    .orderBy(asc(channelPosts.checkedAt), asc(channelPosts.gameId))
-    .limit(limit);
-  const ids = [...new Set([...unwanted, ...added, ...round].map((r) => r.id))];
+  const round = (where: SQL | undefined) =>
+    posts()
+      .where(where)
+      .orderBy(asc(channelPosts.checkedAt), asc(channelPosts.gameId))
+      .limit(limit);
+  const active = await round(
+    and(
+      or(RECRUITS, eq(games.status, 'paused')),
+      or(ne(channelPosts.state, 'removed'), and(eq(games.showInChannel, true), RECRUITS)),
+    ),
+  );
+  const closed = await round(and(CLOSED, ne(channelPosts.state, 'removed')));
+  const ids = [...new Set([...unwanted, ...added, ...active, ...closed].map((r) => r.id))];
   await reconcileGames(deps, ids, now);
 }
 
-/** Звірення однієї гри одразу після зміни; збій лише в журнал (надолужить періодичне). */
+/** Звірення ігор одразу після зміни; збій лише в журнал (надолужить періодичне). */
 export async function syncChannelPost(
   deps: Deps,
-  gameId: number,
+  gameIds: number | number[],
   now: Date = new Date(),
 ): Promise<void> {
-  if (!deps.env.TELEGRAM_GAMES_CHANNEL_ID) return;
+  const ids = [gameIds].flat();
+  if (!deps.env.TELEGRAM_GAMES_CHANNEL_ID || ids.length === 0) return;
   try {
-    await reconcileGames(deps, [gameId], now);
+    // Більшість ігор каналу не стосується.
+    const rows = await deps.db
+      .select({ id: games.id })
+      .from(games)
+      .leftJoin(channelPosts, eq(channelPosts.gameId, games.id))
+      .where(
+        and(
+          inArray(games.id, ids),
+          or(eq(games.showInChannel, true), isNotNull(channelPosts.gameId)),
+        ),
+      );
+    await reconcileGames(
+      deps,
+      rows.map((r) => r.id),
+      now,
+    );
   } catch (err) {
-    logger.error({ err }, `telegram channel: sync game ${gameId} failed`);
+    logger.error({ err, gameIds: ids }, 'telegram channel: sync failed');
   }
 }
 
-/** Стан допису для майстра; `null` — допису немає й не буде. */
+/** Стан допису для майстра; `null` — допису немає й не буде (причина — видна майстру: вік тощо). */
 export async function channelPostDto(
   deps: Deps,
   gameId: number,
 ): Promise<GameChannelPostDto | null> {
   const [row] = await deps.db.select().from(channelPosts).where(eq(channelPosts.gameId, gameId));
-  if (!row || row.state === 'removed') return null;
+  const unknown = row?.messageId === null && row.lastError === OUTCOME_UNKNOWN;
+  // Вимкнений канал дописів не обіцяє, але й наявних не приховує.
+  const d = deps.env.TELEGRAM_GAMES_CHANNEL_ID
+    ? (await desiredPosts(deps, [gameId], new Date())).get(gameId)
+    : undefined;
+  const problem = d?.consent ? d.problem : null;
+  if (!unknown && (!row || row.messageId === null) && problem) {
+    return { state: 'blocked', reason: problem, url: null };
+  }
+  if (!row || (row.state === 'removed' && !unknown)) return null;
+  const reason = ((): GameChannelPostReason | null => {
+    if (unknown) return 'unknown';
+    if (row.state === 'failed') return 'error';
+    if (row.state === 'removing') return problem;
+    return row.state === 'pending' && row.lastError === DAILY_LIMIT ? 'limit' : null;
+  })();
   return {
-    state: row.state,
+    state: row.state === 'removed' ? 'failed' : row.state,
+    ...(reason ? { reason } : {}),
     url:
       row.messageId !== null && row.chatId !== null
         ? channelPostUrl(deps.env, row.chatId, row.messageId)
@@ -309,38 +409,86 @@ const UNKNOWN_TEXT = { contentHash: null, baseHash: null } as const;
 
 /** Лок сплив без звіту: публікація — невідомо, чи вийшла (без повтору); решта — ще раз. */
 async function releaseExpired(tx: Tx, now: Date): Promise<void> {
-  const expired = lt(channelPosts.lockedUntil, now);
+  const rows = await tx
+    .select()
+    .from(channelPosts)
+    .where(lt(channelPosts.lockedUntil, now))
+    .for('update', { skipLocked: true });
+  for (const row of rows) {
+    const { gameId } = row;
+    let patch: PostPatch = {};
+    if (row.messageId === null && row.lastAction === 'send') {
+      logger.warn({ gameId }, 'telegram channel: post outcome unknown (lock expired)');
+      patch = { state: 'failed', dirty: false, lastError: OUTCOME_UNKNOWN };
+    } else if (row.attempts >= CHANNEL_MAX_ATTEMPTS) {
+      logger.warn({ gameId, action: row.lastAction }, 'telegram channel: gave up (lock expired)');
+      patch = givenUp(row.lastAction, 'lock expired', now);
+    }
+    await tx
+      .update(channelPosts)
+      .set({ ...patch, ...UNLOCKED, ...UNKNOWN_TEXT })
+      .where(eq(channelPosts.gameId, gameId));
+  }
+}
+
+/** Спроби вичерпано. */
+const givenUp = (action: PostRow['lastAction'], lastError: string, now: Date): PostPatch => ({
+  state: 'failed',
+  dirty: false,
+  nextTryAt: plus(now, action === 'delete' ? CHANNEL_REMOVAL_REVIVE_MS : CHANNEL_REVIVE_MS),
+  lastError,
+});
+
+/** Лічильник публікацій гри за добу з урахуванням нової. */
+function countPost(row: PostRow, now: Date): Pick<PostRow, 'dayPosts' | 'dayStartedAt'> {
+  const open = row.dayStartedAt !== null && plus(row.dayStartedAt, DAY_MS) > now;
+  return open
+    ? { dayPosts: row.dayPosts + 1, dayStartedAt: row.dayStartedAt }
+    : { dayPosts: 1, dayStartedAt: now };
+}
+
+/** Коли майстер зможе опублікувати ще; `null` — уже може. Рядок майстра під X-блокуванням. */
+async function dailyLimitUntil(tx: Tx, gmUserId: number, now: Date): Promise<Date | null> {
+  const rows = await tx
+    .select({ n: channelPosts.dayPosts, from: channelPosts.dayStartedAt })
+    .from(channelPosts)
+    .innerJoin(games, eq(games.id, channelPosts.gameId))
+    .where(
+      and(
+        eq(games.gmUserId, gmUserId),
+        gt(channelPosts.dayPosts, 0),
+        gt(channelPosts.dayStartedAt, new Date(now.getTime() - DAY_MS)),
+      ),
+    )
+    .orderBy(asc(channelPosts.dayStartedAt));
+  const total = rows.reduce((sum, r) => sum + r.n, 0);
+  return total < CHANNEL_DAILY_POSTS ? null : plus(rows[0]!.from!, DAY_MS);
+}
+
+/** X на рядки майстрів (за зростанням id): добову межу двоє ботів рахують по черзі. */
+async function lockGms(tx: Tx, gameIds: number[]): Promise<void> {
+  const gms = await tx
+    .selectDistinct({ id: games.gmUserId })
+    .from(games)
+    .where(inArray(games.id, gameIds));
   await tx
-    .update(channelPosts)
-    .set({
-      state: 'failed',
-      dirty: false,
-      lastError: OUTCOME_UNKNOWN,
-      ...UNLOCKED,
-      ...UNKNOWN_TEXT,
-    })
-    .where(and(expired, isNull(channelPosts.messageId), eq(channelPosts.lastAction, 'send')));
-  await tx
-    .update(channelPosts)
-    .set({
-      state: 'failed',
-      dirty: false,
-      lastError: 'lock expired',
-      nextTryAt: plus(now, CHANNEL_REVIVE_MS),
-      ...UNLOCKED,
-      ...UNKNOWN_TEXT,
-    })
-    .where(and(expired, sql`${channelPosts.attempts} >= ${CHANNEL_MAX_ATTEMPTS}`));
-  await tx
-    .update(channelPosts)
-    .set({ ...UNLOCKED, ...UNKNOWN_TEXT })
-    .where(expired);
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      inArray(
+        users.id,
+        gms.map((g) => g.id),
+      ),
+    )
+    .orderBy(asc(users.id))
+    .for('update');
 }
 
 /**
- * Видає боту завдання: `FOR UPDATE SKIP LOCKED` і лок не дають видати рядок двічі. Дія й текст
- * рахуються вже після блокування з поточної гри, тож щойно відкликана згода, піднятий вік чи
- * закриття не публікуються, навіть якщо звірення ще не було. Канал вимкнено — нічого.
+ * Видає боту завдання одною транзакцією: `FOR UPDATE SKIP LOCKED` і лок не дають видати рядок
+ * двічі. Дія й текст рахуються вже під блокуванням рядка з поточної гри, тож щойно відкликана
+ * згода, піднятий вік чи закриття не публікуються, навіть якщо звірення ще не було. Добова межа
+ * майстра рахується під блокуванням його рядка. Канал вимкнено — нічого.
  */
 export async function claimChannelPosts(
   deps: Deps,
@@ -348,87 +496,85 @@ export async function claimChannelPosts(
   now: Date = new Date(),
 ): Promise<ChannelPostItem[]> {
   const { limit } = channelClaimSchema.parse(body ?? {});
-  const { db, env } = deps;
-  const channelId = env.TELEGRAM_GAMES_CHANNEL_ID;
+  const channelId = deps.env.TELEGRAM_GAMES_CHANNEL_ID;
   if (!channelId) return [];
-  const rows = await db.transaction(
-    async (tx) => {
-      await releaseExpired(tx, now);
-      const picked = await tx
-        .select()
-        .from(channelPosts)
-        .where(
-          and(
-            eq(channelPosts.dirty, true),
-            lte(channelPosts.nextTryAt, now),
-            isNull(channelPosts.lockedUntil),
-          ),
-        )
-        .orderBy(asc(channelPosts.nextTryAt))
-        .limit(limit)
-        .for('update', { skipLocked: true });
-      if (picked.length === 0) return [];
-      await tx
-        .update(channelPosts)
-        .set({
-          lockedUntil: plus(now, CHANNEL_LOCK_MS),
-          attempts: sql`${channelPosts.attempts} + 1`,
-          // До рішення нижче дії ще немає: збій тут — не «невідомий наслідок».
-          lastAction: null,
-        })
-        .where(
-          inArray(
-            channelPosts.gameId,
-            picked.map((r) => r.gameId),
-          ),
-        );
-      return picked;
-    },
-    { isolationLevel: 'read committed' },
-  );
-  const desired = await desiredPosts(
-    deps,
-    rows.map((r) => r.gameId),
-    now,
-  );
-  const items: ChannelPostItem[] = [];
-  for (const row of rows) {
-    const { gameId, messageId } = row;
-    const post = desired.get(gameId)?.post ?? null;
-    const set = (patch: PostPatch) =>
-      db.update(channelPosts).set(patch).where(eq(channelPosts.gameId, gameId));
-    if (!needsWork(row, post)) {
-      await set({
-        state: messageId === null ? 'removed' : 'posted',
-        dirty: false,
-        attempts: 0,
-        lastError: null,
-        lastAction: row.lastAction,
-        ...UNLOCKED,
-      });
-    } else if (messageId !== null && (post === null || row.chatId === null)) {
-      await set({ state: 'removing', lastAction: 'delete', ...UNKNOWN_TEXT });
-      items.push({
-        gameId,
-        chatId: row.chatId ?? channelId,
-        action: 'delete',
-        messageId,
-        text: CHANNEL_REMOVED_TEXT,
-      });
-    } else if (post !== null) {
-      const action = messageId === null ? 'send' : 'edit';
-      const chatId = messageId === null ? channelId : row.chatId!;
-      await set({
-        state: messageId === null ? 'pending' : 'posted',
-        chatId,
-        lastAction: action,
-        contentHash: post.hash,
-        baseHash: post.baseHash,
-      });
-      items.push({ gameId, chatId, action, messageId, text: post.text });
+  return inReadCommitted(deps.db, async (tx) => {
+    await releaseExpired(tx, now);
+    const rows = await tx
+      .select()
+      .from(channelPosts)
+      .where(
+        and(
+          eq(channelPosts.dirty, true),
+          lte(channelPosts.nextTryAt, now),
+          isNull(channelPosts.lockedUntil),
+        ),
+      )
+      .orderBy(asc(channelPosts.nextTryAt))
+      .limit(limit)
+      .for('update', { skipLocked: true });
+    if (rows.length === 0) return [];
+    const toSend = rows.filter((r) => r.messageId === null).map((r) => r.gameId);
+    if (toSend.length > 0) await lockGms(tx, toSend);
+    const desired = await desiredPosts(
+      inTx(deps, tx),
+      rows.map((r) => r.gameId),
+      now,
+    );
+    const items: ChannelPostItem[] = [];
+    for (const row of rows) {
+      const { gameId, messageId } = row;
+      const d = desired.get(gameId);
+      const post = d?.post ?? null;
+      const set = (patch: PostPatch) =>
+        tx.update(channelPosts).set(patch).where(eq(channelPosts.gameId, gameId));
+      const lock = { lockedUntil: plus(now, CHANNEL_LOCK_MS), attempts: row.attempts + 1 };
+      if (!needsWork(row, post)) {
+        await set({
+          state: messageId === null ? 'removed' : 'posted',
+          dirty: false,
+          attempts: 0,
+          lastError: null,
+        });
+      } else if (messageId !== null) {
+        const chatId = row.chatId ?? channelId;
+        const action = post === null ? 'delete' : 'edit';
+        await set({
+          ...lock,
+          state: post === null ? 'removing' : 'posted',
+          lastAction: action,
+          contentHash: post?.hash ?? null,
+          baseHash: post?.baseHash ?? null,
+          attemptHash: post?.baseHash ?? null,
+        });
+        items.push({
+          gameId,
+          chatId,
+          action,
+          messageId,
+          text: post?.text ?? CHANNEL_REMOVED_TEXT,
+        });
+      } else if (d && post !== null) {
+        const until = await dailyLimitUntil(tx, d.gmUserId, now);
+        if (until) {
+          await set({ state: 'pending', nextTryAt: until, lastError: DAILY_LIMIT });
+          continue;
+        }
+        await set({
+          ...lock,
+          ...countPost(row, now),
+          state: 'pending',
+          chatId: channelId,
+          lastAction: 'send',
+          contentHash: post.hash,
+          baseHash: post.baseHash,
+          attemptHash: post.baseHash,
+        });
+        items.push({ gameId, chatId: channelId, action: 'send', messageId, text: post.text });
+      }
     }
-  }
-  return items;
+    return items;
+  });
 }
 
 /**
@@ -450,7 +596,11 @@ export async function markChannelSent(
     if (action === 'send') {
       if (row.messageId === messageId) return;
       if (row.messageId !== null) {
-        logger.warn(`telegram channel: second post of game ${gameId}`);
+        // Обидва — для ручного прибирання першого; далі ведемо новий.
+        logger.warn(
+          { gameId, messageId: row.messageId, secondMessageId: messageId },
+          'telegram channel: second post of the same game',
+        );
       }
       patch = { state: 'posted', messageId, postedAt: now, editedAt: now, ...done };
     } else if (row.messageId !== messageId) {
@@ -469,8 +619,9 @@ export async function markChannelSent(
 
 /**
  * Звіт бота про невдачу (спробу зараховано при видачі). Тимчасова — повтор із затримкою, до 5
- * спроб; далі чи остаточна — `failed`, і звірення спробує за добу. `uncertain` публікація сама не
- * повторюється (майстер може вимкнути й увімкнути показ). Канал недосяжний — чекають і всі інші.
+ * спроб; далі чи остаточна — `failed`, і звірення спробує за добу (прибирання — за годину).
+ * `uncertain` публікація сама не повторюється (майстер може вимкнути й увімкнути показ); запізнілий
+ * звіт, що вона таки не вийшла, знімає невідомість. Канал недосяжний — чекають дописи цього ж чату.
  */
 export async function markChannelFailed(
   deps: Deps,
@@ -481,12 +632,24 @@ export async function markChannelFailed(
   const input = channelFailedSchema.parse(body);
   const lastError = (input.error ?? 'failed').slice(0, LAST_ERROR_MAX);
   const retryAt = (ms: number) => plus(now, Math.max(ms, (input.retryAfterSec ?? 0) * 1000));
-  await deps.db.transaction(async (tx) => {
+  const chatId = await deps.db.transaction(async (tx) => {
     const row = await lockRow(tx, gameId);
     if (!row) throw new AppError(404, 'NOT_FOUND');
+    const uncertain = input.action === 'send' && input.uncertain === true;
+    const resolves =
+      input.action === 'send' &&
+      !uncertain &&
+      row.messageId === null &&
+      row.lastError === OUTCOME_UNKNOWN;
     // Запізнілий звіт: рядок уже не виданий або виданий з іншою дією.
-    if (row.lockedUntil === null || row.lastAction !== input.action) return;
-    const base = { ...UNLOCKED, ...UNKNOWN_TEXT };
+    if (row.lastAction !== input.action || (row.lockedUntil === null && !resolves)) return null;
+    const base = {
+      ...UNLOCKED,
+      ...UNKNOWN_TEXT,
+      // Публікації не було — до добової межі не рахується.
+      ...(input.action === 'send' && !uncertain ? { dayPosts: Math.max(0, row.dayPosts - 1) } : {}),
+      ...(resolves ? { state: 'pending' as const, dirty: true } : {}),
+    };
     let patch: PostPatch;
     if (input.messageGone) {
       patch = {
@@ -505,7 +668,8 @@ export async function markChannelFailed(
         nextTryAt: retryAt(1000),
         lastError,
       };
-    } else if (input.uncertain && input.action === 'send') {
+    } else if (uncertain) {
+      logger.warn({ gameId }, 'telegram channel: post outcome unknown');
       patch = { ...base, state: 'failed', dirty: false, lastError: OUTCOME_UNKNOWN };
     } else if (input.retryable && row.attempts < CHANNEL_MAX_ATTEMPTS) {
       const delay = input.channelUnreachable
@@ -513,18 +677,19 @@ export async function markChannelFailed(
         : outboxBackoffMs(Math.max(1, row.attempts));
       patch = { ...base, nextTryAt: retryAt(delay), lastError };
     } else {
-      patch = {
-        ...base,
-        state: 'failed',
-        dirty: false,
-        nextTryAt: plus(now, CHANNEL_REVIVE_MS),
-        lastError,
-      };
+      logger.warn({ gameId, action: input.action }, 'telegram channel: gave up');
+      patch = { ...base, ...givenUp(input.action, lastError, now) };
     }
     await tx.update(channelPosts).set(patch).where(eq(channelPosts.gameId, gameId));
+    return row.chatId;
   });
-  if (input.channelUnreachable) {
+  if (input.channelUnreachable && chatId !== null) {
     const until = plus(now, CHANNEL_UNREACHABLE_MS);
+    const sameChat = or(
+      and(isNotNull(channelPosts.messageId), eq(channelPosts.chatId, chatId)),
+      // Нові дописи підуть у канал із налаштувань.
+      chatId === deps.env.TELEGRAM_GAMES_CHANNEL_ID ? isNull(channelPosts.messageId) : undefined,
+    );
     await deps.db
       .update(channelPosts)
       .set({ nextTryAt: until, lastError: 'channel unreachable' })
@@ -533,8 +698,9 @@ export async function markChannelFailed(
           eq(channelPosts.dirty, true),
           isNull(channelPosts.lockedUntil),
           lt(channelPosts.nextTryAt, until),
+          sameChat,
         ),
       );
   }
-  if (input.messageGone) await syncChannelPost(deps, gameId, now);
+  if (input.messageGone || input.action === 'send') await syncChannelPost(deps, gameId, now);
 }

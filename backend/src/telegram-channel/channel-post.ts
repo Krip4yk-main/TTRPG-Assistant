@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { checkPublicText } from '@nri/shared/text-guard';
 import {
   DEFAULT_TIMEZONE,
   isOpenByDate,
@@ -7,6 +8,7 @@ import {
   type GameViewDto,
   type PublicGameDto,
 } from '@nri/shared';
+import { hasContacts } from './contacts.js';
 
 /** Гра очима гостя (`toGameView` без глядача) і те, чого гість не бачить, але що забороняє показ. */
 export interface ChannelGame {
@@ -44,12 +46,25 @@ const RECURRENCE: Record<Exclude<PublicGameDto['recurrence'], 'none'>, string> =
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
-/** Один рядок без керівних символів і знаків зміни напрямку тексту. */
+/** Один рядок без керівних і невидимих символів (зокрема зміни напрямку тексту). */
 const line = (s: string): string =>
   s
-    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ')
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\p{Cc}/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+type TextFields = Pick<PublicGameDto, 'title' | 'systemOther' | 'format' | 'city'>;
+
+/**
+ * Що в текстах майстра, які йдуть у допис, не дає його показати: `links` — посилання чи контакти;
+ * `text` — система чи місто заборонені правилами (назву перевіряє збереження гри й тривоги).
+ */
+export function channelTextProblem(g: TextFields): 'links' | 'text' | null {
+  const own = [g.systemOther, g.format === 'offline' ? g.city : null].filter((s) => s !== null);
+  if ([g.title, ...own].some(hasContacts)) return 'links';
+  return own.some((s) => checkPublicText(s).verdict === 'block') ? 'text' : null;
+}
 
 /** Пояс гри, зрозумілий `Intl`; невідомий — типовий (у тексті називаємо той, яким рахували). */
 function zoneOf(tz: string): string {
@@ -119,7 +134,7 @@ export function channelPost(c: ChannelGame, baseUrl: string, now: Date): Channel
   const { view: g } = c;
   if (!g || isRestrictedGame(g) || g.ageRating !== 'none') return null;
   if (!c.consent || c.gmBlocked || c.dead || c.textBlocked) return null;
-  if (g.closedByAdmin || g.gm.blocked) return null;
+  if (g.closedByAdmin || g.gm.blocked || channelTextProblem(g) !== null) return null;
 
   const recruits = g.status === 'recruiting' || (g.status === 'started' && g.showWhenFull);
   const accepting = recruits && isOpenByDate(g, now);

@@ -230,6 +230,12 @@ export async function logLeaveCascade(
   }
 }
 
+/** Ігри, чиї склад чи статус змінив каскад. */
+export const cascadeGameIds = (r: LeaveCascadeResult): number[] => [
+  ...r.leftGameIds,
+  ...r.cancelledGameIds.map((g) => g.id),
+];
+
 /** Пінги змін після каскаду (сокети самого користувача вже розірвано). */
 export async function pingLeaveCascade(
   deps: Pick<AppDeps, 'db'> & Partial<Pick<AppDeps, 'realtime'>>,

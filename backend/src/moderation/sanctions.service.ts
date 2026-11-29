@@ -23,10 +23,12 @@ import {
   leaveCandidates,
   lockLeaveGames,
   logLeaveCascade,
+  cascadeGameIds,
   pingLeaveCascade,
   runLeaveCascade,
   type LeaveCascadeResult,
 } from '../users/leave-cascade.js';
+import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { writeLog } from './log.js';
 import { assertCan, assertCanActOn, type Role } from './permissions.js';
 import { activeAt, sanctionActiveError } from './sanctions.enforce.js';
@@ -265,6 +267,7 @@ export async function imposeSanctionTx(
       if (cascade) {
         await logLeaveCascade(deps.db, userId, cascade, 'banned_by_admin');
         await pingLeaveCascade(deps, userId, cascade);
+        await syncChannelPost(deps, cascadeGameIds(cascade));
       }
     });
   return { dto, afterCommit };

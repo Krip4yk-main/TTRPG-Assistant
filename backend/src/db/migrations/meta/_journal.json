@@ -442,6 +442,13 @@
       "when": 1795979053805,
       "tag": "0062_plan34_telegram_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "5",
+      "when": 1795983119081,
+      "tag": "0063_plan34_channel_limits",
+      "breakpoints": true
     }
   ]
 }

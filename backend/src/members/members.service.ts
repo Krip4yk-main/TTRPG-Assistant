@@ -28,6 +28,7 @@ import { isHiddenFromNonGm } from '../games/games.visibility.js';
 import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 import { applicationsChanged, membersChanged } from '../realtime/game-rooms.js';
+import { syncChannelPost } from '../telegram-channel/channel.service.js';
 
 type GameRow = typeof games.$inferSelect;
 type UserRow = typeof users.$inferSelect;
@@ -206,6 +207,7 @@ export async function leaveGame(
     payload: { gameId },
   });
   membersChanged(deps, gameId, [userId]);
+  await syncChannelPost(deps, gameId);
 }
 
 // ---------- дії майстра ----------
@@ -243,6 +245,7 @@ export async function kickMember(
     payload: { gameId, memberId: target.id },
   });
   membersChanged(deps, gameId, [target.id]);
+  await syncChannelPost(deps, gameId);
 }
 
 /**
@@ -295,6 +298,7 @@ export async function banMember(
     },
   });
   if (wasMember) membersChanged(deps, gameId, [target.id]);
+  if (wasMember) await syncChannelPost(deps, gameId);
   if (cancelled.length) applicationsChanged(deps, gameId, [gmUserId, target.id]);
 }
 

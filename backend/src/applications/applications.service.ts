@@ -43,6 +43,7 @@ import {
   sanctionActiveError,
 } from '../moderation/sanctions.enforce.js';
 import { applicationsChanged, memberJoined } from '../realtime/game-rooms.js';
+import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { assertLiveUser } from '../users/live-account.js';
 import { markOwnChange, seenFor } from '../views/views.service.js';
 
@@ -529,6 +530,7 @@ export async function approveApplication(
   });
   await afterChange(deps, gmUserId, id, app.gameId, app.userId);
   memberJoined(deps, app.gameId, app.userId);
+  await syncChannelPost(deps, app.gameId);
   return dtoById(deps, id);
 }
 

@@ -39,6 +39,8 @@ export const channelPosts = mysqlTable(
     dirty: boolean('dirty').notNull().default(false),
     contentHash: char('content_hash', { length: 64 }),
     baseHash: char('base_hash', { length: 64 }),
+    /** `base_hash` останнього виданого боту тексту: після невдачі новий текст — нова спроба. */
+    attemptHash: char('attempt_hash', { length: 64 }),
     /** Остання видана боту дія. */
     lastAction: mysqlEnum('last_action', ACTIONS),
     attempts: int('attempts').notNull().default(0),
@@ -49,6 +51,9 @@ export const channelPosts = mysqlTable(
     lastError: varchar('last_error', { length: 255 }),
     postedAt: datetime('posted_at', { fsp: 3 }),
     editedAt: datetime('edited_at', { fsp: 3 }),
+    /** Скільки разів допис публікувався від `day_started_at` (добова межа майстра). */
+    dayPosts: int('day_posts').notNull().default(0),
+    dayStartedAt: datetime('day_started_at', { fsp: 3 }),
     /** Останнє звірення: черга обходу. */
     checkedAt: datetime('checked_at', { fsp: 3 }),
     updatedAt: datetime('updated_at', { fsp: 3 })

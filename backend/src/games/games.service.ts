@@ -645,7 +645,11 @@ export async function updateGame(
   const patch = gamePatchSchema.parse(body);
   const { row: seen } = await loadOwned(deps, userId, id);
   if (seen.status === 'finished' || seen.status === 'cancelled') {
-    throw new AppError(409, 'GAME_INVALID_TRANSITION');
+    // Закриту гру не змінити, але прибрати її допис із каналу можна завжди.
+    if (patch.showInChannel !== false || Object.keys(patch).length !== 1) {
+      throw new AppError(409, 'GAME_INVALID_TRANSITION');
+    }
+    return withdrawFromChannel(deps, userId, id);
   }
   // Нове посилання на обкладинку перевіряється до транзакції; незмінене — ні (уже перевірене).
   if (patch.coverUrl != null && patch.coverUrl !== seen.coverUrl) {
@@ -735,6 +739,24 @@ export async function updateGame(
     emitGameChanged(deps, id, 'sessions', 'members');
   }
   pingCancelledApplications(deps, id, userId, cancelled);
+  await syncChannelPost(deps, id);
+  return gmView(deps, id);
+}
+
+/** Знімає згоду на показ закритої гри; для решти людей гра не «оновлена» (`updated_at` лишається). */
+async function withdrawFromChannel(deps: AppDeps, userId: number, id: number): Promise<GameDto> {
+  const { db } = deps;
+  await db
+    .update(games)
+    .set({ showInChannel: false, updatedAt: sql`${games.updatedAt}` })
+    .where(eq(games.id, id));
+  await logEvent(db, {
+    type: 'game.updated',
+    userId,
+    entityType: 'game',
+    entityId: id,
+    payload: { fields: ['showInChannel'] },
+  });
   await syncChannelPost(deps, id);
   return gmView(deps, id);
 }
