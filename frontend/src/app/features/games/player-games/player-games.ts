@@ -55,6 +55,8 @@ const EMPTY_ACTION: SlotLinkAction = {
 
 /** Як часто оновлюється «зараз» (межа «ще не почалась»), мс. */
 const CLOCK_MS = 60_000;
+/** Скільки найближчих сесій видно одразу: решта — за «Показати всі», щоб ігри були поруч. */
+const UPCOMING_SHOWN = 6;
 /** На скільки ігор підписуємось (сервер приймає підписки не частіше 20 за 10 с). */
 const MAX_WATCHED = 10;
 const GAME_SCOPES: readonly GameChangeScope[] = ['sessions', 'members', 'details'];
@@ -106,6 +108,14 @@ export class PlayerGames {
   protected readonly flash = new Highlighter<number>();
   private readonly now = signal(Date.now());
   private readonly viewerZone = computed(() => viewerTimeZone(this.auth.me()));
+  private readonly allUpcoming = signal(false);
+  protected readonly upcoming = computed(() => {
+    const list = this.data()?.upcoming ?? [];
+    return this.allUpcoming() ? list : list.slice(0, UPCOMING_SHOWN);
+  });
+  protected readonly hiddenUpcoming = computed(
+    () => (this.data()?.upcoming.length ?? 0) - this.upcoming().length,
+  );
   /** Номер перечитування: сторінка архіву, запитана раніше, не застосовується. */
   private generation = 0;
   private destroyed = false;
@@ -189,6 +199,13 @@ export class PlayerGames {
     }
     this.refreshing.set(false);
     this.focus('h1');
+  }
+
+  /** «Показати всі» сесії; фокус — на першу з доданих. */
+  protected showAllUpcoming(): void {
+    const first = this.data()?.upcoming[UPCOMING_SHOWN];
+    this.allUpcoming.set(true);
+    if (first) this.focus(`[data-session-id="${first.session.id}"] a`);
   }
 
   protected when(u: PlayerSessionDto): string {

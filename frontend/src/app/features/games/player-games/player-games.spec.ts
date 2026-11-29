@@ -198,6 +198,16 @@ describe('PlayerGames', () => {
     expect(el.textContent).toContain('games.player.noCurrent');
   });
 
+  it('only the nearest six sessions at first; the rest on demand, focus on the first added', async () => {
+    await show(dto({ upcoming: [1, 2, 3, 4, 5, 6, 7, 8].map((id) => session(id)) }));
+    expect(el.querySelectorAll('.session')).toHaveLength(6);
+    el.querySelector<HTMLButtonElement>('.all-upcoming')!.click();
+    await tick();
+    expect(el.querySelectorAll('.session')).toHaveLength(8);
+    expect(document.activeElement).toBe(row(7).querySelector('a'));
+    expect(el.querySelector('.all-upcoming')).toBeNull();
+  });
+
   it('RSVP right in the list: optimistic, saved', async () => {
     await show(dto({ upcoming: [session(1)] }));
     rsvp(1, 'going').click();

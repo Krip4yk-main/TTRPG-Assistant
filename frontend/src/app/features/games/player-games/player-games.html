@@ -37,7 +37,7 @@
           <p class="nri-muted none">{{ 'games.player.noUpcoming' | translate }}</p>
         } @else {
           <ul class="sessions">
-            @for (u of d.upcoming; track u.session.id) {
+            @for (u of upcoming(); track u.session.id) {
               <li
                 class="nri-card session"
                 [class.nri-flash]="flash.keys().has(u.session.id)"
@@ -122,6 +122,18 @@
               </li>
             }
           </ul>
+          @if (hiddenUpcoming() > 0) {
+            <div class="more">
+              <button
+                mat-stroked-button
+                type="button"
+                class="all-upcoming"
+                (click)="showAllUpcoming()"
+              >
+                {{ 'games.player.allUpcoming' | translate: { count: d.upcoming.length } }}
+              </button>
+            </div>
+          }
         }
       </section>
 
