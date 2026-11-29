@@ -2,7 +2,7 @@
   @if (selectable()) {
     <button
       type="button"
-      class="label toggle"
+      class="label toggle nri-touch"
       [attr.aria-pressed]="selected()"
       (click)="toggled.emit()"
     >
@@ -27,7 +27,7 @@
   @if (hintKey(); as hint) {
     <button
       type="button"
-      class="info"
+      class="info nri-touch"
       [matTooltip]="hint | translate"
       nriTapTooltip
       [attr.aria-label]="'common.moreInfo' | translate"

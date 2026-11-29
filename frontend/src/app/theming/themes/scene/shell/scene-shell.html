@@ -1,7 +1,7 @@
 <a class="skip-link" href="#main-content">{{ 'shell.skipToContent' | translate }}</a>
 
 <header class="top sc-bar">
-  <a class="brand" routerLink="/">
+  <a class="brand nri-touch" routerLink="/">
     <!-- Знак — каркас d20 неоновою лінією (колір — токен дизайну). -->
     <nri-brand-mark class="mark" [size]="30" />
     <span class="brand-name">{{ 'app.title' | translate }}</span>
@@ -105,7 +105,7 @@
   @if (auth.me(); as me) {
     <button
       type="button"
-      class="avatar"
+      class="avatar nri-touch"
       [matMenuTriggerFor]="accountMenu"
       [attr.aria-label]="'shell.accountMenu' | translate"
     >

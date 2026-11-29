@@ -37,6 +37,8 @@
     0 6px 0 var(--qb-plank-edge),
     0 12px 24px rgba(0, 0, 0, 0.45);
   margin-bottom: 6px;
+  // Невидимі зони дотику крайніх кнопок (48px) за краєм вузького екрана не дають прокрутки вбік.
+  overflow-x: clip;
 }
 
 .brand {

@@ -32,6 +32,8 @@
   gap: var(--nri-space-md);
   min-height: 68px;
   padding: var(--nri-space-xs) clamp(var(--nri-space-md), 2.5vw, var(--nri-space-xl));
+  // Невидимі зони дотику крайніх кнопок (48px) за краєм вузького екрана не дають прокрутки вбік.
+  overflow-x: clip;
 }
 
 .brand {

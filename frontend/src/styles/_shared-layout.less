@@ -61,6 +61,136 @@
   }
 }
 
+// Короткий опис картки гри (класи .nri-card-desc > .desc-box > .desc-text): до трьох рядків,
+// стискається першим — але лише ЦІЛИМИ рядками з «…». Розмір картки сталий, тож місця під опис
+// може лишитись, напр., 2,5 рядка (стрічка «Підходить», назва у два рядки): сам flex зрізав би
+// третій рядок навпіл. Лише CSS: висоту .nri-card-desc (до трьох рядків) дає невидима копія тексту
+// ::before (attr(data-text)), а стискає flex; .desc-box — шар на всю цю висоту, контейнер розміру;
+// .desc-text показує стільки рядків, скільки вміщається цілком.
+.nri-card-desc {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+
+  &::before {
+    content: attr(data-text);
+    display: -webkit-box;
+    overflow: hidden;
+    visibility: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .desc-box {
+    position: absolute;
+    inset: 0;
+    display: block;
+    container: nri-desc / size;
+  }
+
+  .desc-text {
+    display: -webkit-box;
+    max-height: 100%;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+
+@container nri-desc (max-height: 2.95lh) {
+  .nri-card-desc .desc-text {
+    -webkit-line-clamp: 2;
+  }
+}
+
+@container nri-desc (max-height: 1.95lh) {
+  .nri-card-desc .desc-text {
+    -webkit-line-clamp: 1;
+  }
+}
+
+@container nri-desc (max-height: 0.95lh) {
+  .nri-card-desc .desc-text {
+    display: none;
+  }
+}
+
+// Зона дотику малої кнопки чи посилання (.nri-touch) на дотикових екранах — не менше 40 × 40
+// (--nri-touch-size), без зміни вигляду: невидимий ::before по центру (клік по ньому — клік по
+// елементу). Елемент не повинен обрізати вміст (overflow) чи мати власний ::before.
+@media (pointer: coarse) {
+  .nri-touch {
+    position: relative;
+    z-index: 1;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, var(--nri-touch-size, 40px));
+      height: max(100%, var(--nri-touch-size, 40px));
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  // Знак у шапці стоїть за 4px від краю екрана, а поруч — зона кнопки «Оцінити»: 44px і над нею.
+  .brand.nri-touch {
+    --nri-touch-size: 44px;
+
+    z-index: 2;
+  }
+}
+
+// Група перемикачів, що може не вміститись у рядок (фільтри адмінки): на вузькому екрані —
+// менші поля сегментів, а коли й так затісно — перенос; сегменти тягнуться на всю ширину рядка, а
+// межі (ліва й верхня кожного сегмента, крайні — під рамкою групи) лишаються цілими.
+@media (max-width: 599.98px) {
+  .nri-wrap-toggles.mat-button-toggle-group {
+    max-width: 100%;
+    flex-wrap: wrap;
+
+    .mat-button-toggle.mat-button-toggle-appearance-standard {
+      flex: 1 0 auto;
+      margin: -1px 0 0 -1px;
+      border-top: 1px solid var(--mat-button-toggle-divider-color, var(--mat-sys-outline));
+      border-left: 1px solid var(--mat-button-toggle-divider-color, var(--mat-sys-outline));
+    }
+
+    .mat-button-toggle-button {
+      width: 100%;
+    }
+
+    .mat-button-toggle-label-content {
+      padding: 0 8px;
+    }
+  }
+
+  // Дні тижня: сім рівних колонок в один рядок, без галочки (вибраний день — заливкою, для
+  // читачів екрана — aria-pressed).
+  .nri-weekday-toggles.mat-button-toggle-group {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: 100%;
+
+    .mat-button-toggle .mat-button-toggle-button {
+      width: 100%;
+      // У вибраного Material лишає ліворуч місце під галочку.
+      padding: 0;
+    }
+
+    .mat-button-toggle-checkbox-wrapper {
+      display: none;
+    }
+
+    .mat-button-toggle .mat-button-toggle-label-content {
+      padding: 0;
+    }
+  }
+}
+
 // Підказки й помилки полів Material: у фіксованому режимі вони position: absolute на один
 // рядок і на вузькому екрані налазять на наступне поле. Тут вони в потоці (як у режимі
 // dynamic), а порожнє місце під полем лишається тієї ж висоти — помилка в один рядок не зсуває

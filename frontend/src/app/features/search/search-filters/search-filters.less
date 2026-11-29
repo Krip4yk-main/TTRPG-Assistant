@@ -107,6 +107,11 @@ input[type='date'] {
   --nri-chip-font-size: 0.75rem;
   --nri-chip-height: 1.625rem;
   --nri-chip-inset: 0.5rem;
+
+  // Дотик: зони натискання чипів (40px, warning-chip.less) не налазять на сусідні рядки.
+  @media (pointer: coarse) {
+    gap: 14px var(--nri-space-sm);
+  }
 }
 
 .field-error {
