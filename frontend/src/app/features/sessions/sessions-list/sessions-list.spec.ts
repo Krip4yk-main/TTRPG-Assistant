@@ -753,6 +753,26 @@ describe('SessionsList', () => {
       expect(buttons(31)).toEqual(['reschedule', 'cancelGame']);
     });
 
+    it('a cancelled session next to a scheduled or a done one offers nothing', async () => {
+      await create(true, true, [cancelledOne, upcoming], false, false, {}, true);
+      expect(buttons(31)).toEqual([]);
+      expect(buttons(upcoming.id)).toEqual(['alternatives', 'reschedule', 'cancelGame']);
+      TestBed.resetTestingModule();
+      await create(
+        true,
+        true,
+        [cancelledOne, { ...upcoming, id: 32, status: 'done' }],
+        false,
+        false,
+        {},
+        true,
+      );
+      expect(buttons(31)).toEqual([]);
+      TestBed.resetTestingModule();
+      await create(true, true, [cancelledOne, { ...cancelledOne, id: 33 }], false, false, {}, true);
+      expect(buttons(31)).toEqual(['reschedule', 'cancelGame']);
+    });
+
     it('a cancelled oneshot session offers nothing to non-GM or in a closed game; a campaign one neither', async () => {
       await create(false, true, [cancelledOne], false, false, {}, true);
       expect(buttons(31)).toEqual([]);

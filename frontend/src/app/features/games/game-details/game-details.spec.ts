@@ -586,7 +586,8 @@ describe('GameDetails', () => {
     });
 
     it.each([
-      ['a draft', { status: 'draft' }],
+      ['a draft', { status: 'draft', publishedAt: null }],
+      ['a cancelled draft (never published)', { status: 'cancelled', publishedAt: null }],
       ['closed by admin', { status: 'cancelled', closedByAdmin: true }],
     ])('no «Поділитися»: %s', async (_, patch) => {
       await open(me, (r) =>

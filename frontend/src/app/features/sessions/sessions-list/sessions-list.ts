@@ -504,13 +504,27 @@ export class SessionsList {
   }
 
   /**
+   * Є запланована чи проведена сесія: скасовану сесію ваншота поруч із нею не перенести (сервер
+   * відмовить).
+   */
+  private readonly hasLiveSession = computed(() =>
+    (this.sessions() ?? []).some((x) => x.status !== 'cancelled'),
+  );
+
+  /**
    * Дії майстра над сесією: лише `scheduled`; завершити — коли вже почалась. Сесії з
    * приблизним часом — спершу «Уточнити час» (без нього не почати гру й не завершити сесію).
    * Ранг (спільне правило дизайнів): головна — «Уточнити час», інакше «Завершити»; «Скасувати» —
    * небезпечна; решта — другорядні. Рядок упорядкований головна → другорядні → небезпечні.
    */
   protected actions(s: SessionDto): { id: SessionAction; rank: ActionRank }[] {
-    if (this.isGm() && this.oneshot() && s.status === 'cancelled' && this.manageable()) {
+    if (
+      this.isGm() &&
+      this.oneshot() &&
+      s.status === 'cancelled' &&
+      this.manageable() &&
+      !this.hasLiveSession()
+    ) {
       // Сесія ваншота скасована (скасована до цієї зміни чи вручну): її можна перенести або скасувати гру.
       return byRank([
         { id: 'reschedule', rank: 'primary' },

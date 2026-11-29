@@ -261,10 +261,13 @@ export class GameDetails {
   protected readonly canWithdraw = computed(
     () => this.signedIn() && !this.isGm() && this.relation() === 'pending',
   );
-  /** Ділитися можна опублікованою грою (і гостю); чернеткою й закритою адміністрацією — ні. */
+  /**
+   * Ділитися можна опублікованою грою (і гостю); чернеткою (і скасованою чернеткою) та закритою
+   * адміністрацією — ні.
+   */
   protected readonly canShare = computed(() => {
     const g = this.game();
-    return !!g && g.status !== 'draft' && !g.closedByAdmin;
+    return !!g && !!g.publishedAt && g.status !== 'draft' && !g.closedByAdmin;
   });
 
   protected readonly paused = computed(() => this.game()?.status === 'paused');
