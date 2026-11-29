@@ -18,6 +18,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
+import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 import { PROFILE_GAME_STATUSES, listProfileGames } from '../games/games.service.js';
 import type { Viewer } from '../games/games.visibility.js';
@@ -92,10 +93,13 @@ export async function updateProfile(
     experience: patch.experience !== undefined ? patch.experience : current.experience,
     privacy,
   };
-  await db
-    .insert(userProfiles)
-    .values({ userId, ...next })
-    .onDuplicateKeyUpdate({ set: next });
+  await db.transaction(async (tx) => {
+    await assertLiveUser(tx, userId);
+    await tx
+      .insert(userProfiles)
+      .values({ userId, ...next })
+      .onDuplicateKeyUpdate({ set: next });
+  });
   await logEvent(db, {
     type: 'profile.updated',
     userId,
@@ -197,10 +201,13 @@ export async function setProfileGameHidden(
     );
   if (!g) throw new AppError(404, 'NOT_FOUND');
   if (hidden) {
-    await db
-      .insert(hiddenProfileGames)
-      .values({ userId, gameId })
-      .onDuplicateKeyUpdate({ set: { userId } });
+    await db.transaction(async (tx) => {
+      await assertLiveUser(tx, userId);
+      await tx
+        .insert(hiddenProfileGames)
+        .values({ userId, gameId })
+        .onDuplicateKeyUpdate({ set: { userId } });
+    });
   } else {
     await db
       .delete(hiddenProfileGames)

@@ -3,7 +3,7 @@ import { entityViewsInputSchema, type EntityViewType, type SeenState } from '@nr
 import type { AppDeps } from '../app.js';
 import type { Db } from '../db/client.js';
 import type { Tx } from '../applications/applications.rules.js';
-import { entityViews, gameApplications, gameSessions, games } from '../db/schema/index.js';
+import { entityViews, gameApplications, gameSessions, games, users } from '../db/schema/index.js';
 import { logger } from '../lib/logger.js';
 
 type Exec = Db | Tx;
@@ -50,6 +50,7 @@ async function markWhere(
   await exec.execute(sql`
     INSERT INTO ${entityViews} (user_id, entity_type, entity_id, viewed_at)
     SELECT * FROM (${rows}) AS v
+    WHERE EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${userId} AND ${users.status} = 'active')
     ON DUPLICATE KEY UPDATE viewed_at = GREATEST(${entityViews.viewedAt}, v.viewed_at)`);
 }
 

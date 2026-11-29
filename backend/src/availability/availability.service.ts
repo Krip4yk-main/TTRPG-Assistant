@@ -14,6 +14,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
+import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 
 export async function getAvailability(deps: AppDeps, userId: number): Promise<AvailabilityDto> {
@@ -54,6 +55,7 @@ export async function replaceAvailability(
 ): Promise<AvailabilityDto> {
   const { db } = deps;
   await db.transaction(async (tx) => {
+    await assertLiveUser(tx, userId);
     await tx.delete(availabilitySlots).where(eq(availabilitySlots.userId, userId));
     await tx.delete(availabilityBusyDates).where(eq(availabilityBusyDates.userId, userId));
     if (input.slots.length) {
@@ -94,9 +96,12 @@ export async function updateCalendarSettings(
   userId: number,
   patch: CalendarSettingsPatch,
 ): Promise<CalendarSettingsDto> {
-  await deps.db
-    .insert(userSettings)
-    .values({ userId, calendarAutoBusy: patch.calendarAutoBusy })
-    .onDuplicateKeyUpdate({ set: { calendarAutoBusy: patch.calendarAutoBusy } });
+  await deps.db.transaction(async (tx) => {
+    await assertLiveUser(tx, userId);
+    await tx
+      .insert(userSettings)
+      .values({ userId, calendarAutoBusy: patch.calendarAutoBusy })
+      .onDuplicateKeyUpdate({ set: { calendarAutoBusy: patch.calendarAutoBusy } });
+  });
   return getCalendarSettings(deps, userId);
 }

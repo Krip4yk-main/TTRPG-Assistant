@@ -13,6 +13,7 @@ import type { AppDeps } from '../../app.js';
 import type { Tx } from '../../applications/applications.rules.js';
 import type { Db } from '../../db/client.js';
 import { calendarImportBusy, calendarImports, users } from '../../db/schema/index.js';
+import { assertLiveUser } from '../../users/live-account.js';
 import { AppError } from '../../http/errors.js';
 import {
   createOptionalNotification,
@@ -195,6 +196,7 @@ export async function putCalendarImport(
   const urlEnc = encryptUrl(key, userId, url.href);
   const host = literalHost(url.hostname).toLowerCase().slice(0, 255);
   await deps.db.transaction(async (tx) => {
+    await assertLiveUser(tx, userId);
     const values = {
       urlEnc,
       host,

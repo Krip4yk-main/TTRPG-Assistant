@@ -9,6 +9,7 @@ import {
 import type { AppDeps } from '../app.js';
 import { gameMembers, games, gameSessions, notes, users } from '../db/schema/index.js';
 import { isHiddenFromNonGm } from '../games/games.visibility.js';
+import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 import { isDuplicateKey, isMissingReference } from '../db/errors.js';
 
@@ -93,9 +94,12 @@ async function writeOwn(
   if (input.version === 0) {
     // Лише дубль ключа — конфлікт; решта помилок (FK, обрізання тощо) не ховається за IGNORE.
     try {
-      await deps.db
-        .insert(notes)
-        .values({ scope, gameId, sessionId, userId, body: input.body, version: 1 });
+      await deps.db.transaction(async (tx) => {
+        await assertLiveUser(tx, userId);
+        await tx
+          .insert(notes)
+          .values({ scope, gameId, sessionId, userId, body: input.body, version: 1 });
+      });
       ok = true;
     } catch (err) {
       // Сесію видалили між перевіркою доступу й вставкою (перебудова розкладу) → як 404.
@@ -104,10 +108,13 @@ async function writeOwn(
       ok = false;
     }
   } else {
-    const [res] = await deps.db
-      .update(notes)
-      .set({ body: input.body, version: input.version + 1 })
-      .where(and(noteWhere(scope, gameId, sessionId, userId), eq(notes.version, input.version)));
+    const [res] = await deps.db.transaction(async (tx) => {
+      await assertLiveUser(tx, userId);
+      return tx
+        .update(notes)
+        .set({ body: input.body, version: input.version + 1 })
+        .where(and(noteWhere(scope, gameId, sessionId, userId), eq(notes.version, input.version)));
+    });
     ok = res.affectedRows > 0;
   }
   const current = await readOwn(deps, scope, gameId, sessionId, userId);

@@ -19,6 +19,7 @@ import {
 } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
 import { isHiddenFromNonGm } from '../games/games.visibility.js';
+import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 import { applicationsChanged, membersChanged } from '../realtime/game-rooms.js';
 
@@ -319,7 +320,10 @@ export async function addToBlacklist(
 ): Promise<BlacklistEntryDto> {
   const target = await userByPublicId(deps, publicId);
   if (target.id === gmUserId) throw new AppError(400, 'VALIDATION');
-  const [res] = await deps.db.insert(gmBlacklist).ignore().values({ gmUserId, userId: target.id });
+  const [res] = await deps.db.transaction(async (tx) => {
+    await assertLiveUser(tx, gmUserId);
+    return tx.insert(gmBlacklist).ignore().values({ gmUserId, userId: target.id });
+  });
   if (res.affectedRows > 0) {
     await logEvent(deps.db, {
       type: 'gm.blacklisted',

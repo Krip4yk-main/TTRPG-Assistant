@@ -15,6 +15,7 @@ import {
   userSettings,
 } from '../db/schema/index.js';
 import { isHiddenFromNonGm } from '../games/games.visibility.js';
+import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 
 const MINUTE_MS = 60_000;
@@ -254,7 +255,10 @@ export async function pinGame(deps: AppDeps, userId: number, gameId: number): Pr
       );
     if (!m) throw new AppError(403, 'NOT_A_MEMBER');
   }
-  await db.insert(calendarPinnedGames).ignore().values({ userId, gameId });
+  await db.transaction(async (tx) => {
+    await assertLiveUser(tx, userId);
+    await tx.insert(calendarPinnedGames).ignore().values({ userId, gameId });
+  });
 }
 
 /** Прибрати гру з календаря — завжди дозволено (і після виходу з гри); ідемпотентно. */
