@@ -68,6 +68,8 @@ export class AccountRestore {
   protected readonly restoring = signal(false);
   protected readonly newNickname = signal('');
   private target = '/';
+  /** Відкриття сторінки фокус не пересуває — лише стани, до яких привела дія людини. */
+  private acted = false;
   protected readonly signedIn = this.auth.isAuthenticated;
   protected readonly loginParams = computed(() => returnToParams(this.returnTo()));
   protected readonly deletedAt = computed(() => {
@@ -81,7 +83,7 @@ export class AccountRestore {
     void this.load();
   }
 
-  protected async load(): Promise<void> {
+  private async load(): Promise<void> {
     this.state.set('loading');
     this.errorKey.set(null);
     try {
@@ -92,6 +94,11 @@ export class AccountRestore {
       this.errorKey.set(this.keyOf(err));
       this.show('failed');
     }
+  }
+
+  protected retry(): void {
+    this.acted = true;
+    void this.load();
   }
 
   protected async restore(): Promise<void> {
@@ -149,6 +156,7 @@ export class AccountRestore {
   private async run(action: () => Promise<void>, recheckMs?: number): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
+    this.acted = true;
     this.errorKey.set(null);
     try {
       await action();
@@ -208,6 +216,7 @@ export class AccountRestore {
   /** Новий стан; фокус — на його заголовок (кнопка, з якої прийшли, зникла). */
   private show(state: State): void {
     this.state.set(state);
+    if (!this.acted) return;
     afterNextRender(() => this.stateTitle()?.nativeElement.focus(), { injector: this.injector });
   }
 }

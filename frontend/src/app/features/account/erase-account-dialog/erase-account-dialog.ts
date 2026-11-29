@@ -45,4 +45,9 @@ export class EraseAccountDialog {
   protected readonly typed = new FormControl('', { nonNullable: true });
   private readonly value = toSignal(this.typed.valueChanges, { initialValue: '' });
   protected readonly matches = computed(() => norm(this.value()) === norm(this.expected));
+
+  /** Поле — в кінці довгого тексту: у фокусі видно його цілком разом із рядком «збігається». */
+  protected showField(status: HTMLElement): void {
+    status.scrollIntoView({ block: 'nearest' });
+  }
 }

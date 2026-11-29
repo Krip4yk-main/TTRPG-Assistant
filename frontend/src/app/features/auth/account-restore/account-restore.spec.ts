@@ -113,6 +113,8 @@ describe('AccountRestore', () => {
   it('показує нік і дату; відновлення створює сесію й веде за returnTo з дозволу', async () => {
     await ready();
     expect(q('.nickname')!.textContent).toBe('Gandalf');
+    // Відкриття сторінки фокус не пересуває.
+    expect(document.activeElement).toBe(document.body);
     expect(q('time')!.getAttribute('datetime')).toBe(account.deletedAt);
     expect(q('.no-nickname')).toBeNull();
     await click('button.confirm');

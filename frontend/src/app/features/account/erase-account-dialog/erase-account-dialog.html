@@ -19,9 +19,9 @@
   </ul>
   <p id="erase-account-instruction" class="confirm-text">
     {{
-      (data.nickname === null ? 'account.erase.typeWord' : 'account.erase.typeNickname')
-        | translate: { text: expected }
+      (data.nickname === null ? 'account.erase.typeWord' : 'account.erase.typeNickname') | translate
     }}
+    <strong translate="no">{{ expected }}</strong>
   </p>
   <!-- Не форма: Enter у полі нічого не стирає — лише натискання самої кнопки. -->
   <mat-form-field appearance="outline" class="confirm-field" subscriptSizing="dynamic">
@@ -37,9 +37,10 @@
       autocapitalize="off"
       autocorrect="off"
       spellcheck="false"
+      (focus)="showField(status)"
     />
   </mat-form-field>
-  <p class="match nri-muted" role="status">
+  <p #status class="match nri-muted" role="status">
     @if (matches()) {
       {{ 'account.erase.matches' | translate }}
     }

@@ -75,6 +75,7 @@ describe('account dialogs', () => {
   it('поле підписане інструкцією, діалог — попередженням, фокус — на заголовку', async () => {
     await openErase('Gandalf');
     expect(input().getAttribute('aria-describedby')).toContain('erase-account-instruction');
+    expect(box().querySelector('#erase-account-instruction strong')!.textContent).toBe('Gandalf');
     expect(box().getAttribute('aria-describedby')).toBe('erase-account-warning');
     expect(box().querySelector('#erase-account-warning')).not.toBeNull();
   });
