@@ -317,6 +317,18 @@
             />
           }
 
+          @if (isGm() && game()?.channelPost; as post) {
+            <p class="channel-post nri-card" [class.nri-alert]="post.state === 'failed'">
+              <strong>{{ 'games.details.channelPost.title' | translate }}.</strong>
+              {{ 'games.details.channelPost.' + post.state | translate }}
+              @if (post.url && post.state !== 'failed') {
+                <a [href]="post.url" target="_blank" rel="noopener noreferrer">{{
+                  'games.details.channelPost.open' | translate
+                }}</a>
+              }
+            </p>
+          }
+
           <dl class="facts nri-card">
             <div>
               <dt>{{ 'games.details.nextSession' | translate }}</dt>

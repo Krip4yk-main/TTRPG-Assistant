@@ -107,6 +107,11 @@
   </div>
   <div class="nri-footer-meta">
     <span class="nri-muted">© {{ 'app.title' | translate }}</span>
+    @if (channelUrl(); as url) {
+      <a [href]="url" target="_blank" rel="noopener noreferrer">{{
+        'shell.channel' | translate
+      }}</a>
+    }
     <nri-app-version />
   </div>
 </footer>

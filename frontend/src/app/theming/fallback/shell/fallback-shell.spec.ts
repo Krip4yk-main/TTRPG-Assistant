@@ -10,6 +10,7 @@ import { FallbackShell } from './fallback-shell';
 import { routes } from '../../../app.routes';
 import { runtimeConfig } from '../../../../environments/runtime-config';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { ReportMenu } from '../../../shared/tester-report/report-menu';
 import { SocketService } from '../../../core/realtime/socket.service';
 
@@ -114,6 +115,23 @@ describe('FallbackShell', () => {
     visible.set(false);
     await settle();
     expect(el.querySelector('header .report-item')).toBeNull();
+  });
+
+  it('footer: the games channel link only when the config provides it', async () => {
+    await settle();
+    expect(el.querySelector('footer a[href^="https://t.me/"]')).toBeNull();
+    const loaded = TestBed.inject(PublicConfigStore).ensureLoaded();
+    http.expectOne('/api/public-config').flush({
+      telegramBotUsername: null,
+      providers: { telegram: false, google: false, discord: false },
+      gamesChannelEnabled: true,
+      gamesChannelUrl: 'https://t.me/nri_games',
+    });
+    await loaded;
+    await settle();
+    const a = el.querySelector<HTMLAnchorElement>('footer a[href="https://t.me/nri_games"]')!;
+    expect(a.textContent).toContain('shell.channel');
+    expect(a.rel).toContain('noopener');
   });
 
   it('footer links «About» and «Sponsors»', async () => {

@@ -471,6 +471,24 @@
         <mat-checkbox formControlName="showWhenFull">{{
           'games.form.showWhenFull' | translate
         }}</mat-checkbox>
+
+        @if (channelEnabled()) {
+          <div class="channel-consent">
+            <mat-checkbox formControlName="showInChannel" aria-describedby="channel-consent-hint">{{
+              'games.form.channel.label' | translate
+            }}</mat-checkbox>
+            <p id="channel-consent-hint" class="nri-muted hint">
+              @if (value().ageRating !== 'none') {
+                {{ 'games.form.channel.ageBlocked' | translate }}
+              } @else {
+                {{ 'games.form.channel.hint' | translate }}
+              }
+            </p>
+            @if (apiError('showInChannel'); as key) {
+              <p class="field-error" role="alert">{{ key | translate }}</p>
+            }
+          </div>
+        }
       </fieldset>
 
       <!-- Попередження -->

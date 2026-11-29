@@ -56,6 +56,19 @@
   font-size: 0.8125rem;
 }
 
+// Посилання на Telegram-канал — у рядку «©», щоб підвал лишався з двох рядків; ціль дотику — як у посилань.
+.nri-footer-meta > a {
+  position: relative;
+
+  @media (pointer: coarse) {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -12px -8px;
+    }
+  }
+}
+
 @media (max-width: 959.98px) {
   .nri-footer-links,
   .nri-footer-meta {

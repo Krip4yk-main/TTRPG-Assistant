@@ -80,6 +80,45 @@ describe('PublicConfigStore', () => {
     expect(store.googleLogin()).toBe(false);
   });
 
+  it('channel is off by default and for an old backend', async () => {
+    expect(store.gamesChannelEnabled()).toBe(false);
+    expect(store.gamesChannelUrl()).toBeNull();
+    const p = store.ensureLoaded();
+    http.expectOne('/api/public-config').flush({
+      telegramBotUsername: null,
+      providers: { telegram: false, google: false, discord: false },
+    });
+    await p;
+    expect(store.gamesChannelEnabled()).toBe(false);
+    expect(store.gamesChannelUrl()).toBeNull();
+  });
+
+  it('reads the games channel keys and only trusts an https link', async () => {
+    const p = store.ensureLoaded();
+    http.expectOne('/api/public-config').flush({
+      telegramBotUsername: null,
+      providers: { telegram: false, google: false, discord: false },
+      gamesChannelEnabled: true,
+      gamesChannelUrl: 'https://t.me/nri_games',
+    });
+    await p;
+    expect(store.gamesChannelEnabled()).toBe(true);
+    expect(store.gamesChannelUrl()).toBe('https://t.me/nri_games');
+  });
+
+  it('drops a non-https channel link', async () => {
+    const p = store.ensureLoaded();
+    http.expectOne('/api/public-config').flush({
+      telegramBotUsername: null,
+      providers: { telegram: false, google: false, discord: false },
+      gamesChannelEnabled: true,
+      gamesChannelUrl: 'javascript:alert(1)',
+    });
+    await p;
+    expect(store.gamesChannelEnabled()).toBe(true);
+    expect(store.gamesChannelUrl()).toBeNull();
+  });
+
   it('guard waits for the config and lets the navigation through', async () => {
     const result = TestBed.runInInjectionContext(() => publicConfigGuard({} as never, {} as never));
     http.expectOne('/api/public-config').flush({

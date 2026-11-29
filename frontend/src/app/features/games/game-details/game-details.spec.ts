@@ -666,6 +666,63 @@ describe('GameDetails', () => {
     expect(el().querySelector('button.leave')).toBeNull();
   });
 
+  describe('Telegram channel post (Plan 34)', () => {
+    const asGm = (channelPost?: { state: string; url: string | null } | null) =>
+      open(me, (r) =>
+        r.flush({
+          ...game,
+          gm: { ...game.gm, publicId: me.publicId },
+          showInChannel: true,
+          ...(channelPost === undefined ? {} : { channelPost }),
+        }),
+      );
+    const flushGmLists = async () => {
+      http.expectOne('/api/games/7/members').flush([]);
+      http.expectOne('/api/games/7/sessions').flush([]);
+      flushNotesAndCalendar(true);
+      await settle();
+    };
+
+    it('the GM sees the state with a link to the post', async () => {
+      await asGm({ state: 'posted', url: 'https://t.me/nri_games/12' });
+      await flushGmLists();
+      const block = el().querySelector<HTMLElement>('.channel-post')!;
+      expect(block.textContent).toContain('games.details.channelPost.posted');
+      const a = block.querySelector<HTMLAnchorElement>('a')!;
+      expect(a.href).toBe('https://t.me/nri_games/12');
+      expect(a.rel).toContain('noopener');
+    });
+
+    it('pending and failed have their own text; failed has no link', async () => {
+      await asGm({ state: 'failed', url: 'https://t.me/nri_games/12' });
+      await flushGmLists();
+      const block = el().querySelector<HTMLElement>('.channel-post')!;
+      expect(block.textContent).toContain('games.details.channelPost.failed');
+      expect(block.querySelector('a')).toBeNull();
+    });
+
+    it('a posted state without a public link shows text only', async () => {
+      await asGm({ state: 'pending', url: null });
+      await flushGmLists();
+      const block = el().querySelector<HTMLElement>('.channel-post')!;
+      expect(block.textContent).toContain('games.details.channelPost.pending');
+      expect(block.querySelector('a')).toBeNull();
+    });
+
+    it('nothing for the GM without a post, nor for a stranger', async () => {
+      await asGm(null);
+      await flushGmLists();
+      expect(el().querySelector('.channel-post')).toBeNull();
+    });
+
+    it('a stranger never sees the block even if the field leaks', async () => {
+      await open(me, (r) =>
+        r.flush({ ...game, channelPost: { state: 'posted', url: 'https://t.me/nri_games/12' } }),
+      );
+      expect(el().querySelector('.channel-post')).toBeNull();
+    });
+  });
+
   describe('members and the GM', () => {
     const asMember = { ...game, viewer: { relation: 'member', applicationId: null } } as const;
     const flushMemberExtras = async (applications: unknown[] = []) => {

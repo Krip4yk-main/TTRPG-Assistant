@@ -1,14 +1,21 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import uk from '../../../assets/i18n/uk.json';
 import { runtimeConfig } from '../../../environments/runtime-config';
+import { PublicConfigStore } from '../../core/config/public-config.store';
 import { About } from './about';
 
 describe('About', () => {
-  it('ends with the service version', async () => {
+  async function render() {
     await TestBed.configureTestingModule({
       imports: [About],
-      providers: [provideTranslateService({ fallbackLang: 'uk' })],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTranslateService({ fallbackLang: 'uk' }),
+      ],
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('uk', uk);
@@ -16,8 +23,40 @@ describe('About', () => {
     const fixture = TestBed.createComponent(About);
     fixture.detectChanges();
     await fixture.whenStable();
+    return fixture;
+  }
+
+  it('ends with the service version', async () => {
+    const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;
     const last = el.querySelector('section')!.lastElementChild!;
     expect(last.textContent!.trim()).toBe(`Версія ${runtimeConfig.version}`);
+  });
+
+  it('has no channel link until the config provides one', async () => {
+    const fixture = await render();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('a[href^="https://t.me/nri"]'),
+    ).toBe(null);
+  });
+
+  it('links the games channel when the config has it', async () => {
+    const fixture = await render();
+    const http = TestBed.inject(HttpTestingController);
+    const loaded = TestBed.inject(PublicConfigStore).ensureLoaded();
+    http.expectOne('/api/public-config').flush({
+      telegramBotUsername: null,
+      providers: { telegram: false, google: false, discord: false },
+      gamesChannelEnabled: true,
+      gamesChannelUrl: 'https://t.me/nri_games',
+    });
+    await loaded;
+    fixture.detectChanges();
+    const a = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[href="https://t.me/nri_games"]',
+    )!;
+    expect(a.textContent).toContain('Нові НРІ-ігри');
+    expect(a.rel).toContain('noopener');
+    expect(a.target).toBe('_blank');
   });
 });

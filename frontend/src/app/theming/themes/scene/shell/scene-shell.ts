@@ -21,6 +21,7 @@ import { SanctionsBanner } from '../../../../features/moderation/sanctions-banne
 import { TextAlertsBanner } from '../../../../features/text-alerts/text-alerts-banner/text-alerts-banner';
 import { AppVersion } from '../../../../shared/app-version/app-version';
 import { ReportMenu } from '../../../../shared/tester-report/report-menu';
+import { PublicConfigStore } from '../../../../core/config/public-config.store';
 import { TesterReport } from '../../../../shared/tester-report/tester-report';
 import { GuestThemeToggle } from '../../../guest-theme-toggle/guest-theme-toggle';
 import type { ShellSlot } from '../../../slots';
@@ -62,6 +63,8 @@ export class SceneShell implements ShellSlot {
   protected readonly auth = this.shell.auth;
   protected readonly viewMode = this.shell.viewMode;
   protected readonly report = inject(ReportMenu);
+  /** Посилання на Telegram-канал нових ігор; немає — посилання в підвалі немає. */
+  protected readonly channelUrl = inject(PublicConfigStore).gamesChannelUrl;
   /** Кнопка меню навігації: сюди вертається фокус після діалогу «Відгук». */
   protected readonly navButtonEl = viewChild('navButton', { read: ElementRef });
 

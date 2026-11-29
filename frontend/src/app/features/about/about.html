@@ -3,6 +3,14 @@
   <div class="nri-card">
     <p>{{ 'about.description' | translate }}</p>
     <p class="nri-muted">{{ 'about.status' | translate }}</p>
+    @if (channelUrl(); as url) {
+      <p>
+        {{ 'about.channel' | translate }}
+        <a [href]="url" target="_blank" rel="noopener noreferrer">{{
+          'about.channelLink' | translate
+        }}</a>
+      </p>
+    }
   </div>
 
   <h2>{{ 'about.author.title' | translate }}</h2>

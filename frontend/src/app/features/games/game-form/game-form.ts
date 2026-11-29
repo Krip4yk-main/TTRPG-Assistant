@@ -73,6 +73,7 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { GamesApi } from '../../../core/games/games.api';
 import { fromIsoDate, provideUkDates } from '../../../core/i18n/dates';
+import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
 import { TextCheck } from '../../../shared/text-check/text-check';
@@ -208,6 +209,7 @@ const CONTROL_SECTION: Record<string, Section> = {
   experience: 'players',
   requirements: 'players',
   showWhenFull: 'players',
+  showInChannel: 'players',
   contentWarningIds: 'warnings',
   customWarnings: 'warnings',
   safetyTools: 'safety',
@@ -298,6 +300,7 @@ export class GameForm {
   private readonly injector = inject(Injector);
   private readonly dialog = inject(MatDialog);
   private readonly textAlerts = inject(TextAlertsBus);
+  private readonly publicConfig = inject(PublicConfigStore);
 
   /** Параметр маршруту `/games/:id/edit`; немає — нова гра. */
   readonly id = input<string>();
@@ -313,6 +316,8 @@ export class GameForm {
   protected readonly maxCustomWarnings = MAX_CUSTOM_WARNINGS;
 
   protected readonly catalog = this.catalogStore.catalog;
+  /** Канал нових ігор налаштовано (немає — галочки в формі теж немає, і поле не шлемо). */
+  protected readonly channelEnabled = this.publicConfig.gamesChannelEnabled;
   protected readonly game = signal<GameDto | null>(null);
   protected readonly gameId = signal<number | null>(null);
   protected readonly loadingGame = signal(false);
@@ -412,6 +417,8 @@ export class GameForm {
     >([]),
     applicationQuestions: new FormArray<FormControl<string>>([]),
     showWhenFull: new FormControl(false, { nonNullable: true }),
+    /** Згода показати гру в Telegram-каналі (План 34); із віковою позначкою не дозволена. */
+    showInChannel: new FormControl(false, { nonNullable: true }),
   });
   protected readonly c = this.form.controls;
   protected readonly newCustomWarning = new FormControl('', { nonNullable: true });
@@ -453,6 +460,15 @@ export class GameForm {
         this.c.weekdays.setValue([
           weekdayOf(date.getFullYear(), date.getMonth() + 1, date.getDate()),
         ]);
+      }
+    });
+    // Гру з віковою позначкою в канал не публікуємо: галочка знімається й недоступна.
+    this.c.ageRating.valueChanges.pipe(takeUntilDestroyed()).subscribe((r) => {
+      if (this.closed()) return;
+      if (r === 'none') this.c.showInChannel.enable({ emitEvent: false });
+      else {
+        this.c.showInChannel.setValue(false, { emitEvent: false });
+        this.c.showInChannel.disable({ emitEvent: false });
       }
     });
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.validate());
@@ -809,7 +825,10 @@ export class GameForm {
     this.tick.update((n) => n + 1);
     const ok = result.success && sections.size === 0;
     this.valid.set(ok);
-    return ok ? result.data : null;
+    if (!ok) return null;
+    // Схема додає типове `showInChannel: false`; без каналу старий бекенд поля не знає — не шлемо.
+    if (!this.channelEnabled()) delete (result.data as { showInChannel?: boolean }).showInChannel;
+    return result.data;
   }
 
   /** Ставить помилку схеми на контрол; повертає назву кореневого контролу. */
@@ -910,6 +929,10 @@ export class GameForm {
       lines: v.lines,
       veils: v.veils,
       showWhenFull: v.showWhenFull,
+      // Лише коли канал є: старий бекенд поля не знає (строга схема відхилила б його).
+      ...(this.channelEnabled()
+        ? { showInChannel: v.ageRating === 'none' && v.showInChannel }
+        : {}),
     };
   }
 
@@ -994,6 +1017,7 @@ export class GameForm {
       lines: { warningIds: [...g.lines.warningIds], custom: [...g.lines.custom] },
       veils: { warningIds: [...g.veils.warningIds], custom: [...g.veils.custom] },
       showWhenFull: g.showWhenFull,
+      showInChannel: g.showInChannel === true && g.ageRating === 'none',
     });
     this.c.customWarnings.clear();
     for (const w of g.customWarnings) {
@@ -1108,6 +1132,8 @@ export class GameForm {
     set(c.weekdays, values['weekdays'], isNumberArray);
     set(c.contentWarningIds, values['contentWarningIds'], isNumberArray);
     set(c.showWhenFull, values['showWhenFull'], (x) => typeof x === 'boolean');
+    // Чернетки, збережені до Плану 34, цього ключа не мають — лишається типове значення.
+    set(c.showInChannel, values['showInChannel'], (x) => typeof x === 'boolean');
     set(c.safetyTools, values['safetyTools'], isSafetyTools);
     set(c.lines, values['lines'], isSafetyList);
     set(c.veils, values['veils'], isSafetyList);

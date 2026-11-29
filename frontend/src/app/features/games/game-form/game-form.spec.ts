@@ -4,12 +4,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
+import { signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import type { CatalogDto, GameDto, MeDto } from '@nri/shared';
 import { GameForm } from './game-form';
 import uk from '../../../../assets/i18n/uk.json';
 import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 import {
   isOptionDisabled,
@@ -114,6 +116,8 @@ function game(overrides: Partial<GameDto> = {}): GameDto {
 }
 
 const open = vi.fn();
+/** Канал нових ігор налаштовано на бекенді (`gamesChannelEnabled`). */
+const channelOn = signal(false);
 
 describe('GameForm', () => {
   let fixture: ComponentFixture<GameForm>;
@@ -154,6 +158,7 @@ describe('GameForm', () => {
         provideRouter([]),
         provideTranslateService(),
         { provide: MatDialog, useValue: { open } },
+        { provide: PublicConfigStore, useValue: { gamesChannelEnabled: channelOn.asReadonly() } },
         {
           provide: SocketService,
           useValue: {
@@ -185,6 +190,7 @@ describe('GameForm', () => {
 
   beforeEach(() => {
     open.mockReset();
+    channelOn.set(false);
     localStorage.clear();
   });
   afterEach(() => {
@@ -1157,6 +1163,97 @@ describe('GameForm', () => {
       await type('input[formcontrolname="title"]', 'Назва');
       await debounce();
       expect(titleInput().value).toBe('Назва');
+    });
+  });
+
+  describe('Telegram channel consent (Plan 34)', () => {
+    const box = () => el.querySelector<HTMLInputElement>('.channel-consent input[type="checkbox"]');
+    const hint = () => q<HTMLElement>('.channel-consent .hint').textContent!;
+
+    it('no checkbox and no field sent while the channel is not configured', async () => {
+      await setup();
+      expect(el.querySelector('.channel-consent')).toBeNull();
+      await fillValid();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect('showInChannel' in (req.request.body as object)).toBe(false);
+      req.flush(game());
+      await settle();
+    });
+
+    it('shows the checkbox with the exact public content; consent goes to the API', async () => {
+      channelOn.set(true);
+      await setup();
+      expect(box()!.checked).toBe(false);
+      expect(hint()).toContain('games.form.channel.hint');
+      box()!.click();
+      await settle();
+      await fillValid();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect(req.request.body).toMatchObject({ showInChannel: true });
+      req.flush(game());
+      await settle();
+    });
+
+    it('prefills the saved consent and sends the withdrawal', async () => {
+      channelOn.set(true);
+      await setup(5, game({ id: 5, showInChannel: true }));
+      expect(box()!.checked).toBe(true);
+      box()!.click();
+      await settle();
+      await submit();
+      const req = http.expectOne('/api/games/5');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toMatchObject({ showInChannel: false });
+      req.flush(game({ id: 5 }));
+      await settle();
+    });
+
+    it('an age mark unchecks and disables it with the reason; "none" brings it back', async () => {
+      channelOn.set(true);
+      await setup();
+      box()!.click();
+      await settle();
+      expect(box()!.checked).toBe(true);
+      await choose('ageRating', 'games.ageRating.16+');
+      expect(box()!.checked).toBe(false);
+      expect(box()!.disabled).toBe(true);
+      expect(hint()).toContain('games.form.channel.ageBlocked');
+      await choose('ageRating', 'games.ageRating.none');
+      expect(box()!.disabled).toBe(false);
+      expect(hint()).toContain('games.form.channel.hint');
+    });
+
+    it('a draft saved before the plan (no key) restores without touching the consent', async () => {
+      channelOn.set(true);
+      localStorage.setItem(
+        'nri.gameDraft.1.new',
+        JSON.stringify({
+          v: 1,
+          savedAt: Date.now(),
+          updatedAt: null,
+          values: { title: 'Стара чернетка' },
+        }),
+      );
+      await setup();
+      expect(q<HTMLInputElement>('input[formcontrolname="title"]').value).toBe('Стара чернетка');
+      expect(box()!.checked).toBe(false);
+    });
+
+    it('a stored consent comes back with the draft', async () => {
+      channelOn.set(true);
+      localStorage.setItem(
+        'nri.gameDraft.1.new',
+        JSON.stringify({
+          v: 1,
+          savedAt: Date.now(),
+          updatedAt: null,
+          values: { title: 'Чернетка', showInChannel: true },
+        }),
+      );
+      await setup();
+      expect(box()!.checked).toBe(true);
     });
   });
 });

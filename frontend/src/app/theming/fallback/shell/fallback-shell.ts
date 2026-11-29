@@ -8,6 +8,7 @@ import { SanctionsBanner } from '../../../features/moderation/sanctions-banner/s
 import { TextAlertsBanner } from '../../../features/text-alerts/text-alerts-banner/text-alerts-banner';
 import { AppVersion } from '../../../shared/app-version/app-version';
 import { ReportMenu } from '../../../shared/tester-report/report-menu';
+import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { TesterReport } from '../../../shared/tester-report/tester-report';
 import { BrandMark } from '../../../shared/brand-mark/brand-mark';
 import type { ShellSlot } from '../../slots';
@@ -39,4 +40,6 @@ export class FallbackShell implements ShellSlot {
   protected readonly auth = this.shell.auth;
   protected readonly viewMode = this.shell.viewMode;
   protected readonly report = inject(ReportMenu);
+  /** Посилання на Telegram-канал нових ігор; немає — посилання в підвалі немає. */
+  protected readonly channelUrl = inject(PublicConfigStore).gamesChannelUrl;
 }
