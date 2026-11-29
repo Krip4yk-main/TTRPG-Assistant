@@ -31,6 +31,7 @@ import {
   type SearchSort,
 } from '@nri/shared';
 import { firstValueFrom, type Subscription } from 'rxjs';
+import { isUnknownField, toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { returnToParams } from '../../../core/auth/return-to';
 import { AvailabilityApi } from '../../../core/availability/availability.api';
@@ -135,7 +136,7 @@ export class SearchPage {
   );
 
   /** Тіло запиту без курсора; `null` — ще визначається режим календаря. */
-  private readonly request = computed<SearchFiltersInput | null>(
+  protected readonly request = computed<SearchFiltersInput | null>(
     () => {
       const mode = this.calendarMode();
       if (mode === null) return null;
@@ -154,6 +155,10 @@ export class SearchPage {
   protected readonly status = signal<'loading' | 'loadingMore' | 'idle' | 'error' | 'errorMore'>(
     'loading',
   );
+  /** Сервер старої версії ще не знає фільтра за майстрами. */
+  protected readonly gmsUnsupported = signal(false);
+  /** Скільки вибраних майстрів прибрано з фільтра; `all` — більше нікого не вибрано. */
+  protected readonly gmsGone = signal<{ count: number; all: boolean } | null>(null);
   /** Автодовантаження порожніх сторінок вичерпано — чекаємо на «Показати ще». */
   protected readonly paused = signal(false);
   protected readonly sorts = SEARCH_SORTS;
@@ -234,12 +239,23 @@ export class SearchPage {
     );
   }
 
+  /** Вибраних більше не можна вибрати: прибираємо з фільтра й кажемо про це. */
+  protected onGmsVanished(ids: string[]): void {
+    const gmPublicIds = this.filters().gmPublicIds.filter((id) => !ids.includes(id));
+    const count = this.filters().gmPublicIds.length - gmPublicIds.length;
+    if (!count) return;
+    this.gmsGone.set({ count, all: gmPublicIds.length === 0 });
+    void this.navigate({ ...this.filters(), gmPublicIds });
+  }
+
   protected onFiltersChanged(patch: Partial<SearchFilterState>): void {
+    this.gmsGone.set(null);
     if ('calendar' in patch) this.customCalendar.set(null);
     void this.navigate({ ...this.filters(), ...patch });
   }
 
   protected onReset(): void {
+    this.gmsGone.set(null);
     const f = this.filters();
     void this.navigate({
       ...EMPTY_FILTERS,
@@ -300,6 +316,7 @@ export class SearchPage {
 
   /** Збережений фільтр цілком замінює поточний; його власний календар — лише в пам'яті. */
   private async applySaved(saved: SearchFiltersInput): Promise<void> {
+    this.gmsGone.set(null);
     const { filters, customCalendar } = fromSearchRequest(saved, viewerTimeZone(this.auth.me()));
     // `null` — та сама адреса (фільтри вже застосовано), `false` — перехід скасовано.
     if ((await this.navigate(filters)) === false) return;
@@ -349,7 +366,10 @@ export class SearchPage {
       error: (err: unknown) => {
         // Курсор протух — тихо починаємо з першої сторінки, не ховаючи вже показане.
         if (cursor && isInvalidCursor(err)) this.restart(base, true);
-        else this.status.set(cursor ? 'errorMore' : 'error');
+        else {
+          this.gmsUnsupported.set(isUnknownField(toApiError(err), 'gmPublicIds'));
+          this.status.set(cursor ? 'errorMore' : 'error');
+        }
       },
     });
   }

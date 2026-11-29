@@ -144,6 +144,17 @@
     </mat-form-field>
   </fieldset>
 
+  <!-- Майстри -->
+  <fieldset class="group">
+    <legend>{{ 'search.filters.gms.legend' | translate }}</legend>
+    <nri-gm-filter
+      [selected]="f.gmPublicIds"
+      [request]="request()"
+      (changed)="patch({ gmPublicIds: $event })"
+      (vanished)="gmsVanished.emit($event)"
+    />
+  </fieldset>
+
   <!-- Формат і місце -->
   <fieldset class="group">
     <legend>{{ 'search.filters.place' | translate }}</legend>

@@ -1,0 +1,120 @@
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>{{ 'search.filters.gms.label' | translate }}</mat-label>
+  <input
+    #field
+    matInput
+    type="text"
+    name="gms"
+    maxlength="32"
+    autocomplete="off"
+    spellcheck="false"
+    [matAutocomplete]="auto"
+    [disabled]="full()"
+    (focus)="onFocus()"
+    (input)="onInput($event)"
+  />
+  <mat-autocomplete
+    #auto="matAutocomplete"
+    class="nri-gm-options"
+    [displayWith]="display"
+    hideSingleSelectionIndicator
+    (optionSelected)="onSelected($event)"
+  >
+    @for (g of options(); track g.publicId) {
+      <mat-option [value]="g.publicId">
+        <span class="nri-gm-option">
+          @if (g.avatarUrl && !brokenAvatars().has(g.avatarUrl)) {
+            <img
+              class="avatar"
+              alt=""
+              width="28"
+              height="28"
+              referrerpolicy="no-referrer"
+              [src]="g.avatarUrl"
+              (error)="onAvatarError(g.avatarUrl)"
+            />
+          } @else {
+            <mat-icon class="avatar" aria-hidden="true">person</mat-icon>
+          }
+          <span class="who">
+            <span class="nick">{{ g.nickname }}</span>
+            <span class="about">
+              @if (g.rating !== null) {
+                <nri-gm-rating [value]="g.rating" />
+              }
+              {{ 'search.filters.gms.games' | translate: { count: g.games } }}
+            </span>
+          </span>
+        </span>
+      </mat-option>
+    }
+    @if (hasMore()) {
+      <mat-option class="more" [value]="more" [disabled]="state() === 'loadingMore'">{{
+        'search.loadMore' | translate
+      }}</mat-option>
+    }
+  </mat-autocomplete>
+</mat-form-field>
+
+<div class="status" aria-live="polite">
+  @if (full()) {
+    <p class="nri-muted hint">{{ 'search.filters.gms.full' | translate: { max } }}</p>
+  } @else if (error(); as key) {
+    <p class="problem list-error">
+      {{ key | translate }}
+      <button mat-button type="button" (click)="retry()">{{ 'common.retry' | translate }}</button>
+    </p>
+  } @else if (state() === 'loading' || state() === 'loadingMore') {
+    <p class="nri-muted hint">{{ 'common.loading' | translate }}</p>
+  } @else if (none()) {
+    <p class="nri-muted hint none">{{ 'search.filters.gms.none' | translate }}</p>
+  }
+  @if (labelsError(); as key) {
+    <p class="problem labels-error">
+      {{ key | translate }}
+      <button mat-button type="button" (click)="retryLabels()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </p>
+  }
+</div>
+
+@if (chips().length) {
+  <ul class="chips" [attr.aria-label]="'search.filters.gms.selected' | translate">
+    @for (c of chips(); track c.publicId) {
+      <li class="chip" [attr.data-gm]="c.publicId">
+        @if (c.gm?.avatarUrl; as url) {
+          @if (!brokenAvatars().has(url)) {
+            <img
+              class="avatar"
+              alt=""
+              width="24"
+              height="24"
+              referrerpolicy="no-referrer"
+              [src]="url"
+              (error)="onAvatarError(url)"
+            />
+          }
+        }
+        <span class="name">
+          {{ c.gm?.nickname ?? ('search.filters.gms.unknown' | translate) }}
+          @if (c.gm?.games === 0) {
+            <span class="no-games">{{ 'search.filters.gms.noGames' | translate }}</span>
+          }
+        </span>
+        <button
+          mat-icon-button
+          type="button"
+          class="chip-remove"
+          [attr.aria-label]="
+            'search.filters.gms.remove'
+              | translate: { name: c.gm?.nickname ?? ('search.filters.gms.unknown' | translate) }
+          "
+          (click)="remove(c.publicId)"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      </li>
+    }
+  </ul>
+}

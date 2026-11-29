@@ -24,8 +24,10 @@ import {
   GAME_LANGUAGES,
   PRICE_MODES,
   type AgeRating,
+  type SearchFiltersInput,
 } from '@nri/shared';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
+import { GmFilter } from '../gm-filter/gm-filter';
 import { WarningChip } from '../../../shared/warning-chip/warning-chip';
 import {
   MAX_RANGE_DAYS,
@@ -55,6 +57,7 @@ let nextId = 0;
     MatSelectModule,
     MatSlideToggleModule,
     TranslatePipe,
+    GmFilter,
     WarningChip,
   ],
   templateUrl: './search-filters.html',
@@ -70,9 +73,13 @@ export class SearchFilters {
   /** Чи є в користувача збережені слоти (`null` — невідомо). */
   readonly hasSlots = input<boolean | null>(null);
   readonly calendarMode = input<EffectiveCalendarMode>('off');
+  /** Тіло поточного пошуку: список майстрів звужується за рештою фільтрів. */
+  readonly request = input<SearchFiltersInput | null>(null);
 
   readonly changed = output<Partial<SearchFilterState>>();
   readonly resetAll = output<void>();
+  /** Вибрані майстри, яких більше не можна вибрати. */
+  readonly gmsVanished = output<string[]>();
   /** Повернутися від календаря «для цього пошуку» до збереженого. */
   readonly customCleared = output<void>();
   /** Обрано «Змінити для цього пошуку» — сторінка відкриває редактор календаря. */
@@ -110,6 +117,7 @@ export class SearchFilters {
       f.hasFreeSlots,
       f.hasSafetyTools,
       f.excludeWarningIds.length,
+      f.gmPublicIds.length,
     ].filter(Boolean).length;
   });
 

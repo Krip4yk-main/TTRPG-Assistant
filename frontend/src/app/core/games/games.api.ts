@@ -15,6 +15,8 @@ import type {
   ResumeInput,
   ScheduleRuleInput,
   SearchFiltersInput,
+  SearchGmsDto,
+  SearchGmsInput,
   SearchResultDto,
 } from '@nri/shared';
 
@@ -39,6 +41,11 @@ export class GamesApi {
   /** Публічний пошук (`calendar.mode = 'mine'` — лише з сесією). */
   search(filters: SearchFiltersInput): Observable<SearchResultDto> {
     return this.http.post<SearchResultDto>('/api/games/search', filters);
+  }
+
+  /** Майстри для фільтра пошуку (POST: у `filters` може бути власний календар). */
+  searchGms(input: SearchGmsInput): Observable<SearchGmsDto> {
+    return this.http.post<SearchGmsDto>('/api/games/search/gms', input);
   }
 
   /** «Мої ігри» майстра: картки з кількістю учасників і нових заявок. */

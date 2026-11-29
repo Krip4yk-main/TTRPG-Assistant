@@ -187,6 +187,65 @@ describe('SearchPage', () => {
     });
   });
 
+  describe('game masters', () => {
+    const GMS = '/api/games/search/gms';
+    const linked = async (url: string) => {
+      await setup(null, url);
+      const search = expectSearch();
+      const labels = http.expectOne(GMS);
+      return { search, labels };
+    };
+    const gm = { publicId: 'aaa', nickname: 'Gandalf', avatarUrl: null, rating: null, games: 0 };
+
+    it('a link narrows the search; a vanished GM is removed with a notice', async () => {
+      const { search, labels } = await linked('/?gms=aaa,bbb');
+      expect(body(search).gmPublicIds).toEqual(['aaa', 'bbb']);
+      await flush(search, { items: [], nextCursor: null });
+      labels.flush({ items: [gm], nextCursor: null });
+      await settle();
+      expect(router.url).toBe('/?gms=aaa');
+      const narrowed = expectSearch();
+      expect(body(narrowed).gmPublicIds).toEqual(['aaa']);
+      await flush(narrowed, { items: [], nextCursor: null });
+      expect(el().querySelector('.gms-gone')!.textContent).toContain('search.gmsGone');
+      expect(el().querySelector('.gms-gone')!.textContent).not.toContain('search.gmsGoneAll');
+      expect(el().querySelector('[data-gm="aaa"] .no-games')).not.toBeNull();
+    });
+
+    it('the last one vanished: says that everyone is shown now', async () => {
+      const { search, labels } = await linked('/?gms=bbb');
+      await flush(search, { items: [], nextCursor: null });
+      labels.flush({ items: [], nextCursor: null });
+      await settle();
+      expect(router.url).toBe('/');
+      expect(el().querySelector('.gms-gone')!.textContent).toContain('search.gmsGoneAll');
+      const all = expectSearch();
+      expect(body(all).gmPublicIds).toBeUndefined();
+      await flush(all, { items: [card(1)], nextCursor: null });
+    });
+
+    it('an old server rejects the filter: explained, can be dropped', async () => {
+      const { search, labels } = await linked('/?gms=aaa');
+      labels.flush({}, { status: 404, statusText: 'x' });
+      search.flush(
+        {
+          error: {
+            code: 'VALIDATION',
+            details: [{ code: 'unrecognized_keys', keys: ['gmPublicIds'] }],
+          },
+        },
+        { status: 400, statusText: 'x' },
+      );
+      await settle();
+      expect(el().textContent).toContain('search.gmsUnsupported');
+      el().querySelector<HTMLButtonElement>('button.drop-gms')!.click();
+      await settle();
+      expect(router.url).toBe('/');
+      await flush(expectSearch(), { items: [card(1)], nextCursor: null });
+      expect(ids()).toEqual([1]);
+    });
+  });
+
   describe('saved filters', () => {
     const opened = vi.fn();
     const choose = (chosen: SearchFiltersInput | undefined) => {

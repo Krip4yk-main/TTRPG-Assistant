@@ -8,6 +8,8 @@
         [signedIn]="signedIn()"
         [hasSlots]="hasSlots()"
         [calendarMode]="calendarMode()"
+        [request]="request()"
+        (gmsVanished)="onGmsVanished($event)"
         (changed)="onFiltersChanged($event)"
         (resetAll)="onReset()"
         (customCleared)="resetCustomCalendar()"
@@ -59,6 +61,17 @@
         </mat-form-field>
       </div>
 
+      <div aria-live="polite">
+        @if (gmsGone(); as gone) {
+          <p class="nri-notice gms-gone">
+            {{ 'search.gmsGone' | translate: { count: gone.count } }}
+            @if (gone.all) {
+              {{ 'search.gmsGoneAll' | translate }}
+            }
+          </p>
+        }
+      </div>
+
       @if (savedFailed()) {
         <p class="nri-alert" role="alert">{{ 'search.saved.openError' | translate }}</p>
       }
@@ -86,10 +99,22 @@
 
       @if (status() === 'error') {
         <div class="nri-alert search-error" role="alert">
-          <span>{{ 'search.error' | translate }}</span>
-          <button mat-stroked-button type="button" (click)="retry()">
-            {{ 'common.retry' | translate }}
-          </button>
+          @if (gmsUnsupported()) {
+            <span>{{ 'search.gmsUnsupported' | translate }}</span>
+            <button
+              mat-stroked-button
+              type="button"
+              class="drop-gms"
+              (click)="onFiltersChanged({ gmPublicIds: [] })"
+            >
+              {{ 'search.gmsDrop' | translate }}
+            </button>
+          } @else {
+            <span>{{ 'search.error' | translate }}</span>
+            <button mat-stroked-button type="button" (click)="retry()">
+              {{ 'common.retry' | translate }}
+            </button>
+          }
         </div>
       }
 

@@ -1,0 +1,115 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+.status:empty {
+  display: none;
+}
+
+.hint,
+.problem {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.problem {
+  color: var(--nri-danger-text);
+  font-size: 0.8125rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-start: var(--nri-space-sm);
+  border: 1px solid var(--nri-primary);
+  border-radius: var(--nri-radius-lg);
+  background: var(--nri-surface-sunken);
+  color: var(--nri-text);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
+.name {
+  min-width: 0;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+
+.no-games {
+  display: block;
+  color: var(--nri-text-muted);
+  font-size: 0.75rem;
+}
+
+.chip-remove {
+  flex: none;
+  --mat-icon-button-state-layer-size: 32px;
+  --mat-icon-button-icon-size: 18px;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.avatar {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+// Варіанти — в оверлеї, поза хостом, але в цьому ж шаблоні: стилі компонента до них доходять.
+.nri-gm-option {
+  display: flex;
+  align-items: center;
+  gap: var(--nri-space-sm);
+  padding-block: 6px;
+  line-height: 1.25;
+
+  mat-icon.avatar {
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    font-size: 28px;
+  }
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nick {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--nri-space-sm);
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
