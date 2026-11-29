@@ -5,6 +5,7 @@ import { ShellController } from '../../../layout/shell/shell-controller';
 import { NotificationBell } from '../../../features/notifications/notification-bell/notification-bell';
 import { RateLink } from '../../../features/ratings/rate-link/rate-link';
 import { SanctionsBanner } from '../../../features/moderation/sanctions-banner/sanctions-banner';
+import { TesterReport } from '../../../shared/tester-report/tester-report';
 import { BrandMark } from '../../../shared/brand-mark/brand-mark';
 import type { ShellSlot } from '../../slots';
 
@@ -21,6 +22,7 @@ import type { ShellSlot } from '../../slots';
     NotificationBell,
     RateLink,
     SanctionsBanner,
+    TesterReport,
     BrandMark,
   ],
   templateUrl: './fallback-shell.html',

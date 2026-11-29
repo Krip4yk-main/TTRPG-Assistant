@@ -138,8 +138,14 @@
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
   transition: background var(--nri-transition);
 
-  &:hover {
+  &:focus-visible {
     background: var(--qb-brass-light);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--qb-brass-light);
+    }
   }
 }
 

@@ -170,4 +170,13 @@
   <a routerLink="/about">{{ 'shell.about' | translate }}</a>
   <a routerLink="/sponsors">{{ 'shell.sponsors' | translate }}</a>
   <a routerLink="/sponsors/list">{{ 'shell.sponsorsList' | translate }}</a>
+  <!-- Кнопка звіту вузького екрана (ширше — плаває, див. app.html): той самий відкладений чанк;
+       місце під неї зарезервоване. -->
+  @defer (on idle) {
+    <nri-tester-report placement="footer" />
+  } @placeholder {
+    @if (auth.me()) {
+      <span class="report-placeholder" aria-hidden="true"></span>
+    }
+  }
 </footer>

@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -78,6 +78,15 @@ describe('FallbackShell', () => {
     http.match('/api/me/sanctions').forEach((r) => r.flush([]));
     http.verify();
     localStorage.clear();
+  });
+
+  it('footer: the report button block (deferred), its place is reserved meanwhile', async () => {
+    await settle();
+    const block = (await fixture.getDeferBlocks()).at(-1)!;
+    await block.render(DeferBlockState.Placeholder);
+    expect(el.querySelector('footer .report-placeholder')).not.toBeNull();
+    await block.render(DeferBlockState.Complete);
+    expect(el.querySelector('footer nri-tester-report')).not.toBeNull();
   });
 
   it('footer links «About» and «Sponsors»', async () => {

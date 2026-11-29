@@ -3,6 +3,8 @@
   <button
     type="button"
     class="tester-report"
+    [class.in-footer]="inFooter()"
+    [class.above-banner]="inFooter() && dev()"
     [attr.aria-label]="ns + '.buttonLabel' | translate"
     [title]="ns + '.buttonLabel' | translate"
     aria-haspopup="dialog"

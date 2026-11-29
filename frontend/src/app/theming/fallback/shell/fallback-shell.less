@@ -35,6 +35,17 @@
   align-items: center;
   margin-right: auto;
   font-weight: 700;
+
+  // Резервний каркас — без токенів дизайну: просте підкреслення.
+  &:focus-visible {
+    text-decoration: underline;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 
 .main {

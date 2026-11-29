@@ -9,7 +9,7 @@ import uk from '../../../assets/i18n/uk.json';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SocketService } from '../../core/realtime/socket.service';
 import { ThemeService } from '../../theming/theme.service';
-import { RESERVE_CLASS, TesterReport } from './tester-report';
+import { REPORT_NARROW_QUERY, RESERVE_CLASS, TesterReport } from './tester-report';
 
 const me: MeDto = {
   id: 1,
@@ -35,7 +35,31 @@ const me: MeDto = {
 describe('TesterReport', () => {
   let http: HttpTestingController;
 
-  async function create(env: string, user: MeDto | null = null) {
+  /** Керований медіазапит ширини. */
+  function mockNarrow(matches: boolean) {
+    const listeners = new Set<(e: MediaQueryListEvent) => void>();
+    const real = window.matchMedia?.bind(window);
+    vi.stubGlobal('matchMedia', (q: string) =>
+      q === REPORT_NARROW_QUERY
+        ? {
+            matches,
+            addEventListener: (_: string, l: (e: MediaQueryListEvent) => void) => listeners.add(l),
+            removeEventListener: (_: string, l: (e: MediaQueryListEvent) => void) =>
+              listeners.delete(l),
+          }
+        : (real?.(q) ?? { matches: false, addEventListener: vi.fn(), addListener: vi.fn() }),
+    );
+    return {
+      set: (m: boolean) => listeners.forEach((l) => l({ matches: m } as MediaQueryListEvent)),
+      count: () => listeners.size,
+    };
+  }
+
+  async function create(
+    env: string,
+    user: MeDto | null = null,
+    placement: 'floating' | 'footer' = 'floating',
+  ) {
     await TestBed.configureTestingModule({
       imports: [TesterReport],
       providers: [
@@ -62,6 +86,7 @@ describe('TesterReport', () => {
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(TesterReport);
     fixture.componentRef.setInput('deployEnv', env);
+    fixture.componentRef.setInput('placement', placement);
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture;
@@ -75,6 +100,7 @@ describe('TesterReport', () => {
   };
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     overlay()?.replaceChildren();
   });
 
@@ -93,6 +119,50 @@ describe('TesterReport', () => {
     expect(root.classList.contains(RESERVE_CLASS)).toBe(true);
     dev.destroy();
     expect(root.classList.contains(RESERVE_CLASS)).toBe(false);
+  });
+
+  it('exactly one of the two placements renders the button, following the width', async () => {
+    const media = mockNarrow(true);
+    const root = document.documentElement;
+    const floating = await create('prod', me);
+    const footer = TestBed.createComponent(TesterReport);
+    footer.componentRef.setInput('deployEnv', 'prod');
+    footer.componentRef.setInput('placement', 'footer');
+    const buttons = async () => {
+      await settle(floating);
+      await settle(footer);
+      return [floating, footer].map(
+        (f) => (f.nativeElement as HTMLElement).querySelectorAll('button.tester-report').length,
+      );
+    };
+    // Вузько — лише в підвалі, з підписом; резерву під плаваючу кнопку немає.
+    expect(await buttons()).toEqual([0, 1]);
+    const button = (footer.nativeElement as HTMLElement).querySelector('button')!;
+    expect(button.classList.contains('in-footer')).toBe(true);
+    expect(button.querySelector('.label')!.textContent).toContain('Відгук');
+    expect(root.classList.contains(RESERVE_CLASS)).toBe(false);
+    // Ширше — лише плаваюча, з резервом; і назад.
+    media.set(false);
+    expect(await buttons()).toEqual([1, 0]);
+    expect(root.classList.contains(RESERVE_CLASS)).toBe(true);
+    media.set(true);
+    expect(await buttons()).toEqual([0, 1]);
+    expect(root.classList.contains(RESERVE_CLASS)).toBe(false);
+    floating.destroy();
+    footer.destroy();
+    expect(media.count()).toBe(0);
+  });
+
+  it('narrow: the footer button follows the same visibility rules (guest only on dev)', async () => {
+    mockNarrow(true);
+    const prod = await create('prod', null, 'footer');
+    expect((prod.nativeElement as HTMLElement).querySelector('button')).toBeNull();
+    prod.destroy();
+    TestBed.resetTestingModule();
+    const dev = await create('dev', null, 'footer');
+    expect((dev.nativeElement as HTMLElement).querySelector('button')!.textContent).toContain(
+      'Повідомити',
+    );
   });
 
   it.each(['local', 'prod'])('%s: logged in — neutral «Відгук» button and dialog', async (env) => {

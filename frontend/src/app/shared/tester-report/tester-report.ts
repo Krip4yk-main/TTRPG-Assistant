@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  signal,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,8 +25,10 @@ import { ThemeService } from '../../theming/theme.service';
 import { TesterReportDialog, type TesterReportDialogData } from './tester-report-dialog';
 
 /**
- * Плаваюча кнопка внизу справа: відкриває діалог звіту. На dev («Повідомити») — для всіх,
- * гостей теж; поза dev («Відгук») — лише для того, хто ввійшов (сервер: 2 на добу).
+ * Кнопка звіту: відкриває діалог. На dev («Повідомити») — для всіх, гостей теж; поза dev
+ * («Відгук») — лише для того, хто ввійшов (сервер: 2 на добу). Місць два: `floating` (корінь) —
+ * плаває внизу справа на широкому екрані; `footer` (підвал каркаса) — звичайний елемент підвалу
+ * до 599.98px. Ширину обидва стежать за одним медіазапитом, тож кнопка в DOM завжди одна.
  * Банер «Тестове середовище» — у лівому нижньому куті, тож не перекриваються.
  */
 @Component({
@@ -38,6 +41,8 @@ import { TesterReportDialog, type TesterReportDialogData } from './tester-report
 export class TesterReport {
   /** Середовище розгортання (за замовчуванням — з конфігу збірки). */
   readonly deployEnv = input<string>(runtimeConfig.deployEnv);
+  /** Де стоїть кнопка: плаває (широкий екран) чи в підвалі (вузький). */
+  readonly placement = input<'floating' | 'footer'>('floating');
 
   private readonly dialog = inject(MatDialog);
   private readonly doc = inject(DOCUMENT);
@@ -58,13 +63,27 @@ export class TesterReport {
 
   /** Dev — тестувальницький режим («Повідомити»); інакше — нейтральний «Відгук». */
   protected readonly dev = computed(() => this.deployEnv() === 'dev');
-  protected readonly visible = computed(() => this.dev() || this.auth.me() !== null);
+  private readonly media = this.doc.defaultView?.matchMedia?.(REPORT_NARROW_QUERY) ?? null;
+  private readonly narrow = signal(!!this.media?.matches);
+  protected readonly inFooter = computed(() => this.placement() === 'footer');
+  protected readonly visible = computed(
+    () => (this.dev() || this.auth.me() !== null) && this.inFooter() === this.narrow(),
+  );
 
   constructor() {
-    // Поки кнопку видно — клас на <html>: підвали оболонок резервують під неї місце знизу.
+    const destroyRef = inject(DestroyRef);
+    const onMedia = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
+    this.media?.addEventListener?.('change', onMedia);
+    destroyRef.onDestroy(() => this.media?.removeEventListener?.('change', onMedia));
+
+    // Поки видно плаваючу кнопку — клас на <html>: підвали оболонок резервують під неї місце
+    // знизу. Кнопка в підвалі стоїть у потоці й резерву не потребує (і класу не чіпає).
     const root = this.doc.documentElement;
-    effect(() => root.classList.toggle(RESERVE_CLASS, this.visible()));
-    inject(DestroyRef).onDestroy(() => root.classList.remove(RESERVE_CLASS));
+    effect((onCleanup) => {
+      if (this.inFooter() || !this.visible()) return;
+      root.classList.add(RESERVE_CLASS);
+      onCleanup(() => root.classList.remove(RESERVE_CLASS));
+    });
   }
 
   protected open(): void {
@@ -83,6 +102,9 @@ export class TesterReport {
     });
   }
 }
+
+/** Вузький екран: кнопка — в підвалі (та сама межа, що в стилях оболонок). */
+export const REPORT_NARROW_QUERY = '(max-width: 599.98px)';
 
 const DIALOG_ID = 'nri-tester-report-dialog';
 

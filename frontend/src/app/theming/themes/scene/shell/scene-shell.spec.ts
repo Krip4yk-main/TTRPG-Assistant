@@ -81,6 +81,15 @@ describe('SceneShell (slot «shell»): home by view mode', () => {
     localStorage.clear();
   });
 
+  it('footer: the report button block (deferred), its place is reserved meanwhile', async () => {
+    await settle();
+    const block = (await fixture.getDeferBlocks()).at(-1)!;
+    await block.render(DeferBlockState.Placeholder);
+    expect(el.querySelector('footer .report-placeholder')).not.toBeNull();
+    await block.render(DeferBlockState.Complete);
+    expect(el.querySelector('footer nri-tester-report')).not.toBeNull();
+  });
+
   it('GM view renders MyGames on /', async () => {
     TestBed.inject(ViewModeStore).setMode('gm');
     await TestBed.inject(Router).navigateByUrl('/');

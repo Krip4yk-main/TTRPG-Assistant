@@ -218,3 +218,61 @@ html .mat-mdc-form-field-bottom-align {
     position: static;
   }
 }
+
+// ---- Підказки ----
+// Типово M3 малює підказку «інверсною» (світла коробка на темному дизайні й навпаки). Тут вона —
+// спливна поверхня дизайну, як меню: той самий фон, текст, межа й тінь, шрифт тексту, радіус
+// дизайну. Усі підказки (matTooltip, nriTapTooltip, nriTruncateTooltip) — та сама панель Material.
+.mat-mdc-tooltip-panel .mat-mdc-tooltip {
+  --mat-tooltip-container-color: var(--mat-sys-surface-container-high);
+  --mat-tooltip-container-shape: var(--nri-radius-sm);
+  --mat-tooltip-supporting-text-color: var(--mat-sys-on-surface);
+  --mat-tooltip-supporting-text-font: var(--nri-font-body);
+
+  .mat-mdc-tooltip-surface {
+    border: 1px solid var(--nri-overlay-border);
+    box-shadow: var(--nri-shadow-md);
+  }
+}
+
+// ---- Шапка й підвал каркасів (спільне для всіх дизайнів) ----
+// Наведення на знак із назвою — світіння літер (--nri-brand-hover, токен дизайну); на аватар —
+// кільце, таке саме, як кільце фокуса (контур). Фокус з клавіатури виглядає так само. Фільтр і
+// контур розмітки не зсувають.
+header > .brand {
+  transition: filter var(--nri-transition);
+}
+
+header > .brand:focus-visible {
+  filter: var(--nri-brand-hover);
+}
+
+header > button.avatar:focus-visible {
+  outline: 2px solid var(--nri-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  header > .brand:hover {
+    filter: var(--nri-brand-hover);
+  }
+
+  header > button.avatar:hover {
+    outline: 2px solid var(--nri-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+// Місце під кнопку «Відгук» у підвалі, доки її чанк вантажиться (лише вузький екран: ширше вона
+// плаває).
+footer .report-placeholder {
+  display: none;
+}
+
+@media (max-width: 599.98px) {
+  footer .report-placeholder {
+    display: block;
+    flex: 1 0 100%;
+    min-height: 44px;
+  }
+}

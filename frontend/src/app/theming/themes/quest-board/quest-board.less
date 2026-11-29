@@ -181,6 +181,8 @@
   --nri-blur-radius: 8px;
   --nri-backdrop: rgba(28, 18, 10, 0.72);
   --nri-overlay-border: var(--qb-rule);
+  // Наведення / фокус на знак із назвою в шапці — відблиск латуні.
+  --nri-brand-hover: drop-shadow(0 0 6px var(--qb-brass-light));
   --nri-game-busy-stripe: rgba(142, 31, 26, 0.45);
   --nri-game-busy-edge: var(--qb-wax);
   --nri-game-busy-hatch: repeating-linear-gradient(
@@ -890,12 +892,6 @@
 }
 
 @media (max-width: 599.98px) {
-  // «Відгук» на вузькому екрані — лише значок у квадраті 40px: без заклепок, щоб не торкались
-  // значка.
-  @{qb} {
-    --nri-fab-bg: var(--qb-brass-face);
-  }
-
   @{qb} .nri-page:not(.nri-board) {
     margin-top: var(--nri-space-md);
     margin-bottom: var(--nri-space-lg);
