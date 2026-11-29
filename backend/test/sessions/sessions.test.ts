@@ -958,6 +958,61 @@ describe('game end cancels future sessions (R4)', () => {
     expect(await eventsOf('session.cancelled')).toHaveLength(4);
   });
 
+  describe('cancelling a oneshot cancels its session whatever its time', () => {
+    const past = (ms: number) => new Date(Math.floor((Date.now() - ms) / 60_000) * 60_000);
+
+    it.each([
+      ['the window has begun', { startWindowMinutes: 180 }],
+      ['the exact start has passed', {}],
+    ])('%s → cancelled, one event with the time', async (_, patch) => {
+      const { gm, gameId } = await oneshot(patch);
+      const [s] = await rows(gameId);
+      const startsAt = past(3_600_000);
+      await db.update(gameSessions).set({ startsAt }).where(eq(gameSessions.id, s!.id));
+      expect((await call('post', `/api/games/${gameId}/cancel`, gm.cookie)).status).toBe(200);
+      expect((await rows(gameId))[0]).toMatchObject({
+        status: 'cancelled',
+        cancelReason: 'game_cancelled',
+      });
+      expect(await eventsOf('session.cancelled')).toHaveLength(1);
+      const [ev] = await eventsOf('game.cancelled');
+      expect(ev!.payload).toMatchObject({ startsAt: startsAt.toISOString(), ...patch });
+    });
+
+    it('GM account deletion: the begun session is cancelled too', async () => {
+      const { gm, gameId } = await oneshot({ startWindowMinutes: 180 });
+      const [s] = await rows(gameId);
+      await moveToPast(s!.id);
+      await deleteAccount(deps, gm.id);
+      expect((await rows(gameId))[0]).toMatchObject({
+        status: 'cancelled',
+        cancelReason: 'game_cancelled',
+      });
+    });
+
+    it('a done session and a past campaign session are kept; no time in those events', async () => {
+      const one = await oneshot();
+      const [s] = await rows(one.gameId);
+      await moveToPast(s!.id);
+      await db
+        .update(gameSessions)
+        .set({ status: 'done', doneAt: new Date() })
+        .where(eq(gameSessions.id, s!.id));
+      await call('post', `/api/games/${one.gameId}/cancel`, one.gm.cookie);
+      expect((await rows(one.gameId))[0]).toMatchObject({ status: 'done', cancelReason: null });
+
+      const camp = await weekly();
+      const [c] = await rows(camp.gameId);
+      await moveToPast(c!.id);
+      await call('post', `/api/games/${camp.gameId}/cancel`, camp.gm.cookie);
+      const kept = (await rows(camp.gameId)).find((r) => r.id === c!.id);
+      expect(kept).toMatchObject({ status: 'scheduled', cancelReason: null });
+      const ev = await eventsOf('game.cancelled');
+      expect(ev).toHaveLength(2);
+      for (const e of ev) expect(e.payload).not.toHaveProperty('startsAt');
+    });
+  });
+
   it('oneshot far beyond the window: session exists from publish; finish marks it done', async () => {
     const { gm, gameId } = await oneshot({ startsAt: kyivAt(45).startsAt });
     const [s] = await rows(gameId);

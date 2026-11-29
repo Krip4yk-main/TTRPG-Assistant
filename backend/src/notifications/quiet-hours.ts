@@ -3,8 +3,16 @@ import { dayNumber, fromDayNumber, toZoned, zonedToUtc, type QuietHours } from '
 const HOUR_MS = 3_600_000;
 /** Сесія, що починається (стара чи нова дата) не далі ніж за стільки, — термінове. */
 export const URGENT_WITHIN_MS = 2 * HOUR_MS;
-/** Типи про сесію, що можуть бути терміновими: нагадування, перенесення, скасування. */
-const URGENT_TYPES = new Set(['session.reminder', 'session.rescheduled', 'session.cancelled']);
+/**
+ * Типи про сесію, що можуть бути терміновими: нагадування, перенесення, скасування. Скасування
+ * гри — лише ваншота: тільки в нього є час (`startsAt` його сесії).
+ */
+const URGENT_TYPES = new Set([
+  'session.reminder',
+  'session.rescheduled',
+  'session.cancelled',
+  'game.cancelled',
+]);
 /** Завжди термінові (незалежно від часу сесії): X-Card — сигнал майстру під час гри. */
 const ALWAYS_URGENT_TYPES = new Set(['session.x_card']);
 
@@ -51,7 +59,7 @@ export function quietHoursEnd(now: Date, quiet: QuietHours, zone: string): Date 
 }
 
 /**
- * Термінове: нагадування / перенесення / скасування сесії, що починається (стара `from` або
+ * Термінове: нагадування / перенесення / скасування сесії (чи ваншота), що починається (стара `from` або
  * нова `startsAt` дата) не далі ніж за 2 год від `now` (або почалась щойно, ≤ 2 год тому) —
  * чи ще до кінця тихих годин `quietEnd`: відкладене до ранку прийшло б уже після сесії.
  * X-Card (`session.x_card`) — термінова завжди, і зі звуком навіть у тихі години.

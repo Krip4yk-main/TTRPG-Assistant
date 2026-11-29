@@ -273,6 +273,13 @@ async function planEventNotifications(db: DbLike, batch: EventRow[]): Promise<Ne
   });
 }
 
+/**
+ * Код причини (`account_deleted`) або null — не вільний текст. Бан адміністрацією іншим не
+ * розкривається: звичайне сповіщення без причини.
+ */
+const reasonCode = (p: Payload): string | null =>
+  str(p.reason) === 'banned_by_admin' ? null : (str(p.reason) ?? null);
+
 /** Поточний час сесії (початок і вікно початку) — для тексту сповіщення. */
 type SessionTime = { startsAt: Date; startWindowMinutes: number | null };
 
@@ -312,12 +319,18 @@ function paramsFor(
       // Причину скасування сесії бачать усі учасники (SessionDto.cancelReason).
       params.reason = str(p.reason) ?? null;
       break;
-    case 'game.cancelled':
+    case 'game.cancelled': {
+      // Ваншот: коли гра мала бути (знімок скасованої сесії) — для тексту й терміновості.
+      const startsAt = str(p.startsAt);
+      if (startsAt) params.startsAt = startsAt;
+      const window = num(p.startWindowMinutes);
+      if (startsAt && window !== undefined) params.startWindowMinutes = window;
+      params.reason = reasonCode(p);
+      break;
+    }
     case 'member.left':
     case 'application.withdrawn':
-      // Код причини (`account_deleted`) або null — не вільний текст. Бан адміністрацією іншим не
-      // розкривається: звичайне сповіщення без причини.
-      params.reason = str(p.reason) === 'banned_by_admin' ? null : (str(p.reason) ?? null);
+      params.reason = reasonCode(p);
       break;
     case 'game.paused': {
       // Причину й пояснення паузи бачать учасники (GameDto.pauseReason / pauseNote).

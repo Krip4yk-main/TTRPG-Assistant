@@ -233,6 +233,22 @@ describe('GET /api/cal/<token>.ics', () => {
     }
   });
 
+  it('a oneshot cancelled after its window began is CANCELLED in the feed', async () => {
+    const gm = await userWithAge(30, 'gm');
+    const g = await game(gm, {
+      kind: 'oneshot',
+      recurrence: 'none',
+      weekdays: [],
+    });
+    const me = await userWithAge(25, 'me');
+    await member(g, me.id);
+    await session(g, new Date(Date.now() - 3_600_000), { startWindowMinutes: 180 });
+    const { path } = await enable(me);
+    expect(parseFeed((await fetchFeed(path)).text)[0]!.status).toBe('CONFIRMED');
+    expect((await call('post', `/api/games/${g}/cancel`, gm.cookie)).status).toBe(200);
+    expect(parseFeed((await fetchFeed(path)).text).map((e) => e.status)).toEqual(['CANCELLED']);
+  });
+
   it('reschedule bumps SEQUENCE, keeps UID', async () => {
     const me = await userWithAge(25, 'me');
     const g = await game(me);

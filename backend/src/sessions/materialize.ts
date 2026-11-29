@@ -318,6 +318,31 @@ export interface CancelledSession {
   gameId: number;
 }
 
+/** Сесія, скасована разом із грою: для ваншота її час іде в `game.cancelled`. */
+export interface EndedSession extends CancelledSession {
+  kind: GameRow['kind'];
+  startsAt: Date;
+  startWindowMinutes: number | null;
+}
+
+/**
+ * Час скасованого ваншота (початок і вікно його сесії) для payload `game.cancelled`: учасники
+ * бачать, коли гра мала бути, а сповіщення може бути терміновим. Кампейн — без часу.
+ */
+export function cancelledGameTime(
+  gameId: number,
+  rows: EndedSession[],
+): { startsAt?: string; startWindowMinutes?: number } {
+  const s = rows
+    .filter((r) => r.gameId === gameId && r.kind === 'oneshot')
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime())[0];
+  if (!s) return {};
+  return {
+    startsAt: s.startsAt.toISOString(),
+    ...(s.startWindowMinutes !== null ? { startWindowMinutes: s.startWindowMinutes } : {}),
+  };
+}
+
 /** Причини автоскасування майбутніх сесій разом зі зміною статусу гри. */
 export type AutoCancelReason = 'game_finished' | 'game_cancelled' | typeof CAMPAIGN_PAUSED_REASON;
 
@@ -325,23 +350,33 @@ export type AutoCancelReason = 'game_finished' | 'game_cancelled' | typeof CAMPA
  * Завершення, скасування чи пауза гри (викликати в транзакції, що тримає X-блокування гри):
  * майбутні `scheduled` сесії → `cancelled` з причиною `game_finished`/`game_cancelled`/
  * `campaign_paused`. Минулі `scheduled` лишаються як є (на паузі їх ще можна завершити; після
- * завершення чи скасування гри — ні).
+ * завершення чи скасування гри — ні). Скасування (`game_cancelled`) ваншота скасовує його
+ * `scheduled`-сесію незалежно від часу: її вікно чи точний початок уже могли настати.
  */
 export async function cancelFutureSessions(
   tx: Tx,
   gameIds: number[],
   now: Date,
   reason: AutoCancelReason,
-): Promise<CancelledSession[]> {
+): Promise<EndedSession[]> {
   if (gameIds.length === 0) return [];
   const rows = await tx
-    .select({ id: gameSessions.id, gameId: gameSessions.gameId })
+    .select({
+      id: gameSessions.id,
+      gameId: gameSessions.gameId,
+      kind: games.kind,
+      startsAt: gameSessions.startsAt,
+      startWindowMinutes: gameSessions.startWindowMinutes,
+    })
     .from(gameSessions)
+    .innerJoin(games, eq(games.id, gameSessions.gameId))
     .where(
       and(
         inArray(gameSessions.gameId, gameIds),
         eq(gameSessions.status, 'scheduled'),
-        gt(gameSessions.startsAt, now),
+        reason === 'game_cancelled'
+          ? or(gt(gameSessions.startsAt, now), eq(games.kind, 'oneshot'))
+          : gt(gameSessions.startsAt, now),
       ),
     )
     .for('update');

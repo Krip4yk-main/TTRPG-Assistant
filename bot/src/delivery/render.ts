@@ -200,6 +200,14 @@ export function renderNotification(
           : 'notify.poll.closed';
     }
     parts.push(t(key, vars));
+    // Скасований ваншот: коли гра мала бути — окремим рядком спільного тексту, тож є в кожному
+    // голосі й варіанті (у кампейну часу немає).
+    if (
+      kind === 'game.cancelled' &&
+      formatWhenWindow(params.startsAt, params.startWindowMinutes, t, tz)
+    ) {
+      parts.push(t('notify.game.cancelled_when', vars));
+    }
     if (kind === 'poll.created') {
       const optionKey =
         params.pollKind === 'regular' ? 'notify.poll.option_regular' : 'notify.poll.option';

@@ -347,6 +347,55 @@ describe('recipients: games', () => {
       .where(sql`${notifications.type} = 'game.cancelled' AND ${notifications.entityId} = ${g2}`);
     expect(rows.map((r) => r.userId)).toEqual([m.id]);
     expect(rows[0]!.payload).toMatchObject({ reason: 'account_deleted', actor: null });
+    // Кампейн — без дати гри (сесій багато).
+    for (const r of await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.type, 'game.cancelled'))) {
+      expect(r.payload).not.toHaveProperty('startsAt');
+    }
+  });
+
+  it('cancelled oneshot: one notification per member with the time of the game (and its window)', async () => {
+    const make = async (patch: Record<string, unknown>) => {
+      const gm = await userWithAge(30);
+      const startsAt = kyivAt(3).startsAt;
+      const gameId = await createGame(
+        gm.cookie,
+        { kind: 'oneshot', recurrence: 'none', weekdays: [], startsAt, ...patch },
+        true,
+      );
+      const p = await userWithAge(25);
+      await join(gm, gameId, p);
+      return { gm, gameId, p, startsAt };
+    };
+    const payloadOf = async (userId: number) => {
+      await dispatchEvents(deps);
+      const all = await db.select().from(notifications).where(eq(notifications.userId, userId));
+      expect(all.filter((n) => n.type === 'session.cancelled')).toEqual([]);
+      const mine = all.filter((n) => n.type === 'game.cancelled');
+      expect(mine).toHaveLength(1);
+      return mine[0]!.payload;
+    };
+    const exact = await make({});
+    await ok(call('post', `/api/games/${exact.gameId}/cancel`, exact.gm.cookie));
+    const plain = await payloadOf(exact.p.id);
+    expect(plain).toMatchObject({ startsAt: exact.startsAt });
+    expect(plain).not.toHaveProperty('startWindowMinutes');
+
+    // Вікно вже почалось, майстер видаляє акаунт: теж одне сповіщення з часом.
+    const win = await make({ startWindowMinutes: 180 });
+    const begun = new Date(Math.floor((Date.now() - 3_600_000) / 60_000) * 60_000);
+    await db
+      .update(gameSessions)
+      .set({ startsAt: begun })
+      .where(eq(gameSessions.gameId, win.gameId));
+    await ok(call('delete', '/api/me', win.gm.cookie), 204);
+    expect(await payloadOf(win.p.id)).toMatchObject({
+      reason: 'account_deleted',
+      startsAt: begun.toISOString(),
+      startWindowMinutes: 180,
+    });
   });
 });
 

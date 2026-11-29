@@ -329,6 +329,21 @@ describe('renderNotification', () => {
     ).toContain('акаунт гравця видалено');
   });
 
+  it('cancelled oneshot: when the game was to be (window, account_deleted); a campaign — no such line', () => {
+    const { startsAt, ...noTime } = base;
+    const lines = (p: object) => render('game.cancelled', p).text.split('\n');
+    expect(lines({ ...noTime, startsAt })[1]).toBe('Гра мала відбутися: пт, 27 листопада о 19:00.');
+    expect(lines({ ...noTime, startsAt, startWindowMinutes: 120 })[1]).toContain(
+      'початок між 19:00 і 21:00',
+    );
+    const deleted = lines({ ...noTime, startsAt, reason: 'account_deleted' });
+    expect(deleted[0]).toContain('акаунт майстра видалено');
+    expect(deleted[1]).toContain('пт, 27 листопада о 19:00');
+    for (const p of [noTime, { ...noTime, startsAt: 'зіпсована' }]) {
+      expect(lines(p).join('\n')).not.toContain('мала відбутися');
+    }
+  });
+
   it('missing actor/title/time fall back to neutral words', () => {
     const r = render('application.created', { gameId: 1 });
     expect(r.text).toContain(uk.notify.unknownGame);

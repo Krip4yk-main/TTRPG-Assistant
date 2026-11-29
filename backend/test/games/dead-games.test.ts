@@ -488,6 +488,34 @@ describe('admin: dead games tab', () => {
     expect(res.body.error.code).toBe('MODERATION_FORBIDDEN');
   });
 
+  it('close of a recruiting oneshot cancels its begun session; members get the time once', async () => {
+    const gm = await gmUser();
+    const member = await gmUser();
+    const mod = await gmUser({ role: 'moderator' });
+    const id = await insertGame(gm.id, 100, {
+      status: 'recruiting',
+      kind: 'oneshot',
+      recurrence: 'none',
+      weekdays: [],
+      deadAt: now(),
+    });
+    const startsAt = new Date(Math.floor((Date.now() - 3_600_000) / 60_000) * 60_000);
+    const sessionId = await insertSession(id, startsAt, { startWindowMinutes: 180 });
+    await db.insert(gameMembers).values({ gameId: id, userId: member.id });
+    const res = await call('post', `/api/admin/dead-games/${id}/close`, mod.cookie, {});
+    expect(res.status).toBe(200);
+    const [s] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId));
+    expect(s).toMatchObject({ status: 'cancelled', cancelReason: 'game_cancelled' });
+    await runDispatch(deps);
+    expect(await notesOf(member.id, 'session.cancelled')).toHaveLength(0);
+    const cancelled = await notesOf(member.id, 'game.cancelled');
+    expect(cancelled).toHaveLength(1);
+    expect(cancelled[0]!.payload).toMatchObject({
+      startsAt: startsAt.toISOString(),
+      startWindowMinutes: 180,
+    });
+  });
+
   it('close: recruiting → cancelled with closed_by_admin, log, GM notice; members get game.cancelled', async () => {
     const gm = await gmUser();
     const member = await gmUser();

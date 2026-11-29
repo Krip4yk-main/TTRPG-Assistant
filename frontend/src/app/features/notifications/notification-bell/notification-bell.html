@@ -161,6 +161,11 @@
                             until: row.view.until ?? '',
                           }
                   }}</span>
+                  @if (row.view.gameWas; as when) {
+                    <span class="extra">{{
+                      'notifications.game.cancelled_when' | translate: { when }
+                    }}</span>
+                  }
                   @if (row.view.reason; as r) {
                     <span class="extra">{{
                       'notifications.reason'

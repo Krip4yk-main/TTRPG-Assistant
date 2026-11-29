@@ -147,6 +147,18 @@ describe('видане повідомлення → текст голосом о
     expect(text('application.approved', theme)).not.toBe(text('application.approved'));
   });
 
+  it('скасований ваншот: час гри — в кожному голосі, теж після видалення акаунта майстра', () => {
+    for (const theme of THEME_IDS) {
+      const voiced = text('game.cancelled', theme);
+      expect(voiced, theme).toContain(
+        VOICES[theme].notify.game.cancelled.replace('{game}', 'Прокляття Страда'),
+      );
+      expect(voiced, theme).toContain('пт, 27 листопада о 19:00');
+      const deleted = text('game.cancelled', theme, { ...params, reason: 'account_deleted' });
+      expect(deleted, theme).toContain('пт, 27 листопада о 19:00');
+    }
+  });
+
   it('старий бекенд (без поля) і невідома тема — спільний текст', () => {
     const common = renderNotification('game.started', params, null, {
       siteUrl: 'https://nri.example',

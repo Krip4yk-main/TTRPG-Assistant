@@ -752,6 +752,25 @@ describe('quiet hours (Task 5)', () => {
     expect(other.nextTryAt.toISOString()).toBe('2026-12-02T06:00:00.000Z');
   });
 
+  it('urgent: a cancelled oneshot (game.cancelled with startsAt) ≤ 2h or before the quiet end', async () => {
+    const u = await recipient();
+    const now = at('2026-12-01T23:00:00Z'); // 01:00 Київ, кінець тихих — 06:00Z
+    const cancelled = (startsAt?: string) =>
+      enqueueAt(u, now, 'game.cancelled', {
+        gameId: 1,
+        gameTitle: 'Гра',
+        ...(startsAt ? { startsAt } : {}),
+      });
+    expectImmediate(await cancelled('2026-12-02T00:00:00.000Z'), now, true);
+    expectImmediate(await cancelled('2026-12-02T05:30:00.000Z'), now, true);
+    // Гра після кінця тихих годин і кампейн (без дати) — зранку.
+    for (const iso of ['2026-12-02T07:00:00.000Z', undefined]) {
+      const held = await cancelled(iso);
+      expect(held.nextTryAt.toISOString()).toBe('2026-12-02T06:00:00.000Z');
+      expect(held.silent).toBe(false);
+    }
+  });
+
   it('urgent outside quiet hours / with quiet hours off → normal sound', async () => {
     const u = await recipient();
     const noon = at('2026-12-02T10:00:00Z');

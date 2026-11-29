@@ -81,6 +81,10 @@ export interface NotificationView {
    * (`notifications.approxTime`).
    */
   whenApprox: boolean;
+  /**
+   * Скасований ваншот (`game.cancelled` з часом): коли гра мала бути — окремий рядок; інакше `null`.
+   */
+  gameWas: string | null;
   /** Старий час перенесеної сесії; з вікном — проміжок, як `when`. */
   from: string | null;
   /** Ключ фрази «за годину» тощо (лише для нагадувань). */
@@ -147,6 +151,7 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     actor: p.actor?.nickname || null,
     when: p.startsAt ? formatWindow(p.startsAt, p.startWindowMinutes, timeZone) : null,
     whenApprox: !!p.startsAt && !!p.startWindowMinutes,
+    gameWas: null,
     from: p.from ? formatWindow(p.from, p.fromWindowMinutes, timeZone) : null,
     offset: null,
     reason: null,
@@ -291,6 +296,7 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     if (reason) view.reason = { code: null, text: reason };
   }
 
+  if (n.type === 'game.cancelled') view.gameWas = view.when;
   if (n.type === 'game.finished') {
     const slug = p.genreSlug;
     view.thanksKey =

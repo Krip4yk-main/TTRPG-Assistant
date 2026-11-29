@@ -127,6 +127,22 @@ describe('notificationView', () => {
     expect(notificationView(dto('game.started'), 'UTC').thanksKey).toBeNull();
   });
 
+  it('cancelled oneshot: when the game was to be; a campaign and other types — none', () => {
+    const startsAt = '2026-11-25T17:00:00.000Z';
+    const v = notificationView(dto('game.cancelled', { startsAt }), 'Europe/Kyiv');
+    expect(v.key).toBe('notifications.game.cancelled');
+    expect(v.gameWas).toContain('19:00');
+    const deleted = notificationView(
+      dto('game.cancelled', { startsAt, startWindowMinutes: 120, reason: 'account_deleted' }),
+      'Europe/Kyiv',
+    );
+    expect(deleted.key).toBe('notifications.game.cancelled_account_deleted');
+    expect(deleted.gameWas).toContain('19:00–21:00');
+    expect(lookup('notifications.game.cancelled_when')).toContain('{{when}}');
+    expect(notificationView(dto('game.cancelled'), 'UTC').gameWas).toBeNull();
+    expect(notificationView(dto('session.cancelled', { startsAt }), 'UTC').gameWas).toBeNull();
+  });
+
   it('null actor / title fall back; dates use the viewer time zone; free-text reason', () => {
     const v = notificationView(
       dto('session.cancelled', {

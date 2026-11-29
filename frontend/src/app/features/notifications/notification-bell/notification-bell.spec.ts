@@ -220,6 +220,32 @@ describe('NotificationBell', () => {
     expect(panel()!.textContent).not.toMatch(/notifications\.|\{\{/);
   });
 
+  it('a cancelled oneshot shows when it was to be; a cancelled campaign does not', async () => {
+    await start(2);
+    await open([
+      notification(2, {
+        type: 'game.cancelled',
+        category: 'games',
+        params: {
+          gameId: 7,
+          gameTitle: 'Морія',
+          startsAt: '2026-12-09T17:00:00.000Z',
+          startWindowMinutes: 120,
+        },
+      }),
+      notification(1, {
+        type: 'game.cancelled',
+        category: 'games',
+        params: { gameId: 8, gameTitle: 'Рівендел' },
+      }),
+    ]);
+    const items = panel()!.querySelectorAll<HTMLAnchorElement>('a.item');
+    expect(items[0]!.textContent).toContain('Гра мала відбутися: ');
+    expect(items[0]!.textContent).toContain('19:00–21:00');
+    expect(items[0]!.textContent).not.toContain('уточнюється');
+    expect(items[1]!.textContent).not.toContain('мала відбутися');
+  });
+
   it('clicking an item marks it read, navigates to its link and focuses the page heading', async () => {
     const main = document.createElement('main');
     main.id = 'main-content';

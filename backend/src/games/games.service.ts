@@ -69,6 +69,7 @@ import { logEvent } from '../events/events.service.js';
 import { assertNearestSessionPinned } from '../sessions/start-window.js';
 import {
   cancelFutureSessions,
+  cancelledGameTime,
   logSessionsCancelled,
   materializeForRow,
   replaceRuleSessions,
@@ -1145,7 +1146,8 @@ export async function applyTransition(
       const cancelled: CancelledApplication[] = endReason
         ? await cancelPendingForGames(tx, [id], now, endReason)
         : [];
-      // Майбутні сесії завершеної/скасованої гри скасовуються; минулі `scheduled` лишаються.
+      // Майбутні сесії завершеної/скасованої гри скасовуються; минулі `scheduled` лишаються
+      // (крім скасованого ваншота — його сесія скасовується завжди).
       const cancelledSessions = endReason
         ? await cancelFutureSessions(tx, [id], now, endReason)
         : [];
@@ -1161,7 +1163,12 @@ export async function applyTransition(
     userId: eventUserId,
     entityType: 'game',
     entityId: id,
-    payload: { from: row.status, to: t.to, ...(admin ? { closedByAdmin: true } : {}) },
+    payload: {
+      from: row.status,
+      to: t.to,
+      ...(admin ? { closedByAdmin: true } : {}),
+      ...(action === 'cancel' ? cancelledGameTime(id, cancelledSessions) : {}),
+    },
   });
   await logCancelled(db, cancelled, 'application.cancelled_game');
   for (const sessionId of doneSessionIds) {

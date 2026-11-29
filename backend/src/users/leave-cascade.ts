@@ -18,8 +18,9 @@ import {
 } from '../realtime/game-rooms.js';
 import {
   cancelFutureSessions,
+  cancelledGameTime,
   logSessionsCancelled,
-  type CancelledSession,
+  type EndedSession,
 } from '../sessions/materialize.js';
 import { logger } from '../lib/logger.js';
 
@@ -50,7 +51,7 @@ type GameRef = { id: number; status: GameStatus };
 export interface LeaveCascadeResult {
   cancelledGameIds: GameRef[];
   cancelledApps: CancelledApplication[];
-  cancelledSessions: CancelledSession[];
+  cancelledSessions: EndedSession[];
   withdrawn: { id: number; gameId: number }[];
   leftGameIds: number[];
 }
@@ -199,7 +200,12 @@ export async function logLeaveCascade(
       userId,
       entityType: 'game',
       entityId: g.id,
-      payload: { from: g.status, to: 'cancelled', reason },
+      payload: {
+        from: g.status,
+        to: 'cancelled',
+        reason,
+        ...cancelledGameTime(g.id, r.cancelledSessions),
+      },
     });
   }
   await logCancelled(db, r.cancelledApps, 'application.cancelled_game');
