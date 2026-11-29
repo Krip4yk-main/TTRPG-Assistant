@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq, isNull } from 'drizzle-orm';
+import { LEFT_MEMBERS_LIMIT } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
   events,
@@ -9,7 +10,6 @@ import {
   gmBlacklist,
   users,
 } from '../../src/db/schema/index.js';
-import { LEFT_MEMBERS_LIMIT } from '../../src/members/members.service.js';
 import { dispatchEvents } from '../../src/notifications/dispatcher.js';
 import { deleteAccount } from '../../src/users/users.service.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';

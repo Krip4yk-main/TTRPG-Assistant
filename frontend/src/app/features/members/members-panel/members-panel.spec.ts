@@ -50,7 +50,8 @@ describe('MembersPanel', () => {
     fixture.detectChanges();
   };
 
-  async function create(isGm: boolean, manageable = true, left: LeftMemberDto[] = []) {
+  /** `left: null` — перший запит блоку пояснень не вдався. */
+  async function create(isGm: boolean, manageable = true, left: LeftMemberDto[] | null = []) {
     dialogOpen = vi.fn();
     changed = vi.fn<() => void>();
     await TestBed.configureTestingModule({
@@ -72,12 +73,16 @@ describe('MembersPanel', () => {
     el = fixture.nativeElement as HTMLElement;
     await settle();
     http.expectOne('/api/games/3/members').flush(members);
-    if (isGm) http.expectOne('/api/games/3/members/left').flush(left);
+    if (isGm && left) leftRequest().flush(left);
+    else if (isGm) {
+      leftRequest().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+    }
     await settle();
   }
 
   afterEach(() => http.verify());
 
+  const leftRequest = () => http.expectOne('/api/games/3/members/left');
   const row = (publicId: string) => el.querySelector<HTMLElement>(`[data-member-id="${publicId}"]`);
   /** Дія з меню учасника (пункти меню — кнопки з `data-action`). */
   const action = async (publicId: string, name: string) => {
@@ -142,6 +147,84 @@ describe('MembersPanel', () => {
     expect(el.querySelectorAll('[data-left-id]')).toHaveLength(2);
   });
 
+  it('first load of the block fails: roster intact, a status message; retry shows the list and focuses it', async () => {
+    await create(true, true, null);
+    expect(row('aaaaaaaaaa')).not.toBeNull();
+    expect(row('bbbbbbbbbb')).not.toBeNull();
+    const status = el.querySelector('[role="status"]')!;
+    expect(status.textContent).toContain('members.left.loadError');
+    const retry = () => status.querySelector<HTMLButtonElement>('button')!;
+    retry().focus();
+    retry().click();
+    leftRequest().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+    await settle();
+    // Ще раз не вдалося: кнопка (і фокус на ній) лишається.
+    expect(document.activeElement).toBe(retry());
+    retry().click();
+    leftRequest().flush([leaver()]);
+    await settle();
+    await settle();
+    expect(status.textContent!.trim()).toBe('');
+    expect(el.querySelectorAll('[data-left-id]')).toHaveLength(1);
+    expect(document.activeElement).toBe(el.querySelector('details.left summary'));
+  });
+
+  it('retry with nothing to show: focus goes to the heading', async () => {
+    await create(true, true, null);
+    el.querySelector<HTMLButtonElement>('[role="status"] button')!.click();
+    leftRequest().flush([]);
+    await settle();
+    await settle();
+    expect(el.querySelector('details.left')).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('#members-title'));
+  });
+
+  it('a player has no «left» status area', async () => {
+    await create(false);
+    expect(el.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('49 leavers are counted exactly, the server cap of 50 is shown as «50+»', async () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => leaver({ id: i + 1 }));
+    await create(true, true, many(49));
+    expect(el.querySelector('details.left summary')!.textContent).toContain('(49)');
+    TestBed.resetTestingModule();
+    await create(true, true, many(50));
+    expect(el.querySelector('details.left summary')!.textContent).toContain('(50+)');
+  });
+
+  it.each(['kick', 'ban'])('%s refreshes the block: «back in the game» is gone', async (name) => {
+    await create(true, true, [leaver({ publicId: 'aaaaaaaaaa', returned: true })]);
+    expect(el.querySelector('[data-left-id]')!.textContent).toContain('members.left.returned');
+    nextDialog(true);
+    await action('aaaaaaaaaa', name);
+    http
+      .expectOne(`/api/games/3/members/aaaaaaaaaa/${name}`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    leftRequest().flush([leaver({ publicId: 'aaaaaaaaaa', returned: false })]);
+    await settle();
+    expect(el.querySelector('[data-left-id]')!.textContent).not.toContain('members.left.returned');
+  });
+
+  it('a late answer of an older request does not bring the stale list back', async () => {
+    await create(true, true, [leaver({ publicId: 'aaaaaaaaaa', returned: true })]);
+    const reload = fixture.componentInstance.reload();
+    http.expectOne('/api/games/3/members').flush(members);
+    const older = leftRequest();
+    nextDialog(true);
+    await action('aaaaaaaaaa', 'kick');
+    http
+      .expectOne('/api/games/3/members/aaaaaaaaaa/kick')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    leftRequest().flush([leaver({ publicId: 'aaaaaaaaaa', returned: false })]);
+    older.flush([leaver({ publicId: 'aaaaaaaaaa', returned: true })]);
+    await reload;
+    await settle();
+    expect(el.querySelector('[data-left-id]')!.textContent).not.toContain('members.left.returned');
+  });
+
   it('ban: asks first, then calls the ban endpoint and removes the member', async () => {
     await create(true);
     nextDialog(false);
@@ -160,6 +243,8 @@ describe('MembersPanel', () => {
     expect(req.request.method).toBe('POST');
     req.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
+    leftRequest().flush([]);
+    await settle();
     expect(row('aaaaaaaaaa')).toBeNull();
     expect(row('bbbbbbbbbb')).not.toBeNull();
     expect(el.textContent).toContain('members.done.ban');
@@ -173,6 +258,8 @@ describe('MembersPanel', () => {
     http
       .expectOne('/api/games/3/members/bbbbbbbbbb/kick')
       .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    leftRequest().flush([]);
     await settle();
     expect(row('bbbbbbbbbb')).toBeNull();
   });
@@ -208,6 +295,8 @@ describe('MembersPanel', () => {
       .expectOne('/api/games/3/members/aaaaaaaaaa/kick')
       .flush(null, { status: 204, statusText: 'No Content' });
     await settle();
+    leftRequest().flush([]);
+    await settle();
     expect(document.activeElement).toBe(
       row('bbbbbbbbbb')!.querySelector<HTMLButtonElement>('button.member-menu'),
     );
@@ -217,6 +306,8 @@ describe('MembersPanel', () => {
     http
       .expectOne('/api/games/3/members/bbbbbbbbbb/ban')
       .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    leftRequest().flush([]);
     await settle();
     expect(document.activeElement).toBe(el.querySelector('#members-title'));
   });

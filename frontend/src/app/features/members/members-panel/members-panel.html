@@ -84,12 +84,17 @@
     <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
   }
 
-  @if (leftFailed()) {
-    <div class="load-error left-error">
-      <span class="nri-muted">{{ 'members.left.loadError' | translate }}</span>
-      <button mat-button type="button" (click)="retryLeft()">
-        {{ 'common.retry' | translate }}
-      </button>
+  @if (isGm()) {
+    <!-- Порожня область уже на сторінці: появу помилки озвучать. -->
+    <div role="status">
+      @if (leftFailed()) {
+        <div class="load-error left-error">
+          <span class="nri-muted">{{ 'members.left.loadError' | translate }}</span>
+          <button mat-button type="button" (click)="retryLeft()">
+            {{ 'common.retry' | translate }}
+          </button>
+        </div>
+      }
     </div>
   }
   @if (left(); as gone) {
@@ -97,7 +102,7 @@
       <details class="left">
         <summary>
           {{ 'members.left.title' | translate }}
-          <span class="count">({{ gone.length }})</span>
+          <span class="count">({{ leftCount() }})</span>
         </summary>
         <p class="nri-muted hint">{{ 'members.left.hint' | translate }}</p>
         <ul class="members">

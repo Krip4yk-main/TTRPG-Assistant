@@ -5,6 +5,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -18,7 +19,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { LeftMemberDto, MemberDto } from '@nri/shared';
+import { LEFT_MEMBERS_LIMIT, type LeftMemberDto, type MemberDto } from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -44,7 +45,7 @@ interface Message {
  * Склад гри (сторінка гри — майстру й учасникам). Майстер має меню для кожного учасника:
  * «Виключити» / «Забанити в цій грі» (лише поки гра триває чи набирає) і «Додати в мій
  * чорний список»; кожна дія — після підтвердження. Під складом майстру — згорнутий блок
- * «Вийшли» з поясненнями тих, хто вийшов сам.
+ * «Пояснення тих, хто вийшов» (сам).
  */
 @Component({
   selector: 'nri-members-panel',
@@ -74,6 +75,12 @@ export class MembersPanel {
   /** Хто вийшов сам (лише майстру); `null` — ще не завантажено. */
   protected readonly left = signal<LeftMemberDto[] | null>(null);
   protected readonly leftFailed = signal(false);
+  /** Сервер віддає не більше `LEFT_MEMBERS_LIMIT` — далі «50+». */
+  protected readonly leftCount = computed(() => {
+    const n = this.left()?.length ?? 0;
+    return n >= LEFT_MEMBERS_LIMIT ? `${LEFT_MEMBERS_LIMIT}+` : `${n}`;
+  });
+  private leftSeq = 0;
   protected readonly busy = signal(false);
   protected readonly message = signal<Message | null>(null);
   protected readonly flash = new Highlighter<string>();
@@ -120,8 +127,10 @@ export class MembersPanel {
     await this.load(this.gameId());
   }
 
-  protected retryLeft(): void {
-    void this.loadLeft(this.gameId());
+  /** Після успіху кнопка «Спробувати ще раз» зникає — фокус на блок (без пояснень — на заголовок). */
+  protected async retryLeft(): Promise<void> {
+    if (!(await this.loadLeft(this.gameId()))) return;
+    this.focus(this.left()?.length ? 'details.left summary' : '#members-title');
   }
 
   /** Дія з учасником — лише після підтвердження. */
@@ -159,6 +168,8 @@ export class MembersPanel {
         const rest = list.filter((x) => x.publicId !== m.publicId);
         this.members.set(rest);
         this.changed.emit();
+        // «Знову у грі» біля пояснення виключеного вже неправда.
+        void this.loadLeft(gameId);
         // Фокус — на сусідній рядок (наступний, інакше попередній), а без рядків — на заголовок.
         const next = rest[Math.min(index, rest.length - 1)];
         this.focus(
@@ -185,6 +196,7 @@ export class MembersPanel {
 
   /** Список тих, хто вийшов; помилка не чіпає ні складу, ні вже показаного списку. */
   private async loadLeft(gameId: number): Promise<boolean> {
+    const seq = ++this.leftSeq;
     let list: LeftMemberDto[] | null = null;
     let unauthenticated = false;
     try {
@@ -192,8 +204,8 @@ export class MembersPanel {
     } catch (err) {
       unauthenticated = toApiError(err).code === 'UNAUTHENTICATED';
     }
-    // Відповідь для вже іншої гри чи глядача — відкидаємо.
-    if (gameId !== this.gameId() || !this.isGm()) return true;
+    // Відповідь для вже іншої гри чи глядача або застаріла — відкидаємо.
+    if (seq !== this.leftSeq || gameId !== this.gameId() || !this.isGm()) return true;
     if (list) this.left.set(list);
     this.leftFailed.set(!list && !unauthenticated && !this.left());
     return list !== null;

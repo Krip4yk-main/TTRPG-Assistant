@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import {
   leaveGameInputSchema,
+  LEFT_MEMBERS_LIMIT,
   type BlacklistEntryDto,
   type LeftMemberDto,
   type MemberDto,
@@ -108,13 +109,11 @@ export async function listMembers(
   return rows.map((r) => ({ ...r, joinedAt: r.joinedAt.toISOString() }));
 }
 
-/** Скільки останніх виходів показує блок «Вийшли». */
-export const LEFT_MEMBERS_LIMIT = 50;
-
 /**
- * Хто вийшов із гри сам, із поясненням для майстра — лише майстру цієї гри, новіші першими.
- * Виключені, забанені (зокрема адміністрацією) і видалені акаунти сюди не потрапляють, тож
- * список не розкриває бану; `leave_note_admin` не читається взагалі.
+ * Хто вийшов із гри сам, із поясненням для майстра — лише майстру цієї гри, новіші першими
+ * (останні `LEFT_MEMBERS_LIMIT`). Виключених, забанених (зокрема адміністрацією) і видалених тут
+ * немає: список їх не називає, але й не повний — відсутність пояснення може натякати на бан чи
+ * видалення акаунта. `leave_note_admin` не читається взагалі.
  */
 export async function listLeftMembers(
   deps: AppDeps,

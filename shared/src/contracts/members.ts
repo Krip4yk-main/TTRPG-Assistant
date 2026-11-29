@@ -41,6 +41,9 @@ export interface MemberDto {
   joinedAt: string;
 }
 
+/** Скільки останніх пояснень віддає `GET /api/games/:id/members/left`. */
+export const LEFT_MEMBERS_LIMIT = 50;
+
 /**
  * Хто вийшов із гри сам (`GET /api/games/:id/members/left`, лише майстру цієї гри). Один запис —
  * один вихід. Пояснення для адміністрації тут немає й бути не може.
