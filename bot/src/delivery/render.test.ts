@@ -241,7 +241,7 @@ describe('renderNotification', () => {
       'https://nri.example/games/8',
       'Є й інші — шукайте на сайті.',
       '',
-      'Детальніше: https://nri.example/?sort=newest',
+      'Детальніше: https://nri.example/?sort=newest&view=player',
     ]);
     expect(render('search.digest', { games }).text).not.toContain('інші');
     const one = render('search.digest', { games: games.slice(0, 1) }).text;

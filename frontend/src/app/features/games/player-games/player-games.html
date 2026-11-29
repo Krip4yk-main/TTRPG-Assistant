@@ -1,0 +1,184 @@
+<section class="nri-page nri-board player-games">
+  <nri-slot name="page-header" [inputs]="{ titleKey: 'games.my.title', actions: headerActions }" />
+
+  <div aria-live="polite">
+    @if (message(); as msg) {
+      <p
+        [class.nri-alert]="msg.kind === 'error'"
+        [class.nri-notice]="msg.kind === 'info'"
+        [attr.role]="msg.kind === 'error' ? 'alert' : null"
+      >
+        {{ msg.key | translate }}
+      </p>
+    }
+  </div>
+
+  @if (loadFailed()) {
+    <div class="nri-alert load-error" role="alert">
+      <span>{{ 'games.my.loadError' | translate }}</span>
+      <button mat-stroked-button type="button" (click)="load()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (data(); as d) {
+    @if (isEmpty()) {
+      <nri-slot
+        name="empty-state"
+        [inputs]="{
+          messageKey: 'games.player.empty',
+          hintKey: 'games.player.emptyCta',
+          action: emptyAction,
+        }"
+      />
+    } @else {
+      <section class="block upcoming" aria-labelledby="upcoming-title">
+        <h2 id="upcoming-title">{{ 'games.player.upcoming' | translate }}</h2>
+        @if (d.upcoming.length === 0) {
+          <p class="nri-muted none">{{ 'games.player.noUpcoming' | translate }}</p>
+        } @else {
+          <ul class="sessions">
+            @for (u of d.upcoming; track u.session.id) {
+              <li
+                class="nri-card session"
+                [class.nri-flash]="flash.keys().has(u.session.id)"
+                [attr.data-session-id]="u.session.id"
+              >
+                <h3 class="game-title">
+                  <a class="game-link" [routerLink]="['/games', u.game.id]">{{ u.game.title }}</a>
+                </h3>
+                <p class="line">
+                  <time class="when" [attr.datetime]="u.session.startsAt">{{ when(u) }}</time>
+                  <span class="nri-muted">{{
+                    'games.form.hours' | translate: { h: hours(u) }
+                  }}</span>
+                  @if (u.session.startWindowMinutes !== null) {
+                    <span class="mark approx">
+                      <mat-icon aria-hidden="true">schedule</mat-icon>
+                      {{ 'sessions.window.approxBadge' | translate }}
+                    </span>
+                  }
+                  @if (u.session.rescheduled) {
+                    <span class="mark rescheduled">
+                      <mat-icon aria-hidden="true">update</mat-icon>
+                      {{ 'sessions.rescheduled' | translate }}
+                    </span>
+                  }
+                  @if (seen.badge(u.session.id); as b) {
+                    <span class="nri-seen-badge" [attr.data-seen]="b">{{
+                      'live.badge.' + b | translate
+                    }}</span>
+                  }
+                </p>
+                <p class="nri-muted meta">
+                  {{ 'games.kind.' + u.game.kind | translate }} ·
+                  {{ 'games.format.' + u.game.format | translate }}
+                  @if (u.game.city) {
+                    · {{ u.game.city }}
+                  }
+                  @if (u.game.ageRating !== 'none') {
+                    · {{ 'games.ageRating.' + u.game.ageRating | translate }}
+                  }
+                </p>
+                <p class="meta">
+                  {{ 'search.card.gm' | translate }}:
+                  @if (u.game.gm.nickname) {
+                    <a class="gm-link" [routerLink]="['/users', u.game.gm.publicId]">{{
+                      u.game.gm.nickname
+                    }}</a>
+                  } @else {
+                    {{ 'user.deleted' | translate }}
+                  }
+                </p>
+                @if (started(u)) {
+                  <p class="started">{{ 'games.player.started' | translate }}</p>
+                } @else {
+                  <div
+                    class="rsvp"
+                    role="group"
+                    [attr.aria-label]="
+                      'games.player.rsvpAria' | translate: { game: u.game.title, when: when(u) }
+                    "
+                  >
+                    @for (st of rsvpStatuses; track st) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        class="rsvp-option"
+                        [attr.data-rsvp]="st"
+                        [class.selected]="u.session.myRsvp === st"
+                        [attr.aria-pressed]="u.session.myRsvp === st"
+                        [disabled]="rsvpBusy() !== null"
+                        [disabledInteractive]="true"
+                        (click)="rsvp(u, st)"
+                      >
+                        @if (u.session.myRsvp === st) {
+                          <mat-icon aria-hidden="true">check</mat-icon>
+                        }
+                        {{ 'sessions.rsvp.' + st | translate }}
+                      </button>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="block current" aria-labelledby="current-title">
+        <h2 id="current-title">{{ 'games.player.current' | translate }}</h2>
+        @if (d.current.length === 0) {
+          <p class="nri-muted none">{{ 'games.player.noCurrent' | translate }}</p>
+        } @else {
+          <ul class="nri-card-grid">
+            @for (g of d.current; track g.id) {
+              <li><nri-game-card [game]="g" /></li>
+            }
+          </ul>
+        }
+      </section>
+
+      @if (d.archive.items.length) {
+        <section class="block archive" aria-labelledby="archive-title">
+          <h2 id="archive-title" tabindex="-1">{{ 'games.player.archive' | translate }}</h2>
+          <ul class="nri-card-grid">
+            @for (a of d.archive.items; track a.game.id) {
+              <li class="archived" [attr.data-archived]="a.game.id">
+                <nri-game-card [game]="a.game" />
+                <p class="nri-muted ended">
+                  {{
+                    (a.former ? 'games.player.former' : 'games.player.ended')
+                      | translate: { date: date(a) }
+                  }}
+                </p>
+              </li>
+            }
+          </ul>
+          @if (archiveState() === 'error') {
+            <p class="nri-alert" role="alert">{{ 'games.player.archiveError' | translate }}</p>
+          }
+          @if (d.archive.nextCursor) {
+            <div class="more">
+              <button
+                mat-stroked-button
+                type="button"
+                class="more-archive"
+                [disabled]="archiveState() === 'loading'"
+                [disabledInteractive]="true"
+                (click)="moreArchive()"
+              >
+                {{
+                  (archiveState() === 'loading' ? 'common.loading' : 'search.loadMore') | translate
+                }}
+              </button>
+            </div>
+          }
+        </section>
+      }
+    }
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</section>
+
+<nri-update-banner [visible]="hasUpdates()" [busy]="refreshing()" (refresh)="refreshUpdates()" />

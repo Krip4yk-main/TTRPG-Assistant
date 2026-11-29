@@ -236,11 +236,6 @@ export class NotificationBell {
     }
   }
 
-  /** «Назва», «Назва» — нові ігри зведення. */
-  protected gameList(titles: readonly string[]): string {
-    return titles.map((title) => `«${title}»`).join(', ');
-  }
-
   /** Назви змінених умов через кому. */
   protected termNames(keys: readonly string[]): string {
     return keys.map((key) => this.translate.instant(key) as string).join(', ');
@@ -250,9 +245,9 @@ export class NotificationBell {
    * Перехід за сповіщенням. Панель (з елементом у фокусі) зникає, тож фокус переносимо:
    * на новій сторінці — на її заголовок (або `main`), якщо сторінка та сама — на дзвіночок.
    */
-  protected openItem(n: NotificationDto): void {
+  protected openItem(n: NotificationDto, url = n.link): void {
     void this.store.markRead(n);
-    if (this.router.url === n.link) {
+    if (this.router.url === url) {
       this.close(true);
       return;
     }

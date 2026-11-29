@@ -3,7 +3,7 @@ import { devLoginRoutes } from '../environments/runtime-config';
 import { activeGuard, guestGuard, notPendingGuard, pendingGuard } from './core/auth/auth.guards';
 import { publicConfigGuard } from './core/config/public-config.guard';
 import type { RouteSeo } from './core/seo/seo.service';
-import { gmPage, playerPage } from './core/view-mode/view-mode-routing';
+import { bothViewsPage, gmPage, playerPage } from './core/view-mode/view-mode-routing';
 
 /**
  * Сторінки виду (`gmPage` / `playerPage`): у «Виді гравця» не видно сторінок майстра, і навпаки;
@@ -14,6 +14,7 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canActivate: [notPendingGuard],
+    data: bothViewsPage(),
     title: 'titles.home',
     // Вид майстра — «Мої ігри», вид гравця (і гість) — пошук ігор.
     loadComponent: () => import('./features/home/home-page/home-page').then((m) => m.HomePage),
@@ -62,9 +63,11 @@ export const routes: Routes = [
   {
     path: 'my-games',
     canActivate: [activeGuard],
-    data: gmPage('/my-applications'),
+    // Вид майстра — його ігри, вид гравця — ігри, де він учасник.
+    data: bothViewsPage(),
     title: 'titles.myGames',
-    loadComponent: () => import('./features/games/my-games/my-games').then((m) => m.MyGames),
+    loadComponent: () =>
+      import('./features/games/my-games-page/my-games-page').then((m) => m.MyGamesPage),
   },
   {
     path: 'my-applications',

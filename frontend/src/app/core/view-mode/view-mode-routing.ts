@@ -29,6 +29,25 @@ export function playerPage(counterpart?: string): ViewRouteData {
   return counterpart ? { view: 'player', viewCounterpart: counterpart } : { view: 'player' };
 }
 
+/** Параметр адреси, що задає вид сторінки, спільної для обох видів (посилання зі сповіщень). */
+const VIEW_PARAM = 'view';
+
+/**
+ * Сторінка обох видів (своя в кожному): посилання може задати вид параметром `?view=gm|player`.
+ * Застосований параметр прибирається з адреси — далі вид перемикає лише людина.
+ */
+export function bothViewsPage(): { viewParam: true } {
+  return { viewParam: true };
+}
+
+/** Вид із параметра адреси — лише для сторінок обох видів. */
+function paramView(root: ActivatedRouteSnapshot): ViewMode | null {
+  let route = root;
+  while (route.firstChild) route = route.firstChild;
+  const view: unknown = route.queryParams[VIEW_PARAM];
+  return route.data['viewParam'] === true && isViewMode(view) ? view : null;
+}
+
 /** Вид сторінки за найглибшим маршрутом, що його задає; `null` — спільна сторінка. */
 function pageView(root: ActivatedRouteSnapshot): ViewRouteData | null {
   let found: ViewRouteData | null = null;
@@ -58,6 +77,7 @@ function switchOf(info: unknown): ViewMode | null {
  *   перемикає вид на вид сторінки — сторінка відкривається, а не блокується.
  * - Перемикання виду на сторінці іншого виду веде на відповідник або головну; вид змінюється
  *   лише якщо перехід відбувся (guard-и незбережених змін можуть його скасувати).
+ * - Сторінка обох видів (`bothViewsPage`) відкривається в чинному виді або в тому, що задає `?view=`.
  * Вид визначається на `GuardsCheckEnd` (після всіх guard-ів), а застосовується на `NavigationEnd`:
  * збій (чанк, що не завантажився) або перехід, який витіснила інша навігація, вид не змінює.
  */
@@ -74,7 +94,7 @@ export class ViewModeRouting {
       if (e instanceof GuardsCheckEnd) {
         if (!e.shouldActivate) return;
         const requested = switchOf(this.router.currentNavigation()?.extras.info);
-        const view = requested ?? pageView(e.state.root)?.view;
+        const view = requested ?? pageView(e.state.root)?.view ?? paramView(e.state.root);
         this.pending = view ? { id: e.id, view } : null;
       } else if (e instanceof NavigationEnd) {
         const pending = this.pending;
@@ -82,6 +102,7 @@ export class ViewModeRouting {
         if (pending?.id === e.id && pending.view !== this.store.mode()) {
           this.store.setMode(pending.view);
         }
+        this.dropViewParam();
       } else if (
         e instanceof NavigationCancel ||
         e instanceof NavigationError ||
@@ -89,6 +110,16 @@ export class ViewModeRouting {
       ) {
         if (this.pending?.id === e.id) this.pending = null;
       }
+    });
+  }
+
+  private dropViewParam(): void {
+    if (!paramView(this.router.routerState.snapshot.root)) return;
+    void this.router.navigate([], {
+      queryParams: { [VIEW_PARAM]: null },
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+      replaceUrl: true,
     });
   }
 

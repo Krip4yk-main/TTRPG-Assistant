@@ -380,16 +380,19 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'sanction.imposed' || type === 'sanction.lifted' || type === 'appeal.decided') {
     return '/my-sanctions';
   }
-  // Позначки детектора «мертвих» ігор — до «Моїх ігор»: там пояснення й дії «Все ок» / «Закрити».
+  // Позначки детектора «мертвих» ігор — до «Моїх ігор» майстра: там пояснення й дії «Все ок» / «Закрити».
+  // `view` — вид сторінки, спільної для обох видів (сайт перемикає вид; старий сайт не зважає).
   if (type === 'game.stale_reminder' || type === 'game.dead' || type === 'game.suspicious') {
-    return '/my-games';
+    return '/my-games?view=gm';
   }
   // Нагадування про календар — до редактора доступності.
   if (type === 'calendar.empty' || type === 'calendar.import_broken') return '/calendar';
-  // Одна нова гра — одразу до неї, кілька — до пошуку, новіші першими.
+  // Одна нова гра — одразу до неї, кілька — до пошуку (вид гравця), новіші першими.
   if (type === 'search.digest') {
     const [first, ...rest] = p.games ?? [];
-    return first && rest.length === 0 && !p.more ? `/games/${first.id}` : '/?sort=newest';
+    return first && rest.length === 0 && !p.more
+      ? `/games/${first.id}`
+      : '/?sort=newest&view=player';
   }
   if (p.gameId === undefined) return '/';
   switch (type) {

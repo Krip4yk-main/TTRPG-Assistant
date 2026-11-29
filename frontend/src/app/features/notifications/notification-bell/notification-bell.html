@@ -181,13 +181,8 @@
                             }
                     }}</span>
                   }
-                  @if (row.view.games.length) {
-                    <span class="extra"
-                      >{{ gameList(row.view.games)
-                      }}{{
-                        row.view.moreGames ? ' ' + ('notifications.search.more' | translate) : ''
-                      }}</span
-                    >
+                  @if (row.view.games.length === 1 && !row.view.moreGames) {
+                    <span class="extra">«{{ row.view.games[0]!.title }}»</span>
                   }
                   @if (row.view.changed.length) {
                     <span class="extra">{{
@@ -231,6 +226,20 @@
               >
                 <mat-icon aria-hidden="true">close</mat-icon>
               </button>
+              @if (row.view.games.length > 1 || row.view.moreGames) {
+                <ul class="item-games">
+                  @for (g of row.view.games; track g.id) {
+                    <li>
+                      <a [routerLink]="['/games', g.id]" (click)="openItem(row.n, '/games/' + g.id)"
+                        >«{{ g.title }}»</a
+                      >
+                    </li>
+                  }
+                  @if (row.view.moreGames) {
+                    <li class="nri-muted">{{ 'notifications.search.more' | translate }}</li>
+                  }
+                </ul>
+              }
               @if (row.view.actions.length) {
                 <div class="item-actions">
                   @for (act of row.view.actions; track act.action) {

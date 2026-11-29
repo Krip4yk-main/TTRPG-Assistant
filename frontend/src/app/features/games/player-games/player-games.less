@@ -1,0 +1,129 @@
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-md);
+}
+
+.block {
+  margin-bottom: var(--nri-space-xl);
+
+  h2 {
+    margin: 0 0 var(--nri-space-md);
+    font-size: 1.35rem;
+  }
+}
+
+.none {
+  margin: 0;
+}
+
+.sessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--nri-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+}
+
+.game-title {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.game-link,
+.gm-link {
+  color: var(--nri-primary-text);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+}
+
+.when {
+  font-weight: 600;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--nri-space-sm);
+  border: 1px solid var(--nri-primary);
+  border-radius: var(--nri-radius-lg);
+  background: var(--nri-surface-sunken);
+  color: var(--nri-primary-text);
+  font-size: 0.8rem;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+// Приблизний час: пунктирна рамка — «ще не остаточно» (не лише колір).
+.approx {
+  border-style: dashed;
+  border-color: var(--nri-accent);
+  color: var(--nri-accent-text);
+}
+
+.started {
+  font-weight: 600;
+}
+
+.rsvp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-sm);
+  margin-top: auto;
+  padding-top: var(--nri-space-sm);
+}
+
+.rsvp-option.selected {
+  border-color: var(--nri-primary);
+  background: var(--nri-surface-sunken);
+  font-weight: 600;
+}
+
+.archived {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+
+  nri-game-card {
+    flex: 1 1 auto;
+    height: auto;
+  }
+}
+
+.ended {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--nri-space-md);
+}

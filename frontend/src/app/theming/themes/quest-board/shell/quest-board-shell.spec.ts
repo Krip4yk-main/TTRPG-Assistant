@@ -171,7 +171,8 @@ describe('QuestBoardShell (slot «shell»)', () => {
     TestBed.inject(ViewModeStore).setMode('player');
     await settle();
     expect(el.querySelector('.nav a[href="/my-applications"]')).not.toBeNull();
-    expect(el.querySelector('a[href="/my-games"]')).toBeNull();
+    expect(el.querySelector('a[href="/my-games"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/games/new"]')).toBeNull();
   });
 
   it('view-mode toggle switches the mode', async () => {

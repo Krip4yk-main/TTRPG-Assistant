@@ -231,7 +231,7 @@ describe('NotificationBell', () => {
         type: 'search.digest',
         category: 'discovery',
         params: { games, more: true },
-        link: '/?sort=newest',
+        link: '/?sort=newest&view=player',
       }),
       notification(1, {
         type: 'search.digest',
@@ -241,8 +241,15 @@ describe('NotificationBell', () => {
       }),
     ]);
     const items = panel()!.querySelectorAll<HTMLAnchorElement>('a.item');
-    expect(items[0]!.textContent).toContain('«Морія», «Рівендел» та інші');
-    expect(items[0]!.getAttribute('href')).toBe('/?sort=newest');
+    const list = panel()!.querySelectorAll('.item-games');
+    expect(list).toHaveLength(1);
+    const titles = [...list[0]!.querySelectorAll<HTMLAnchorElement>('a')];
+    expect(titles.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
+      ['«Морія»', '/games/7'],
+      ['«Рівендел»', '/games/8'],
+    ]);
+    expect(list[0]!.textContent).toContain('та інші');
+    expect(items[0]!.getAttribute('href')).toBe('/?sort=newest&view=player');
     expect(items[1]!.textContent).toContain('«Морія»');
     expect(items[1]!.textContent).not.toContain('інші');
   });

@@ -108,9 +108,13 @@ describe('notification contracts', () => {
   it('search.digest: one game — its page; several (or more than shown) — the search', () => {
     const g = (id: number) => ({ id, title: `G${id}` });
     expect(notificationLink('search.digest', { games: [g(5)] })).toBe('/games/5');
-    expect(notificationLink('search.digest', { games: [g(5), g(6)] })).toBe('/?sort=newest');
-    expect(notificationLink('search.digest', { games: [g(5)], more: true })).toBe('/?sort=newest');
-    expect(notificationLink('search.digest', {})).toBe('/?sort=newest');
+    expect(notificationLink('search.digest', { games: [g(5), g(6)] })).toBe(
+      '/?sort=newest&view=player',
+    );
+    expect(notificationLink('search.digest', { games: [g(5)], more: true })).toBe(
+      '/?sort=newest&view=player',
+    );
+    expect(notificationLink('search.digest', {})).toBe('/?sort=newest&view=player');
   });
 
   it('defaults: quiet hours on, 23:00–08:00', () => {
@@ -209,7 +213,8 @@ describe('notificationLink', () => {
     expect(notificationLink('session.summary', { gameId: 5, sessionId: 2 })).toBe('/games/5');
     expect(notificationLink('game.finished', {})).toBe('/');
     const deadGameTypes = ['game.stale_reminder', 'game.dead', 'game.suspicious'] as const;
-    for (const t of deadGameTypes) expect(notificationLink(t, { gameId: 5 })).toBe('/my-games');
+    for (const t of deadGameTypes)
+      expect(notificationLink(t, { gameId: 5 })).toBe('/my-games?view=gm');
     expect(notificationLink('game.closed_by_admin', { gameId: 5 })).toBe('/games/5');
     expect(notificationLink('session.rsvp_declined', { gameId: 5, sessionId: 2 })).toBe(
       '/games/5?session=2',

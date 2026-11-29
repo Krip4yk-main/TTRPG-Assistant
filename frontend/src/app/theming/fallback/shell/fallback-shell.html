@@ -16,6 +16,7 @@
       </nav>
     } @else {
       <nav [attr.aria-label]="'shell.viewMode.player' | translate">
+        <a routerLink="/my-games">{{ 'shell.myGames' | translate }}</a>
         <a routerLink="/my-applications">{{ 'shell.myApplications' | translate }}</a>
       </nav>
     }

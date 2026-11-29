@@ -208,6 +208,22 @@
 }
 
 // Швидкі дії під сповіщенням (нагадування про довгу паузу) — окремо від посилання-рядка.
+// Нові ігри зведення: кожна назва — посилання, під основним рядком.
+.item-games {
+  margin: 0;
+  padding: 0 var(--nri-space-md) var(--nri-space-sm)
+    calc(var(--nri-space-md) + 24px + var(--nri-space-sm));
+  list-style: none;
+  overflow-wrap: anywhere;
+
+  a,
+  li.nri-muted {
+    display: inline-block;
+    padding-block: 2px;
+    font-size: 0.9rem;
+  }
+}
+
 .item-actions {
   display: flex;
   flex-wrap: wrap;

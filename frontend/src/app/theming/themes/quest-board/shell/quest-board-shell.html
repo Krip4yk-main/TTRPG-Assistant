@@ -27,6 +27,13 @@
         </a>
       } @else {
         <a
+          class="nav-link my-games-link"
+          routerLink="/my-games"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >{{ 'shell.myGames' | translate }}</a
+        >
+        <a
           class="nav-link my-applications-link"
           routerLink="/my-applications"
           routerLinkActive="active"
@@ -97,6 +104,10 @@
             <span>{{ 'shell.newGame' | translate }}</span>
           </a>
         } @else {
+          <a mat-menu-item routerLink="/my-games">
+            <mat-icon aria-hidden="true">list_alt</mat-icon>
+            <span>{{ 'shell.myGames' | translate }}</span>
+          </a>
           <a mat-menu-item routerLink="/my-applications">
             <mat-icon aria-hidden="true">assignment</mat-icon>
             <span>{{ 'shell.myApplications' | translate }}</span>

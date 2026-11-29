@@ -116,8 +116,8 @@ export interface NotificationView {
   until: string | null;
   /** Що змінилось в умовах гри (`game.terms_changed`): ключі назв полів — окремим рядком. */
   changed: string[];
-  /** Назви нових ігор (`search.digest`) — окремим рядком. */
-  games: string[];
+  /** Нові ігри (`search.digest`): одна — назвою в рядку, кілька — посиланнями під ним. */
+  games: { id: number; title: string }[];
   /** Нових ігор більше, ніж у `games`. */
   moreGames: boolean;
   /** Початок підсумку сесії (`session.summary`) — окремим рядком, як є. */
@@ -184,7 +184,7 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     sanction: null,
     until: null,
     changed: [],
-    games: (p.games ?? []).map((g) => g.title),
+    games: p.games ?? [],
     moreGames: p.more === true,
     excerpt: null,
     actions: [],

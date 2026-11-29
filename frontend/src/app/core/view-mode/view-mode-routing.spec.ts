@@ -4,7 +4,7 @@ import { Router, provideRouter, type Route, type Routes } from '@angular/router'
 import type { MeDto, ViewMode } from '@nri/shared';
 import { routes as appRoutes } from '../../app.routes';
 import { AuthStore } from '../auth/auth.store';
-import { ViewModeRouting, gmPage, playerPage } from './view-mode-routing';
+import { ViewModeRouting, bothViewsPage, gmPage, playerPage } from './view-mode-routing';
 import { ViewModeStore } from './view-mode.store';
 
 class FakeAuth {
@@ -21,8 +21,8 @@ let leave = true;
 
 /** Сторінки без компонентів (`children: []`): перевіряємо лише маршрутизацію. */
 const routes: Routes = [
-  { path: '', children: [] },
-  { path: 'my-games', children: [], data: gmPage('/my-applications') },
+  { path: '', children: [], data: bothViewsPage() },
+  { path: 'my-games', children: [], data: bothViewsPage() },
   { path: 'my-applications', children: [], data: playerPage('/my-games') },
   { path: 'games/new', children: [], data: gmPage(), canDeactivate: [() => leave] },
   { path: 'games/:id/applications', children: [], data: gmPage() },
@@ -65,11 +65,12 @@ describe('ViewModeRouting', () => {
       expect(router.url).toBe('/games/7');
     });
 
-    it('«Мої ігри» → вид гравця: перехід на відповідник «Мої заявки»', async () => {
+    it('«Мої ігри» — сторінка обох видів: перемикач лишається на ній', async () => {
       const { routing, router, store } = setup('gm');
       await router.navigateByUrl('/my-games');
+      expect(store.mode()).toBe('gm');
       await routing.switchTo('player');
-      expect(router.url).toBe('/my-applications');
+      expect(router.url).toBe('/my-games');
       expect(store.mode()).toBe('player');
     });
 
@@ -146,7 +147,7 @@ describe('ViewModeRouting', () => {
 
     it('навігація, витіснена іншою, вид не змінює — застосовується вид останньої', async () => {
       const { router, store } = setup();
-      const first = router.navigateByUrl('/my-games');
+      const first = router.navigateByUrl('/games/7/applications');
       const second = router.navigateByUrl('/calendar');
       await Promise.all([first, second]);
       expect(router.url).toBe('/calendar');
@@ -154,14 +155,35 @@ describe('ViewModeRouting', () => {
     });
   });
 
+  describe('?view= сторінки обох видів', () => {
+    it.each([
+      ['player', '/my-games?view=gm', 'gm', '/my-games'],
+      ['gm', '/?sort=newest&view=player', 'player', '/?sort=newest'],
+      ['gm', '/my-games?view=gm', 'gm', '/my-games'],
+    ] as const)('%s: %s → %s, параметр прибрано', async (from, url, mode, clean) => {
+      const { router, store } = setup(from);
+      await router.navigateByUrl(url);
+      await vi.waitFor(() => expect(router.url).toBe(clean));
+      expect(store.mode()).toBe(mode);
+    });
+
+    it('невідоме значення й сторінки без нього вид не змінюють', async () => {
+      const { router, store } = setup('gm');
+      await router.navigateByUrl('/my-games?view=admin');
+      await router.navigateByUrl('/calendar?view=player');
+      expect(store.mode()).toBe('gm');
+      expect(router.url).toBe('/calendar?view=player');
+    });
+  });
+
   it('маршрути застосунку позначені видом', () => {
     const find = (path: string): Route | undefined => appRoutes.find((r) => r.path === path);
-    const gm = ['my-games', 'games/new', 'games/:id/edit', 'games/:id/applications'];
+    const gm = ['games/new', 'games/:id/edit', 'games/:id/applications'];
     for (const path of gm) expect(find(path)?.data?.['view'], path).toBe('gm');
     expect(find('my-applications')?.data?.['view']).toBe('player');
-    expect(find('my-games')?.data?.['viewCounterpart']).toBe('/my-applications');
+    for (const path of ['', 'my-games']) expect(find(path)?.data?.['viewParam'], path).toBe(true);
     expect(find('my-applications')?.data?.['viewCounterpart']).toBe('/my-games');
-    for (const path of ['', 'games/:id', 'calendar', 'account', 'games/:id/rate']) {
+    for (const path of ['', 'my-games', 'games/:id', 'calendar', 'account', 'games/:id/rate']) {
       expect(find(path)?.data?.['view'], path).toBeUndefined();
     }
   });

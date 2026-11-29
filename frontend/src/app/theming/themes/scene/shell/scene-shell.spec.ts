@@ -204,7 +204,8 @@ describe('SceneShell (slot «shell»): home by view mode', () => {
     TestBed.inject(ViewModeStore).setMode('player');
     await settle();
     expect(el.querySelector('a[href="/my-applications"]')).not.toBeNull();
-    expect(el.querySelector('a[href="/my-games"]')).toBeNull();
+    expect(el.querySelector('a[href="/my-games"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/games/new"]')).toBeNull();
   });
 
   it('active user gets the notification bell (deferred chunk, reserved placeholder)', async () => {
