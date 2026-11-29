@@ -32,7 +32,7 @@ export type TextAlertState = (typeof TEXT_ALERT_STATES)[number];
 /** Найдовший знімок тексту тривоги (символів). */
 export const TEXT_ALERT_TEXT_MAX = 4000;
 
-export type TextAlertCategory = 'erotic' | 'racist' | 'propaganda' | 'russian';
+export type TextAlertCategory = 'erotic' | 'racist' | 'propaganda' | 'slur' | 'russian';
 
 export interface TextAlertReason {
   category: TextAlertCategory;

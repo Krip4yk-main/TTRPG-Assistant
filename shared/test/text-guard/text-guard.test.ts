@@ -7,6 +7,13 @@ import { completeProfileSchema } from '../../src/schemas/auth.js';
 import * as names from './fixtures/good-names.js';
 import * as goodWords from './fixtures/good-words.js';
 import { BAD_NICKS, OPPOSING_NICKS, SUSPECT_NICKS } from './fixtures/nicks.js';
+import {
+  BAD_INCITEMENT,
+  BAD_PRAISE,
+  BAD_SLURS,
+  OK_OPPOSING,
+  SLUR_TRAPS,
+} from './fixtures/slurs.js';
 import { OTHER_TEXTS, RUSSIAN_TEXTS, UKRAINIAN_TEXTS } from './fixtures/texts.js';
 
 const split = (list: string): string[] => list.trim().split(/\s+/);
@@ -132,6 +139,20 @@ describe('checkNickname: словник', () => {
       ]);
     expect(variants.length).toBeGreaterThan(2000);
     expect(unexpected(variants, checkNickname, 'block')).toEqual([]);
+  });
+
+  it('образи груп людей, заклики й хвала — заборона', () => {
+    for (const list of [BAD_SLURS, BAD_INCITEMENT, BAD_PRAISE]) {
+      expect(unexpected(split(list), checkNickname, 'block')).toEqual([]);
+    }
+    expect(checkNickname('faggot').reasons).toEqual([{ category: 'slur', match: 'faggot' }]);
+  });
+
+  it('пастки образ і закликів — жодної заборони й підозри', () => {
+    const traps = split(SLUR_TRAPS);
+    expect(traps.length).toBeGreaterThan(300);
+    expect(unexpected(traps, checkNickname, 'ok')).toEqual([]);
+    expect(unexpected(split(OK_OPPOSING), checkNickname, 'ok')).toEqual([]);
   });
 
   it('двозначне — лише підозра', () => {

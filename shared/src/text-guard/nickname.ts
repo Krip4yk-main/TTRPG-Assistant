@@ -4,6 +4,7 @@ import {
   COMPANIONS,
   DIGIT_COMPANIONS,
   ENEMY_NAMES,
+  INCITEMENT,
   NEGATIONS,
   NICKNAME_ALLOW,
   NICKNAME_ALLOW_SPLIT,
@@ -47,6 +48,23 @@ const BEFORE_ADJECTIVE = foldAll(`${NEGATIONS.curses} ${NEGATIONS.actions} ${NEG
 const BEFORE = [...BEFORE_ADJECTIVE, ...foldAll(NEGATIONS.insultsBefore)];
 const AFTER_ADJECTIVE = foldAll(`${NEGATIONS.curses} ${NEGATIONS.after}`);
 const AFTER = [...AFTER_ADJECTIVE, ...foldAll(NEGATIONS.nounsAfter)];
+const LINKS = foldAll(INCITEMENT.links);
+const GUARDS = foldAll(INCITEMENT.guards);
+const HATERS = foldAll(INCITEMENT.enemies);
+/** Пари «що — за чим» для закликів. */
+const INCITEMENT_PAIRS = (
+  [
+    [INCITEMENT.beforeDative, INCITEMENT.dative],
+    [INCITEMENT.beforeAccusative, INCITEMENT.accusative],
+    [INCITEMENT.beforeEnglish, INCITEMENT.english],
+    [INCITEMENT.dative, INCITEMENT.afterDative],
+    [INCITEMENT.accusative, INCITEMENT.afterAccusative],
+    [INCITEMENT.nominative, INCITEMENT.afterNominative],
+    [INCITEMENT.english, INCITEMENT.afterNominative],
+    [INCITEMENT.hunted, INCITEMENT.hunters],
+  ] as const
+).map(([first, second]) => [foldAll(first), foldAll(second)] as const);
+
 /** Скільки слів одного виду може стояти поспіль. */
 const MAX_JOINERS = 3;
 const MAX_TAILS = 8;
@@ -226,7 +244,7 @@ function allowedIn(reading: Reading): Span[] {
   ].map(({ start, end }) => ({ start: from[start]!, end: to[end - 1]! }));
 }
 
-function foundIn(reading: Reading): Found[] {
+function foundIn(reading: Reading, nick: string): Found[] {
   const { text } = reading;
   const found: Found[] = [];
   for (const { rule, text: form } of FORMS) {
@@ -236,6 +254,11 @@ function foundIn(reading: Reading): Found[] {
       const swapped = reading.swapped.slice(start, end).filter(Boolean).length;
       // Коротке слово, у якому майже все підставлено, — випадковість.
       if (form.length < MIN_SWAPPED_STEM && swapped * 2 > form.length) continue;
+      // «х4ч289»: три знаки серед цифр — випадковий набір.
+      const digitNear = [reading.from[start]! - 1, reading.to[end - 1]!].some((at) =>
+        /[0-9]/.test(nick[at] ?? ''),
+      );
+      if (swapped > 0 && form.length < MIN_COMPANION_WORD && digitNear) continue;
       const matches =
         rule.kind === 'exact'
           ? start === 0 && end === text.length && !reading.wholeWordOnly
@@ -246,6 +269,30 @@ function foundIn(reading: Reading): Found[] {
     }
   }
   return found;
+}
+
+/** Заклики проти груп людей; початок і кінець — на межах слів. */
+function incitementIn({ text, starts, from, to, wholeWordOnly }: Reading): Span[] {
+  if (wholeWordOnly) return [];
+  const spans: Span[] = [];
+  for (let start = 0; start < text.length; start++) {
+    if (!starts[start]) continue;
+    const guarded = GUARDS.some(
+      (word) =>
+        text.endsWith(word, start) && (word.length >= 4 || starts[start - word.length] === true),
+    );
+    if (guarded) continue;
+    for (const [first, second] of INCITEMENT_PAIRS) {
+      const begun = read(text, new Set([start]), first, [1, 1]);
+      if (begun.size === 0) continue;
+      const ends = read(text, read(text, begun, LINKS, [0, MAX_JOINERS]), second, [1, 1]);
+      for (const end of ends) {
+        if (!starts[end] || HATERS.some((word) => text.startsWith(word, end))) continue;
+        spans.push({ start: from[start]!, end: to[end - 1]! });
+      }
+    }
+  }
+  return spans;
 }
 
 /** Символіка, яку видно лише в ніку «як є». */
@@ -276,10 +323,13 @@ function rawHits(nick: string): NicknameHit[] {
 /** Збіги словника в ніку; той самий фрагмент — один раз, заборона важливіша за підозру. */
 export function nicknameHits(nick: string): NicknameHit[] {
   const readings = readingsOf(nick);
-  const found = readings.flatMap(foundIn);
+  const found = readings.flatMap((reading) => foundIn(reading, nick));
   // Винятки потрібні лише тоді, коли щось знайдено: звичайний нік перевіряється швидко.
   const allowed = found.length > 0 ? readings.flatMap(allowedIn) : [];
   const hits = rawHits(nick);
+  for (const { start, end } of readings.flatMap(incitementIn)) {
+    hits.push({ category: 'racist', level: 'block', match: nick.slice(start, end) });
+  }
   for (const { rule, start, end } of found) {
     if (rule.kind !== 'exact' && allowed.some((ok) => ok.start <= start && ok.end >= end)) continue;
     hits.push({
