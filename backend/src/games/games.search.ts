@@ -327,13 +327,13 @@ function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
 }
 
 /** Поля гри, яких досить фільтру в пам'яті. */
-type SlotRow = Pick<
+export type SlotRow = Pick<
   Loaded['row'],
   'id' | 'startsAt' | 'durationMinutes' | 'recurrence' | 'weekdays' | 'timezone'
 >;
 
 /** Слоти правила гри в `[from, to)`; гра без дати старту (чернетка) — без слотів. */
-const occurrences = (row: SlotRow, from: Date, to: Date) =>
+const occurrences = (row: SlotRow, from: Date, to: Date, limit?: number) =>
   row.startsAt === null
     ? []
     : expandOccurrences(
@@ -346,6 +346,7 @@ const occurrences = (row: SlotRow, from: Date, to: Date) =>
         },
         from,
         to,
+        limit,
       );
 
 type Check = (row: SlotRow) => { pass: boolean; fit?: 'full' | 'partial' };
@@ -361,7 +362,7 @@ function memoryFilter(
   if (f.dateFrom || f.dateTo) {
     const from = new Date(Math.max(now.getTime(), f.dateFrom ? Date.parse(f.dateFrom) : 0));
     const to = f.dateTo ? new Date(f.dateTo) : new Date(from.getTime() + DATE_ONLY_FROM_SPAN_MS);
-    checks.push((row) => ({ pass: occurrences(row, from, to).length > 0 }));
+    checks.push((row) => ({ pass: occurrences(row, from, to, 1).length > 0 }));
   }
   if (availability) {
     const horizon = new Date(now.getTime() + FIT_HORIZON_DAYS * DAY_MS);
@@ -467,12 +468,16 @@ export function hideRestricted(viewer: Viewer, now: Date): SQL | undefined {
 }
 
 /** Без ігор майстрів, яких глядач заблокував (зокрема тих, де він сам учасник). */
-function notBlockedGm(deps: AppDeps, userId: number): SQL {
+export function notBlockedGm(
+  deps: AppDeps,
+  userId: number,
+  gm: typeof games.gmUserId | typeof users.id = games.gmUserId,
+): SQL {
   return notExists(
     deps.db
       .select({ one: sql`1` })
       .from(gmBlacklist)
-      .where(and(eq(gmBlacklist.gmUserId, userId), eq(gmBlacklist.userId, games.gmUserId))),
+      .where(and(eq(gmBlacklist.gmUserId, userId), eq(gmBlacklist.userId, gm))),
   );
 }
 

@@ -5,6 +5,26 @@ const iso = (xs: { start: Date }[]) => xs.map((x) => x.start.toISOString());
 const d = (s: string) => new Date(s);
 
 describe('expandOccurrences', () => {
+  it.each([
+    ['none', []],
+    ['weekly', [1, 3]],
+    ['biweekly', [1, 3]],
+    ['monthly', []],
+  ] as const)('limit stops after the first matches (%s)', (recurrence, weekdays) => {
+    const s: ScheduleInput = {
+      startsAt: '2026-12-01T17:00:00Z',
+      durationMinutes: 240,
+      recurrence,
+      weekdays: [...weekdays],
+      timezone: 'Europe/Kyiv',
+    };
+    const range = [d('2026-12-01T00:00:00Z'), d('2027-12-01T00:00:00Z')] as const;
+    const all = expandOccurrences(s, ...range);
+    for (const limit of [1, 2]) {
+      expect(expandOccurrences(s, ...range, limit)).toEqual(all.slice(0, limit));
+    }
+  });
+
   it('weekly Tue+Thu from 2026-12-01 19:00 Kyiv', () => {
     const s: ScheduleInput = {
       startsAt: '2026-12-01T17:00:00Z',

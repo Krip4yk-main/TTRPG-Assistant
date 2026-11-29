@@ -28,9 +28,16 @@ export interface Occurrence {
  * - `biweekly` — те саме, але лише в парні тижні (пн–нд), рахуючи від тижня першої сесії.
  * - `monthly` — n-й день тижня першої сесії в кожному місяці; 5-й трактується як останній.
  *
+ * `limit` — досить стількох перших сесій (напр., 1 — чи є сесія взагалі).
+ *
  * Тривалість — абсолютна (`durationMinutes` хвилин реального часу).
  */
-export function expandOccurrences(s: ScheduleInput, fromUtc: Date, toUtc: Date): Occurrence[] {
+export function expandOccurrences(
+  s: ScheduleInput,
+  fromUtc: Date,
+  toUtc: Date,
+  limit = Infinity,
+): Occurrence[] {
   // Якір — ціла хвилина: toZoned відкидає секунди, тож перебудована перша сесія
   // інакше була б раніше за startsAt і випадала б із видачі.
   const firstMs = Math.floor(new Date(s.startsAt).getTime() / 60_000) * 60_000;
@@ -71,7 +78,7 @@ export function expandOccurrences(s: ScheduleInput, fromUtc: Date, toUtc: Date):
     const days = new Set<number>(s.weekdays);
     if (days.size === 0) return out;
     const firstMonday = firstDay - local.weekday;
-    for (let n = startDay; n <= endDay; n++) {
+    for (let n = startDay; n <= endDay && out.length < limit; n++) {
       const { year, month, day } = fromDayNumber(n);
       if (!days.has(weekdayOf(year, month, day))) continue;
       if (s.recurrence === 'biweekly' && Math.floor((n - firstMonday) / 7) % 2 !== 0) continue;
@@ -87,7 +94,10 @@ export function expandOccurrences(s: ScheduleInput, fromUtc: Date, toUtc: Date):
   const endMonth = fromDayNumber(endDay);
   let y = startMonth.year;
   let m = startMonth.month;
-  while (y < endMonth.year || (y === endMonth.year && m <= endMonth.month)) {
+  while (
+    out.length < limit &&
+    (y < endMonth.year || (y === endMonth.year && m <= endMonth.month))
+  ) {
     const firstWd = weekdayOf(y, m, 1);
     const firstMatch = 1 + ((wd - firstWd + 7) % 7);
     let day = firstMatch + (nth - 1) * 7;

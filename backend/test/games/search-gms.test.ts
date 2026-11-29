@@ -1,8 +1,9 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { SEARCH_GMS_PAGE, type SearchGmsDto } from '@nri/shared';
+import { expandOccurrences, SEARCH_GMS_PAGE, type SearchGmsDto } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
+  availabilitySlots,
   games,
   gmBlacklist,
   notifications,
@@ -13,7 +14,14 @@ import {
 import { runSearchDigests } from '../../src/saved-searches/search-digest.js';
 import { deleteAccount } from '../../src/users/users.service.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
-import { harness } from './fixtures.js';
+import { TEST_NOW } from '../test-now.js';
+import { bornYearsAgo, harness } from './fixtures.js';
+
+// Справжня функція, але з лічильником викликів (межа роботи фільтра в пам'яті).
+vi.mock('@nri/shared', async (orig) => {
+  const real = await orig<typeof import('@nri/shared')>();
+  return { ...real, expandOccurrences: vi.fn(real.expandOccurrences) };
+});
 
 const deps = await testDeps();
 const { db, redis } = deps;
@@ -25,6 +33,9 @@ const DAY = 86_400_000;
 beforeEach(async () => {
   await redis.flushdb();
   await resetDb(db);
+});
+afterEach(() => {
+  vi.setSystemTime(TEST_NOW);
 });
 afterAll(async () => {
   await redis.flushdb();
@@ -249,6 +260,40 @@ describe('POST /api/games/search/gms', () => {
     expect(names(await gms({ publicIds: [] }))).toEqual([]);
   });
 
+  it('publicIds: майстер без ігор за фільтрами лишається з games: 0; зниклі — ні', async () => {
+    const player = await userWithAge(30, 'Player');
+    const [few, adult, idle] = [await gmOf('A few'), await gmOf('B adult'), await gmOf('C idle')];
+    const [banned, blocked] = [await gmOf('D banned'), await gmOf('E blocked')];
+    await insertGames(few, 1);
+    await insertGames(few, 1, { priceUah: 100 });
+    await insertGames(adult, 1, { ageRating: '18+' });
+    for (const g of [banned, blocked]) await insertGames(g);
+    await db.update(users).set({ isBanned: true }).where(eq(users.id, banned.id));
+    await db.insert(gmBlacklist).values({ gmUserId: player.id, userId: blocked.id });
+    const publicIds = [few, adult, idle, banned, blocked].map((g) => g.publicId);
+    const counts = async (filters: object, cookie?: string) =>
+      (await gms({ filters, publicIds }, cookie)).items.map((i) => [i.nickname, i.games]);
+    expect(await counts({}, player.cookie)).toEqual([
+      ['A few', 2],
+      ['B adult', 1],
+      ['C idle', 0],
+    ]);
+    // Блокування — лише для того, хто заблокував; гостю гра 18+ не рахується.
+    expect(await counts({ priceMode: 'paid' })).toEqual([
+      ['A few', 1],
+      ['B adult', 0],
+      ['C idle', 0],
+      ['E blocked', 0],
+    ]);
+    // Фільтр у пам'яті: жодної гри у вікні.
+    const none = {
+      dateFrom: new Date(Date.now() + DAY).toISOString(),
+      dateTo: new Date(Date.now() + 2 * DAY).toISOString(),
+    };
+    expect((await counts(none)).map(([, n]) => n)).toEqual([0, 0, 0, 0]);
+    expect((await gms({ publicIds })).nextCursor).toBeNull();
+  });
+
   it('пошук за ніком: частина, без регістру; %, _ і \\ — буквально', async () => {
     for (const n of ['Майстер Олег', 'олегович', 'Ivan_1', 'Ivan21', '100%', 'a\\b'])
       await insertGames(await gmOf(n));
@@ -304,11 +349,76 @@ describe('POST /api/games/search/gms', () => {
     );
   });
 
+  it('фільтр у пам’яті: майстри після заповненої сторінки не переглядаються', async () => {
+    for (let i = 0; i < 60; i++)
+      await insertGames(await gmOf(`gm ${String(i).padStart(2, '0')}`), 3, {
+        recurrence: 'weekly',
+        weekdays: [0, 1, 2, 3, 4, 5, 6],
+      });
+    const expand = vi.mocked(expandOccurrences);
+    expand.mockClear();
+    const d = await gms({ filters: { dateFrom: new Date(Date.now() + DAY).toISOString() } });
+    expect(d.items).toHaveLength(SEARCH_GMS_PAGE);
+    expect(d.nextCursor).not.toBeNull();
+    // 20 майстрів по 3 гри й перша придатна гра наступного; кожна — до першої сесії у вікні.
+    expect(expand).toHaveBeenCalledTimes(SEARCH_GMS_PAGE * 3 + 1);
+    for (const r of expand.mock.results) expect(r.value).toHaveLength(1);
+  });
+
   it('фільтр у пам’яті: перегляд обмежено за іграми — коротка сторінка з курсором, без втрат', async () => {
     const filters = { dateFrom: new Date(Date.now() + DAY).toISOString() };
     for (const n of ['a', 'b', 'c']) await insertGames(await gmOf(n), 600);
     expect(await allPages({ filters })).toEqual([['a'], ['b'], ['c']]);
     expect((await gms({ filters })).items[0]!.games).toBe(600);
+  });
+
+  it('кількість збігається з пошуком: календар «мій» і власний, зі збігами', async () => {
+    const player = await userWithAge(30, 'P');
+    const slots = [{ weekday: 1, startMin: 18 * 60, endMin: 23 * 60 + 30 }];
+    await db.insert(availabilitySlots).values(slots.map((s) => ({ userId: player.id, ...s })));
+    // Вівторок 01.12.2026, 19:00 за Києвом.
+    const tue = { startsAt: new Date('2026-12-01T17:00:00Z'), recurrence: 'weekly' as const };
+    const [a, b, c] = [await gmOf('A'), await gmOf('B'), await gmOf('C')];
+    await insertGames(a, 2, { ...tue, weekdays: [1] });
+    await insertGames(a, 1, { ...tue, weekdays: [1, 3] });
+    await insertGames(b, 1, { ...tue, weekdays: [1, 3] });
+    await insertGames(c, 1, {
+      ...tue,
+      startsAt: new Date('2026-12-02T17:00:00Z'),
+      weekdays: [2],
+    });
+    const custom = {
+      mode: 'custom',
+      availability: { timezone: 'Europe/Kyiv', slots, busyDates: [] },
+    };
+    const cases = [
+      [{ mode: 'mine' }, player.cookie, { A: 2 }],
+      [{ mode: 'mine', includePartial: true }, player.cookie, { A: 3, B: 1 }],
+      [custom, undefined, { A: 2 }],
+      [{ ...custom, includePartial: true }, player.cookie, { A: 3, B: 1 }],
+    ] as const;
+    for (const [calendar, cookie, expected] of cases) {
+      const filters = { calendar };
+      const d = await gms({ filters }, cookie);
+      expect(Object.fromEntries(d.items.map((i) => [i.nickname, i.games]))).toEqual(expected);
+      for (const gm of [a, b, c]) {
+        const found = await searchIds({ ...filters, gmPublicIds: [gm.publicId] }, cookie);
+        expect(d.items.find((i) => i.publicId === gm.publicId)?.games ?? 0).toBe(found.length);
+      }
+    }
+  });
+
+  it('власна гра, яку майстер уже не проходить за віком, рахується йому, як у пошуку', async () => {
+    const gm = await userWithAge(30, 'Gm');
+    const [own] = await insertGames(gm, 1, { ageRating: '18+' });
+    await db
+      .update(users)
+      .set({ birthDate: bornYearsAgo(16) })
+      .where(eq(users.id, gm.id));
+    const teen = await userWithAge(16, 'Teen');
+    expect(await searchIds({ gmPublicIds: [gm.publicId] }, gm.cookie)).toEqual([own]);
+    expect((await gms({}, gm.cookie)).items).toMatchObject([{ nickname: 'Gm', games: 1 }]);
+    expect((await gms({}, teen.cookie)).items).toEqual([]);
   });
 
   it('календар «мій»: гість — 401; без вільного часу — нікого', async () => {
