@@ -282,6 +282,13 @@ describe('google oauth', () => {
       }
     });
 
+    it('returnTo of exactly 2048 characters is kept', async () => {
+      const rt = '/' + 'a'.repeat(2047);
+      const res = await request(createApp(deps)).get(`/api/auth/nope/start?returnTo=${rt}`);
+      const loc = new URL(res.headers.location as string, 'http://x.invalid');
+      expect(loc.searchParams.get('returnTo')).toBe(rt);
+    });
+
     it('another browser’s callback does not get the returnTo of the flow', async () => {
       const app = createApp(deps);
       const s = await startFlow(request.agent(app), qs);
@@ -301,6 +308,12 @@ describe('google oauth', () => {
       'javascript:alert(1)',
       'evil.com',
       '/%E0%A4%A',
+      '/\t/evil.com',
+      '/games\n',
+      '/%09/evil.com',
+      '/games%0d%0aX: y',
+      '/games\u007f',
+      '/' + 'a'.repeat(2048),
     ])('unsafe returnTo %s is dropped from errors and from complete-profile', async (rt) => {
       const q = `?returnTo=${encodeURIComponent(rt)}`;
       const agent = request.agent(createApp(deps));

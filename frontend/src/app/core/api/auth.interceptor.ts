@@ -6,8 +6,6 @@ import { AuthStore } from '../auth/auth.store';
 import { safeReturnTo } from '../auth/return-to';
 import { bannedDetailsOf, isAccountBanned } from '../auth/banned';
 
-export { safeReturnTo };
-
 /**
  * Запити, чий 401 обробляє сам викликач: початкова перевірка сесії, вхід/вихід і
  * апеляція заблокованого (без сесії; 401 там — прострочений токен апеляції).

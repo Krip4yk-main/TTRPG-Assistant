@@ -11,6 +11,12 @@ describe('returnTo', () => {
     'javascript:alert(1)',
     'evil.com',
     '/%E0%A4%A',
+    '/\t/evil.com',
+    '/games\n',
+    '/%09/evil.com',
+    '/games%0d%0aX: y',
+    '/games\u007f',
+    '/' + 'a'.repeat(2048),
     '',
     '/',
     '/login',
@@ -26,6 +32,7 @@ describe('returnTo', () => {
 
   it('internal paths are kept with their query and fragment', () => {
     expect(safeReturnTo('/games/7?action=apply#top')).toBe('/games/7?action=apply#top');
+    expect(safeReturnTo('/' + 'a'.repeat(2047))).toHaveLength(2048);
     expect(returnToParams('/games/7')).toEqual({ returnTo: '/games/7' });
     expect(completeProfileUrl('/games/7?a=1&b=2')).toBe(
       '/complete-profile?returnTo=%2Fgames%2F7%3Fa%3D1%26b%3D2',

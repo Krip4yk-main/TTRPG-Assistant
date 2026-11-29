@@ -2,12 +2,18 @@ import type { Params } from '@angular/router';
 
 const COMPLETE_PROFILE = '/complete-profile';
 
-const internal = (url: string): boolean => /^\/(?![/\\])/.test(url);
+/** Як на бекенді: довший `returnTo` відкидається. */
+const RETURN_TO_MAX = 2048;
 
-/** Відносний шлях усередині сайту — і сам, і декодований (`/%5Cevil.com`), як на бекенді. */
+const internal = (url: string): boolean => /^\/(?![/\\])\P{Cc}*$/u.test(url);
+
+/**
+ * Відносний шлях усередині сайту без керівних символів — і сам, і декодований
+ * (`/%5Cevil.com`), як на бекенді.
+ */
 function isInternal(url: string): boolean {
   try {
-    return internal(url) && internal(decodeURIComponent(url));
+    return url.length <= RETURN_TO_MAX && internal(url) && internal(decodeURIComponent(url));
   } catch {
     return false;
   }
