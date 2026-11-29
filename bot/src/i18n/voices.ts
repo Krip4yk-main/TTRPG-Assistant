@@ -39,7 +39,15 @@ export function voiceT(theme: unknown): Translate {
   return translators.get(theme) ?? common;
 }
 
-/** Усі тексти ключа: спільний і в кожному голосі (щоб упізнати рядок, написаний раніше). */
+/** Колишні спільні тексти (до переходу на «ви»): лишилися в уже надісланих повідомленнях. */
+const LEGACY: Record<string, string[]> = {
+  'actions.done.going': ['👍 Твоя відповідь: буду'],
+  'actions.done.not_going': ['🙅 Твоя відповідь: не зможу'],
+};
+
+/** Усі тексти ключа: спільний, у кожному голосі й колишні (щоб упізнати рядок, написаний раніше). */
 export function allTexts(key: string): string[] {
-  return [uk, ...Object.values(VOICES)].flatMap((dict) => lookup(dict, key) ?? []);
+  return [uk, ...Object.values(VOICES)]
+    .flatMap((dict) => lookup(dict, key) ?? [])
+    .concat(LEGACY[key] ?? []);
 }

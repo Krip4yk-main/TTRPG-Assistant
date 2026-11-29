@@ -60,7 +60,7 @@ describe('uk.json сайту: голос', () => {
     expect(all.filter(([, v]) => SINGULAR_VERBS.test(v)).map(([p]) => p)).toEqual([]);
   });
 
-  it('не містить родових форм читача на кшталт «грав(-ла)»', () => {
-    expect(all.filter(([, v]) => /\p{L}\(-?\p{L}{1,3}\)/u.test(v)).map(([p]) => p)).toEqual([]);
+  it('не містить родових форм читача на кшталт «грав(-ла)» чи «ознайомився(-лась)»', () => {
+    expect(all.filter(([, v]) => /\(-?[а-яіїєґ]{1,5}\)/u.test(v)).map(([p]) => p)).toEqual([]);
   });
 });

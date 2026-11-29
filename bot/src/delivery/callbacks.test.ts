@@ -134,7 +134,13 @@ describe('handleCallback', () => {
 
   it('answers in the voice of the presser design; a status in any voice is replaced', async () => {
     const notGoing = VOICES.dungeon.actions.done.not_going;
-    for (const before of [VOICES['solar-garden'].actions.done.going, uk.actions.done.going]) {
+    for (const before of [
+      VOICES['solar-garden'].actions.done.going,
+      uk.actions.done.going,
+      // Надіслане до переходу на «ви».
+      '👍 Твоя відповідь: буду',
+      '🙅 Твоя відповідь: не зможу',
+    ]) {
       const { ctx, client } = setup(
         'r:5:n',
         { ok: true, result: 'not_going', theme: 'dungeon' },
