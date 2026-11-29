@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type { BlacklistEntryDto, LeaveGameInput, MemberDto } from '@nri/shared';
+import type { BlacklistEntryDto, LeaveGameInput, LeftMemberDto, MemberDto } from '@nri/shared';
 
 /** Тонкий шар над HTTP API складу гри й чорного списку майстра. */
 @Injectable({ providedIn: 'root' })
@@ -10,6 +10,11 @@ export class MembersApi {
 
   list(gameId: number): Observable<MemberDto[]> {
     return this.http.get<MemberDto[]>(`/api/games/${gameId}/members`);
+  }
+
+  /** Хто вийшов сам, із поясненням для майстра (лише майстру цієї гри). */
+  left(gameId: number): Observable<LeftMemberDto[]> {
+    return this.http.get<LeftMemberDto[]>(`/api/games/${gameId}/members/left`);
   }
 
   /** Вийти з гри (учасник): пояснення для майстра й, за бажанням, для адміністрації. */

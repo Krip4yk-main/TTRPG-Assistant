@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import type { MemberDto } from '@nri/shared';
+import type { LeftMemberDto, MemberDto } from '@nri/shared';
 import { MembersPanel } from './members-panel';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 
@@ -24,6 +24,17 @@ const members: MemberDto[] = [
   },
 ];
 
+const leaver = (over: Partial<LeftMemberDto> = {}): LeftMemberDto => ({
+  id: 1,
+  publicId: 'cccccccccc',
+  nickname: 'Boromir',
+  avatarUrl: null,
+  leftAt: '2026-11-20T10:00:00.000Z',
+  note: 'Не встигаю за розкладом',
+  returned: false,
+  ...over,
+});
+
 describe('MembersPanel', () => {
   let fixture: ComponentFixture<MembersPanel>;
   let http: HttpTestingController;
@@ -39,7 +50,7 @@ describe('MembersPanel', () => {
     fixture.detectChanges();
   };
 
-  async function create(isGm: boolean, manageable = true) {
+  async function create(isGm: boolean, manageable = true, left: LeftMemberDto[] = []) {
     dialogOpen = vi.fn();
     changed = vi.fn<() => void>();
     await TestBed.configureTestingModule({
@@ -61,6 +72,7 @@ describe('MembersPanel', () => {
     el = fixture.nativeElement as HTMLElement;
     await settle();
     http.expectOne('/api/games/3/members').flush(members);
+    if (isGm) http.expectOne('/api/games/3/members/left').flush(left);
     await settle();
   }
 
@@ -82,6 +94,52 @@ describe('MembersPanel', () => {
     expect(row('aaaaaaaaaa')!.querySelector('a')!.getAttribute('href')).toBe('/users/aaaaaaaaaa');
     expect(row('bbbbbbbbbb')!.textContent).toContain('Sam');
     expect(el.querySelector('button.member-menu')).toBeNull();
+  });
+
+  it('the GM sees a collapsed «left» block with notes as plain text', async () => {
+    const note = 'Рядок один\n<b>рядок</b> два';
+    await create(true, true, [leaver({ note }), leaver({ id: 2, returned: true })]);
+    const block = el.querySelector<HTMLDetailsElement>('details.left')!;
+    expect(block.open).toBe(false);
+    expect(block.querySelector('summary')!.textContent).toContain('members.left.title');
+    expect(block.querySelector('summary')!.textContent).toContain('(2)');
+    const items = block.querySelectorAll<HTMLElement>('[data-left-id]');
+    expect(items[0]!.querySelector('a')!.getAttribute('href')).toBe('/users/cccccccccc');
+    expect(items[0]!.querySelector('.note')!.textContent).toBe(note);
+    expect(items[0]!.querySelector('.note b')).toBeNull();
+    expect(items[0]!.textContent).not.toContain('members.left.returned');
+    expect(items[1]!.textContent).toContain('members.left.returned');
+  });
+
+  it('no block without leavers; a player neither sees nor requests it', async () => {
+    await create(true);
+    expect(el.querySelector('details.left')).toBeNull();
+    TestBed.resetTestingModule();
+    await create(false);
+    http.expectNone('/api/games/3/members/left');
+    expect(el.querySelector('details.left')).toBeNull();
+  });
+
+  it('reload() refreshes the block; a failed request keeps the roster and the shown list', async () => {
+    await create(true, true, [leaver()]);
+    const done = fixture.componentInstance.reload();
+    http.expectOne('/api/games/3/members').flush(members);
+    http
+      .expectOne('/api/games/3/members/left')
+      .flush([leaver({ id: 5, note: 'Переїжджаю до Львова' }), leaver()]);
+    expect(await done).toBe(true);
+    await settle();
+    expect(el.querySelectorAll('[data-left-id]')).toHaveLength(2);
+    const again = fixture.componentInstance.reload();
+    http.expectOne('/api/games/3/members').flush(members);
+    http
+      .expectOne('/api/games/3/members/left')
+      .flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+    // Банер оновлень лишається, уже показане — теж.
+    expect(await again).toBe(false);
+    await settle();
+    expect(row('aaaaaaaaaa')).not.toBeNull();
+    expect(el.querySelectorAll('[data-left-id]')).toHaveLength(2);
   });
 
   it('ban: asks first, then calls the ban endpoint and removes the member', async () => {

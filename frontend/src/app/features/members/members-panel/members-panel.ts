@@ -10,6 +10,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -17,7 +18,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { MemberDto } from '@nri/shared';
+import type { LeftMemberDto, MemberDto } from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -42,7 +43,8 @@ interface Message {
 /**
  * Склад гри (сторінка гри — майстру й учасникам). Майстер має меню для кожного учасника:
  * «Виключити» / «Забанити в цій грі» (лише поки гра триває чи набирає) і «Додати в мій
- * чорний список»; кожна дія — після підтвердження.
+ * чорний список»; кожна дія — після підтвердження. Під складом майстру — згорнутий блок
+ * «Вийшли» з поясненнями тих, хто вийшов сам.
  */
 @Component({
   selector: 'nri-members-panel',
@@ -69,6 +71,9 @@ export class MembersPanel {
 
   protected readonly members = signal<MemberDto[] | null>(null);
   protected readonly loadFailed = signal(false);
+  /** Хто вийшов сам (лише майстру); `null` — ще не завантажено. */
+  protected readonly left = signal<LeftMemberDto[] | null>(null);
+  protected readonly leftFailed = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal<Message | null>(null);
   protected readonly flash = new Highlighter<string>();
@@ -77,18 +82,30 @@ export class MembersPanel {
     effect(() => {
       void this.load(this.gameId());
     });
+    effect(() => {
+      const gameId = this.gameId();
+      const gm = this.isGm();
+      untracked(() => {
+        this.left.set(null);
+        this.leftFailed.set(false);
+        if (gm) void this.loadLeft(gameId);
+      });
+    });
     inject(DestroyRef).onDestroy(() => this.flash.dispose());
   }
 
   /** Перечитати склад (банер оновлень); `highlight` — підсвітити нових і змінених. */
   async reload(highlight = false): Promise<boolean> {
     const before = this.members();
-    const ok = await this.load(this.gameId(), true);
+    const [ok, leftOk] = await Promise.all([
+      this.load(this.gameId(), true),
+      this.isGm() ? this.loadLeft(this.gameId()) : true,
+    ]);
     const after = this.members();
     if (highlight && ok && after && after !== before) {
       this.flash.flash(changedKeys(before, after, (m) => m.publicId));
     }
-    return ok;
+    return ok && leftOk;
   }
 
   protected actions(): MemberAction[] {
@@ -101,6 +118,10 @@ export class MembersPanel {
 
   protected async retry(): Promise<void> {
     await this.load(this.gameId());
+  }
+
+  protected retryLeft(): void {
+    void this.loadLeft(this.gameId());
   }
 
   /** Дія з учасником — лише після підтвердження. */
@@ -160,6 +181,22 @@ export class MembersPanel {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });
+  }
+
+  /** Список тих, хто вийшов; помилка не чіпає ні складу, ні вже показаного списку. */
+  private async loadLeft(gameId: number): Promise<boolean> {
+    let list: LeftMemberDto[] | null = null;
+    let unauthenticated = false;
+    try {
+      list = await firstValueFrom(this.api.left(gameId));
+    } catch (err) {
+      unauthenticated = toApiError(err).code === 'UNAUTHENTICATED';
+    }
+    // Відповідь для вже іншої гри чи глядача — відкидаємо.
+    if (gameId !== this.gameId() || !this.isGm()) return true;
+    if (list) this.left.set(list);
+    this.leftFailed.set(!list && !unauthenticated && !this.left());
+    return list !== null;
   }
 
   private async load(gameId: number, silent = false): Promise<boolean> {

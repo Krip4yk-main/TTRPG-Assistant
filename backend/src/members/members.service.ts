@@ -1,5 +1,11 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
-import { leaveGameInputSchema, type BlacklistEntryDto, type MemberDto } from '@nri/shared';
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/mysql-core';
+import {
+  leaveGameInputSchema,
+  type BlacklistEntryDto,
+  type LeftMemberDto,
+  type MemberDto,
+} from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { cancelPendingOfUser, type Tx } from '../applications/applications.rules.js';
 import {
@@ -100,6 +106,60 @@ export async function listMembers(
     .where(and(eq(gameMembers.gameId, gameId), isNull(gameMembers.leftAt)))
     .orderBy(asc(gameMembers.joinedAt), asc(gameMembers.id));
   return rows.map((r) => ({ ...r, joinedAt: r.joinedAt.toISOString() }));
+}
+
+/** Скільки останніх виходів показує блок «Вийшли». */
+export const LEFT_MEMBERS_LIMIT = 50;
+
+/**
+ * Хто вийшов із гри сам, із поясненням для майстра — лише майстру цієї гри, новіші першими.
+ * Виключені, забанені (зокрема адміністрацією) і видалені акаунти сюди не потрапляють, тож
+ * список не розкриває бану; `leave_note_admin` не читається взагалі.
+ */
+export async function listLeftMembers(
+  deps: AppDeps,
+  gmUserId: number,
+  gameId: number,
+): Promise<LeftMemberDto[]> {
+  assertGm(await findGame(deps, gameId), gmUserId);
+  const current = alias(gameMembers, 'current_membership');
+  const rows = await deps.db
+    .select({
+      id: gameMembers.id,
+      publicId: users.publicId,
+      nickname: users.nickname,
+      avatarUrl: users.avatarUrl,
+      leftAt: gameMembers.leftAt,
+      note: gameMembers.leaveNoteGm,
+      returned: sql<number>`${current.id} IS NOT NULL`,
+    })
+    .from(gameMembers)
+    .innerJoin(users, eq(users.id, gameMembers.userId))
+    .leftJoin(
+      current,
+      and(
+        eq(current.gameId, gameMembers.gameId),
+        eq(current.userId, gameMembers.userId),
+        isNull(current.leftAt),
+      ),
+    )
+    .where(
+      and(
+        eq(gameMembers.gameId, gameId),
+        eq(gameMembers.leftReason, 'left'),
+        isNotNull(gameMembers.leftAt),
+        isNotNull(gameMembers.leaveNoteGm),
+        ne(users.status, 'deleted'),
+      ),
+    )
+    .orderBy(desc(gameMembers.leftAt), desc(gameMembers.id))
+    .limit(LEFT_MEMBERS_LIMIT);
+  return rows.map((r) => ({
+    ...r,
+    leftAt: r.leftAt!.toISOString(),
+    note: r.note!,
+    returned: Boolean(Number(r.returned)),
+  }));
 }
 
 // ---------- вихід ----------

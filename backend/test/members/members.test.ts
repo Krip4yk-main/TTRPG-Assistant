@@ -7,7 +7,11 @@ import {
   gameBans,
   gameMembers,
   gmBlacklist,
+  users,
 } from '../../src/db/schema/index.js';
+import { LEFT_MEMBERS_LIMIT } from '../../src/members/members.service.js';
+import { dispatchEvents } from '../../src/notifications/dispatcher.js';
+import { deleteAccount } from '../../src/users/users.service.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
@@ -165,6 +169,163 @@ describe('POST /api/games/:id/leave', () => {
     await join(gm, gameId, p);
     await call('post', `/api/games/${gameId}/leave`, p.cookie, LEAVE);
     expect((await apply(gameId, p.cookie)).status).toBe(201);
+  });
+});
+
+describe('GET /api/games/:id/members/left — пояснення при виході', () => {
+  const NOTE_GM = 'Пояснення-для-майстра-4417\nдругий рядок';
+  const NOTE_ADMIN = 'лише-адміністрації-9035';
+  const left = (gameId: number, cookie?: string) =>
+    call('get', `/api/games/${gameId}/members/left`, cookie);
+  const leave = (gameId: number, p: User, note = NOTE_GM) =>
+    call('post', `/api/games/${gameId}/leave`, p.cookie, {
+      noteForGm: note,
+      noteForAdmin: NOTE_ADMIN,
+    });
+
+  it('the GM sees who left with the note for the GM, newest first', async () => {
+    const { gm, gameId } = await setup();
+    const p1 = await userWithAge(25, 'Alpha');
+    const p2 = await userWithAge(25, 'Beta');
+    await join(gm, gameId, p1);
+    await join(gm, gameId, p2);
+    expect((await left(gameId, gm.cookie)).body).toEqual([]);
+    expect((await leave(gameId, p2)).status).toBe(204);
+    expect((await leave(gameId, p1, 'Переїжджаю в інше місто')).status).toBe(204);
+    const res = await left(gameId, gm.cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      {
+        id: expect.any(Number),
+        publicId: p1.publicId,
+        nickname: 'Alpha',
+        avatarUrl: null,
+        leftAt: expect.any(String),
+        note: 'Переїжджаю в інше місто',
+        returned: false,
+      },
+      expect.objectContaining({ publicId: p2.publicId, note: NOTE_GM, returned: false }),
+    ]);
+  });
+
+  it('a player who came back is marked; every exit keeps its own note', async () => {
+    const { gm, gameId } = await setup();
+    const p = await userWithAge(25, 'Alpha');
+    await join(gm, gameId, p);
+    await leave(gameId, p, 'Перший вихід із гри');
+    await join(gm, gameId, p);
+    expect((await left(gameId, gm.cookie)).body).toMatchObject([
+      { note: 'Перший вихід із гри', returned: true },
+    ]);
+    await leave(gameId, p, 'Другий вихід із гри');
+    expect((await left(gameId, gm.cookie)).body).toMatchObject([
+      { note: 'Другий вихід із гри', returned: false },
+      { note: 'Перший вихід із гри', returned: false },
+    ]);
+  });
+
+  it('only people who left themselves with a note: other reasons and other games are absent', async () => {
+    const { gm, gameId } = await setup();
+    const other = await setup();
+    for (const leftReason of ['kicked', 'banned', 'banned_by_admin', 'account_deleted'] as const) {
+      const p = await userWithAge(25);
+      await db.insert(gameMembers).values({
+        gameId,
+        userId: p.id,
+        leftAt: new Date(),
+        leftReason,
+        leaveNoteGm: 'цього тексту майстер не бачить',
+      });
+    }
+    const silent = await userWithAge(25);
+    await db
+      .insert(gameMembers)
+      .values({ gameId, userId: silent.id, leftAt: new Date(), leftReason: 'left' });
+    const p = await userWithAge(25);
+    await join(other.gm, other.gameId, p);
+    await leave(other.gameId, p);
+    expect((await left(gameId, gm.cookie)).body).toEqual([]);
+  });
+
+  it('a deleted account is not shown to the GM', async () => {
+    const { gm, gameId } = await setup();
+    const p = await userWithAge(25, 'Alpha');
+    await join(gm, gameId, p);
+    await leave(gameId, p);
+    expect((await left(gameId, gm.cookie)).body).toHaveLength(1);
+    await deleteAccount(deps, p.id);
+    expect((await left(gameId, gm.cookie)).body).toEqual([]);
+  });
+
+  it("only this game's GM: member, leaver, another GM, staff → 403; guest → 401; draft → 404", async () => {
+    const { gm, gameId } = await setup();
+    const member = await userWithAge(25);
+    const leaver = await userWithAge(25);
+    await join(gm, gameId, member);
+    await join(gm, gameId, leaver);
+    await leave(gameId, leaver);
+    const admin = await userWithAge(30);
+    await db.update(users).set({ role: 'admin' }).where(eq(users.id, admin.id));
+    const other = await setup();
+    for (const u of [member, leaver, admin, other.gm]) {
+      const res = await left(gameId, u.cookie);
+      expect(res.status).toBe(403);
+      expect(res.text).not.toContain('4417');
+    }
+    expect((await left(gameId)).status).toBe(401);
+    const draft = await createGame(gm.cookie);
+    expect((await left(draft, member.cookie)).status).toBe(404);
+  });
+
+  it('the list is bounded', async () => {
+    const { gm, gameId } = await setup();
+    const p = await userWithAge(25);
+    await db.insert(gameMembers).values(
+      Array.from({ length: LEFT_MEMBERS_LIMIT + 3 }, (_, i) => ({
+        gameId,
+        userId: p.id,
+        leftAt: new Date(Date.now() - i * 1000),
+        leftReason: 'left' as const,
+        leaveNoteGm: `вихід ${i}`,
+      })),
+    );
+    const { body } = await left(gameId, gm.cookie);
+    expect(body).toHaveLength(LEFT_MEMBERS_LIMIT);
+    expect(body[0].note).toBe('вихід 0');
+  });
+
+  it('the note for the administration is in no response to the GM, a member, the leaver or a guest', async () => {
+    const { gm, gameId } = await setup();
+    const member = await userWithAge(25, 'Alpha');
+    const leaver = await userWithAge(25, 'Beta');
+    await join(gm, gameId, member);
+    await join(gm, gameId, leaver);
+    expect((await leave(gameId, leaver)).status).toBe(204);
+    const [m] = await db.select().from(gameMembers).where(eq(gameMembers.userId, leaver.id));
+    expect(m!.leaveNoteAdmin).toBe(NOTE_ADMIN);
+    await dispatchEvents(deps);
+    const paths = [
+      `/api/games/${gameId}`,
+      `/api/games/${gameId}/members`,
+      `/api/games/${gameId}/members/left`,
+      `/api/games/${gameId}/applications`,
+      `/api/games/${gameId}/sessions`,
+      `/api/users/${leaver.publicId}`,
+      '/api/me',
+      '/api/games/mine',
+      '/api/me/applications',
+      '/api/me/notifications',
+    ];
+    for (const path of paths) {
+      // Перевірка не порожня: майстру кожна адреса відповідає даними.
+      expect((await call('get', path, gm.cookie)).status, path).toBe(200);
+      for (const cookie of [gm.cookie, member.cookie, leaver.cookie, undefined]) {
+        const res = await call('get', path, cookie);
+        expect(res.text, path).not.toContain(NOTE_ADMIN);
+        // Текст для майстра — лише майстру.
+        if (cookie !== gm.cookie) expect(res.text, path).not.toContain('4417');
+      }
+    }
   });
 });
 

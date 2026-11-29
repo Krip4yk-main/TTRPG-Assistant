@@ -2,7 +2,13 @@ import { Router } from 'express';
 import type { AppDeps } from '../app.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
-import { banMember, kickMember, leaveGame, listMembers } from './members.service.js';
+import {
+  banMember,
+  kickMember,
+  leaveGame,
+  listLeftMembers,
+  listMembers,
+} from './members.service.js';
 
 /** Монтується на `/api/games/:id`: склад, вихід, виключення й бан у грі. */
 export function gameMembersRouter(deps: AppDeps): Router {
@@ -12,6 +18,9 @@ export function gameMembersRouter(deps: AppDeps): Router {
 
   router.get('/members', auth, requireActive, async (req, res) => {
     res.json(await listMembers(deps, req.user!.userId, id(req)));
+  });
+  router.get('/members/left', auth, requireActive, async (req, res) => {
+    res.json(await listLeftMembers(deps, req.user!.userId, id(req)));
   });
   router.post('/leave', auth, requireActive, async (req, res) => {
     await leaveGame(deps, req.user!.userId, id(req), req.body);

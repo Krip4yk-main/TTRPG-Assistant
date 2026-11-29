@@ -41,6 +41,23 @@ export interface MemberDto {
   joinedAt: string;
 }
 
+/**
+ * Хто вийшов із гри сам (`GET /api/games/:id/members/left`, лише майстру цієї гри). Один запис —
+ * один вихід. Пояснення для адміністрації тут немає й бути не може.
+ */
+export interface LeftMemberDto {
+  /** Id членства (ключ списку). */
+  id: number;
+  publicId: string;
+  nickname: string | null;
+  avatarUrl: string | null;
+  leftAt: string;
+  /** Пояснення для майстра. */
+  note: string;
+  /** Людина знову в складі гри. */
+  returned: boolean;
+}
+
 /** Запис чорного списку майстра (`GET /api/me/blacklist`). */
 export interface BlacklistEntryDto {
   publicId: string;

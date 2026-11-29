@@ -83,4 +83,42 @@
   } @else {
     <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
   }
+
+  @if (leftFailed()) {
+    <div class="load-error left-error">
+      <span class="nri-muted">{{ 'members.left.loadError' | translate }}</span>
+      <button mat-button type="button" (click)="retryLeft()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  }
+  @if (left(); as gone) {
+    @if (gone.length) {
+      <details class="left">
+        <summary>
+          {{ 'members.left.title' | translate }}
+          <span class="count">({{ gone.length }})</span>
+        </summary>
+        <p class="nri-muted hint">{{ 'members.left.hint' | translate }}</p>
+        <ul class="members">
+          @for (m of gone; track m.id) {
+            <li class="gone" [attr.data-left-id]="m.id">
+              <span class="who">
+                <a class="member-link" [routerLink]="['/users', m.publicId]">{{
+                  m.nickname ?? ('user.noNickname' | translate)
+                }}</a>
+                <span class="nri-muted joined">{{
+                  'members.left.date' | translate: { date: when(m.leftAt) }
+                }}</span>
+                @if (m.returned) {
+                  <span class="nri-muted joined">· {{ 'members.left.returned' | translate }}</span>
+                }
+              </span>
+              <p class="note">{{ m.note }}</p>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
 </section>

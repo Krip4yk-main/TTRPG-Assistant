@@ -59,3 +59,48 @@ h2 {
 .joined {
   font-size: 0.875rem;
 }
+
+.left,
+.left-error {
+  margin-top: var(--nri-space-md);
+}
+
+.left {
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+
+    &:focus-visible {
+      outline: 2px solid var(--nri-focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  .count {
+    color: var(--nri-text-muted);
+    font-weight: 400;
+  }
+
+  .hint {
+    margin: var(--nri-space-xs) 0 var(--nri-space-sm);
+    font-size: 0.875rem;
+  }
+}
+
+.gone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  padding: var(--nri-space-sm) 0;
+  border-bottom: 1px solid var(--nri-border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.note {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
