@@ -7,6 +7,7 @@ import { Subject } from 'rxjs';
 import type { MeDto } from '@nri/shared';
 import { SceneShell } from './scene-shell';
 import { routes } from '../../../../app.routes';
+import { runtimeConfig } from '../../../../../environments/runtime-config';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { ViewModeStore } from '../../../../core/view-mode/view-mode.store';
 import { SocketService } from '../../../../core/realtime/socket.service';
@@ -79,6 +80,13 @@ describe('SceneShell (slot «shell»): home by view mode', () => {
     http.match('/api/me/sanctions').forEach((r) => r.flush([]));
     http.verify();
     localStorage.clear();
+  });
+
+  it('footer: the service version is its last element', async () => {
+    await settle();
+    const last = el.querySelector('footer')!.lastElementChild!;
+    expect(last.tagName).toBe('NRI-APP-VERSION');
+    expect(last.textContent!.trim()).toBe(`v${runtimeConfig.version}`);
   });
 
   it('footer: the report button block (deferred), its place is reserved meanwhile', async () => {

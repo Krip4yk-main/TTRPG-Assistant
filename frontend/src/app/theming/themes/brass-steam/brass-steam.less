@@ -515,6 +515,18 @@
   .bottom.sc-bar {
     border-top: 2px solid #3b2a0d;
 
+    // Високий підвал (версія — окремим рядком): темна кромка — лише нижні 12px, під текстом світла
+    // латунь (контраст ≥ 4.5).
+    @media (max-width: 959.98px) {
+      background: linear-gradient(
+        180deg,
+        #f0d98f 0%,
+        #d4ab55 30%,
+        #c79c4a calc(100% - 12px),
+        #7a5619 100%
+      );
+    }
+
     a {
       color: #2a1b0a;
     }

@@ -11,6 +11,7 @@ import { BrandMark } from '../../../../shared/brand-mark/brand-mark';
 import { NotificationBell } from '../../../../features/notifications/notification-bell/notification-bell';
 import { RateLink } from '../../../../features/ratings/rate-link/rate-link';
 import { SanctionsBanner } from '../../../../features/moderation/sanctions-banner/sanctions-banner';
+import { AppVersion } from '../../../../shared/app-version/app-version';
 import { TesterReport } from '../../../../shared/tester-report/tester-report';
 import { GuestThemeToggle } from '../../../guest-theme-toggle/guest-theme-toggle';
 import type { ShellSlot } from '../../../slots';
@@ -34,6 +35,7 @@ import type { ShellSlot } from '../../../slots';
     NotificationBell,
     RateLink,
     SanctionsBanner,
+    AppVersion,
     TesterReport,
     TranslatePipe,
     UserName,

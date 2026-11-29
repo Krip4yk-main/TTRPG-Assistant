@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { runtimeConfig } from '../../../environments/runtime-config';
 
 /** Публічні контакти автора. `label` — відображуваний текст, `href` — посилання. */
 const AUTHOR_LINKS = [
@@ -26,4 +27,5 @@ const AUTHOR_LINKS = [
 })
 export class About {
   protected readonly authorLinks = AUTHOR_LINKS;
+  protected readonly version = runtimeConfig.version;
 }

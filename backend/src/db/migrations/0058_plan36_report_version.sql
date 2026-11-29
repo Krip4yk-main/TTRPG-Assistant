@@ -1,0 +1,1 @@
+ALTER TABLE `tester_reports` ADD `app_version` varchar(32);

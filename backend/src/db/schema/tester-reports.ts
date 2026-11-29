@@ -34,6 +34,8 @@ export const testerReports = mysqlTable(
     viewportWidth: int('viewport_width', { unsigned: true }).notNull(),
     viewportHeight: int('viewport_height', { unsigned: true }).notNull(),
     userAgent: varchar('user_agent', { length: 512 }).notNull(),
+    /** Версія сайту з контексту; `NULL` — старий клієнт. */
+    appVersion: varchar('app_version', { length: 32 }),
     status: mysqlEnum('status', STATUSES).notNull().default('new'),
     processedBy: id('processed_by').references(() => users.id, { onDelete: 'set null' }),
     processedAt: datetime('processed_at', { fsp: 3 }),

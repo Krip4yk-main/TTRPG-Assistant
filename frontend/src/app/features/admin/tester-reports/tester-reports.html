@@ -50,6 +50,12 @@
           <dt>{{ 'admin.testerReports.viewport' | translate }}</dt>
           <dd>{{ r.context.viewportWidth }}×{{ r.context.viewportHeight }}</dd>
         </div>
+        @if (r.context.version; as version) {
+          <div>
+            <dt>{{ 'admin.testerReports.version' | translate }}</dt>
+            <dd class="version">{{ version }}</dd>
+          </div>
+        }
         <div class="wide">
           <dt>{{ 'admin.testerReports.userAgent' | translate }}</dt>
           <dd class="ua">{{ r.context.userAgent }}</dd>

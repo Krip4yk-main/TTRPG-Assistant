@@ -197,7 +197,7 @@ describe('admin: /api/admin/tester-reports', () => {
       reporter: { publicId: tester.publicId, nickname: 'Тестер', role: 'user' },
       processedBy: null,
       processedAt: null,
-      context: { ...context, url: cleanUrl },
+      context: { ...context, url: cleanUrl, version: null },
     });
     expect(all.body.items[1].reporter).toBeNull();
 
@@ -215,6 +215,20 @@ describe('admin: /api/admin/tester-reports', () => {
     expect(ids(done)).toEqual([2]);
     const bad = await call('get', '/api/admin/tester-reports?status=x', admin.cookie);
     expect(bad.status).toBe(400);
+  });
+
+  it('context version: stored and shown to staff; absent → null; not a version → 400', async () => {
+    const admin = await user('Адмін', 'admin');
+    const tester = await user('Тестер');
+    const post = (version?: string) =>
+      submit(tester.cookie, body({ context: { ...context, ...(version ? { version } : {}) } }));
+    expect((await post('0.31.4-beta')).status).toBe(201);
+    expect((await post()).status).toBe(201);
+    expect((await post('<b>0.31.4</b>')).status).toBe(400);
+    const list = await call('get', '/api/admin/tester-reports', admin.cookie);
+    expect(
+      list.body.items.map((r: { context: { version: unknown } }) => r.context.version),
+    ).toEqual([null, '0.31.4-beta']);
   });
 
   it('mark processed: who and when; repeat keeps the first; unknown id → 404', async () => {

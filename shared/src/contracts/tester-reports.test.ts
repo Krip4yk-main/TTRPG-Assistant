@@ -39,6 +39,19 @@ describe('tester report contracts', () => {
     ).toBe(true);
   });
 
+  it('context version: optional, only a service version', () => {
+    const parse = (version: unknown) =>
+      testerReportInputSchema.safeParse({
+        kind: 'bug',
+        text: 'x',
+        context: { ...context, version },
+      });
+    expect(parse('0.31.4-beta').data?.context.version).toBe('0.31.4-beta');
+    expect(parse(undefined).success).toBe(true);
+    for (const bad of ['', 'latest', '<b>0.31.4</b>', `0.31.${'1'.repeat(40)}`, null, 31])
+      expect(parse(bad).success).toBe(false);
+  });
+
   it('query: optional status, empty cursor as absent, default limit', () => {
     expect(testerReportsQuerySchema.parse({ status: '', cursor: '' })).toEqual({ limit: 20 });
     expect(testerReportsQuerySchema.parse({ status: 'processed', cursor: '7' })).toEqual({

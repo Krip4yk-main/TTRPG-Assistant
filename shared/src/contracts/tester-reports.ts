@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { APP_VERSION_MAX, APP_VERSION_PATTERN } from './app-version.js';
 import { ADMIN_PAGE_DEFAULT, ADMIN_PAGE_MAX, type ModerationUserRefDto } from './moderation.js';
 
 /**
@@ -75,6 +76,8 @@ export const testerReportContextSchema = z
     viewportWidth: z.number().int().min(0).max(VIEWPORT_MAX),
     viewportHeight: z.number().int().min(0).max(VIEWPORT_MAX),
     userAgent: z.string().max(TESTER_REPORT_UA_MAX),
+    /** Версія сайту (збірки клієнта); старий клієнт її не надсилає. */
+    version: z.string().max(APP_VERSION_MAX).regex(APP_VERSION_PATTERN).optional(),
   })
   .strict();
 export type TesterReportContext = z.infer<typeof testerReportContextSchema>;
@@ -117,7 +120,8 @@ export interface TesterReportDto {
   kind: TesterReportKind;
   text: string;
   status: TesterReportStatus;
-  context: TesterReportContext;
+  /** `version = null` — звіт старого клієнта (без версії). */
+  context: Omit<TesterReportContext, 'version'> & { version: string | null };
   reporter: ModerationUserRefDto | null;
   processedBy: ModerationUserRefDto | null;
   processedAt: string | null;

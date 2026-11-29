@@ -42,6 +42,7 @@ const report = (id: number, patch: Partial<TesterReportDto> = {}): TesterReportD
     viewportWidth: 1280,
     viewportHeight: 720,
     userAgent: 'Mozilla/5.0 Test',
+    version: null,
   },
   reporter: null,
   processedBy: null,
@@ -99,6 +100,7 @@ describe('AdminTesterReports', () => {
         report(2, {
           kind: 'idea',
           reporter: { publicId: 'tester0001', nickname: 'Тестер', role: 'user' },
+          context: { ...report(2).context, version: '0.31.4-beta' },
         }),
         report(1),
       ],
@@ -109,6 +111,8 @@ describe('AdminTesterReports', () => {
     expect(cards.map((c) => c.getAttribute('data-report'))).toEqual(['2', '1']);
     expect(cards[0]!.textContent).toContain('Ідея');
     expect(cards[0]!.textContent).toContain('Тестер');
+    expect(cards[0]!.querySelector('dd.version')!.textContent).toBe('0.31.4-beta');
+    expect(cards[1]!.querySelector('dd.version')).toBeNull();
     expect(cards[1]!.textContent).toContain('Баг');
     expect(cards[1]!.textContent).toContain('Гість');
     expect(cards[1]!.textContent).toContain('https://dev.nri.example/games/5');

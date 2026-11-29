@@ -40,6 +40,7 @@ export async function submitTesterReport(
         viewportWidth: context.viewportWidth,
         viewportHeight: context.viewportHeight,
         userAgent: context.userAgent,
+        appVersion: context.version ?? null,
       })
       .$returningId();
     const owners = await tx
@@ -102,6 +103,7 @@ function toDto(row: Row): TesterReportDto {
       viewportWidth: r.viewportWidth,
       viewportHeight: r.viewportHeight,
       userAgent: r.userAgent,
+      version: r.appVersion,
     },
     reporter: r.reporterId !== null && row.reporter ? row.reporter : null,
     processedBy: r.processedBy !== null && row.processor ? row.processor : null,

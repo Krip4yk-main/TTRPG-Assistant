@@ -10,6 +10,7 @@ import uk from '../../../assets/i18n/uk.json';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SocketService } from '../../core/realtime/socket.service';
 import { ThemeService } from '../../theming/theme.service';
+import { runtimeConfig } from '../../../environments/runtime-config';
 import { REPORT_NARROW_QUERY, RESERVE_CLASS, TesterReport } from './tester-report';
 
 const me: MeDto = {
@@ -237,6 +238,7 @@ describe('TesterReport', () => {
     expect(context).toContain('Неонові вивіски');
     expect(context).toContain(`${innerWidth}×${innerHeight}`);
     expect(context).toContain('tester0001');
+    expect(context).toContain(`версію ${runtimeConfig.version}`);
     expect(
       [...dialog.querySelectorAll('mat-radio-button')].map((r) => r.textContent!.trim()),
     ).toEqual(['Баг', 'Ідея', 'Інше']);
@@ -270,6 +272,7 @@ describe('TesterReport', () => {
         viewportWidth: innerWidth,
         viewportHeight: innerHeight,
         userAgent: navigator.userAgent,
+        version: runtimeConfig.version,
       },
     });
     req.flush({ id: 1 }, { status: 201, statusText: 'Created' });

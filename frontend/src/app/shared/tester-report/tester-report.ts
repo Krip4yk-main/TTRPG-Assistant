@@ -49,7 +49,7 @@ export class TesterReport {
   private readonly auth = inject(AuthStore);
   private readonly theme = inject(ThemeService);
 
-  /** Контекст у момент відкриття: сторінка без секретів, дизайн, вікно, user agent. */
+  /** Контекст у момент відкриття: сторінка без секретів, дизайн, вікно, user agent, версія сайту. */
   protected context(): TesterReportContext {
     const win = this.doc.defaultView;
     return {
@@ -58,6 +58,7 @@ export class TesterReport {
       viewportWidth: Math.max(0, Math.round(win?.innerWidth ?? 0)),
       viewportHeight: Math.max(0, Math.round(win?.innerHeight ?? 0)),
       userAgent: (win?.navigator.userAgent ?? '').slice(0, TESTER_REPORT_UA_MAX),
+      version: runtimeConfig.version,
     };
   }
 
