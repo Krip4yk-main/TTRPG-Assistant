@@ -45,3 +45,5 @@ export * from './log-redact.js';
 export * from './contracts/sponsors.js';
 export * from './contracts/health.js';
 export * from './contracts/app-version.js';
+export * from './tour/tour.js';
+export * from './tour/tour-schema.js';
