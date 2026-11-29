@@ -10,6 +10,7 @@ import {
 import type { AppDeps } from '../app.js';
 import { evictUserSessionCache } from '../auth/session.service.js';
 import { authIdentities, notifications, sanctions, users } from '../db/schema/index.js';
+import { escapeLike } from '../db/like.js';
 import { AppError } from '../http/errors.js';
 import { complaintsAboutUser, complaintVisibleTo, type StaffViewer } from './complaints.service.js';
 import { leaveNotesOf } from './leave-notes.js';
@@ -47,9 +48,6 @@ export async function hasTelegram(db: DbLike, userId: number): Promise<boolean> 
 }
 
 // ---------- пошук і картка ----------
-
-/** `%`, `_` і `\` у LIKE — буквально. */
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
  * `GET /api/admin/users?q=&cursor=&limit=` (модератор+): за точним `publicId` або початком ніку

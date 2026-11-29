@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { savedFiltersSchema } from './saved-searches.js';
 import {
   GAME_ACTIONS,
   GAME_PRIVATE_FIELDS,
@@ -11,7 +12,9 @@ import {
   pauseInputSchema,
   resumeInputSchema,
   scheduleRuleInputSchema,
+  SEARCH_GMS_MAX,
   searchFiltersSchema,
+  searchGmsInputSchema,
   START_WINDOW_MAX,
   START_WINDOW_MIN,
   windowEnd,
@@ -222,6 +225,21 @@ describe('searchFiltersSchema', () => {
     expect(
       searchFiltersSchema.safeParse({ calendar: { mode: 'mine', availability } }).success,
     ).toBe(false);
+  });
+  it('gmPublicIds: optional, deduplicated, up to the limit of distinct ids', () => {
+    const ids = Array.from({ length: SEARCH_GMS_MAX }, (_, i) => `gm${i}`);
+    expect(searchFiltersSchema.parse({ gmPublicIds: [...ids, ...ids] }).gmPublicIds).toEqual(ids);
+    expect(searchFiltersSchema.safeParse({ gmPublicIds: [...ids, 'more'] }).success).toBe(false);
+    expect(searchFiltersSchema.safeParse({ gmPublicIds: [' '] }).success).toBe(false);
+    // Збережене читається тією самою схемою — повторний розбір нічого не змінює.
+    const saved = savedFiltersSchema.parse({ gmPublicIds: ['a', 'a', 'b'], cursor: 'x', limit: 5 });
+    expect(saved.gmPublicIds).toEqual(['a', 'b']);
+    expect(savedFiltersSchema.parse(saved)).toEqual(saved);
+  });
+  it('searchGmsInputSchema: filters default to the empty search, unknown keys fail', () => {
+    expect(searchGmsInputSchema.parse({}).filters).toEqual(searchFiltersSchema.parse({}));
+    expect(searchGmsInputSchema.parse({ q: '  ' }).q).toBeUndefined();
+    expect(searchGmsInputSchema.safeParse({ x: 1 }).success).toBe(false);
   });
   it('limits the date window to 366 days', () => {
     const ok = { dateFrom: '2027-01-01T00:00:00Z', dateTo: '2028-01-01T00:00:00Z' };

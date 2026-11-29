@@ -531,6 +531,14 @@ const optFilter = (max: number) =>
 
 const idList = z.array(z.number().int().positive()).max(50);
 
+/** Найбільше майстрів у фільтрі `gmPublicIds`. */
+export const SEARCH_GMS_MAX = 10;
+/** `publicId` майстрів без повторів; чи існує такий майстер, не перевіряється. */
+const gmIdList = z
+  .array(z.string().trim().min(1).max(32))
+  .transform((ids) => [...new Set(ids)])
+  .refine((ids) => ids.length <= SEARCH_GMS_MAX, `at most ${SEARCH_GMS_MAX} game masters`);
+
 const calendarSchema = z
   .object({
     mode: z.enum(['off', 'mine', 'custom']),
@@ -554,6 +562,8 @@ const calendarSchema = z
  * - гра з віковою позначкою, якої глядач не проходить, з будь-яким детальним фільтром
  *   (усе, крім `ageRatings`/`sort`/`cursor`/`limit`) не видається взагалі;
  * - `hasSafetyTools` — лише ігри з хоча б одним інструментом безпеки, межею чи завісою;
+ * - `gmPublicIds` — лише ігри цих майстрів (до `SEARCH_GMS_MAX`); невідомий, видалений, забанений чи
+ *   заблокований глядачем майстер просто не дає збігів;
  * - `calendar` — фільтр відповідності календарю гравця на 4 тижні (`FIT_HORIZON_DAYS`):
  *   `full` проходить завжди, `partial` — лише з `includePartial`;
  * - `cursor` — непрозорий рядок з `nextCursor` попередньої сторінки (з тим самим `sort`).
@@ -577,6 +587,8 @@ export const searchFiltersSchema = z
     excludeWarningIds: idList.optional(),
     /** Лише ігри з хоча б одним інструментом безпеки, межею чи завісою. */
     hasSafetyTools: z.boolean().optional(),
+    /** Лише ігри цих майстрів. */
+    gmPublicIds: gmIdList.optional(),
     calendar: calendarSchema.default({ mode: 'off', includePartial: false }),
     sort: z.enum(SEARCH_SORTS).default('soonest'),
     cursor: z.string().max(512).optional(),
@@ -599,6 +611,44 @@ export const searchFiltersSchema = z
 
 export type SearchFilters = z.output<typeof searchFiltersSchema>;
 export type SearchFiltersInput = z.input<typeof searchFiltersSchema>;
+
+/** Скільки майстрів на сторінці `POST /api/games/search/gms`. */
+export const SEARCH_GMS_PAGE = 20;
+
+/**
+ * Тіло `POST /api/games/search/gms` — майстри для фільтра `gmPublicIds`. Метод POST, бо `filters` —
+ * те саме тіло, що в пошуку (зокрема власний календар, який не має потрапляти в адресу).
+ * - `filters` — решта вибраних фільтрів; `gmPublicIds`, `sort`, `cursor`, `limit` у них не діють;
+ * - `q` — частина ніка без урахування регістру;
+ * - `publicIds` — лише ці майстри: підписи вибраних; кого у відповіді немає, того в пошуку (за
+ *   цими `filters`) немає;
+ * - `cursor` — `nextCursor` попередньої сторінки.
+ */
+export const searchGmsInputSchema = z
+  .object({
+    filters: searchFiltersSchema.prefault({}),
+    q: optFilter(32),
+    publicIds: gmIdList.optional(),
+    cursor: z.string().max(256).optional(),
+  })
+  .strict();
+export type SearchGmsInput = z.input<typeof searchGmsInputSchema>;
+
+export interface SearchGmDto {
+  publicId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  /** Опублікований загальний рейтинг майстра (див. `GameCardDto.gmRating`). */
+  rating: number | null;
+  /** Скільки його ігор знайде глядач за цими фільтрами. */
+  games: number;
+}
+
+/** За ніком; короткі чи порожні `items` з не-`null` курсором — «перегляд обмежено», як у пошуку. */
+export interface SearchGmsDto {
+  items: SearchGmDto[];
+  nextCursor: string | null;
+}
 
 /** Картка в результатах пошуку; `fit` — лише коли увімкнено календарний фільтр. */
 export type SearchGameCardDto = GameCardDto & { fit?: 'full' | 'partial' };

@@ -51,6 +51,7 @@ import {
   games,
   gmBlacklist,
   publishedRatings,
+  users,
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { importedBusyForUsers } from '../scheduling/ical/calendar-import.service.js';
@@ -59,9 +60,9 @@ import { toCardView, viewerAge, type Viewer } from './games.visibility.js';
 
 const DAY_MS = 86_400_000;
 /** Кандидатів за один SQL-запит, коли діє фільтр у пам'яті (календар/дати). */
-const BATCH = 200;
+export const BATCH = 200;
 /** Скільки кандидатів максимум переглядає один запит; далі — сторінка з курсором. */
-const MAX_SCAN = 1000;
+export const MAX_SCAN = 1000;
 /** Верхня межа розгортання розкладу, коли задано лише `dateFrom`. */
 const DATE_ONLY_FROM_SPAN_MS = 366 * DAY_MS;
 
@@ -176,7 +177,7 @@ const rankSql = sql<number>`(case when ${games.status} = 'started' then 1 else 0
  * Опублікований рейтинг майстра з тим самим порогом, що й ключ курсора (`publishedOverall`):
  * зріз із менш ніж `RATING_MIN_UNITS` одиницями — як «без рейтингу».
  */
-const gmOverallSql = sql<
+export const gmOverallSql = sql<
   number | null
 >`(case when ${publishedRatings.units} >= ${RATING_MIN_UNITS} then ${publishedRatings.overall} end)`;
 
@@ -241,7 +242,13 @@ export function listedGamePredicate(now: Date): SQL {
 /** Активні учасники (`left_at IS NULL`). */
 const memberCount = sql`(select count(*) from ${gameMembers} where ${gameMembers.gameId} = ${games.id} and ${gameMembers.leftAt} is null)`;
 
-/** SQL-префільтр за всіма полями, крім календаря (і точної перевірки дат). */
+/** Майстер, якого можна вибрати у фільтрі (рядок `users` — майстер гри, див. `loadGames`). */
+export const selectableGm = and(eq(users.status, 'active'), eq(users.isBanned, false))!;
+
+/**
+ * SQL-префільтр за всіма полями, крім календаря (і точної перевірки дат). Запит має приєднати
+ * `users` майстра (умова `gmPublicIds`).
+ */
 function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
   const c: (SQL | undefined)[] = [
     // Видимі: набір гравців (повна гра — лише з show_when_full); гра, що йде, — лише з
@@ -308,6 +315,9 @@ function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
       ),
     );
   }
+  if (f.gmPublicIds?.length) {
+    c.push(inArray(users.publicId, f.gmPublicIds), selectableGm);
+  }
   // Грубий префільтр дат; точна перевірка (є сесія у вікні) — у пам'яті.
   if (f.dateTo) c.push(lt(games.startsAt, new Date(f.dateTo)));
   if (f.dateFrom) {
@@ -316,8 +326,14 @@ function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
   return c.filter((x): x is SQL => x !== undefined);
 }
 
+/** Поля гри, яких досить фільтру в пам'яті. */
+type SlotRow = Pick<
+  Loaded['row'],
+  'id' | 'startsAt' | 'durationMinutes' | 'recurrence' | 'weekdays' | 'timezone'
+>;
+
 /** Слоти правила гри в `[from, to)`; гра без дати старту (чернетка) — без слотів. */
-const occurrences = (row: Loaded['row'], from: Date, to: Date) =>
+const occurrences = (row: SlotRow, from: Date, to: Date) =>
   row.startsAt === null
     ? []
     : expandOccurrences(
@@ -332,7 +348,7 @@ const occurrences = (row: Loaded['row'], from: Date, to: Date) =>
         to,
       );
 
-type Check = (l: Loaded) => { pass: boolean; fit?: 'full' | 'partial' };
+type Check = (row: SlotRow) => { pass: boolean; fit?: 'full' | 'partial' };
 
 /** Фільтр у пам'яті (дати й календар) або `null`, якщо не потрібен. */
 function memoryFilter(
@@ -345,14 +361,14 @@ function memoryFilter(
   if (f.dateFrom || f.dateTo) {
     const from = new Date(Math.max(now.getTime(), f.dateFrom ? Date.parse(f.dateFrom) : 0));
     const to = f.dateTo ? new Date(f.dateTo) : new Date(from.getTime() + DATE_ONLY_FROM_SPAN_MS);
-    checks.push((l) => ({ pass: occurrences(l.row, from, to).length > 0 }));
+    checks.push((row) => ({ pass: occurrences(row, from, to).length > 0 }));
   }
   if (availability) {
     const horizon = new Date(now.getTime() + FIT_HORIZON_DAYS * DAY_MS);
-    checks.push((l) => {
+    checks.push((row) => {
       // Зайнятість від власних ігор глядача; сесії самої гри-кандидата її не займають.
-      const own = busy.filter((b) => b.gameId !== l.row.id);
-      const fit = availabilityFit(occurrences(l.row, now, horizon), availability, own);
+      const own = busy.filter((b) => b.gameId !== row.id);
+      const fit = availabilityFit(occurrences(row, now, horizon), availability, own);
       if (fit === 'full' || (fit === 'partial' && f.calendar.includePartial)) {
         return { pass: true, fit };
       }
@@ -360,10 +376,10 @@ function memoryFilter(
     });
   }
   if (checks.length === 0) return null;
-  return (l) => {
+  return (row) => {
     let fit: 'full' | 'partial' | undefined;
     for (const check of checks) {
-      const r = check(l);
+      const r = check(row);
       if (!r.pass) return { pass: false };
       fit = r.fit ?? fit;
     }
@@ -431,6 +447,7 @@ function hasDetailFilters(f: SearchFilters): boolean {
     f.hasFreeSlots ||
     f.excludeWarningIds?.length ||
     f.hasSafetyTools ||
+    f.gmPublicIds?.length ||
     f.calendar.mode !== 'off',
   );
 }
@@ -533,14 +550,16 @@ interface SearchRun {
   now: Date;
 }
 
-/** Спільне ядро пошуку. `extra` — додаткові умови зведення (тоді без недоступних за віком ігор). */
-async function runSearch(
+/**
+ * Умови пошуку для цього глядача — спільні для списку ігор, зведення й списку майстрів.
+ * `strict` — без ігор, недоступних за віком, навіть якщо детальних фільтрів немає.
+ */
+export async function searchConditions(
   deps: AppDeps,
   userId: number | undefined,
   f: SearchFilters,
-  after: After | null,
-  extra: SQL[] = [],
-): Promise<SearchRun> {
+  strict: boolean,
+): Promise<{ base: SQL[]; filter: Check | null; viewer: Viewer; now: Date }> {
   const now = new Date();
   const [availability, viewer, busy] = await Promise.all([
     calendarAvailability(deps, f, userId),
@@ -551,14 +570,27 @@ async function runSearch(
       ? viewerBusy(deps, userId, now, new Date(now.getTime() + FIT_HORIZON_DAYS * DAY_MS))
       : Promise.resolve([]),
   ]);
-  const filter = memoryFilter(f, availability, busy, now);
-  const { order, after: afterCond } = ordering(f.sort);
-  const base = [...sqlFilters(deps, f, now), ...extra];
-  if (extra.length || hasDetailFilters(f)) {
+  const base = sqlFilters(deps, f, now);
+  if (strict || hasDetailFilters(f)) {
     const hide = hideRestricted(viewer, now);
     if (hide) base.push(hide);
   }
   if (userId !== undefined) base.push(notBlockedGm(deps, userId));
+  return { base, filter: memoryFilter(f, availability, busy, now), viewer, now };
+}
+
+/** Спільне ядро пошуку. `extra` — додаткові умови зведення (тоді без недоступних за віком ігор). */
+async function runSearch(
+  deps: AppDeps,
+  userId: number | undefined,
+  f: SearchFilters,
+  after: After | null,
+  extra: SQL[] = [],
+): Promise<SearchRun> {
+  const conditions = await searchConditions(deps, userId, f, extra.length > 0);
+  const { filter, viewer, now } = conditions;
+  const { order, after: afterCond } = ordering(f.sort);
+  const base = [...conditions.base, ...extra];
   const batch = filter ? BATCH : f.limit + 1;
 
   const picked: SearchRun['picked'] = [];
@@ -571,7 +603,7 @@ async function runSearch(
     for (const l of rows) {
       scanned++;
       last = l;
-      const r = filter ? filter(l) : { pass: true };
+      const r = filter ? filter(l.row) : { pass: true };
       if (r.pass) picked.push({ l, fit: r.fit });
       if (picked.length > f.limit) break;
     }
