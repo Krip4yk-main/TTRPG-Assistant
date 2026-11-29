@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { NOTIFICATION_TYPES, type NotificationParams, type TelegramButton } from '@nri/shared';
+import {
+  GAME_TERM_FIELDS,
+  NOTIFICATION_TYPES,
+  type NotificationParams,
+  type TelegramButton,
+} from '@nri/shared';
 import uk from '../i18n/uk.json' with { type: 'json' };
 import { CALLBACK_DATA_MAX_BYTES, encodeCallback, parseCallback } from './callback-data.js';
 import { formatWhen, renderNotification } from './render.js';
@@ -217,6 +222,22 @@ describe('renderNotification', () => {
         timeZone: 'Asia/Tokyo',
       }).text,
     ).toContain(`до ${formatWhen(closesAt, 'Asia/Tokyo')}`);
+  });
+
+  it('game.terms_changed: names of the changed fields only, unknown ones skipped', () => {
+    const lines = (changedFields: string[]) =>
+      render('game.terms_changed', { ...base, changedFields } as NotificationParams).text.split(
+        '\n',
+      );
+    expect(lines(['price', 'address', 'майбутнє', 'limits'])).toEqual([
+      '📝 Майстер змінив умови гри «Прокляття Страда».',
+      'Що змінилось: ціна, адреса, межі й завіси.',
+      '',
+      'Детальніше: https://nri.example/games/12',
+    ]);
+    expect(lines(['майбутнє'])).toHaveLength(3);
+    for (const f of GAME_TERM_FIELDS) expect(lines([f])[1]).not.toContain('notify.');
+    expect(Object.keys(uk.notify.terms).sort()).toEqual([...GAME_TERM_FIELDS, 'list'].sort());
   });
 
   it('application.created: actor, link to applications, approve/reject buttons', () => {

@@ -220,6 +220,12 @@ export function renderNotification(
       const closes = formatWhen(params.closesAt, tz);
       if (closes) parts.push('', t('notify.poll.until', { closes }));
     }
+    // Зміна умов гри: що саме змінилось (значення — лише на сторінці гри); невідомі поля пропускаються.
+    const changed =
+      kind === 'game.terms_changed'
+        ? (params.changedFields ?? []).flatMap((f) => lookup(dict, `notify.terms.${f}`) ?? [])
+        : [];
+    if (changed.length) parts.push(t('notify.terms.list', { fields: changed.join(', ') }));
     // Підсумок сесії: початок тексту майстра — окремим абзацом (як є, без розмітки).
     if (kind === 'session.summary' && params.excerpt) parts.push('', params.excerpt);
     // Запрошення/нагадування оцінити: строк — окремим рядком (без дедлайну — без рядка).

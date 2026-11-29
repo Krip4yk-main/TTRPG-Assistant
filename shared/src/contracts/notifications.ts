@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PauseReason } from './games.js';
+import type { GameTermField, PauseReason } from './games.js';
 import type { PollCloseReason, PollKind } from './polls.js';
 import type { SanctionType } from './moderation.js';
 
@@ -38,7 +38,8 @@ export type SiteOptionalCategory = (typeof SITE_OPTIONAL_CATEGORIES)[number];
  * «мертвою»), `game.suspicious` (накладання сесій), `game.closed_by_admin`. Пауза кампейну:
  * `game.paused` (учасникам: `pauseReason`, `note`), `game.resumed` (учасникам: `startsAt` першої
  * сесії, `recruit` — оголошено донабір), `game.long_pause` (не з подій, майстру: кампейн на паузі
- * понад 90 днів). Голосування за час (категорія `schedule`): `poll.created` (учасникам: `pollId`,
+ * понад 90 днів). Зміна умов (План 33, не з подій): `game.terms_changed` — учасникам, через 10 хв
+ * тиші після правок майстра (`changedFields` — лише назви полів, без значень). Голосування за час (категорія `schedule`): `poll.created` (учасникам: `pollId`,
  * `pollKind`, `pollOptions`, дедлайн `closesAt`; у Telegram — кнопки відповіді), `poll.closed`
  * (майстру, коли закрилось само: `closeReason`, `startsAt` переможця або без нього). Розумне
  * перенесення (не з подій, `schedule`): `session.rsvp_declined` — майстру, що учасник(и)
@@ -95,6 +96,7 @@ export const NOTIFICATION_TYPES = [
   'game.paused',
   'game.resumed',
   'game.long_pause',
+  'game.terms_changed',
   'rating.session_open',
   'rating.final_open',
   'rating.member_left',
@@ -184,6 +186,8 @@ export interface NotificationParams {
   pauseReason?: PauseReason;
   /** Пояснення майстра до паузи (`game.paused`); `null` — без пояснення. */
   note?: string | null;
+  /** Що змінилось в умовах гри (`game.terms_changed`): лише назви полів, значень тут немає. */
+  changedFields?: GameTermField[];
   /** Відновлення з донабором (`game.resumed`). */
   recruit?: boolean;
   /**

@@ -33,7 +33,7 @@ import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { NotificationDto } from '@nri/shared';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { viewerTimeZone } from '../../../core/i18n/dates';
@@ -87,6 +87,7 @@ export class NotificationBell {
   protected readonly store = inject(NotificationsStore);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
   private readonly dialog = inject(MatDialog);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
@@ -233,6 +234,11 @@ export class NotificationBell {
       event.preventDefault();
       this.close(true);
     }
+  }
+
+  /** Назви змінених умов через кому. */
+  protected termNames(keys: readonly string[]): string {
+    return keys.map((key) => this.translate.instant(key) as string).join(', ');
   }
 
   /**

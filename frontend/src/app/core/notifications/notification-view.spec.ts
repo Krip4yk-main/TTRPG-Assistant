@@ -1,4 +1,9 @@
-import { NOTIFICATION_TYPES, type NotificationDto, type NotificationType } from '@nri/shared';
+import {
+  GAME_TERM_FIELDS,
+  NOTIFICATION_TYPES,
+  type NotificationDto,
+  type NotificationType,
+} from '@nri/shared';
 import uk from '../../../assets/i18n/uk.json';
 import {
   ACCOUNT_DELETED_VARIANTS,
@@ -60,6 +65,18 @@ describe('notificationView', () => {
         `notifications.${type}_account_deleted`,
       );
     }
+  });
+
+  it('game.terms_changed: translated names of the changed fields, unknown ones skipped', () => {
+    const v = notificationView(
+      dto('game.terms_changed', {
+        changedFields: [...GAME_TERM_FIELDS, 'future'] as never,
+      }),
+      'UTC',
+    );
+    expect(v.changed).toEqual(GAME_TERM_FIELDS.map((f) => `notifications.terms.${f}`));
+    for (const key of v.changed) expect(lookup(key)).toEqual(expect.any(String));
+    expect(notificationView(dto('game.terms_changed'), 'UTC').changed).toEqual([]);
   });
 
   it('reason codes, offsets, thanks and helper texts are translated', () => {

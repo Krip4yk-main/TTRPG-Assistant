@@ -129,6 +129,24 @@ export function oneshotPhase(
 /** Поля, які в `recruiting`/`started` змінювати не можна (рішення власника). */
 export const GAME_LOCKED_AFTER_PUBLISH = ['systemId', 'systemOther', 'kind'] as const;
 
+/**
+ * Умови гри, про зміну яких дізнаються учасники (`game.terms_changed`, План 33): `channels` —
+ * посилання на канали, `warnings` — попередження про контент (каталог і власні), `limits` — межі
+ * й завіси.
+ */
+export const GAME_TERM_FIELDS = [
+  'price',
+  'city',
+  'address',
+  'platform',
+  'channels',
+  'warnings',
+  'ageRating',
+  'limits',
+  'safetyTools',
+] as const;
+export type GameTermField = (typeof GAME_TERM_FIELDS)[number];
+
 export interface ChannelLink {
   label: string;
   url: string;

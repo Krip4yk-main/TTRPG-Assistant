@@ -38,6 +38,7 @@ describe('notification contracts', () => {
       'game.suspicious',
       'game.closed_by_admin',
       'game.long_pause',
+      'game.terms_changed',
       'session.rsvp_declined',
       'calendar.empty',
       'calendar.import_broken',

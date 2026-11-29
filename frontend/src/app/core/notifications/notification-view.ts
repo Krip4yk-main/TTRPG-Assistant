@@ -1,4 +1,5 @@
 import {
+  GAME_TERM_FIELDS,
   NOTIFICATION_TYPES,
   REMINDER_OFFSETS,
   type NotificationCategory,
@@ -112,6 +113,8 @@ export interface NotificationView {
   sanction: string | null;
   /** Кінець санкції (`sanction.imposed`); безстрокова — окремий текст `_permanent`. */
   until: string | null;
+  /** Що змінилось в умовах гри (`game.terms_changed`): ключі назв полів — окремим рядком. */
+  changed: string[];
   /** Початок підсумку сесії (`session.summary`) — окремим рядком, як є. */
   excerpt: string | null;
   /**
@@ -175,6 +178,7 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     texts: null,
     sanction: null,
     until: null,
+    changed: [],
     excerpt: null,
     actions: [],
     icon: CATEGORY_ICONS[n.category] ?? 'notifications',
@@ -249,6 +253,13 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   } else if (n.type === 'tester.report') {
     // Звіт тестувальника (dev-сервер) — веде до «Звітів тестерів» в адмінці.
     view.icon = 'bug_report';
+  }
+  // Зміна умов гри: назви полів (невідомі — від новішого сервера — пропускаються).
+  if (n.type === 'game.terms_changed') {
+    view.changed = (p.changedFields ?? [])
+      .filter((f) => GAME_TERM_FIELDS.includes(f))
+      .map((f) => `notifications.terms.${f}`);
+    view.icon = 'edit_note';
   }
   // Підсумок сесії: початок тексту майстра (його бачать учасники гри) — окремим рядком.
   if (n.type === 'session.summary') {

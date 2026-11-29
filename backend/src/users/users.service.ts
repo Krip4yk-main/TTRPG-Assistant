@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   BIRTH_DATE_CHANGE_COOLDOWN_DAYS,
   ME_CHANGED_EVENT,
@@ -31,6 +31,8 @@ import {
   calendarPinnedGames,
   availabilitySlots,
   entityViews,
+  games,
+  gameTermChanges,
   gmBlacklist,
   hiddenProfileGames,
   notes,
@@ -492,6 +494,15 @@ async function removeAccount(
         .where(eq(sessions.userId, userId));
       await tx.delete(sessions).where(eq(sessions.userId, userId));
       await tx.delete(calendarFeeds).where(eq(calendarFeeds.userId, userId));
+      // Ігри скасовуються (чи скасовані давно): сповіщати про зміну умов нікого.
+      await tx
+        .delete(gameTermChanges)
+        .where(
+          inArray(
+            gameTermChanges.gameId,
+            tx.select({ id: games.id }).from(games).where(eq(games.gmUserId, userId)),
+          ),
+        );
       // Закріплення зникають разом із членством (каскад завершує його нижче).
       await tx.delete(calendarPinnedGames).where(eq(calendarPinnedGames.userId, userId));
       const cascade = deleted

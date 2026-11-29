@@ -13,6 +13,11 @@ import {
   LONG_PAUSE_JOB,
   runLongPauseReminders,
 } from '../games/dead-games/long-pause.js';
+import {
+  runTermChangeNotices,
+  TERM_CHANGES_EVERY_MS,
+  TERM_CHANGES_JOB,
+} from '../games/term-changes.js';
 import { DIGEST_EVERY_MS, DIGEST_JOB, sendModerationDigest } from '../moderation/digest.js';
 import {
   runStaffTelegramReminders,
@@ -108,6 +113,12 @@ export function registerJobs(): void {
     await runLongPauseReminders(deps, job.runAt);
   });
   registerRecurring(LONG_PAUSE_JOB, { dailyAtUtc: LONG_PAUSE_AT_UTC });
+
+  // Зміна умов гри: одне сповіщення учасникам після 10 хв тиші; ідемпотентно (рядок видаляється).
+  registerHandler(TERM_CHANGES_JOB, async (deps, _payload, job) => {
+    await runTermChangeNotices(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
+  });
+  registerRecurring(TERM_CHANGES_JOB, { everyMs: TERM_CHANGES_EVERY_MS });
 
   // Голосування за час: закриття за дедлайном / «всі проголосували»; ідемпотентно (умовний UPDATE).
   registerHandler(POLLS_CLOSE_JOB, async (deps, _payload, job) => {

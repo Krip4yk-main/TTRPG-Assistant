@@ -23,6 +23,7 @@ import type {
   GameKind,
   GameLanguage,
   GameStatus,
+  GameTermField,
   MemberLeftReason,
   MemberRole,
   PauseReason,
@@ -167,6 +168,29 @@ export const games = mysqlTable(
     index('games_dead_at_idx').on(t.deadAt),
     index('games_suspicious_at_idx').on(t.suspiciousAt),
   ],
+);
+
+/**
+ * Правки умов гри, про які учасникам ще не сказано (План 33): одне сповіщення після 10 хв тиші,
+ * але не пізніше ніж за 30 хв від першої правки. `baseline` — відбитки (SHA-256) значень до першої
+ * правки, а не самі значення: адреса й канали тут не зберігаються. `field_changed_at` — коли кожне
+ * поле змінено востаннє (хто вступив пізніше, про нього не дізнається). Рядок видаляє джоб, а
+ * також видалення чи стирання акаунта майстра.
+ */
+export const gameTermChanges = mysqlTable(
+  'game_term_changes',
+  {
+    gameId: id('game_id')
+      .primaryKey()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    baseline: json('baseline').$type<Record<GameTermField, string>>().notNull(),
+    fieldChangedAt: json('field_changed_at')
+      .$type<Partial<Record<GameTermField, string>>>()
+      .notNull(),
+    firstChangedAt: datetime('first_changed_at', { fsp: 3 }).notNull(),
+    dueAt: datetime('due_at', { fsp: 3 }).notNull(),
+  },
+  (t) => [index('game_term_changes_due_at_idx').on(t.dueAt)],
 );
 
 const STALENESS_KINDS = ['stale_reminder', 'dead', 'suspicious'] as const;

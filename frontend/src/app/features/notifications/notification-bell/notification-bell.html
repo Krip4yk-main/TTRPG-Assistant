@@ -181,6 +181,12 @@
                             }
                     }}</span>
                   }
+                  @if (row.view.changed.length) {
+                    <span class="extra">{{
+                      'notifications.terms.list'
+                        | translate: { fields: termNames(row.view.changed) }
+                    }}</span>
+                  }
                   @if (row.view.excerpt; as excerpt) {
                     <span class="extra excerpt">{{ excerpt }}</span>
                   }

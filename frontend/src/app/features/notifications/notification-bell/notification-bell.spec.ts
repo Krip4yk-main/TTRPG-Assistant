@@ -220,6 +220,20 @@ describe('NotificationBell', () => {
     expect(panel()!.textContent).not.toMatch(/notifications\.|\{\{/);
   });
 
+  it('changed game terms: what changed is listed by name', async () => {
+    await start(1);
+    await open([
+      notification(1, {
+        type: 'game.terms_changed',
+        category: 'games',
+        params: { gameId: 7, gameTitle: 'Морія', changedFields: ['address', 'limits'] },
+      }),
+    ]);
+    const item = panel()!.querySelector<HTMLAnchorElement>('a.item')!;
+    expect(item.textContent).toContain('умови гри «Морія»');
+    expect(item.textContent).toContain('Що змінилось: адреса, межі й завіси.');
+  });
+
   it('a cancelled oneshot shows when it was to be; a cancelled campaign does not', async () => {
     await start(2);
     await open([

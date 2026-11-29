@@ -117,6 +117,7 @@ const TABLES = [
   'game_content_warnings',
   'game_safety_topics',
   'game_staleness_log',
+  'game_term_changes',
   'games',
   'availability_busy_dates',
   'availability_slots',

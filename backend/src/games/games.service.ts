@@ -95,6 +95,7 @@ import {
   markViewed,
   seenFor,
 } from '../views/views.service.js';
+import { recordTermChanges } from './term-changes.js';
 import { syncTextAlerts, wholeGameTarget } from '../text-guard/alerts.js';
 import { assertGameTexts, changedGameFields } from '../text-guard/texts.js';
 import { logger } from '../lib/logger.js';
@@ -243,7 +244,7 @@ interface CatalogRefs {
   veilWarningIds: number[];
 }
 
-async function catalogRefsOf(db: Db | Tx, gameId: number): Promise<CatalogRefs> {
+export async function catalogRefsOf(db: Db | Tx, gameId: number): Promise<CatalogRefs> {
   // Послідовно: у транзакції обидва запити йдуть одним з'єднанням.
   const warnings = await db
     .select({ id: gameContentWarnings.warningId })
@@ -354,7 +355,7 @@ function omit<T extends object, K extends keyof T>(o: T, ...keys: K[]): Omit<T, 
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
-function toInput(row: GameRow, refs: CatalogRefs): GameInput {
+export function toInput(row: GameRow, refs: CatalogRefs): GameInput {
   return {
     title: row.title,
     description: row.description,
@@ -687,6 +688,8 @@ export async function updateGame(
       safety: patch.lines !== undefined || patch.veils !== undefined,
     };
     if (replace.warnings || replace.safety) await writeCatalogRefs(tx, id, next, replace);
+    // Момент — після X-блокування: затвердження, якого чекали, вважається ранішим за правку.
+    if (row.status !== 'draft') await recordTermChanges(tx, id, current, next, new Date());
     const ruleCancelled = ruleChanged
       ? await replaceRuleSessions(tx, { ...row, ...columns(next) }, now)
       : [];
