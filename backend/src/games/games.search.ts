@@ -219,7 +219,8 @@ function ordering(sort: SearchSort) {
 
 /**
  * Гра ще «актуальна»: регулярна (кампанія з повтором) або разова, чия сесія ще попереду.
- * Разові ігри з `starts_at` у минулому не показуються в пошуку, sitemap і OG-прев'ю.
+ * Разові ігри з `starts_at` у минулому не показуються в пошуку, sitemap і OG-прев'ю. Та сама межа
+ * поза SQL — `isOpenByDate` у `@nri/shared` (прийом заявок, OG): міняти лише разом.
  */
 export function openGamePredicate(now: Date): SQL {
   return or(ne(games.recurrence, 'none'), gt(games.startsAt, now))!;

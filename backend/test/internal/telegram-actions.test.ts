@@ -7,6 +7,7 @@ import {
   authIdentities,
   gameApplications,
   gameMembers,
+  games,
   gameSessions,
   sessionRsvp,
   users,
@@ -90,6 +91,19 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     const late = await action({ telegramId: '9001', action: 'approve', id: appId });
     expect(late.body).toEqual({ ok: true, result: 'rejected' });
     expect(await appStatus(appId)).toBe('rejected');
+  });
+
+  it('approve on a held oneshot → 409 GAME_ALREADY_HELD, reject still works', async () => {
+    const { gameId, appId } = await withApplication();
+    await db
+      .update(games)
+      .set({ kind: 'oneshot', recurrence: 'none', startsAt: new Date(Date.now() - DAY) })
+      .where(eq(games.id, gameId));
+    const res = await action({ telegramId: '9001', action: 'approve', id: appId });
+    expect([res.status, res.body.error?.code]).toEqual([409, 'GAME_ALREADY_HELD']);
+    expect(await appStatus(appId)).toBe('pending');
+    const no = await action({ telegramId: '9001', action: 'reject', id: appId });
+    expect(no.body).toEqual({ ok: true, result: 'rejected' });
   });
 
   it('foreign Telegram account (not the GM) → 403, application unchanged', async () => {

@@ -458,6 +458,53 @@ describe('GameDetails', () => {
       expect(el().querySelector(`#${hintId}`)!.textContent).toContain('games.details.closedHint');
     });
 
+    describe('a oneshot whose start has passed (PROD-2)', () => {
+      const held = {
+        ...game,
+        kind: 'oneshot',
+        recurrence: 'none',
+        weekdays: [],
+        startsAt: '2026-11-22T17:00:00.000Z',
+      } as const satisfies PublicGameDto;
+      const hint = () => el().querySelector('.apply-hint')?.textContent;
+
+      it('no apply button, «already held» instead; also with showWhenFull after the start', async () => {
+        await open(me, (r) => r.flush(held));
+        expect(applyButton()).toBeNull();
+        expect(hint()).toContain('games.details.heldHint');
+        TestBed.resetTestingModule();
+        await open(me, (r) => r.flush({ ...held, status: 'started', showWhenFull: true }));
+        expect(applyButton()).toBeNull();
+        expect(hint()).toContain('games.details.heldHint');
+      });
+
+      it('guest: no login-to-apply link, the same text', async () => {
+        const guestView: PublicGameDto = { ...held };
+        delete guestView.viewer;
+        await open(null, (r) => r.flush(guestView));
+        expect(el().querySelector('a.apply-login')).toBeNull();
+        expect(hint()).toContain('games.details.heldHint');
+      });
+
+      it('pending: withdrawing stays possible', async () => {
+        await open(me, (r) =>
+          r.flush({ ...held, viewer: { relation: 'pending', applicationId: 3 } }),
+        );
+        expect(el().querySelector('button.withdraw')).not.toBeNull();
+      });
+
+      it('rescheduled ahead, a campaign or a closed game: as before', async () => {
+        await open(me, (r) => r.flush({ ...held, startsAt: '2027-03-02T17:00:00.000Z' }));
+        expect(applyButton()!.disabled).toBe(false);
+        TestBed.resetTestingModule();
+        await open(me, (r) => r.flush({ ...held, kind: 'campaign' }));
+        expect(applyButton()!.disabled).toBe(false);
+        TestBed.resetTestingModule();
+        await open(me, (r) => r.flush({ ...held, status: 'finished' }));
+        expect(hint()).toContain('games.details.closedHint');
+      });
+    });
+
     it('guest gets a login link that returns to the game', async () => {
       const guestView: PublicGameDto = { ...game };
       delete guestView.viewer;

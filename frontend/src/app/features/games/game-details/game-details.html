@@ -199,11 +199,7 @@
                   >{{ 'games.details.applyLogin' | translate }}</a
                 >
               } @else {
-                <p class="nri-muted apply-hint">
-                  {{
-                    (paused() ? 'games.details.pausedHint' : 'games.details.closedHint') | translate
-                  }}
-                </p>
+                <p class="nri-muted apply-hint">{{ closedKey() | translate }}</p>
               }
             } @else if (relation() === 'member') {
               <span class="badge relation" data-relation="member">
@@ -236,9 +232,9 @@
               >
                 {{ 'games.details.withdraw' | translate }}
               </button>
-            } @else if (paused()) {
-              <!-- На паузі заявки не приймаються — кнопки немає, лише пояснення. -->
-              <p class="nri-muted apply-hint">{{ 'games.details.pausedHint' | translate }}</p>
+            } @else if (paused() || held()) {
+              <!-- На паузі й після ваншота заявки не приймаються — кнопки немає, лише пояснення. -->
+              <p class="nri-muted apply-hint">{{ closedKey() | translate }}</p>
             } @else {
               <button
                 mat-flat-button

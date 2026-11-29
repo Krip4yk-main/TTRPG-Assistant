@@ -66,6 +66,7 @@ describe('Telegram action error texts', () => {
     for (const code of [
       'APPLICATION_CLOSED',
       'GAME_PAUSED',
+      'GAME_ALREADY_HELD',
       'SESSION_INVALID_STATE',
       'POLL_CLOSED',
     ]) {

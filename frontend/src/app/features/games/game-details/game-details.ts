@@ -20,6 +20,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+  isOneshotHeld,
   isRestrictedGame,
   localDate,
   windowEnd,
@@ -291,19 +292,34 @@ export class GameDetails {
 
   /** Стосунок глядача до гри (сервер віддає лише автентифікованому). */
   protected readonly relation = computed(() => this.game()?.viewer?.relation ?? null);
-  /** Заявки приймаються в `recruiting` і в `started` з `showWhenFull` (як на бекенді). */
-  protected readonly accepting = computed(() => {
+  /** Статус дозволяє заявки: `recruiting` або `started` з `showWhenFull` (як на бекенді). */
+  private readonly openStatus = computed(() => {
     const g = this.game();
     return !!g && (g.status === 'recruiting' || (g.status === 'started' && g.showWhenFull));
   });
+  /**
+   * Ваншот минув за межею пошуку (як на бекенді). «Зараз» — момент отримання гри: без таймера,
+   * стан оновлюється разом із грою.
+   */
+  protected readonly held = computed(() => {
+    const g = this.game();
+    return !!g && this.openStatus() && isOneshotHeld(g, new Date());
+  });
+  protected readonly accepting = computed(() => this.openStatus() && !this.held());
+  /** Чому заявок немає в нікого (ключ i18n). */
+  protected readonly closedKey = computed(() =>
+    this.paused()
+      ? 'games.details.pausedHint'
+      : this.held()
+        ? 'games.details.heldHint'
+        : 'games.details.closedHint',
+  );
   /** Чому подати заявку не можна (ключ i18n) або `null`. */
   protected readonly applyBlock = computed<string | null>(() => {
     const rel = this.relation();
     if (rel === 'banned') return 'games.details.bannedHint';
     if (rel === 'blacklisted') return 'games.details.blacklistedHint';
-    if (this.paused()) return 'games.details.pausedHint';
-    if (!this.accepting()) return 'games.details.closedHint';
-    return null;
+    return this.accepting() ? null : this.closedKey();
   });
 
   protected readonly systemName = computed(() => {

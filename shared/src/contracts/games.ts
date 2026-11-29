@@ -83,6 +83,30 @@ export function windowEnd(startsAt: Date, startWindowMinutes: number | null): Da
   return new Date(startsAt.getTime() + (startWindowMinutes ?? 0) * MINUTE_MS);
 }
 
+/**
+ * Гра ще «актуальна» за датою: регулярна або разова, чий початок строго попереду. Це та сама межа,
+ * що в пошуку й sitemap (SQL-двійник — `openGamePredicate` у бекенді): вікно початку й тривалість
+ * не враховуються.
+ */
+export function isOpenByDate(
+  game: { recurrence: Recurrence; startsAt: Date | string | null },
+  now: Date,
+): boolean {
+  if (game.recurrence !== 'none') return true;
+  return game.startsAt !== null && new Date(game.startsAt).getTime() > now.getTime();
+}
+
+/**
+ * Ваншот уже відбувся: дата є й минула за межею пошуку. Заявок на нього не подати й не затвердити
+ * (`GAME_ALREADY_HELD`); перенесений у майбутнє знову приймає. Кампейну не стосується.
+ */
+export function isOneshotHeld(
+  game: { kind: GameKind; recurrence: Recurrence; startsAt: Date | string | null },
+  now: Date,
+): boolean {
+  return game.kind === 'oneshot' && game.startsAt !== null && !isOpenByDate(game, now);
+}
+
 /** Поля, які в `recruiting`/`started` змінювати не можна (рішення власника). */
 export const GAME_LOCKED_AFTER_PUBLISH = ['systemId', 'systemOther', 'kind'] as const;
 

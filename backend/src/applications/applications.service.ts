@@ -7,6 +7,7 @@ import {
   applicationInputSchema,
   type ApplicationCooldownDetails,
   constraintResponseInputSchema,
+  isOneshotHeld,
   meetsAgeRating,
   type ApplicationDto,
   type ConstraintResponse,
@@ -264,6 +265,7 @@ export async function createApplication(
       // Кампейн на паузі: окремий код, щоб інтерфейс пояснив причину.
       if (g.status === 'paused') throw new AppError(409, 'GAME_PAUSED');
       if (!acceptsApplications(g)) throw new AppError(409, 'APPLICATION_CLOSED');
+      if (isOneshotHeld(g, now)) throw new AppError(409, 'GAME_ALREADY_HELD');
       if (isGm) throw new AppError(403, 'FORBIDDEN');
       if (await isBannedInGame(tx, gameId, userId)) throw new AppError(403, 'BANNED_FROM_GAME');
       const [black] = await tx
@@ -434,6 +436,8 @@ export async function approveApplication(
       if (g.status !== 'recruiting' && g.status !== 'started') {
         throw new AppError(409, 'APPLICATION_CLOSED');
       }
+      // Ваншот минув: прийняти вже нікуди, відхилити — можна; перенесений знову приймає.
+      if (isOneshotHeld(g, now)) throw new AppError(409, 'GAME_ALREADY_HELD');
       if (await isBannedInGame(tx, g.id, app.userId)) {
         throw new AppError(403, 'BANNED_FROM_GAME');
       }

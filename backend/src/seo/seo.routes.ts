@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { and, asc, eq, inArray } from 'drizzle-orm';
+import { isOpenByDate } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { games, users } from '../db/schema/index.js';
 import { listedGamePredicate } from '../games/games.search.js';
@@ -246,7 +247,7 @@ export function ogRouter(deps: AppDeps): Router {
     const open =
       (g.status === 'recruiting' || g.status === 'started') &&
       g.ageRating === 'none' &&
-      (g.recurrence !== 'none' || (g.startsAt !== null && g.startsAt > new Date()));
+      isOpenByDate(g, new Date());
     if (!open) {
       sendHtml(res, neutral(`${base}/games/${g.id}`));
       return;
