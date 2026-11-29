@@ -54,6 +54,8 @@ hentai hentai_master хентай Hentai_King bdsm мастурбатор mastur
 
 /** Двозначне: лише підозра, не заборона. */
 export const SUSPECT_NICKS = `
+Чурка Дубова_Чурка Pikey_Blinder Darkie_Elf Пшек nazi_zombies
+
 Sexy_Girl Moby_Dick_dick boobs pussy nazi свастика Lenin KGB_agent РФ гойда zov zzz Сво rape Rosiya оргія Орг1я fuck_you проститутка
 Алёна Рыбак Объект Этна Любовь xxx`;
 

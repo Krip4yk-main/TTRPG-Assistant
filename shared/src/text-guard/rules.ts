@@ -33,6 +33,13 @@ export interface NicknameRule {
   swear?: boolean;
 }
 
+/** Основи з відмінковими закінченнями (і без них). */
+const cases = (stems: string, endings: string): string =>
+  stems
+    .split(' ')
+    .flatMap((stem) => ['', ...endings.split(' ')].map((ending) => stem + ending))
+    .join(' ');
+
 /** Усі поєднання «початок + кінець» двох переліків форм. */
 const combine = (starts: string, ends: string): string =>
   starts
@@ -202,7 +209,7 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     category: 'slur',
     kind: 'word',
     forms: `ниггер нігґер ниггеры ниггера нігга нигга nigga niggas niggaz niggah негритос негритоси
-      негритосы негрила sandnigger jigaboo jiggaboo porchmonkey junglebunny pickaninny darkie darkies`,
+      негритосы негрила sandnigger jigaboo jiggaboo porchmonkey junglebunny pickaninny`,
     note: 'Подвоєна приголосна обов’язкова: країна Niger / Нігер і Нігерія дозволені.',
   },
   {
@@ -215,16 +222,17 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     category: 'slur',
     kind: 'word',
     forms: `жид жиди жиды жидам жидів жидов жидяра жидовка жидовня жидоріз жидорез чорножопий
-      черножопый чорнозадий чернозадый чорномазий черномазый узкоглазый вузькоокий чурка чурки
-      чуркобес чуркестан хач хачі хачи чучмек чучмеки циганва цыганва пшек пшеки хохлушка хохляндія
+      черножопый чорнозадий чернозадый чорномазий черномазый узкоглазый вузькоокий чуркам чурками чуркобес чуркестан хач хачам хачами хачей чучмек чучмеки циганва цыганва хохлушка хохляндія
       хохляндия zhid zhidy kikes wetback wetbacks raghead ragheads towelhead zipperhead beaner beaners
-      gyppo pikey pikeys slanteye slanteyes mudslime mudslimes cameljockey untermensch унтерменш`,
+      gyppo slanteye slanteyes mudslime mudslimes cameljockey untermensch унтерменш`,
     note: 'Етнічні й релігійні. Лише цілі слова: Жидачів, Хачатурян, хачапурі, Хачик дозволені.',
   },
   {
     category: 'slur',
     kind: 'word',
-    forms: `підор підори підора підорас підораси підорок підар підари підарас підараси підрила пидор пидоры
+    forms: `${cases('підор підар підорас підарас гомосек гомік педик педераст', 'а у ом ам ами ах ів и')}
+      ${cases('пидор пидар пидорас пидарас гомосек гомик педик педераст', 'а у ом ам ами ах ов ы и')}
+      підор підори підора підорас підораси підорок підар підари підарас підараси підрила пидор пидоры
       пидар пидары пидорас пидорасы пидарас пидарасы пидорок пидрила педик педики педрила педераст
       педерасти педерасты гомосек гомосеки гомік гоміки гомик гомики гомосятина заднеприводный
       трансуха pidor pidory pidar pidoras pidaras pidarasy gomosek faggot faggots faggy poofter
@@ -241,7 +249,7 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     category: 'slur',
     kind: 'word',
     level: 'suspect',
-    forms: `негр негри негры косоглазый хохол хохлы хохли khokhol hohol chink chinks gook gooks coons spicks
+    forms: `негр негри негры чурка чурки чурок пшек пшеки pikey pikeys darkie darkies косоглазый хохол хохлы хохли khokhol hohol chink chinks gook gooks coons spicks
       paki pakis polack fag fags tranny trannies lesbo даун аутист spastic mongoloid`,
     note: 'Двозначні: щілина, порода кота, чубчик і прізвище, стан здоров’я, сигарета.',
   },
@@ -256,14 +264,8 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
   {
     category: 'racist',
     kind: 'word',
-    forms: [
-      combine(
-        'я яє мы ми гордий гордый iam iama im ima weare proud proudtobe',
-        'нацист нацистка нацисти нацисты nazi nazis',
-      ),
-      'белаясила біласила',
-    ].join(' '),
-    note: 'Самоназва й гасло; лише окремими словами («Кобила_Сила» не збігається).',
+    forms: 'белаясила біласила',
+    note: 'Гасло; лише окремими словами («Кобила_Сила» не збігається)',
   },
   {
     category: 'racist',
@@ -520,7 +522,7 @@ export const INCITEMENT = {
   /** Перед знахідним: «бий …». */
   beforeAccusative: `бий бийте бей бейте убий убийте убей убейте убивай убивайте вбий вбивай вбивайте вбити
     убити вбивати убивати убить убивать ріж ріжте режь режьте різати резать вішай вешай вішати вешать
-    пали спали палити спалити жги сжечь сжигай стріляй мочи мочить души душити знищ знищити
+    пали спали палити спалити жги сжечь сжигай стріляй мочи мочить душити знищ знищити
     уничтожь уничтожить винищити ненавиджу ненавижу`,
   /** Перед англійськими назвами. */
   beforeEnglish: `death deathto kill killall murder slaughter gas burn hang lynch shoot exterminate genocide slay
@@ -528,29 +530,32 @@ export const INCITEMENT = {
   /** Після давального. */
   afterDative: 'смерть смертьнавіки',
   /** Після знахідного: «… на ножі», «… в газ». */
-  afterAccusative: 'різати резать вішати вешать убивать ножі нож газ газову',
+  afterAccusative: 'різати резать вішати вешать убивать',
   /** Після називного. */
-  afterNominative:
-    'нанож здохни здохніть сдохни сдохните вмріть умріть умрите mustdie die mustburn togas',
+  afterNominative: 'здохни здохніть сдохни сдохните вмріть умріть умрите',
+  /** Те саме англійською; слово має закінчувати нік («Gypsies_Die_Hard» — ні). */
+  afterEnglish: 'die burn hang',
+  /** Лише зі з’єднувачем: «… на ножі», «… в піч», «… to gas». «Турок_Нож» — ні. */
+  afterLink: 'ніж ножі нож газ газову піч печь печку топку gas',
   /** Між дією та групою. */
-  links: `to the all those every these of in must need should всім усім всем усіх всіх всех цим цих этих тих
+  links: `to the a be є all those every these of in must need should всім усім всем усіх всіх всех цим цих этих тих
     в у на`,
   /** Перед дією — заперечення: «dont_kill…», «не_вбивай…». */
-  guards: 'не ні нет not dont do stop стоп never no ніколи against проти black чорна',
+  guards: 'не ні нет not dont stop стоп never no ніколи against проти black чорна',
   /** Після групи — мова про її ворогів: «kill_jew_haters». */
-  enemies: 'hater haters killer killers enemy enemies ненависники ненависникам вороги ворогам',
-  nominative: `українці украинцы хохол украинец українець хохли хохлы євреї евреи жиди жиды роми цигани цыгане негри негры татари
+  enemies: 'hater haters killer killers enemy enemies',
+  nominative: `хачі хачи чурки підори пидоры педики лгбт українці украинцы хохол украинец українець хохли хохлы євреї евреи жиди жиды роми цигани цыгане негри негры татари
     татары поляки мусульмани мусульмане азіати азиаты кавказці кавказцы геї геи чеченці чеченцы
     грузини грузины вірмени армяне азербайджанці азербайджанцы турки араби арабы китайці китайцы
     румуни румыны угорці венгры білоруси белорусы німці немцы американці американцы африканці
     африканцы мексиканці мексиканцы індуси индусы християни христиане католики`,
-  dative: `українцям украинцам хохлам хохлу євреям евреям жидам ромам циганам цыганам неграм татарам полякам
+  dative: `хачам чуркам підорам пидорам підарам пидарам підорасам пидорасам педикам гомосекам лгбт українцям украинцам хохлам хохлу євреям евреям жидам ромам циганам цыганам неграм татарам полякам
     мусульманам азіатам азиатам кавказцям кавказцам геям чеченцям чеченцам грузинам вірменам
     армянам азербайджанцям азербайджанцам туркам арабам китайцям китайцам румунам угорцям
     венграм білорусам белорусам німцям немцам американцям американцам африканцям африканцам
     мексиканцям мексиканцам індусам индусам християнам христианам католикам бандерівцям
     бандеровцам укропам евреям ukraincam ukraintsam yevreyam evreyam zhidam`,
-  accusative: `українців украинцев українця украинца хохлів хохлов хохла євреїв евреев єврея еврея жидів жидов
+  accusative: `хачів хачей чурок підорів пидоров підарів пидаров підорасів пидорасов педиків педиков гомосеків гомосеков лгбт українців украинцев українця украинца хохлів хохлов хохла євреїв евреев єврея еврея жидів жидов
     жида ромів циган цыган цыганов цигана цыгана негрів негров негра татар татарина поляків
     поляков поляка мусульман мусульманина азіатів азиатов кавказців кавказцев кавказця кавказца
     геїв геев чеченців чеченцев грузинів грузин вірменів вірмен армян азербайджанців
@@ -558,10 +563,18 @@ export const INCITEMENT = {
     білорусів белорусов німців немцев американців американцев африканців африканцев мексиканців
     мексиканцев індусів индусов християн христиан католиків католиков бандерівців бандеровцев
     укропів укропов`,
-  english: `ukrainians jews jew kikes blacks negroes negros gypsies gypsy muslims muslim arabs arab
-    asians gays gay lesbians tatars turks chinese koreans japanese mexicans indians africans
-    armenians georgians chechens hindus christians catholics romanians hungarians belarusians
-    germans americans poles khokhols hohols`,
+  english: `ukrainians jews kikes blacks negroes negros gypsies muslims arabs asians gays lesbians lgbt
+    transgenders trannies faggots fags retards tatars turks chinese koreans japanese mexicans indians
+    africans armenians georgians chechens hindus christians catholics romanians hungarians
+    belarusians germans americans poles khokhols hohols`,
+  /** Однина: лише наприкінці ніка («Death_to_Gypsy_Moths» — ні). */
+  englishSingular: 'ukrainian jew kike gypsy muslim arab gay trans faggot',
+  /** Прикметник і «люди»: «kill_black_people». */
+  englishAdjectives: 'black jewish brown gay trans asian muslim arab ukrainian gypsy',
+  people: 'people folks folk person persons',
+  /** Самоназва: «я_нацист», «proud_to_be_nazi». */
+  selfNames: 'я мы ми гордий гордый iam im am weare proud',
+  selfNazi: 'нацист нацистка нацисти нацисты nazi nazis',
   /** Єдині назви, за якими «killer / hunter» однозначне. */
   hunted: 'jew jews kike kikes blacks gays muslims',
   hunters: 'killer killers slayer slayers hunter hunters exterminator',

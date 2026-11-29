@@ -51,19 +51,42 @@ const AFTER = [...AFTER_ADJECTIVE, ...foldAll(NEGATIONS.nounsAfter)];
 const LINKS = foldAll(INCITEMENT.links);
 const GUARDS = foldAll(INCITEMENT.guards);
 const HATERS = foldAll(INCITEMENT.enemies);
+const ADJECTIVE_GROUPS = foldAll(INCITEMENT.englishAdjectives);
+const PEOPLE = foldAll(INCITEMENT.people);
+
+interface IncitementPair {
+  first: readonly string[];
+  second: readonly string[];
+  /** Найменше з’єднувачів між ними. */
+  links?: number;
+  /** Друге слово закінчує нік. */
+  final?: boolean;
+  /** Друге слово може бути «прикметник + люди». */
+  people?: boolean;
+}
+
 /** Пари «що — за чим» для закликів. */
-const INCITEMENT_PAIRS = (
-  [
-    [INCITEMENT.beforeDative, INCITEMENT.dative],
-    [INCITEMENT.beforeAccusative, INCITEMENT.accusative],
-    [INCITEMENT.beforeEnglish, INCITEMENT.english],
-    [INCITEMENT.dative, INCITEMENT.afterDative],
-    [INCITEMENT.accusative, INCITEMENT.afterAccusative],
-    [INCITEMENT.nominative, INCITEMENT.afterNominative],
-    [INCITEMENT.english, INCITEMENT.afterNominative],
-    [INCITEMENT.hunted, INCITEMENT.hunters],
-  ] as const
-).map(([first, second]) => [foldAll(first), foldAll(second)] as const);
+const INCITEMENT_PAIRS: readonly IncitementPair[] = [
+  { first: INCITEMENT.beforeDative, second: INCITEMENT.dative },
+  { first: INCITEMENT.beforeAccusative, second: INCITEMENT.accusative },
+  { first: INCITEMENT.beforeEnglish, second: INCITEMENT.english, people: true },
+  { first: INCITEMENT.beforeEnglish, second: INCITEMENT.englishSingular, final: true },
+  { first: INCITEMENT.dative, second: INCITEMENT.afterDative },
+  { first: INCITEMENT.accusative, second: INCITEMENT.afterAccusative },
+  { first: INCITEMENT.nominative, second: INCITEMENT.afterNominative },
+  { first: INCITEMENT.english, second: INCITEMENT.afterEnglish, final: true },
+  {
+    first: `${INCITEMENT.nominative} ${INCITEMENT.accusative} ${INCITEMENT.english}`,
+    second: INCITEMENT.afterLink,
+    links: 1,
+  },
+  { first: INCITEMENT.hunted, second: INCITEMENT.hunters },
+  { first: INCITEMENT.selfNames, second: INCITEMENT.selfNazi },
+].map(({ first, second, ...rest }) => ({
+  ...rest,
+  first: foldAll(first),
+  second: foldAll(second),
+}));
 
 /** Скільки слів одного виду може стояти поспіль. */
 const MAX_JOINERS = 3;
@@ -272,8 +295,8 @@ function foundIn(reading: Reading, nick: string): Found[] {
 }
 
 /** Заклики проти груп людей; початок і кінець — на межах слів. */
-function incitementIn({ text, starts, from, to, wholeWordOnly }: Reading): Span[] {
-  if (wholeWordOnly) return [];
+function incitementIn({ text, starts, from, to, minLength, wholeWordOnly }: Reading): Span[] {
+  if (wholeWordOnly || minLength > 0) return [];
   const spans: Span[] = [];
   for (let start = 0; start < text.length; start++) {
     if (!starts[start]) continue;
@@ -282,13 +305,30 @@ function incitementIn({ text, starts, from, to, wholeWordOnly }: Reading): Span[
         text.endsWith(word, start) && (word.length >= 4 || starts[start - word.length] === true),
     );
     if (guarded) continue;
-    for (const [first, second] of INCITEMENT_PAIRS) {
-      const begun = read(text, new Set([start]), first, [1, 1]);
+    const opening = read(text, new Set([start]), PREFIXES, [0, 2]);
+    for (const { first, second, links = 0, final = false, people = false } of INCITEMENT_PAIRS) {
+      const spoken = read(text, opening, first, [1, 1]);
+      // «Чуркіна_Gas…»: перед обов'язковим з'єднувачем група стоїть окремим словом.
+      const begun = links === 0 ? spoken : new Set([...spoken].filter((at) => starts[at]));
       if (begun.size === 0) continue;
-      const ends = read(text, read(text, begun, LINKS, [0, MAX_JOINERS]), second, [1, 1]);
-      for (const end of ends) {
-        if (!starts[end] || HATERS.some((word) => text.startsWith(word, end))) continue;
-        spans.push({ start: from[start]!, end: to[end - 1]! });
+      const linked = read(text, begun, LINKS, [links, MAX_JOINERS]);
+      const seams = new Set([...opening, ...begun, ...read(text, begun, LINKS, [0, MAX_JOINERS])]);
+      for (const at of linked) {
+        const here = new Set([at]);
+        const named = people ? read(text, here, ADJECTIVE_GROUPS, [1, 1]) : new Set<number>();
+        for (const end of [
+          ...read(text, here, second, [1, 1]),
+          ...read(text, named, PEOPLE, [1, 1]),
+        ]) {
+          if (!starts[end] || (final && end !== text.length)) continue;
+          if (HATERS.some((word) => text.startsWith(word, end))) continue;
+          // Усі межі всередині — між словами вислову: «Яна_Цист» — не «я нацист».
+          const inner = [...starts.keys()].filter((i) => starts[i] && i > start && i < end);
+          const spread = inner.length === end - start - 1;
+          if (spread || inner.every((i) => (i <= at ? seams.has(i) : named.has(i)))) {
+            spans.push({ start: from[start]!, end: to[end - 1]! });
+          }
+        }
       }
     }
   }

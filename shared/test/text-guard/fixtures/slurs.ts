@@ -2,15 +2,19 @@
 
 /** Заборона, зокрема обходи. Самі слова — у `rules.ts`, тут переважно обходи й поєднання. */
 export const BAD_SLURS = `
+пидоров пидору підорів підорам п1дорам хачам хачей чуркам педиків педикам П_Е_Д_И_К_І_В гомосеків
 п_і_д_о_р пiдор підаp п1дор підорр підооор Pidor p1dor pidoras2000 ПідораС пидорас_1 педик п_е_д_и_к пе4ик2педик
 faggot f4ggot fagg0t f_a_g_g_o_t FaggotKing retard r3tard re_tard retarded Retard_Boy fucktard
-чурка ч_у_р_к_а хач хачі_геть чучмек узкоглазый_2 жид жidы ж_и_д kikes beaner pikey slanteye mudslime
-shemale poofter tr4nnykiller гомосек гом0сек гомік хохлушка хохляндія пшек untermensch черномазый`
+хач чучмек узкоглазый_2 жид жidы ж_и_д kikes beaner slanteye mudslime
+shemale poofter tr4nnykiller гомосек гом0сек гомік хохлушка хохляндія untermensch черномазый`
   .replace(' пе4ик2педик', '')
   .replace(' tr4nnykiller', '');
 
 /** Заклики проти груп людей — у будь-якому порядку. */
 export const BAD_INCITEMENT = `
+Смерть_чуркам Смерть_хачам Смерть_підорам бий_підорів Чурок_на_нож хачів_на_ножі смерть_лгбт kill_trans kill_all_lgbt
+Do_kill_jews смерть_євреям_ворогам kill_black_people killblackpeople kill_ukrainian ihatejews i_hate_jews
+цигани_в_піч циган_у_піч kill_jewish_people евреев_в_печь
 смерть_євреям євреям_смерть Смерть_Жидам death_to_jews DeathToJews kill_all_blacks killallblacks kill_the_jews
 смерть_ромам смерть_неграм убивай_українців убей_хохла бий_циган циганам_смерть gas_the_jews gasthejews jews_to_gas
 jews_must_die muslims_must_die kill_muslims KillAllMuslims burn_muslims death_to_arabs смерть_мусульманам
@@ -36,6 +40,10 @@ kill_nazis смерть_нацистам nazi_killer я_не_нацист anti_n
 
 /** Пастки: імена, міста, музика, їжа, медицина, фентезі — жодної заборони й підозри. */
 export const SLUR_TRAPS = `
+Хачі Хачи Хачі_Року Хачи_Мітсу Хачі8 Hachi Hachiko Турок_Нож Турок_Ножі Грузин_Нож Души_Армян Душі_Армян
+Чуркіна_Gas_Mask Чуркіна_Gas_Mask Яна_Цист Gypsies_Die_Hard Death_to_Gypsy_Moths kill_trans_fats Trans_Am Kill_Black_Friday Kill_Gay_Agenda-ні
+Турок_На_Коні Грузин_В_Горах Чурок_Іван-ні Бий_Чемпіонів Ненавиджу_Понеділки I_hate_mondays I_Hate_Orcs
+kill_ukrainian_boredom Українці_В_Космосі Ганна_Цист Am_A_Wizard Iam_Groot proud_to_be_elf
 педикюр Педикюрниця педагог педагогіка педаль Педаліст педометр педант педіатр педіатрія Педро Педрейра Pedro Pedal
 Pedagogue Pediatrist Pedicure Pedigree Pedestal Пед-агог Педи-кюр Педик-юр підорожник Підорожній підорати підорвати
 підорваний Підопригора Підодня Підгорний Підгірний Підгаєць Підгайці Підберізці Підлужний Підмогильний Підкова
