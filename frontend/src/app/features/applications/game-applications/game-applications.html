@@ -47,7 +47,7 @@
             [class.nri-notice]="msg.kind === 'info'"
             [attr.role]="msg.kind === 'error' ? 'alert' : null"
           >
-            {{ msg.key | translate }}
+            {{ msg.key | translate: { name: msg.name } }}
           </p>
         }
       </div>
@@ -254,6 +254,20 @@
                         (click)="reject(a)"
                       >
                         {{ 'games.applications.gm.reject' | translate }}
+                      </button>
+                      <button
+                        mat-button
+                        type="button"
+                        class="ban nri-danger"
+                        [disabled]="busyId() !== null"
+                        [attr.aria-label]="
+                          'games.applications.gm.ban.aria'
+                            | translate
+                              : { name: a.applicant.nickname ?? ('user.deleted' | translate) }
+                        "
+                        (click)="ban(a)"
+                      >
+                        {{ 'games.applications.gm.ban.button' | translate }}
                       </button>
                     </div>
                   }

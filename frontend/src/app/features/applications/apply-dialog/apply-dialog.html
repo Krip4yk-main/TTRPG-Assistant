@@ -1,6 +1,12 @@
 <h2 mat-dialog-title>{{ 'games.applications.apply.title' | translate: { title: data.title } }}</h2>
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <mat-dialog-content class="content">
+    @if (data.blockedPlayer) {
+      <nri-block-mark [id]="blockedId">{{
+        'games.details.blockedPlayer' | translate
+      }}</nri-block-mark>
+    }
+
     @if (hasWarnings) {
       <fieldset class="section">
         <legend>{{ 'games.applications.apply.warningsTitle' | translate }}</legend>

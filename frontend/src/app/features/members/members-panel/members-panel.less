@@ -61,11 +61,14 @@ h2 {
 }
 
 .left,
-.left-error {
+.left-error,
+.bans,
+.bans-error {
   margin-top: var(--nri-space-md);
 }
 
-.left {
+.left,
+.bans {
   summary {
     cursor: pointer;
     font-weight: 600;
@@ -103,4 +106,13 @@ h2 {
   margin: 0;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+// Вузький екран: кнопка — під іменем, а не стиснута в два рядки.
+.bans .member {
+  flex-wrap: wrap;
+
+  .unban {
+    white-space: nowrap;
+  }
 }

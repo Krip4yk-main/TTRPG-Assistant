@@ -110,6 +110,18 @@
     </div>
   </section>
 
+  <!-- Заблоковані люди -->
+  <section class="nri-card" aria-labelledby="blocked-title">
+    <h2 id="blocked-title">{{ 'account.blocked.title' | translate }}</h2>
+    <p class="nri-muted">{{ 'account.blocked.hint' | translate }}</p>
+    <div class="link-actions">
+      <a mat-stroked-button routerLink="/blacklist">
+        <mat-icon aria-hidden="true">block</mat-icon>
+        {{ 'account.blocked.link' | translate }}
+      </a>
+    </div>
+  </section>
+
   <!-- Способи входу -->
   <section class="nri-card" aria-labelledby="identities-title">
     <h2 id="identities-title">{{ 'account.identities.title' | translate }}</h2>

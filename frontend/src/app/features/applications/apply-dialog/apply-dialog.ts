@@ -41,6 +41,7 @@ import { isUnknownField, toApiError, type ApiError } from '../../../core/api/api
 import { AuthStore } from '../../../core/auth/auth.store';
 import { formatDateTime, formatTime, viewerTimeZone } from '../../../core/i18n/dates';
 import { ApplicationsApi } from '../../../core/applications/applications.api';
+import { BlockMark } from '../../../shared/block-mark/block-mark';
 import { WarningChip } from '../../../shared/warning-chip/warning-chip';
 import { sanctionActiveDetails } from '../../../core/moderation/sanction-active';
 import { SanctionActiveNotice } from '../../moderation/sanction-active-notice/sanction-active-notice';
@@ -59,7 +60,12 @@ export interface ApplyDialogData {
   questions: string[];
   /** Безпека гри (інструменти, межі, завіси); нічого не заповнено — `null`/немає. */
   safety?: SafetyView | null;
+  /** У грі є заблокований глядачем гравець (без імені). */
+  blockedPlayer?: boolean;
 }
+
+/** Id попередження про заблокованого гравця (опис діалогу). */
+export const APPLY_BLOCKED_ID = 'apply-blocked-player';
 
 /**
  * `exists` — сервер відповів `APPLICATION_EXISTS` (заявка вже є або глядач — учасник).
@@ -117,6 +123,7 @@ const FIELD_CODES = new Set<ErrorCode>(['WARNINGS_NOT_ACCEPTED', 'ANSWERS_REQUIR
     MatIconModule,
     MatInputModule,
     TranslatePipe,
+    BlockMark,
     WarningChip,
     SanctionActiveNotice,
     SafetySummary,
@@ -143,6 +150,7 @@ export class ApplyDialog {
     constraint: APPLICATION_CONSTRAINT_MAX,
     constraints: APPLICATION_CONSTRAINTS_MAX,
   };
+  protected readonly blockedId = APPLY_BLOCKED_ID;
   protected readonly hasWarnings =
     this.data.warningSlugs.length > 0 || this.data.customWarnings.length > 0;
 

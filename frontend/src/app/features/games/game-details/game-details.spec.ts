@@ -210,7 +210,8 @@ describe('GameDetails', () => {
     http.match(targetsUrl).forEach((r) => r.flush(emptyTargets));
     // Панель «Спільний час» (@defer) читає голосування гри — у цих тестах їх немає.
     http.match((r) => /^\/api\/games\/\d+\/polls$/.test(r.url)).forEach((r) => r.flush([]));
-    // Блок «Вийшли» майстра перевіряє members-panel.spec.ts.
+    // Блоки «Вийшли» й «Заблоковані» майстра перевіряє members-panel.spec.ts.
+    http.match((r) => r.url.endsWith('/bans')).forEach((r) => r.flush([]));
     http.match((r) => r.url.endsWith('/members/left')).forEach((r) => r.flush([]));
     http.verify();
   });
@@ -347,6 +348,7 @@ describe('GameDetails', () => {
             customWarnings: ['Павуки'],
             questions: ['Досвід?'],
             safety: null,
+            blockedPlayer: false,
           },
         }),
       );
@@ -444,6 +446,43 @@ describe('GameDetails', () => {
       expect(el().querySelector('nri-sessions-list')).not.toBeNull();
       expect(el().querySelector('nri-members-panel')).not.toBeNull();
       expect(el().querySelector('button.member-menu')).toBeNull();
+    });
+
+    it('a blocked player: a nameless warning on the page and in the dialog description', async () => {
+      await open(me, (r) =>
+        r.flush({
+          ...game,
+          blockedPlayer: true,
+          viewer: { relation: 'none', applicationId: null },
+        }),
+      );
+      expect(el().querySelector('.blocked-player')!.textContent).toContain(
+        'games.details.blockedPlayer',
+      );
+      expect(el().querySelector('.blocked-gm')).toBeNull();
+      const open$ = vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(undefined) } as never);
+      applyButton()!.click();
+      await settle();
+      expect(open$).toHaveBeenCalledWith(
+        ApplyDialog,
+        expect.objectContaining({
+          ariaDescribedBy: 'apply-blocked-player',
+          data: expect.objectContaining({ blockedPlayer: true }),
+        }),
+      );
+    });
+
+    it('a blocked GM: a mark with a link to the list; none without the marks', async () => {
+      await open(me, (r) => r.flush({ ...game, blockedGm: true }));
+      expect(el().querySelector('.blocked-gm a')!.getAttribute('href')).toBe('/blacklist');
+      expect(el().querySelector('.blocked-player')).toBeNull();
+    });
+
+    it('no block marks on a regular game', async () => {
+      await open(me, (r) => r.flush(game));
+      expect(el().querySelector('.block-marks')).toBeNull();
     });
 
     for (const relation of ['banned', 'blacklisted'] as const) {

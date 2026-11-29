@@ -85,6 +85,10 @@ describe('AccountSettings nickname', () => {
     vi.restoreAllMocks();
   });
 
+  it('links to the list of blocked people', async () => {
+    expect(el.querySelector('a[href="/blacklist"]')!.textContent).toContain('account.blocked.link');
+  });
+
   it('prefills the current nickname; saving PATCHes and updates AuthStore.me()', async () => {
     expect(input().value).toBe('Gandalf');
     await type('Saruman');

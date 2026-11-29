@@ -57,6 +57,16 @@ describe('ApplyDialog', () => {
     fixture.detectChanges();
   };
 
+  it('warns about a blocked player only when the game says so', async () => {
+    await create({ ...data, blockedPlayer: true });
+    expect(el.querySelector('#apply-blocked-player')!.textContent).toContain(
+      'games.details.blockedPlayer',
+    );
+    TestBed.resetTestingModule();
+    await create();
+    expect(el.querySelector('#apply-blocked-player')).toBeNull();
+  });
+
   async function create(d: ApplyDialogData = data) {
     close = vi.fn();
     ref = { close };

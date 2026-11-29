@@ -116,6 +116,22 @@
             </p>
           </header>
 
+          @if (g.blockedGm || g.blockedPlayer) {
+            <div class="block-marks">
+              @if (g.blockedGm) {
+                <nri-block-mark class="blocked-gm"
+                  >{{ 'games.details.blockedGm' | translate }}
+                  <a routerLink="/blacklist">{{ 'games.details.blockedList' | translate }}</a>
+                </nri-block-mark>
+              }
+              @if (g.blockedPlayer) {
+                <nri-block-mark class="blocked-player">{{
+                  'games.details.blockedPlayer' | translate
+                }}</nri-block-mark>
+              }
+            </div>
+          }
+
           <div class="actions">
             @if (canRateMembers()) {
               <a mat-flat-button class="rate-members-link" [routerLink]="['/games', g.id, 'rate']">

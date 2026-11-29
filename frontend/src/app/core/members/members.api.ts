@@ -1,9 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type { BlacklistEntryDto, LeaveGameInput, LeftMemberDto, MemberDto } from '@nri/shared';
+import type {
+  BlacklistEntryDto,
+  GameBanDto,
+  LeaveGameInput,
+  LeftMemberDto,
+  MemberDto,
+} from '@nri/shared';
 
-/** Тонкий шар над HTTP API складу гри й чорного списку майстра. */
+/** Тонкий шар над HTTP API складу гри й блокувань. */
 @Injectable({ providedIn: 'root' })
 export class MembersApi {
   private readonly http = inject(HttpClient);
@@ -32,11 +38,22 @@ export class MembersApi {
     return this.http.post<void>(`/api/games/${gameId}/members/${publicId}/ban`, {});
   }
 
+  /** Заблоковані в грі (лише майстру цієї гри). */
+  bans(gameId: number): Observable<GameBanDto[]> {
+    return this.http.get<GameBanDto[]>(`/api/games/${gameId}/bans`);
+  }
+
+  /** Зняти блокування в грі (членства й заявок не повертає). */
+  unban(gameId: number, publicId: string): Observable<void> {
+    return this.http.delete<void>(`/api/games/${gameId}/bans/${publicId}`);
+  }
+
+  /** Власний список заблокованих. */
   blacklist(): Observable<BlacklistEntryDto[]> {
     return this.http.get<BlacklistEntryDto[]>('/api/me/blacklist');
   }
 
-  /** Додати до чорного списку майстра (не виключає з поточних ігор). */
+  /** Заблокувати людину: її заявки на мої ігри, її ігри в пошуку (спільні ігри лишаються). */
   addToBlacklist(publicId: string): Observable<BlacklistEntryDto> {
     return this.http.post<BlacklistEntryDto>(`/api/me/blacklist/${publicId}`, {});
   }

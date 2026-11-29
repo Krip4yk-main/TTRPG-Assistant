@@ -126,4 +126,57 @@
       </details>
     }
   }
+
+  @if (isGm()) {
+    <div role="status">
+      @if (bansFailed()) {
+        <div class="load-error bans-error">
+          <span class="nri-muted">{{ 'members.bans.loadError' | translate }}</span>
+          <button mat-button type="button" (click)="retryBans()">
+            {{ 'common.retry' | translate }}
+          </button>
+        </div>
+      }
+    </div>
+  }
+  @if (bans(); as banned) {
+    @if (banned.length) {
+      <details class="bans">
+        <summary>
+          {{ 'members.bans.title' | translate }}
+          <span class="count">({{ banned.length }})</span>
+        </summary>
+        <p class="nri-muted hint">{{ 'members.bans.hint' | translate }}</p>
+        <ul class="members">
+          @for (b of banned; track b.publicId) {
+            <li class="member" [attr.data-ban-id]="b.publicId">
+              <span class="who">
+                @if (b.nickname) {
+                  <a class="member-link" [routerLink]="['/users', b.publicId]">{{ b.nickname }}</a>
+                } @else {
+                  {{ 'user.deleted' | translate }}
+                }
+                <span class="nri-muted joined">{{
+                  'members.bans.date' | translate: { date: when(b.createdAt) }
+                }}</span>
+              </span>
+              <button
+                mat-stroked-button
+                type="button"
+                class="unban"
+                [disabled]="busy()"
+                [attr.aria-label]="
+                  'members.bans.unbanAria'
+                    | translate: { name: b.nickname ?? ('user.deleted' | translate) }
+                "
+                (click)="unban(b)"
+              >
+                {{ 'members.bans.unban' | translate }}
+              </button>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
 </section>

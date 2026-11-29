@@ -1,0 +1,19 @@
+:host {
+  display: block;
+}
+
+:host(:not(:first-child)) {
+  margin-top: var(--nri-space-sm);
+}
+
+p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+  margin: 0;
+}
+
+mat-icon {
+  flex: none;
+  margin-top: calc((1lh - 24px) / 2);
+}

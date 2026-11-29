@@ -4,9 +4,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Meta } from '@angular/platform-browser';
+import { MatDialog } from '@angular/material/dialog';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import type { CatalogDto, GameCardDto, MeDto, PublicProfileDto } from '@nri/shared';
 import uk from '../../../../assets/i18n/uk.json';
 import { ProfilePage } from './profile-page';
@@ -247,6 +248,89 @@ describe('ProfilePage', () => {
   it('no «Complain» for guests', async () => {
     await open(null, 'zzzzzzzzzz', other);
     expect(el().querySelector('button.complain')).toBeNull();
+  });
+
+  describe('block', () => {
+    const button = () => el().querySelector<HTMLButtonElement>('button.block');
+    const answer = (result: boolean) =>
+      vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(result) } as never);
+    const click = async () => {
+      button()!.click();
+      await settle();
+    };
+
+    it('next to «Complain», the same rank; not on my own, for guests or on a deleted one', async () => {
+      await open(me, 'zzzzzzzzzz', other);
+      const row = [...el().querySelectorAll('.other-actions button')];
+      expect(row.map((b) => b.classList.contains('block'))).toEqual([false, true]);
+      expect(row[0]!.classList.contains('mat-mdc-button')).toBe(true);
+      expect(row[1]!.classList.contains('mat-mdc-button')).toBe(true);
+    });
+
+    for (const [who, user, profile] of [
+      ['my own profile', me, { ...other, publicId: me.publicId, nickname: me.nickname }],
+      ['a guest', null, other],
+      ['a deleted account', me, { ...other, status: 'deleted' }],
+    ] as const) {
+      it(`no button: ${who}`, async () => {
+        await open(user, profile.publicId, profile as PublicProfileDto);
+        expect(button()).toBeNull();
+      });
+    }
+
+    it('asks first; blocks and then offers to unblock', async () => {
+      await open(me, 'zzzzzzzzzz', other);
+      answer(false);
+      await click();
+      http.expectNone('/api/me/blacklist/zzzzzzzzzz');
+      const dialog = answer(true);
+      await click();
+      expect(dialog).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            text: 'profile.page.block.confirm.block.text',
+            danger: true,
+          }),
+        }),
+      );
+      const req = http.expectOne('/api/me/blacklist/zzzzzzzzzz');
+      expect(req.request.method).toBe('POST');
+      req.flush({});
+      await settle();
+      expect(button()!.textContent).toContain('profile.page.block.unblock');
+      expect(el().querySelector('.notice-area')!.textContent).toContain(
+        'profile.page.block.done.block',
+      );
+      await click();
+      const del = http.expectOne('/api/me/blacklist/zzzzzzzzzz');
+      expect(del.request.method).toBe('DELETE');
+      del.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      expect(button()!.textContent).toContain('profile.page.block.block');
+    });
+
+    it('a failed request keeps the state and says why; 404 re-reads the profile', async () => {
+      await open(me, 'zzzzzzzzzz', { ...other, blockedByMe: true });
+      answer(true);
+      await click();
+      http.expectOne('/api/me/blacklist/zzzzzzzzzz').error(new ProgressEvent('error'));
+      await settle();
+      expect(el().querySelector('.notice-area [role="alert"]')!.textContent).toContain(
+        'shell.connectionError',
+      );
+      expect(button()!.textContent).toContain('profile.page.block.unblock');
+      await click();
+      http
+        .expectOne('/api/me/blacklist/zzzzzzzzzz')
+        .flush({ error: { code: 'NOT_FOUND' } }, { status: 404, statusText: 'x' });
+      await settle();
+      http.expectOne('/api/users/zzzzzzzzzz').flush(other);
+      await settle();
+      expect(button()!.textContent).toContain('profile.page.block.block');
+    });
   });
 
   it('a globally blocked account is labelled «Account blocked»', async () => {

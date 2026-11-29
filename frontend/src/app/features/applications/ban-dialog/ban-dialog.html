@@ -1,0 +1,56 @@
+<h2 mat-dialog-title>{{ 'games.applications.gm.ban.title' | translate: { name: data.name } }}</h2>
+<mat-dialog-content class="content">
+  @if (!closed()) {
+    <p id="ban-dialog-text">{{ 'games.applications.gm.ban.text' | translate }}</p>
+    <mat-radio-group
+      class="scopes"
+      [value]="scope()"
+      [disabled]="busy()"
+      [attr.aria-label]="'games.applications.gm.ban.scopeLabel' | translate"
+      (change)="scope.set($event.value)"
+    >
+      @for (s of scopes; track s) {
+        <div class="scope" [attr.data-scope]="s">
+          <mat-radio-button [value]="s" [aria-describedby]="'ban-scope-' + s">{{
+            'games.applications.gm.ban.scope.' + s | translate
+          }}</mat-radio-button>
+          <p class="nri-muted consequence" [id]="'ban-scope-' + s">
+            {{ 'games.applications.gm.ban.consequence.' + s | translate }}
+          </p>
+        </div>
+      }
+    </mat-radio-group>
+  }
+  <div aria-live="assertive">
+    @if (closed()) {
+      <p class="nri-alert" role="alert">{{ 'games.applications.gm.ban.closed' | translate }}</p>
+    } @else if (error(); as key) {
+      <p class="nri-alert" role="alert">{{ key | translate }}</p>
+    }
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-stroked-button type="button" [disabled]="busy()" [mat-dialog-close]="undefined">
+    {{ (closed() ? 'common.close' : 'common.cancel') | translate }}
+  </button>
+  @if (closed()) {
+    <a
+      mat-flat-button
+      class="to-profile"
+      [routerLink]="['/users', data.publicId]"
+      [mat-dialog-close]="undefined"
+      >{{ 'games.applications.gm.ban.toProfile' | translate }}</a
+    >
+  } @else {
+    <button
+      mat-flat-button
+      type="button"
+      class="nri-danger-filled"
+      disabledInteractive
+      [disabled]="busy()"
+      (click)="submit()"
+    >
+      {{ 'games.applications.gm.ban.confirm' | translate }}
+    </button>
+  }
+</mat-dialog-actions>

@@ -50,6 +50,7 @@ import {
   viewerTimeZone,
   weeklyInZone,
 } from '../../../core/i18n/dates';
+import { BlockMark } from '../../../shared/block-mark/block-mark';
 import { WarningChip } from '../../../shared/warning-chip/warning-chip';
 import { SafetySummary } from '../safety/safety-summary';
 import { toSafetyView } from '../safety/safety-view';
@@ -58,6 +59,7 @@ import {
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
 import {
+  APPLY_BLOCKED_ID,
   ApplyDialog,
   type ApplyDialogData,
   type ApplyDialogResult,
@@ -129,6 +131,7 @@ type FullGame = PublicGameDto &
     SharedPlayerNotes,
     UpdateBanner,
     GmRating,
+    BlockMark,
     BlockedBadge,
     PausePanel,
     PollsPanel,
@@ -791,9 +794,12 @@ export class GameDetails {
         customWarnings: g.customWarnings,
         questions: g.applicationQuestions,
         safety: this.safety(),
+        blockedPlayer: !!g.blockedPlayer,
       };
       const ref = this.dialog.open<ApplyDialog, ApplyDialogData, ApplyDialogResult>(ApplyDialog, {
         data,
+        // Фокус — одразу в полі форми: без опису зчитувач проминув би попередження.
+        ...(g.blockedPlayer ? { ariaDescribedBy: APPLY_BLOCKED_ID } : {}),
         autoFocus: 'first-tabbable',
         restoreFocus: true,
         width: '640px',

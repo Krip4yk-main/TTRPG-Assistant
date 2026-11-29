@@ -16,6 +16,7 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { formatDateTime, viewerTimeZone } from '../../../core/i18n/dates';
+import { blockErrorKey } from '../../../core/members/block-error';
 import { MembersApi } from '../../../core/members/members.api';
 import {
   ConfirmDialog,
@@ -29,7 +30,7 @@ interface Message {
   name?: string;
 }
 
-/** Чорний список майстра (`/blacklist`): хто не може подавати заявки на мої ігри; «Розбанити». */
+/** «Заблоковані» (`/blacklist`): власний список блокувань будь-якого користувача; «Розблокувати». */
 @Component({
   selector: 'nri-blacklist-page',
   imports: [RouterLink, MatButtonModule, TranslatePipe],
@@ -96,7 +97,7 @@ export class BlacklistPage {
     } catch (err) {
       const { code } = toApiError(err);
       if (code === 'UNAUTHENTICATED') return;
-      this.message.set({ kind: 'error', key: `errors.${code}` });
+      this.message.set({ kind: 'error', key: blockErrorKey(err) });
       void this.load();
     } finally {
       this.busyId.set(null);

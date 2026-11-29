@@ -25,6 +25,7 @@ import {
   CONSTRAINT_COMMENT_MAX,
   CONSTRAINT_RESPONSES,
   isRestrictedGame,
+  type ApplicationBanScope,
   type ApplicationConstraintDto,
   type ApplicationDto,
   type ApplicationStatus,
@@ -48,11 +49,13 @@ import {
   ConfirmDialog,
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
+import { BanDialog, type BanDialogData, type BanDialogResult } from '../ban-dialog/ban-dialog';
 
 /** Повідомлення сторінки: ключ i18n. */
 interface Message {
   kind: 'error' | 'info';
   key: string;
+  name?: string;
 }
 
 interface Group {
@@ -89,7 +92,8 @@ const draftKey = (appId: number, cid: string) => `${appId}:${cid}`;
  * Заявки на гру (`/games/:id/applications`, лише майстру): відповіді на анкету,
  * повідомлення й обмеження гравця; відповідь на кожне обмеження
  * (`accepted` / `partial` з коментарем / `cannot_guarantee`), «Затвердити» (з
- * попередженням, якщо гра вже заповнена) і «Відхилити» (з підтвердженням).
+ * попередженням, якщо гра вже заповнена), «Відхилити» (з підтвердженням) і «Заблокувати» (відхилити
+ * й не приймати заявок цієї людини: на цю гру чи на всі ігри майстра).
  */
 @Component({
   selector: 'nri-game-applications',
@@ -325,14 +329,65 @@ export class GameApplications {
     if (ok) await this.decide(a, 'reject');
   }
 
+  /** Заблокувати заявника (заявку теж буде відхилено); де саме — вибір у діалозі. */
+  protected async ban(a: GameApplicationDto): Promise<void> {
+    if (this.busyId() !== null) return;
+    const name: string = a.applicant.nickname ?? this.translate.instant('user.deleted');
+    let stale: Promise<boolean> | null = null;
+    this.message.set(null);
+    const ref = this.dialog.open<BanDialog, BanDialogData, BanDialogResult>(BanDialog, {
+      data: {
+        name,
+        publicId: a.applicant.publicId,
+        send: async (scope: ApplicationBanScope) => {
+          this.watch()?.quiet();
+          try {
+            return await firstValueFrom(this.api.ban(a.id, { scope }));
+          } catch (err) {
+            // Стан заявки міг змінитись — сторінка під діалогом оновлюється одразу.
+            if ([404, 409].includes(toApiError(err).status)) {
+              stale = this.load(Number(this.id()), true);
+            }
+            throw err;
+          }
+        },
+      },
+      ariaDescribedBy: 'ban-dialog-text',
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+      width: '520px',
+      maxWidth: 'calc(100vw - 32px)',
+    });
+    const result = await firstValueFrom(ref.afterClosed());
+    if (!result) {
+      // Кнопки, з якої відкрито діалог, могло не стати — фокус не губиться.
+      if (stale && (await stale)) this.focusTitle();
+      return;
+    }
+    const next = this.nextPending(a);
+    this.replace(result.application);
+    this.watch()?.quiet();
+    this.message.set({
+      kind: 'info',
+      key: `games.applications.gm.ban.done.${result.scope}`,
+      name,
+    });
+    this.focus(next ? `[data-application-id="${next.id}"]` : '.message-area');
+  }
+
+  /** Куди перейде фокус, коли заявка `a` піде з групи «На розгляді». */
+  private nextPending(a: GameApplicationDto): GameApplicationDto | undefined {
+    const waiting = this.groups().find((g) => g.status === 'pending')?.items ?? [];
+    const index = waiting.findIndex((x) => x.id === a.id);
+    const rest = waiting.filter((x) => x.id !== a.id);
+    return rest[Math.min(index, rest.length - 1)];
+  }
+
   private async decide(a: GameApplicationDto, action: 'approve' | 'reject'): Promise<void> {
     this.busyId.set(a.id);
     this.message.set(null);
     // Картка переходить в іншу групу: фокус — на наступну заявку, що чекає, інакше на повідомлення.
-    const waiting = this.groups().find((g) => g.status === 'pending')?.items ?? [];
-    const index = waiting.findIndex((x) => x.id === a.id);
-    const rest = waiting.filter((x) => x.id !== a.id);
-    const next = rest[Math.min(index, rest.length - 1)];
+    const next = this.nextPending(a);
     // Власна дія: її пінги не мають піднімати банер (до й після відповіді — пінг може обігнати її).
     this.watch()?.quiet();
     try {

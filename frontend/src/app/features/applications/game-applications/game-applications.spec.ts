@@ -8,6 +8,7 @@ import { of, Subject } from 'rxjs';
 import type { GameApplicationDto, GameDto, MemberDto } from '@nri/shared';
 import uk from '../../../../assets/i18n/uk.json';
 import { GM_ERRORS, GameApplications } from './game-applications';
+import { BanDialog, type BanDialogData } from '../ban-dialog/ban-dialog';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { SocketService } from '../../../core/realtime/socket.service';
 
@@ -303,6 +304,79 @@ describe('GameApplications', () => {
     await settle();
     expect(card(11).closest('section')!.getAttribute('data-status')).toBe('rejected');
     expect(el.textContent).toContain('games.applications.gm.rejected');
+  });
+
+  describe('ban', () => {
+    const open = async () => {
+      card(11).querySelector<HTMLButtonElement>('button.ban')!.click();
+      await settle();
+    };
+    /** Діалог, що надсилає запит сам (як справжній) і закривається з його результатом. */
+    const dialogSending = (scope: 'game' | 'all') => {
+      const closed = new Subject<unknown>();
+      dialogOpen.mockImplementationOnce((_: unknown, config: { data: BanDialogData }) => {
+        config.data.send(scope).then(
+          (application) => closed.next({ scope, application }),
+          () => closed.next(undefined),
+        );
+        return { afterClosed: () => closed };
+      });
+    };
+
+    it('the button comes last, only for pending applications', async () => {
+      await create();
+      const buttons = [...card(11).querySelectorAll('.actions button')];
+      expect(buttons.map((b) => b.className.match(/approve|reject|ban/)![0])).toEqual([
+        'approve',
+        'reject',
+        'ban',
+      ]);
+      expect(card(12).querySelector('button.ban')).toBeNull();
+    });
+
+    it('cancel sends nothing', async () => {
+      await create();
+      nextDialog(undefined);
+      await open();
+      expect(dialogOpen).toHaveBeenCalledWith(
+        BanDialog,
+        expect.objectContaining({
+          data: expect.objectContaining({ name: 'Frodo', publicId: 'pppppppppp' }),
+        }),
+      );
+      http.expectNone('/api/applications/11/ban');
+    });
+
+    it('POSTs the chosen scope; the application moves to rejected', async () => {
+      await create();
+      dialogSending('all');
+      await open();
+      const req = http.expectOne('/api/applications/11/ban');
+      expect(req.request.body).toEqual({ scope: 'all' });
+      req.flush({ ...pending, status: 'rejected' });
+      await settle();
+      await settle();
+      expect(card(11).closest('section')!.getAttribute('data-status')).toBe('rejected');
+      expect(el.textContent).toContain('games.applications.gm.ban.done.all');
+      expect(document.activeElement).toBe(el.querySelector('.message-area'));
+    });
+
+    it('409 (closed meanwhile): the page reloads under the dialog, focus is kept', async () => {
+      await create();
+      dialogSending('game');
+      await open();
+      http
+        .expectOne('/api/applications/11/ban')
+        .flush({ error: { code: 'APPLICATION_CLOSED' } }, { status: 409, statusText: 'x' });
+      await settle();
+      http.expectOne('/api/games/7').flush(game);
+      http.expectOne('/api/games/7/applications').flush([{ ...pending, status: 'withdrawn' }]);
+      http.expectOne('/api/games/7/members').flush([]);
+      await settle();
+      await settle();
+      expect(card(11).closest('section')!.getAttribute('data-status')).toBe('withdrawn');
+      expect(document.activeElement).toBe(el.querySelector('h1'));
+    });
   });
 
   it('after a decision focus moves to the next pending card, else to the message', async () => {

@@ -19,12 +19,18 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
+import { blockErrorKey } from '../../../core/members/block-error';
+import { MembersApi } from '../../../core/members/members.api';
 import { ProfileApi } from '../../../core/profile/profile.api';
 import { SeoService } from '../../../core/seo/seo.service';
 import { UserName } from '../../../shared/user-name/user-name';
 import { GameCard } from '../../search/game-card/game-card';
 import { RatingSummary } from '../../ratings/rating-summary/rating-summary';
 import { BlockedBadge } from '../../../shared/blocked-badge/blocked-badge';
+import {
+  ConfirmDialog,
+  type ConfirmDialogData,
+} from '../../../shared/confirm-dialog/confirm-dialog';
 import {
   ComplaintDialog,
   type ComplaintDialogData,
@@ -52,6 +58,7 @@ import {
 })
 export class ProfilePage {
   private readonly api = inject(ProfileApi);
+  private readonly members = inject(MembersApi);
   private readonly auth = inject(AuthStore);
   private readonly catalog = inject(CatalogStore);
   private readonly seo = inject(SeoService);
@@ -81,8 +88,10 @@ export class ProfilePage {
   protected readonly canComplain = computed(
     () => this.auth.isActive() && !!this.profile() && !this.isMe() && !this.deleted(),
   );
-  /** Повідомлення після надсилання скарги (ключ i18n). */
-  protected readonly notice = signal<string | null>(null);
+  /** Повідомлення після скарги чи блокування (ключ i18n). */
+  protected readonly notice = signal<{ key: string; name?: string; error?: boolean } | null>(null);
+  /** Триває запит «Заблокувати» / «Розблокувати». */
+  protected readonly blockBusy = signal(false);
   protected readonly systems = computed(() => {
     const ids = this.profile()?.favoriteSystemIds;
     if (!ids) return null;
@@ -132,7 +141,70 @@ export class ProfilePage {
       width: '560px',
       maxWidth: 'calc(100vw - 32px)',
     });
-    if (await firstValueFrom(ref.afterClosed())) this.notice.set('moderation.complain.sent');
+    if (await firstValueFrom(ref.afterClosed()))
+      this.notice.set({ key: 'moderation.complain.sent' });
+  }
+
+  /** «Заблокувати» / «Розблокувати» (умова показу — як у «Поскаржитися») — після підтвердження. */
+  protected async toggleBlock(): Promise<void> {
+    const p = this.profile();
+    if (!p || !this.canComplain() || this.blockBusy()) return;
+    const block = !p.blockedByMe;
+    const action = block ? 'block' : 'unblock';
+    const name = p.nickname || (this.translate.instant('user.noNickname') as string);
+    this.notice.set(null);
+    const ref = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+      data: {
+        title: `profile.page.block.confirm.${action}.title`,
+        text: `profile.page.block.confirm.${action}.text`,
+        confirm: `profile.page.block.${action}`,
+        params: { name },
+        danger: block,
+      },
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+    });
+    if (!(await firstValueFrom(ref.afterClosed()))) return;
+    this.blockBusy.set(true);
+    // Поки летить запит, могли відкрити інший профіль — його не чіпаємо.
+    const same = () => this.profile()?.publicId === p.publicId;
+    try {
+      if (block) await firstValueFrom(this.members.addToBlacklist(p.publicId));
+      else await firstValueFrom(this.members.removeFromBlacklist(p.publicId));
+      if (same()) {
+        this.setBlocked(block);
+        this.notice.set({ key: `profile.page.block.done.${action}`, name });
+      }
+    } catch (err) {
+      const { code } = toApiError(err);
+      if (code === 'UNAUTHENTICATED' || !same()) return;
+      // Людину щойно видалили або блокування зняли в іншій вкладці — показуємо чинний стан.
+      if (code === 'NOT_FOUND') await this.refresh(p.publicId);
+      if (same()) this.notice.set({ key: blockErrorKey(err), error: true });
+    } finally {
+      this.blockBusy.set(false);
+    }
+  }
+
+  private setBlocked(blocked: boolean): void {
+    this.profile.update((p) => {
+      if (!p) return p;
+      const next: PublicProfileDto = { ...p };
+      if (blocked) next.blockedByMe = true;
+      else delete next.blockedByMe;
+      return next;
+    });
+  }
+
+  /** Тихо перечитати профіль (без стану «завантаження»). */
+  private async refresh(publicId: string): Promise<void> {
+    const seq = this.seq;
+    try {
+      const p = await firstValueFrom(this.api.getPublic(publicId));
+      if (seq === this.seq) this.profile.set(p);
+    } catch {
+      // Лишається показане; помилку дії видно.
+    }
   }
 
   protected isHidden(gameId: number): boolean {

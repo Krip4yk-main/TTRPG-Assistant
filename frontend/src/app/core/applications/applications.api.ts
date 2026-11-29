@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type {
+  ApplicationBanInput,
   ApplicationDto,
   ApplicationInput,
   ConstraintResponseInput,
@@ -38,6 +39,11 @@ export class ApplicationsApi {
 
   reject(id: number): Observable<ApplicationDto> {
     return this.http.post<ApplicationDto>(`/api/applications/${id}/reject`, {});
+  }
+
+  /** Відхилити заявку й заблокувати заявника: у цій грі чи в усіх іграх майстра. */
+  ban(id: number, input: ApplicationBanInput): Observable<ApplicationDto> {
+    return this.http.post<ApplicationDto>(`/api/applications/${id}/ban`, input);
   }
 
   /** Відповідь майстра на обмеження гравця (до й після затвердження). */

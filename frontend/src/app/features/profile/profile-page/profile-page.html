@@ -67,11 +67,34 @@
                     <mat-icon aria-hidden="true">flag</mat-icon>
                     {{ 'moderation.complain.button' | translate }}
                   </button>
+                  <button
+                    mat-button
+                    type="button"
+                    class="block"
+                    disabledInteractive
+                    [disabled]="blockBusy()"
+                    (click)="toggleBlock()"
+                  >
+                    <mat-icon aria-hidden="true">{{
+                      p.blockedByMe ? 'lock_open' : 'block'
+                    }}</mat-icon>
+                    {{
+                      (p.blockedByMe ? 'profile.page.block.unblock' : 'profile.page.block.block')
+                        | translate
+                    }}
+                  </button>
                 </div>
               }
               <div class="notice-area" aria-live="polite">
-                @if (notice(); as key) {
-                  <p class="nri-notice complaint-sent">{{ key | translate }}</p>
+                @if (notice(); as n) {
+                  <p
+                    class="profile-notice"
+                    [class.nri-alert]="n.error"
+                    [class.nri-notice]="!n.error"
+                    [attr.role]="n.error ? 'alert' : null"
+                  >
+                    {{ n.key | translate: { name: n.name } }}
+                  </p>
                 }
               </div>
             </div>

@@ -19,11 +19,17 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { LEFT_MEMBERS_LIMIT, type LeftMemberDto, type MemberDto } from '@nri/shared';
+import {
+  LEFT_MEMBERS_LIMIT,
+  type GameBanDto,
+  type LeftMemberDto,
+  type MemberDto,
+} from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { formatDateTime, viewerTimeZone } from '../../../core/i18n/dates';
+import { blockErrorKey } from '../../../core/members/block-error';
 import { MembersApi } from '../../../core/members/members.api';
 import { changedKeys, Highlighter } from '../../../core/realtime/highlight';
 import {
@@ -43,9 +49,9 @@ interface Message {
 
 /**
  * Склад гри (сторінка гри — майстру й учасникам). Майстер має меню для кожного учасника:
- * «Виключити» / «Забанити в цій грі» (лише поки гра триває чи набирає) і «Додати в мій
- * чорний список»; кожна дія — після підтвердження. Під складом майстру — згорнутий блок
- * «Пояснення тих, хто вийшов» (сам).
+ * «Виключити» / «Заблокувати в цій грі» (лише поки гра триває чи набирає) і «Заблокувати в усіх
+ * моїх іграх»; кожна дія — після підтвердження. Під складом майстру — згорнуті блоки «Пояснення
+ * тих, хто вийшов» (сам) і «Заблоковані в грі».
  */
 @Component({
   selector: 'nri-members-panel',
@@ -81,6 +87,10 @@ export class MembersPanel {
     return n >= LEFT_MEMBERS_LIMIT ? `${LEFT_MEMBERS_LIMIT}+` : `${n}`;
   });
   private leftSeq = 0;
+  /** Заблоковані в цій грі (лише майстру); `null` — ще не завантажено. */
+  protected readonly bans = signal<GameBanDto[] | null>(null);
+  protected readonly bansFailed = signal(false);
+  private bansSeq = 0;
   protected readonly busy = signal(false);
   protected readonly message = signal<Message | null>(null);
   protected readonly flash = new Highlighter<string>();
@@ -95,7 +105,12 @@ export class MembersPanel {
       untracked(() => {
         this.left.set(null);
         this.leftFailed.set(false);
-        if (gm) void this.loadLeft(gameId);
+        this.bans.set(null);
+        this.bansFailed.set(false);
+        if (gm) {
+          void this.loadLeft(gameId);
+          void this.loadBans(gameId);
+        }
       });
     });
     inject(DestroyRef).onDestroy(() => this.flash.dispose());
@@ -104,15 +119,16 @@ export class MembersPanel {
   /** Перечитати склад (банер оновлень); `highlight` — підсвітити нових і змінених. */
   async reload(highlight = false): Promise<boolean> {
     const before = this.members();
-    const [ok, leftOk] = await Promise.all([
+    const [ok, leftOk, bansOk] = await Promise.all([
       this.load(this.gameId(), true),
       this.isGm() ? this.loadLeft(this.gameId()) : true,
+      this.isGm() ? this.loadBans(this.gameId()) : true,
     ]);
     const after = this.members();
     if (highlight && ok && after && after !== before) {
       this.flash.flash(changedKeys(before, after, (m) => m.publicId));
     }
-    return ok && leftOk;
+    return ok && leftOk && bansOk;
   }
 
   protected actions(): MemberAction[] {
@@ -131,6 +147,11 @@ export class MembersPanel {
   protected async retryLeft(): Promise<void> {
     if (!(await this.loadLeft(this.gameId()))) return;
     this.focus(this.left()?.length ? 'details.left summary' : '#members-title');
+  }
+
+  protected async retryBans(): Promise<void> {
+    if (!(await this.loadBans(this.gameId()))) return;
+    this.focus(this.bans()?.length ? 'details.bans summary' : '#members-title');
   }
 
   /** Дія з учасником — лише після підтвердження. */
@@ -162,7 +183,7 @@ export class MembersPanel {
     try {
       await firstValueFrom(request);
       if (action !== 'blacklist') {
-        // Чорний список не виключає з поточних ігор (рішення власника).
+        // Загальне блокування не виключає з поточних ігор (рішення власника).
         const list = this.members() ?? [];
         const index = list.findIndex((x) => x.publicId === m.publicId);
         const rest = list.filter((x) => x.publicId !== m.publicId);
@@ -170,6 +191,7 @@ export class MembersPanel {
         this.changed.emit();
         // «Знову у грі» біля пояснення виключеного вже неправда.
         void this.loadLeft(gameId);
+        if (action === 'ban') void this.loadBans(gameId);
         // Фокус — на сусідній рядок (наступний, інакше попередній), а без рядків — на заголовок.
         const next = rest[Math.min(index, rest.length - 1)];
         this.focus(
@@ -180,8 +202,47 @@ export class MembersPanel {
     } catch (err) {
       const { code } = toApiError(err);
       if (code === 'UNAUTHENTICATED') return;
-      this.message.set({ kind: 'error', key: `errors.${code}` });
+      this.message.set({ kind: 'error', key: blockErrorKey(err) });
       void this.load(gameId, true);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** «Зняти блокування» в цій грі — після підтвердження. */
+  protected async unban(b: GameBanDto): Promise<void> {
+    if (this.busy()) return;
+    const name: string = b.nickname ?? this.translate.instant('user.deleted');
+    const ref = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+      data: {
+        title: 'members.bans.confirm.title',
+        text: 'members.bans.confirm.text',
+        confirm: 'members.bans.unban',
+        params: { name },
+      },
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+    });
+    if (!(await firstValueFrom(ref.afterClosed()))) return;
+    this.busy.set(true);
+    this.message.set(null);
+    const gameId = this.gameId();
+    try {
+      await firstValueFrom(this.api.unban(gameId, b.publicId));
+      const list = this.bans() ?? [];
+      const index = list.findIndex((x) => x.publicId === b.publicId);
+      const rest = list.filter((x) => x.publicId !== b.publicId);
+      this.bans.set(rest);
+      const next = rest[Math.min(index, rest.length - 1)];
+      this.focus(next ? `[data-ban-id="${next.publicId}"] button.unban` : '#members-title');
+      this.message.set({ kind: 'info', key: 'members.bans.done', name });
+    } catch (err) {
+      const { code } = toApiError(err);
+      if (code === 'UNAUTHENTICATED') return;
+      this.message.set({ kind: 'error', key: blockErrorKey(err) });
+      // Уже знято (інша вкладка) — рядка може не стати разом із кнопкою.
+      await this.loadBans(gameId);
+      this.focus(this.bans()?.length ? 'details.bans summary' : '#members-title');
     } finally {
       this.busy.set(false);
     }
@@ -208,6 +269,22 @@ export class MembersPanel {
     if (seq !== this.leftSeq || gameId !== this.gameId() || !this.isGm()) return true;
     if (list) this.left.set(list);
     this.leftFailed.set(!list && !unauthenticated && !this.left());
+    return list !== null;
+  }
+
+  /** Заблоковані в грі; помилка не чіпає ні складу, ні вже показаного списку. */
+  private async loadBans(gameId: number): Promise<boolean> {
+    const seq = ++this.bansSeq;
+    let list: GameBanDto[] | null = null;
+    let unauthenticated = false;
+    try {
+      list = await firstValueFrom(this.api.bans(gameId));
+    } catch (err) {
+      unauthenticated = toApiError(err).code === 'UNAUTHENTICATED';
+    }
+    if (seq !== this.bansSeq || gameId !== this.gameId() || !this.isGm()) return true;
+    if (list) this.bans.set(list);
+    this.bansFailed.set(!list && !unauthenticated && !this.bans());
     return list !== null;
   }
 
