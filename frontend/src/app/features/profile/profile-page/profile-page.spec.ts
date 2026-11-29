@@ -154,6 +154,9 @@ describe('ProfilePage', () => {
     expect(el().querySelector('[data-field="preferredFormats"]')).not.toBeNull();
     expect(text).toContain('profile.experience.veteran');
     expect(el().querySelectorAll('nri-game-card')).toHaveLength(1);
+    // Назва гри — під h2 розділу.
+    expect(el().querySelector('nri-game-card h3')).not.toBeNull();
+    expect(el().querySelector('nri-game-card h2')).toBeNull();
     // Свій профіль редагують, чужий — ні.
     expect(el().querySelector('a[href="/profile/edit"]')).toBeNull();
   });

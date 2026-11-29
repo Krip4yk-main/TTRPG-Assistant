@@ -8,12 +8,13 @@ import {
   input,
   viewChildren,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { BadgeVm, GameCardVm } from '../../../../core/games/game-card.vm';
-import type { GameCardSlot } from '../../../slots';
+import type { CardHeadingLevel, GameCardSlot } from '../../../slots';
 import { TruncateTooltip } from '../../../../shared/truncate-tooltip/truncate-tooltip';
 import { LinePipe } from '../../../../core/i18n/line.pipe';
 import { SceneBadge } from '../badge/scene-badge';
@@ -55,6 +56,7 @@ const MAX_PIPS = 8;
 @Component({
   selector: 'nri-sc-game-card',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     MatIconModule,
     TranslatePipe,
@@ -71,6 +73,7 @@ const MAX_PIPS = 8;
 })
 export class SceneGameCard implements GameCardSlot {
   readonly game = input.required<GameCardVm>();
+  readonly headingLevel = input<CardHeadingLevel>(2);
   protected readonly maxMarks = MAX_MARKS;
 
   /** Колір неону за id гри (спільне правило з «Моїми іграми»). */

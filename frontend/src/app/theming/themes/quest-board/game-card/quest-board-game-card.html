@@ -1,4 +1,15 @@
 @let g = game();
+<!-- Назва — заголовок рівня, що його просить сторінка (`headingLevel`). -->
+<ng-template #heading>
+  @if (headingLevel() === 3) {
+    <h3 class="title"><ng-container [ngTemplateOutlet]="titleLink" /></h3>
+  } @else {
+    <h2 class="title"><ng-container [ngTemplateOutlet]="titleLink" /></h2>
+  }
+</ng-template>
+<ng-template #titleLink>
+  <a #open class="open" [attr.href]="gameUrl()" [nriTruncateTooltip]="g.title">{{ g.title }}</a>
+</ng-template>
 <!-- Клапоть під шпилькою, що лишається на стіні, коли оголошення відривається. -->
 @if (tearing()) {
   <span class="qb-tear-stub" aria-hidden="true" [attr.data-paper]="paper()"
@@ -26,9 +37,7 @@
         }
       </span>
     </div>
-    <h2 class="title">
-      <a #open class="open" [attr.href]="gameUrl()" [nriTruncateTooltip]="g.title">{{ g.title }}</a>
-    </h2>
+    <ng-container [ngTemplateOutlet]="heading" />
     <p class="restricted-text">{{ g.restrictedKey | translate }}</p>
     @if (g.loginReturnTo; as returnTo) {
       <a class="login" routerLink="/login" [queryParams]="{ returnTo }">{{
@@ -76,11 +85,13 @@
         </span>
       }
     </div>
-    <h2 class="title">
-      <a #open class="open" [attr.href]="gameUrl()" [nriTruncateTooltip]="g.title">{{ g.title }}</a>
-    </h2>
+    <ng-container [ngTemplateOutlet]="heading" />
     @if (g.summary; as summary) {
-      <p class="desc" [nriTruncateTooltip]="summary">{{ summary }}</p>
+      <p class="desc nri-card-desc" [attr.data-text]="summary">
+        <span class="desc-box"
+          ><span class="desc-text" [nriTruncateTooltip]="summary">{{ summary }}</span></span
+        >
+      </p>
     }
     <dl class="facts">
       @if (g.showSchedule) {

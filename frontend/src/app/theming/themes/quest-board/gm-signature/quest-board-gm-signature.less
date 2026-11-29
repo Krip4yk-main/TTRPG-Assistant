@@ -53,7 +53,9 @@
   }
 }
 
-// «майстер · ★ рейтинг» — статичний текст не обрізається: що не вміщається, переноситься.
+// «майстер · ★ рейтинг» — статичний текст не обрізається: що не вміщається, переноситься. Крапка
+// належить рейтингу й стоїть у його лівому полі; коли рейтинг перенесено, це поле — за лівим
+// краєм рядка (clip), тож рядок не закінчується «висячою» крапкою й не має відступу.
 .role {
   display: block;
   min-width: 0;
@@ -61,8 +63,25 @@
   font-size: 0.8125rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  overflow-x: clip;
+}
 
-  > * + * {
-    margin-left: 5px;
-  }
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-left: -14px;
+}
+
+.part {
+  position: relative;
+  min-width: 0;
+  padding-left: 14px;
+}
+
+.dot {
+  position: absolute;
+  left: 0;
+  width: 14px;
+  text-align: center;
 }

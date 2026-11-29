@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { GameCardVm } from '../../../core/games/game-card.vm';
-import type { GameCardSlot } from '../../slots';
+import type { CardHeadingLevel, GameCardSlot } from '../../slots';
 import { FallbackBadge } from '../badge/fallback-badge';
 import { FallbackGmSignature } from '../gm-signature/fallback-gm-signature';
 
@@ -19,4 +19,5 @@ import { FallbackGmSignature } from '../gm-signature/fallback-gm-signature';
 })
 export class FallbackGameCard implements GameCardSlot {
   readonly game = input.required<GameCardVm>();
+  readonly headingLevel = input<CardHeadingLevel>(2);
 }

@@ -22,11 +22,15 @@
          самий текст повністю) лишається запобіжником. -->
     @let tip = roleTip();
     <small class="role" [nriTruncateTooltip]="tip.key | translate: tip.params">
-      <span aria-hidden="true">{{ 'questBoard.gm' | translate }}</span>
-      @if (g.showRating) {
-        <span aria-hidden="true">·</span>
-        <nri-gm-rating [value]="g.rating" [showEmpty]="true" />
-      }
+      <span class="parts">
+        <span class="part" aria-hidden="true">{{ 'questBoard.gm' | translate }}</span>
+        @if (g.showRating) {
+          <span class="part"
+            ><span class="dot" aria-hidden="true">·</span
+            ><nri-gm-rating [value]="g.rating" [showEmpty]="true"
+          /></span>
+        }
+      </span>
     </small>
   </span>
 </span>

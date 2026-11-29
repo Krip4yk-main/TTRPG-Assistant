@@ -8,13 +8,14 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { BadgeVm, GameCardVm } from '../../../../core/games/game-card.vm';
-import type { GameCardSlot } from '../../../slots';
+import type { CardHeadingLevel, GameCardSlot } from '../../../slots';
 import { QuestBoardBadge } from '../badge/quest-board-badge';
 import { QuestBoardGmSignature } from '../gm-signature/quest-board-gm-signature';
 import { QuestBoardAttachment } from '../attachment/quest-board-attachment';
@@ -53,6 +54,7 @@ let activeTear: symbol | null = null;
 @Component({
   selector: 'nri-qb-game-card',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     MatIconModule,
     TranslatePipe,
@@ -71,6 +73,7 @@ let activeTear: symbol | null = null;
 })
 export class QuestBoardGameCard implements GameCardSlot {
   readonly game = input.required<GameCardVm>();
+  readonly headingLevel = input<CardHeadingLevel>(2);
   protected readonly maxMarks = MAX_MARKS;
 
   /** «Випадковий» нахил і зсув за id гри: стабільні між перерисовками й сторінками. */

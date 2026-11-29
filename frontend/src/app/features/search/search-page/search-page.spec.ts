@@ -362,6 +362,9 @@ describe('SearchPage', () => {
     expect(el().querySelector('.nri-page.nri-board')).not.toBeNull();
     expect(el().querySelector('.nri-board .nri-panel')).not.toBeNull();
     expect(el().querySelectorAll('.nri-card-grid > li')).toHaveLength(1);
+    // Назва гри — під h2 «Результати пошуку».
+    expect(el().querySelector('.nri-card-grid h3')).not.toBeNull();
+    expect(el().querySelector('.nri-card-grid h2')).toBeNull();
   });
 
   it('shows the empty state when nothing is found', async () => {

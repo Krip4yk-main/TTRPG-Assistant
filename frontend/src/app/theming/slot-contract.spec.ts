@@ -150,6 +150,19 @@ describe.each(DESIGNS)('slot contract — design «%s»', (_name, slots) => {
       expect(none.nativeElement.textContent).not.toContain('Готичний жах');
     });
 
+    it('heading level: h2 by default, h3 when the page asks for it', async () => {
+      for (const [inputs, level] of [
+        [{}, 2],
+        [{ headingLevel: 3 }, 3],
+      ] as const) {
+        const el: HTMLElement = (await mount(slots['game-card'], { game: cardVm(game), ...inputs }))
+          .nativeElement;
+        const titles = Array.from(el.querySelectorAll('h1, h2, h3, h4'));
+        expect(titles.map((t) => t.tagName)).toEqual([`H${level}`]);
+        expect(titles[0]!.querySelector('a[href="/games/5"]')!.textContent).toBe(game.title);
+      }
+    });
+
     it('cover: shown as a named button with the image; no cover — no image', async () => {
       const el = (await mount(slots['game-card'], { game: cardVm({ ...game, coverUrl: COVER }) }))
         .nativeElement;
@@ -343,6 +356,13 @@ describe.each(DESIGNS)('slot contract — design «%s»', (_name, slots) => {
         'cancel',
       ]);
       for (const a of actions) expect(getComputedStyle(a).display).not.toBe('none');
+      // Небезпечні дії — одна група: переносяться в новий рядок разом.
+      const danger = actions.filter((a) => a.dataset['rank'] === 'danger');
+      expect(danger.length).toBeGreaterThan(1);
+      expect(new Set(danger.map((a) => a.parentElement)).size).toBe(1);
+      expect(danger[0]!.parentElement!.querySelectorAll('[data-action]')).toHaveLength(
+        danger.length,
+      );
       const card = el.querySelector<HTMLElement>('article')!;
       expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
       // Назва обрізається «…», повна — у підказці.

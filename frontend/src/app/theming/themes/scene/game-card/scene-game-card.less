@@ -82,19 +82,12 @@
 }
 
 // Короткий опис — до трьох рядків з «…» (решта — у підказці). Стискається першим, щоб підпис
-// майстра й ціна лишались видимими.
+// майстра й ціна лишались видимими. Цілими рядками
+// — .nri-card-desc у styles/_shared-layout.less.
 .desc {
-  display: -webkit-box;
-  flex: 0 1 auto;
-  min-height: 0;
-  margin: 0;
-  overflow: hidden;
   color: var(--sc-ink-soft);
   font-size: 0.875rem;
   line-height: 1.45;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 
 .facts {

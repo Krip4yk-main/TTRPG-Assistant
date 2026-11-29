@@ -165,10 +165,18 @@
   font-weight: 600;
 }
 
-.actions {
+.actions,
+.action-group.danger {
   display: flex;
   flex-wrap: wrap;
   gap: var(--nri-space-sm);
+}
+
+.action-group:not(.danger) {
+  display: contents;
+}
+
+.actions {
   margin-top: auto;
   padding-top: var(--nri-space-sm);
 

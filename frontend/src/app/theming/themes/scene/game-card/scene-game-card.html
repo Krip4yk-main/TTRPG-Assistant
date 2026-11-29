@@ -1,4 +1,15 @@
 @let g = game();
+<!-- Назва — заголовок рівня, що його просить сторінка (`headingLevel`). -->
+<ng-template #heading>
+  @if (headingLevel() === 3) {
+    <h3 class="title"><ng-container [ngTemplateOutlet]="titleLink" /></h3>
+  } @else {
+    <h2 class="title"><ng-container [ngTemplateOutlet]="titleLink" /></h2>
+  }
+</ng-template>
+<ng-template #titleLink>
+  <a class="open" [attr.href]="gameUrl()" [nriTruncateTooltip]="g.title">{{ g.title }}</a>
+</ng-template>
 <!-- Загальні гачки декору поза панеллю (sc-d1…sc-d4; основа ховає, бандл дизайну показує й
      малює — що чим є, описано в бандлі; карта — у шапці scene-base.less). -->
 <span class="sc-d1" aria-hidden="true"></span>
@@ -25,9 +36,7 @@
         }
       </span>
     </div>
-    <h2 class="title">
-      <a class="open" [attr.href]="gameUrl()" [nriTruncateTooltip]="g.title">{{ g.title }}</a>
-    </h2>
+    <ng-container [ngTemplateOutlet]="heading" />
     <p class="restricted-text">{{ g.restrictedKey | translate }}</p>
     @if (g.loginReturnTo; as returnTo) {
       <a class="login" routerLink="/login" [queryParams]="{ returnTo }">{{
@@ -74,11 +83,13 @@
         </span>
       }
     </div>
-    <h2 class="title">
-      <a class="open" [attr.href]="gameUrl()" [nriTruncateTooltip]="g.title">{{ g.title }}</a>
-    </h2>
+    <ng-container [ngTemplateOutlet]="heading" />
     @if (g.summary; as summary) {
-      <p class="desc" [nriTruncateTooltip]="summary">{{ summary }}</p>
+      <p class="desc nri-card-desc" [attr.data-text]="summary">
+        <span class="desc-box"
+          ><span class="desc-text" [nriTruncateTooltip]="summary">{{ summary }}</span></span
+        >
+      </p>
     }
     <dl class="facts">
       @if (g.showSchedule) {

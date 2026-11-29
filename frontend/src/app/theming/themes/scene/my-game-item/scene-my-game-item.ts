@@ -34,6 +34,15 @@ export class SceneMyGameItem implements MyGameItemSlot {
   readonly action = output<MyGameActionEvent>();
   /** Вигляд кнопки за рангом дії (залита / обведена / текстова). */
   protected readonly appearance = RANK_APPEARANCE;
+  /** Дії двома групами: звичайні й небезпечні (завжди останні, `byRank`); порожніх немає. */
+  protected readonly actionGroups = computed(() =>
+    [false, true]
+      .map((danger) => ({
+        danger,
+        actions: this.item().actions.filter((a) => (a.rank === 'danger') === danger),
+      }))
+      .filter((group) => group.actions.length > 0),
+  );
   /** Колір неону за id гри (спільне правило з карткою пошуку). */
   protected readonly neon = computed(() => neonOf(this.item().id));
 

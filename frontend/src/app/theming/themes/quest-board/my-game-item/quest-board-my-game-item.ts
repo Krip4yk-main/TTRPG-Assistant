@@ -39,6 +39,15 @@ export class QuestBoardMyGameItem implements MyGameItemSlot {
   readonly action = output<MyGameActionEvent>();
   /** Вигляд кнопки за рангом дії (залита / обведена / текстова). */
   protected readonly appearance = RANK_APPEARANCE;
+  /** Дії двома групами: звичайні й небезпечні (завжди останні, `byRank`); порожніх немає. */
+  protected readonly actionGroups = computed(() =>
+    [false, true]
+      .map((danger) => ({
+        danger,
+        actions: this.item().actions.filter((a) => (a.rank === 'danger') === danger),
+      }))
+      .filter((group) => group.actions.length > 0),
+  );
   /** Обрис пергаменту за id гри (спільне правило з оголошенням пошуку). */
   protected readonly paper = computed(() => paperVariant(this.item().id));
 

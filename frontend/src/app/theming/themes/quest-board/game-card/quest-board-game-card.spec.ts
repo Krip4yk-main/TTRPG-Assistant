@@ -295,7 +295,12 @@ describe('QuestBoardGameCard — клік і відривання', () => {
       await mount();
       const f = await create(8, { gmRating: 4.5 } as never);
       const role = article(f).querySelector('.gm .role')!;
-      expect(role.textContent).toContain('·');
+      // Крапка — в одній частині з рейтингом: перенесений рейтинг не лишає її «висіти».
+      const parts = Array.from(role.querySelectorAll('.part'));
+      expect(parts).toHaveLength(2);
+      expect(parts[0]!.textContent).not.toContain('·');
+      expect(parts[1]!.querySelector('.dot')!.textContent).toBe('·');
+      expect(parts[1]!.querySelector('nri-gm-rating')).not.toBeNull();
       const tip = f.debugElement.query(By.css('.gm .role')).injector.get(MatTooltip).message;
       expect(tip).toBe('майстер · ★ 4,5');
     });
@@ -316,7 +321,7 @@ describe('QuestBoardGameCard — клік і відривання', () => {
     it('опис під назвою (з підказкою), без опису — нічого', async () => {
       await mount();
       const f = await create(8, { summary: 'Готичний жах у тумані.' });
-      const desc = article(f).querySelector('h2 + .desc')!;
+      const desc = article(f).querySelector('.title + .desc .desc-text')!;
       expect(desc.textContent).toContain('Готичний жах у тумані.');
       const plain = await create(9);
       expect(article(plain).querySelector('.desc')).toBeNull();

@@ -138,19 +138,12 @@ nri-qb-attachment {
 }
 
 // Короткий опис — до трьох рядків з «…» (повний — у підказці). Стискається першим (як у
-// сцені), щоб факти, підпис майстра й печатка лишались видимими.
+// сцені), щоб факти, підпис майстра й печатка лишались видимими. Цілими рядками
+// — .nri-card-desc у styles/_shared-layout.less.
 .desc {
-  display: -webkit-box;
-  flex: 0 1 auto;
-  min-height: 0;
-  margin: 0;
-  overflow: hidden;
   color: var(--qb-ink-soft);
   font-size: 0.875rem;
   line-height: 1.45;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 
 // «Коли / Де / Місця» — рядки «підпис — значення» під рискою (як у сцені).

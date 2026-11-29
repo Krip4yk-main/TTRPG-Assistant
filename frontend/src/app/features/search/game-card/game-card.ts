@@ -4,6 +4,7 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { toGameCardVm } from '../../../core/games/game-card.vm';
 import { ViewModeStore } from '../../../core/view-mode/view-mode.store';
+import type { CardHeadingLevel } from '../../../theming/slots';
 import { Slot } from '../../../theming/slot';
 
 /**
@@ -25,6 +26,8 @@ export class GameCard {
   readonly game = input.required<SearchGameCardDto | RestrictedGameDto>();
   /** Гість бачить на обмеженій картці заклик увійти. */
   readonly guest = input(false);
+  /** Рівень заголовка з назвою: списки пошуку й профілю мають свій h2, тож назви — h3. */
+  readonly headingLevel = input<CardHeadingLevel>(3);
 
   protected readonly vm = computed(() =>
     toGameCardVm(this.game(), this.auth.me(), {

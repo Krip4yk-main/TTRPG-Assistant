@@ -28,9 +28,14 @@ export interface SlotLinkAction {
 /** Каркас сторінки: шапка, навігація, `<router-outlet>`, підвал. Без inputs/outputs. */
 export type ShellSlot = object;
 
+/** Рівень заголовка-назви картки гри: h2 або h3 (під заголовком h2 списку). */
+export type CardHeadingLevel = 2 | 3;
+
 /** Картка гри в пошуку й профілі. */
 export interface GameCardSlot {
   game: InputSignal<GameCardVm>;
+  /** Рівень заголовка з назвою: 3 — коли список уже має свій h2 (пошук, профіль). */
+  headingLevel: InputSignal<CardHeadingLevel>;
 }
 
 /** Рядок «Моїх ігор» з діями майстра. */

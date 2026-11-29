@@ -5,9 +5,15 @@
       <nri-fallback-badge [badge]="b" />
     }
   </p>
-  <h2>
-    <a [routerLink]="['/games', g.id]">{{ g.title }}</a>
-  </h2>
+  @if (headingLevel() === 3) {
+    <h3>
+      <a [routerLink]="['/games', g.id]">{{ g.title }}</a>
+    </h3>
+  } @else {
+    <h2>
+      <a [routerLink]="['/games', g.id]">{{ g.title }}</a>
+    </h2>
+  }
   @if (g.restricted) {
     <p>{{ g.restrictedKey | translate }}</p>
     @if (g.loginReturnTo; as returnTo) {
