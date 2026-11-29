@@ -1,7 +1,6 @@
 CREATE TABLE `game_term_changes` (
 	`game_id` bigint unsigned NOT NULL,
-	`baseline` json NOT NULL,
-	`field_changed_at` json NOT NULL,
+	`history` json NOT NULL,
 	`first_changed_at` datetime(3) NOT NULL,
 	`due_at` datetime(3) NOT NULL,
 	CONSTRAINT `game_term_changes_game_id` PRIMARY KEY(`game_id`)

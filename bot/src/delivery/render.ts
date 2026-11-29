@@ -188,6 +188,10 @@ export function renderNotification(
       if (part.length)
         key = `notify.moderation.digest_${DIGEST_KEYS[part.join('_')] ?? part.join('_')}`;
     }
+    // Зміна умов гри автору заявки — нагадати, що її можна відкликати.
+    if (kind === 'game.terms_changed' && params.applicant === true) {
+      key = 'notify.game.terms_changed_applicant';
+    }
     // Голосування за час: окремий текст для регулярного; закриття — за причиною й переможцем.
     if (kind === 'poll.created' && params.pollKind === 'regular')
       key = 'notify.poll.created_regular';
@@ -220,13 +224,14 @@ export function renderNotification(
       const closes = formatWhen(params.closesAt, tz);
       if (closes) parts.push('', t('notify.poll.until', { closes }));
     }
-    // Зведення нових ігор: назва й посилання кожної.
+    // Зведення нових ігор: назва й посилання кожної (єдиної — лише «Детальніше»).
     if (kind === 'search.digest') {
       for (const g of params.games ?? []) {
-        parts.push(
-          t('notify.search.game', { game: g.title }),
-          `${opts.siteUrl.replace(/\/+$/, '')}/games/${g.id}`,
-        );
+        parts.push(t('notify.search.game', { game: g.title }));
+        const link = `/games/${g.id}`;
+        if (link !== notificationLink(kind, params)) {
+          parts.push(`${opts.siteUrl.replace(/\/+$/, '')}${link}`);
+        }
       }
       if (params.more) parts.push(t('notify.search.more'));
     }

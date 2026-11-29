@@ -170,12 +170,14 @@ export const games = mysqlTable(
   ],
 );
 
+/** Відбитки попередніх значень поля, за часом правок. */
+export type TermHistory = Partial<Record<GameTermField, { at: string; before: string }[]>>;
+
 /**
- * Правки умов гри, про які учасникам ще не сказано (План 33): одне сповіщення після 10 хв тиші,
- * але не пізніше ніж за 30 хв від першої правки. `baseline` — відбитки (SHA-256) значень до першої
- * правки, а не самі значення: адреса й канали тут не зберігаються. `field_changed_at` — коли кожне
- * поле змінено востаннє (хто вступив пізніше, про нього не дізнається). Рядок видаляє джоб, а
- * також видалення чи стирання акаунта майстра.
+ * Правки умов гри, про які людям ще не сказано (План 33): одне сповіщення після 10 хв тиші, але не
+ * пізніше ніж за 30 хв від першої правки. `history` — відбитки (SHA-256) значень до правок: самих
+ * адреси й каналів тут немає, але відбиток не захищає від угадування, тож рядок короткоживучий —
+ * його видаляє джоб, а також видалення чи стирання акаунта майстра.
  */
 export const gameTermChanges = mysqlTable(
   'game_term_changes',
@@ -183,10 +185,7 @@ export const gameTermChanges = mysqlTable(
     gameId: id('game_id')
       .primaryKey()
       .references(() => games.id, { onDelete: 'cascade' }),
-    baseline: json('baseline').$type<Record<GameTermField, string>>().notNull(),
-    fieldChangedAt: json('field_changed_at')
-      .$type<Partial<Record<GameTermField, string>>>()
-      .notNull(),
+    history: json('history').$type<TermHistory>().notNull(),
     firstChangedAt: datetime('first_changed_at', { fsp: 3 }).notNull(),
     dueAt: datetime('due_at', { fsp: 3 }).notNull(),
   },

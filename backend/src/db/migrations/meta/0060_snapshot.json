@@ -1796,15 +1796,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "baseline": {
-          "name": "baseline",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "field_changed_at": {
-          "name": "field_changed_at",
+        "history": {
+          "name": "history",
           "type": "json",
           "primaryKey": false,
           "notNull": true,

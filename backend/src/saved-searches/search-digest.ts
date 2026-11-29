@@ -1,8 +1,8 @@
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, notExists, or, sql } from 'drizzle-orm';
 import { SEARCH_DIGEST_GAMES_MAX, savedFiltersSchema, toZoned, zonedToUtc } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { isTransientDbError } from '../db/errors.js';
-import { savedSearches, users } from '../db/schema/index.js';
+import { notifications, savedSearches, users } from '../db/schema/index.js';
 import { searchNewGames } from '../games/games.search.js';
 import {
   createOptionalNotification,
@@ -22,6 +22,9 @@ export const SEARCH_DIGEST_PER_RUN = 200;
  * Відступ відмітки від «зараз»: гра, чия публікація ще комітиться, не випаде між зведеннями.
  */
 export const SEARCH_DIGEST_LAG_MS = 60_000;
+
+/** Давніші ігри — вже не новина (довга перерва, відновлений акаунт). */
+export const SEARCH_DIGEST_MAX_AGE_MS = 3 * 86_400_000;
 
 type Row = typeof savedSearches.$inferSelect;
 
@@ -50,6 +53,7 @@ export async function runSearchDigests(
   maxPerRun = SEARCH_DIGEST_PER_RUN,
 ): Promise<NotificationRow[]> {
   const { db } = deps;
+  const started = performance.now();
   const live = and(eq(users.status, 'active'), eq(users.isBanned, false));
   const zones = await db
     .selectDistinct({ timeZone: users.timezone })
@@ -84,6 +88,19 @@ export async function runSearchDigests(
       and(
         sql`max(${savedSearches.notify}) = 1`,
         or(sql`${lastDigest} is null`, sql`${lastDigest} < (case ${dayStartOf} end)`),
+        // Уже надіслане сьогодні — і тоді, коли фільтр, що його дав, видалено.
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(notifications)
+            .where(
+              and(
+                eq(notifications.userId, savedSearches.userId),
+                eq(notifications.type, 'search.digest'),
+                sql`${notifications.createdAt} >= (case ${dayStartOf} end)`,
+              ),
+            ),
+        ),
       ),
     )
     // Хто чекає найдовше — першим.
@@ -109,6 +126,16 @@ export async function runSearchDigests(
     }
   }
   emitNotificationsNew(deps, created);
+  if (people.length > 0) {
+    logger.info(
+      {
+        people: people.length,
+        sent: created.length,
+        durationMs: Math.round(performance.now() - started),
+      },
+      'search digest',
+    );
+  }
   if (failure) throw failure;
   return created;
 }
@@ -130,16 +157,21 @@ async function digestUser(
   const mine = eq(savedSearches.userId, userId);
   const seen = await db.select().from(savedSearches).where(mine).orderBy(savedSearches.id);
   const until = new Date(now.getTime() - SEARCH_DIGEST_LAG_MS);
+  const oldest = new Date(now.getTime() - SEARCH_DIGEST_MAX_AGE_MS);
+  // Фільтр, якого ця версія не розуміє, не шукається й відмітки не зсуває.
+  const valid = notifying(seen).flatMap((r) => {
+    const { data } = savedFiltersSchema.safeParse(r.filters);
+    return data ? [{ id: r.id, seenUntil: r.seenUntil, filters: data }] : [];
+  });
   const found = new Map<number, { id: number; title: string; publishedAt: Date }>();
   if ((await getPrefs(deps, userId)).site.discovery) {
-    for (const r of notifying(seen)) {
-      const filters = savedFiltersSchema.safeParse(r.filters);
-      if (!filters.success || r.seenUntil >= until) continue;
+    for (const r of valid) {
+      if (r.seenUntil >= until) continue;
       const games = await searchNewGames(
         deps,
         userId,
-        filters.data,
-        { after: r.seenUntil, until },
+        r.filters,
+        { after: r.seenUntil > oldest ? r.seenUntil : oldest, until },
         SEARCH_DIGEST_GAMES_MAX + 1,
       );
       for (const g of games) found.set(g.id, g);
@@ -164,11 +196,19 @@ async function digestUser(
     if (stateOf(rows) !== stateOf(seen)) return null;
     await tx
       .update(savedSearches)
-      .set({
-        digestedAt: now,
-        seenUntil: sql`greatest(${savedSearches.seenUntil}, ${asDateTime(until)})`,
-      })
+      .set({ digestedAt: now })
       .where(and(mine, eq(savedSearches.notify, true)));
+    if (valid.length > 0) {
+      await tx
+        .update(savedSearches)
+        .set({ seenUntil: sql`greatest(${savedSearches.seenUntil}, ${asDateTime(until)})` })
+        .where(
+          inArray(
+            savedSearches.id,
+            valid.map((r) => r.id),
+          ),
+        );
+    }
     if (games.length === 0) return null;
     return createOptionalNotification(deps, tx, {
       userId,

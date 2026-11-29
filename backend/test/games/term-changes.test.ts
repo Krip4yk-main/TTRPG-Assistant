@@ -4,6 +4,7 @@ import { createApp } from '../../src/app.js';
 import {
   authIdentities,
   contentWarnings,
+  gameApplications,
   gameMembers,
   games,
   gameTermChanges,
@@ -16,6 +17,7 @@ import {
   runTermChangeNotices,
   TERM_CHANGES_EVERY_MS,
   TERM_CHANGES_JOB,
+  TERM_HISTORY_MAX,
 } from '../../src/games/term-changes.js';
 import { registerJobs } from '../../src/jobs/index.js';
 import { getHandler, getRecurring, resetRegistry } from '../../src/jobs/registry.js';
@@ -207,6 +209,136 @@ describe('кому', () => {
     expect(await changes(latest.id)).toEqual([]);
   });
 
+  it('повернення значення: для кожного — порівняно з тим, що було за нього', async () => {
+    // A → вступ → B → A: для новачка нічого не змінилось, для давнього — теж.
+    const { gm, player, gameId } = await setup();
+    const late = await userWithAge(30, 'Late');
+    await edit(gm.cookie, gameId, 0, { priceUah: 200 });
+    await join(gameId, late.id, 1);
+    await edit(gm.cookie, gameId, 2, { priceUah: 300 });
+    await edit(gm.cookie, gameId, 3, { priceUah: 200 });
+    await run(30);
+    expect(await changes(player.id)).toEqual([['price']]);
+    expect(await changes(late.id)).toEqual([]);
+    // A→B, вступ, B→A: новачок бачив B, тож для нього змінилось; для давнього — ні.
+    const latest = await userWithAge(30, 'Latest');
+    await edit(gm.cookie, gameId, 40, { priceUah: 500 });
+    await join(gameId, latest.id, 41);
+    await edit(gm.cookie, gameId, 42, { priceUah: 200 });
+    await run(70);
+    expect(await changes(player.id)).toEqual([['price']]);
+    expect(await changes(latest.id)).toEqual([['price']]);
+  });
+
+  it('правки без нових людей історії не нарощують; межа записів', async () => {
+    const { gm, player, gameId } = await setup();
+    for (const m of [0, 1, 2, 3]) await edit(gm.cookie, gameId, m, { priceUah: 200 + m });
+    expect((await pending())[0]!.history.price).toHaveLength(1);
+    const full = Array.from({ length: TERM_HISTORY_MAX }, (_, i) => ({
+      at: at(i / 100).toISOString(),
+      before: 'x',
+    }));
+    await db.update(gameTermChanges).set({ history: { price: full } });
+    const late = await userWithAge(30, 'Late');
+    await join(gameId, late.id, 4);
+    await edit(gm.cookie, gameId, 5, { priceUah: 900 });
+    expect((await pending())[0]!.history.price).toHaveLength(TERM_HISTORY_MAX);
+    await run(30);
+    expect(await changes(player.id)).toEqual([['price']]);
+  });
+
+  describe('заявники', () => {
+    const apply = async (gameId: number, userId: number, min: number, status = 'pending') => {
+      const [res] = await db
+        .insert(gameApplications)
+        .values({
+          gameId,
+          userId,
+          message: '',
+          answers: [],
+          questions: [],
+          constraints: [],
+          warningsAcceptedAt: at(min),
+          createdAt: at(min),
+          status: status as 'pending',
+        })
+        .$returningId();
+      return res!.id;
+    };
+    const payloads = async (userId: number) =>
+      (await db.select().from(notifications).where(eq(notifications.userId, userId))).map(
+        (n) => n.payload,
+      );
+
+    it('заявка на розгляді — лише публічні поля й позначка заявника; учаснику — без позначки', async () => {
+      const { gm, player, gameId } = await setup();
+      const applicant = await userWithAge(30, 'Applicant');
+      await apply(gameId, applicant.id, -30);
+      await edit(gm.cookie, gameId, 0, {
+        priceUah: 200,
+        address: 'вул. Нова, 2',
+        channelLinks: [],
+      });
+      await run(30);
+      expect(await payloads(applicant.id)).toEqual([
+        { gameId, gameTitle: 'Прокляття Страда', changedFields: ['price'], applicant: true },
+      ]);
+      expect(await payloads(player.id)).toEqual([
+        { gameId, gameTitle: 'Прокляття Страда', changedFields: ['price', 'address', 'channels'] },
+      ]);
+      // Лише приватне — заявнику нічого.
+      await edit(gm.cookie, gameId, 40, { address: 'вул. Третя, 3' });
+      await run(70);
+      expect(await payloads(applicant.id)).toHaveLength(1);
+    });
+
+    it('подався після правки — ні; далі правка, яку він застав, — так', async () => {
+      const { gm, gameId } = await setup();
+      const applicant = await userWithAge(30, 'Applicant');
+      await edit(gm.cookie, gameId, 0, { priceUah: 200 });
+      await apply(gameId, applicant.id, 2);
+      await edit(gm.cookie, gameId, 4, { platform: 'Roll20', priceUah: 100 });
+      await run(30);
+      expect(await changes(applicant.id)).toEqual([['price', 'platform']]);
+    });
+
+    it('подався, потім прийнято: публічне — від заявки, приватне — від вступу', async () => {
+      const { gm, gameId } = await setup();
+      const p = await userWithAge(30, 'Accepted');
+      const applicationId = await apply(gameId, p.id, -30, 'approved');
+      await edit(gm.cookie, gameId, 0, { priceUah: 200, address: 'вул. Нова, 2' });
+      await db.insert(gameMembers).values({ gameId, userId: p.id, applicationId, joinedAt: at(2) });
+      await run(15);
+      const [first] = await payloads(p.id);
+      expect(first).toMatchObject({ changedFields: ['price'] });
+      expect(first).not.toHaveProperty('applicant');
+      await edit(gm.cookie, gameId, 40, { address: 'вул. Третя, 3' });
+      await run(70);
+      expect((await changes(p.id))[1]).toEqual(['address']);
+    });
+
+    it.each(['rejected', 'withdrawn', 'expired'])('%s — ні', async (status) => {
+      const { gm, gameId } = await setup();
+      const p = await userWithAge(30, 'P');
+      await apply(gameId, p.id, -30, status);
+      await edit(gm.cookie, gameId, 0, { priceUah: 200 });
+      await run(30);
+      expect(await changes(p.id)).toEqual([]);
+    });
+
+    it('забаненому й без віку — ні', async () => {
+      const { gm, gameId } = await setup();
+      const banned = await userWithAge(30, 'Banned');
+      const young = await userWithAge(15, 'Young');
+      for (const u of [banned, young]) await apply(gameId, u.id, -30);
+      await db.update(users).set({ isBanned: true }).where(eq(users.id, banned.id));
+      await db.update(games).set({ ageRating: '18+' }).where(eq(games.id, gameId));
+      await edit(gm.cookie, gameId, 0, { priceUah: 200 });
+      await run(30);
+      for (const u of [banned, young]) expect(await changes(u.id)).toEqual([]);
+    });
+  });
+
   it('колишньому, забаненому й видаленому — ні', async () => {
     const { gm, gameId } = await setup();
     const left = await userWithAge(30, 'Left');
@@ -232,8 +364,9 @@ describe('кому', () => {
     expect(await changes(player.id)).toEqual([]);
     await edit(gm.cookie, gameId, 40, { priceUah: 100 });
     await db.update(games).set({ ageRating: '18+' }).where(eq(games.id, gameId));
+    const [row] = await pending();
     await db.update(gameTermChanges).set({
-      fieldChangedAt: { price: at(40).toISOString(), ageRating: at(40).toISOString() },
+      history: { ...row!.history, ageRating: [{ at: at(40).toISOString(), before: 'x' }] },
     });
     await run(60);
     expect(await changes(player.id)).toEqual([['ageRating']]);

@@ -263,6 +263,7 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   }
   // Зміна умов гри: назви полів (невідомі — від новішого сервера — пропускаються).
   if (n.type === 'game.terms_changed') {
+    if (p.applicant === true) view.key = 'notifications.game.terms_changed_applicant';
     view.changed = (p.changedFields ?? [])
       .filter((f) => GAME_TERM_FIELDS.includes(f))
       .map((f) => `notifications.terms.${f}`);

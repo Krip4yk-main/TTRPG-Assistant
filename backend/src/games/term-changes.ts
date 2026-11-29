@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, eq, isNull, lte, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, notInArray } from 'drizzle-orm';
 import {
   GAME_TERM_FIELDS,
   meetsAgeRating,
@@ -9,8 +9,15 @@ import {
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
+import type { TermHistory } from '../db/schema/games.js';
 import { isTransientDbError } from '../db/errors.js';
-import { gameMembers, games, gameTermChanges, users } from '../db/schema/index.js';
+import {
+  gameApplications,
+  gameMembers,
+  games,
+  gameTermChanges,
+  users,
+} from '../db/schema/index.js';
 import {
   createNotification,
   emitNotificationsNew,
@@ -37,7 +44,10 @@ type Terms = Record<GameTermField, string>;
 /** Порядок переліку умов не змінює. */
 const sorted = (list: readonly unknown[]) => list.map((x) => JSON.stringify(x)).sort();
 
-/** Відбиток кожної умови: для порівняння «було — стало» самі значення не потрібні. */
+/**
+ * Відбиток кожної умови: для порівняння «було — стало» значення не потрібні. Це не таємниця (коротку
+ * адресу за відбитком можна вгадати): рядок живе щонайдовше до найближчого прогону джоба.
+ */
 function termsOf(g: GameInput): Terms {
   const values: Record<GameTermField, unknown> = {
     price: g.priceUah,
@@ -58,11 +68,60 @@ function termsOf(g: GameInput): Terms {
   ) as Terms;
 }
 
-const diff = (a: Terms, b: Terms): GameTermField[] => GAME_TERM_FIELDS.filter((f) => a[f] !== b[f]);
+/** Не більше стількох записів історії на поле (кожен — лише після чергового вступу чи заявки). */
+export const TERM_HISTORY_MAX = 30;
+/** `game_applications.created_at` — до секунди (відкидається дріб). */
+const SINCE_PRECISION_MS = 1000;
+
+/** Умови, яких на публічній сторінці гри немає (`GAME_PRIVATE_FIELDS`). */
+const PRIVATE_TERMS: readonly GameTermField[] = ['address', 'channels'];
+
+/** Кому й про правки від якого моменту. */
+interface Recipient {
+  userId: number;
+  birthDate: string | null;
+  timezone: string;
+  /** Заявка (чи вступ, якщо заявки немає): правки після неї. */
+  since: Date;
+  /** Від коли видно приватні умови — вступ; `null` — не видно (заявка на розгляді). */
+  privateSince: Date | null;
+}
 
 /**
- * Запам'ятовує правку умов (у транзакції правки, рядок гри під X): перша зберігає відбитки
- * попередніх значень, наступні лише відсувають видачу.
+ * Активні незабанені учасники й автори заявок на розгляді (за зростанням id). Учасник знав умови
+ * від подання заявки, приватні — від вступу.
+ */
+async function recipientsOf(tx: Tx, gameId: number): Promise<Recipient[]> {
+  const live = and(eq(users.status, 'active'), eq(users.isBanned, false));
+  const person = { userId: users.id, birthDate: users.birthDate, timezone: users.timezone };
+  const members = await tx
+    .select({
+      ...person,
+      joinedAt: gameMembers.joinedAt,
+      appliedAt: gameApplications.createdAt,
+    })
+    .from(gameMembers)
+    .innerJoin(users, eq(users.id, gameMembers.userId))
+    .leftJoin(gameApplications, eq(gameApplications.id, gameMembers.applicationId))
+    .where(and(eq(gameMembers.gameId, gameId), isNull(gameMembers.leftAt), live));
+  const applicants = await tx
+    .select({ ...person, since: gameApplications.createdAt })
+    .from(gameApplications)
+    .innerJoin(users, eq(users.id, gameApplications.userId))
+    .where(and(eq(gameApplications.gameId, gameId), eq(gameApplications.status, 'pending'), live));
+  const all = new Map<number, Recipient>();
+  for (const a of applicants) all.set(a.userId, { ...a, privateSince: null });
+  for (const { joinedAt, appliedAt, ...m } of members) {
+    const since = appliedAt && appliedAt < joinedAt ? appliedAt : joinedAt;
+    all.set(m.userId, { ...m, since, privateSince: joinedAt });
+  }
+  return [...all.values()].sort((a, b) => a.userId - b.userId);
+}
+
+/**
+ * Запам'ятовує правку умов (у транзакції правки, рядок гри під X): до історії кожного зміненого
+ * поля дописується відбиток попереднього значення, видача відсувається. Запис, після якого ніхто
+ * ще не вступив і не подався, охоплює й цю правку — новий не потрібен.
  */
 export async function recordTermChanges(
   tx: Tx,
@@ -71,29 +130,62 @@ export async function recordTermChanges(
   next: GameInput,
   now: Date,
 ): Promise<void> {
-  const baseline = termsOf(current);
-  const changed = diff(baseline, termsOf(next));
+  const before = termsOf(current);
+  const after = termsOf(next);
+  const changed = GAME_TERM_FIELDS.filter((f) => before[f] !== after[f]);
   if (changed.length === 0) return;
-  const fieldChangedAt = Object.fromEntries(changed.map((f) => [f, now.toISOString()]));
-  const dueAt = new Date(now.getTime() + TERM_CHANGES_QUIET_MS);
+  const [pending] = await tx
+    .select()
+    .from(gameTermChanges)
+    .where(eq(gameTermChanges.gameId, gameId));
+  const quietAt = now.getTime() + TERM_CHANGES_QUIET_MS;
+  if (!pending) {
+    const history: TermHistory = {};
+    for (const f of changed) history[f] = [{ at: now.toISOString(), before: before[f] }];
+    await tx
+      .insert(gameTermChanges)
+      .values({ gameId, history, firstChangedAt: now, dueAt: new Date(quietAt) });
+    return;
+  }
+  const newest = Math.max(
+    0,
+    ...(await recipientsOf(tx, gameId)).map((r) =>
+      Math.max(r.since.getTime(), r.privateSince?.getTime() ?? 0),
+    ),
+  );
+  const history: TermHistory = { ...pending.history };
+  for (const f of changed) {
+    const list = history[f] ?? [];
+    const last = list.at(-1);
+    if (last && newest + SINCE_PRECISION_MS < Date.parse(last.at)) continue;
+    if (list.length >= TERM_HISTORY_MAX) continue;
+    history[f] = [...list, { at: now.toISOString(), before: before[f] }];
+  }
+  const maxAt = pending.firstChangedAt.getTime() + TERM_CHANGES_MAX_MINUTES * 60_000;
   await tx
-    .insert(gameTermChanges)
-    .values({ gameId, baseline, fieldChangedAt, firstChangedAt: now, dueAt })
-    .onDuplicateKeyUpdate({
-      set: {
-        fieldChangedAt: sql`JSON_MERGE_PATCH(${gameTermChanges.fieldChangedAt}, CAST(${JSON.stringify(fieldChangedAt)} AS JSON))`,
-        dueAt: sql`LEAST(${sql.param(dueAt, gameTermChanges.dueAt)}, DATE_ADD(${gameTermChanges.firstChangedAt}, INTERVAL ${TERM_CHANGES_MAX_MINUTES} MINUTE))`,
-      },
-    });
+    .update(gameTermChanges)
+    .set({ history, dueAt: new Date(Math.min(quietAt, maxAt)) })
+    .where(eq(gameTermChanges.gameId, gameId));
+}
+
+/** Чи поле тепер не таке, яким було для того, хто знає його від `since`. */
+function changedFor(
+  entries: TermHistory[GameTermField],
+  current: string,
+  since: Date | null,
+): boolean {
+  const first = since && entries?.find((e) => new Date(e.at) > since);
+  return !!first && first.before !== current;
 }
 
 /**
- * Видає накопичені зміни умов (`game.terms_changed`): гра, що триває, і досі інші умови, ніж до
- * першої правки → кожному активному учаснику (майстер — автор правок, собі не шле; видаленим і
- * забаненим — ні) перелік полів, змінених після його вступу. Значень у сповіщенні немає; учасник,
- * що не проходить вікової позначки, бачить лише саму позначку, тож і дізнається лише про неї. Рядок
- * видаляється в транзакції зі сповіщеннями під S рядка гри (правка бере X): повтор чи паралельний
- * прогін не дублює, а пізніша правка починає нове накопичення.
+ * Видає накопичені зміни умов (`game.terms_changed`): гра, що триває, → кожному учаснику й автору
+ * заявки на розгляді (`recipientsOf`; майстер — автор правок, собі не шле) перелік полів, що тепер
+ * інші, ніж були до першої правки після його заявки (приватні — після вступу; заявнику їх не
+ * називаємо). Значень у сповіщенні немає; хто не проходить вікової позначки, бачить лише саму
+ * позначку, тож і дізнається лише про неї. Рядок видаляється в транзакції зі сповіщеннями під S
+ * рядка гри (правка бере X): повтор чи паралельний прогін не дублює, а пізніша правка починає нове
+ * накопичення.
  */
 export async function runTermChangeNotices(
   deps: Pick<AppDeps, 'db' | 'env'> & Partial<Pick<AppDeps, 'realtime'>>,
@@ -156,39 +248,31 @@ async function notifyGame(
   if (!pending) return [];
   await tx.delete(gameTermChanges).where(eq(gameTermChanges.gameId, gameId));
   if (!NOTIFIED_STATUSES.includes(game.status)) return [];
-  const changed = diff(pending.baseline, termsOf(toInput(game, await catalogRefsOf(tx, gameId))));
-  if (changed.length === 0) return [];
-  const members = await tx
-    .select({
-      userId: gameMembers.userId,
-      joinedAt: gameMembers.joinedAt,
-      birthDate: users.birthDate,
-      timezone: users.timezone,
-    })
-    .from(gameMembers)
-    .innerJoin(users, eq(users.id, gameMembers.userId))
-    .where(
-      and(
-        eq(gameMembers.gameId, gameId),
-        isNull(gameMembers.leftAt),
-        eq(users.status, 'active'),
-        eq(users.isBanned, false),
-      ),
-    )
-    .orderBy(asc(gameMembers.userId));
+  const current = termsOf(toInput(game, await catalogRefsOf(tx, gameId)));
   const created: NotificationRow[] = [];
-  for (const m of members) {
-    const seesAll = meetsAgeRating(viewerAge(m, now), game.ageRating);
-    const changedFields = changed.filter((f) => {
-      const at = pending.fieldChangedAt[f];
-      return (seesAll || f === 'ageRating') && at !== undefined && new Date(at) > m.joinedAt;
-    });
+  for (const r of await recipientsOf(tx, gameId)) {
+    if (r.userId === game.gmUserId) continue;
+    const seesAll = meetsAgeRating(viewerAge(r, now), game.ageRating);
+    const changedFields = GAME_TERM_FIELDS.filter(
+      (f) =>
+        (seesAll || f === 'ageRating') &&
+        changedFor(
+          pending.history[f],
+          current[f],
+          PRIVATE_TERMS.includes(f) ? r.privateSince : r.since,
+        ),
+    );
     if (changedFields.length === 0) continue;
     const n = await createNotification(deps, tx, {
-      userId: m.userId,
+      userId: r.userId,
       type: 'game.terms_changed',
       category: 'games',
-      params: { gameId, gameTitle: game.title, changedFields },
+      params: {
+        gameId,
+        gameTitle: game.title,
+        changedFields,
+        ...(r.privateSince ? {} : { applicant: true }),
+      },
       entityType: 'game',
       entityId: gameId,
     });

@@ -77,6 +77,8 @@ describe('notificationView', () => {
     expect(v.changed).toEqual(GAME_TERM_FIELDS.map((f) => `notifications.terms.${f}`));
     for (const key of v.changed) expect(lookup(key)).toEqual(expect.any(String));
     expect(notificationView(dto('game.terms_changed'), 'UTC').changed).toEqual([]);
+    const applicant = notificationView(dto('game.terms_changed', { applicant: true }), 'UTC').key;
+    expect(lookup(applicant)).toContain('на яку ви подали заявку');
   });
 
   it('reason codes, offsets, thanks and helper texts are translated', () => {

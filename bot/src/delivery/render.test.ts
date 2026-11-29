@@ -244,6 +244,9 @@ describe('renderNotification', () => {
       'Детальніше: https://nri.example/?sort=newest',
     ]);
     expect(render('search.digest', { games }).text).not.toContain('інші');
+    const one = render('search.digest', { games: games.slice(0, 1) }).text;
+    expect(one).toContain('«Морія <b>»');
+    expect(one.match(/https:/g)).toHaveLength(1);
   });
 
   it('game.terms_changed: names of the changed fields only, unknown ones skipped', () => {
@@ -258,6 +261,13 @@ describe('renderNotification', () => {
       'Детальніше: https://nri.example/games/12',
     ]);
     expect(lines(['майбутнє'])).toHaveLength(3);
+    const applicant = render('game.terms_changed', {
+      ...base,
+      changedFields: ['price'],
+      applicant: true,
+    }).text;
+    expect(applicant).toContain('на яку ви подали заявку');
+    expect(applicant).toContain('Що змінилось: ціна.');
     for (const f of GAME_TERM_FIELDS) expect(lines([f])[1]).not.toContain('notify.');
     expect(Object.keys(uk.notify.terms).sort()).toEqual([...GAME_TERM_FIELDS, 'list'].sort());
   });

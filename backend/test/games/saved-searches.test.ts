@@ -433,6 +433,29 @@ describe('щоденне зведення', () => {
     expect(await digests(player.id)).toEqual([[monday]]);
   });
 
+  it('одне зведення на добу, хоч фільтр видалено й створено знову; його ігри — завтра', async () => {
+    const { gm, player } = await setup();
+    const a = await publish(gm);
+    await run();
+    const [row] = await rowsOf(player.id);
+    await call('delete', `${URL}/${row!.id}`, player.cookie);
+    vi.setSystemTime(EVENING.getTime() + 60_000);
+    await save(player, { notify: true });
+    const b = await publish(gm, {}, new Date(EVENING.getTime() + 10 * 60_000));
+    await run(new Date(EVENING.getTime() + 30 * 60_000));
+    expect(await digests(player.id)).toEqual([[a]]);
+    await run(days(1));
+    expect(await digests(player.id)).toEqual([[a], [b]]);
+  });
+
+  it('давніше за 3 доби — не новина', async () => {
+    const { gm, player } = await setup();
+    await publish(gm);
+    const fresh = await publish(gm, {}, days(8));
+    await run(days(10));
+    expect(await digests(player.id)).toEqual([[fresh]]);
+  });
+
   it('зіпсований фільтр не заважає решті', async () => {
     const { gm, player } = await setup();
     await save(player, { notify: true });
@@ -444,6 +467,10 @@ describe('щоденне зведення', () => {
     const a = await publish(gm);
     await run();
     expect(await digests(player.id)).toEqual([[a]]);
+    // Відмітку зсунуто лише зрозумілому.
+    const [bad, good] = await rowsOf(player.id);
+    expect(bad!.seenUntil).toEqual(first!.seenUntil);
+    expect(good!.seenUntil > first!.seenUntil).toBe(true);
   });
 
   it('увімкнення — лише про ігри після нього; повторне ввімкнення старого не повертає', async () => {

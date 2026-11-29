@@ -43,8 +43,9 @@ export const OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = ['disc
  * «мертвою»), `game.suspicious` (накладання сесій), `game.closed_by_admin`. Пауза кампейну:
  * `game.paused` (учасникам: `pauseReason`, `note`), `game.resumed` (учасникам: `startsAt` першої
  * сесії, `recruit` — оголошено донабір), `game.long_pause` (не з подій, майстру: кампейн на паузі
- * понад 90 днів). Зміна умов (План 33, не з подій): `game.terms_changed` — учасникам, через 10 хв
- * тиші після правок майстра (`changedFields` — лише назви полів, без значень). Голосування за час (категорія `schedule`): `poll.created` (учасникам: `pollId`,
+ * понад 90 днів). Зміна умов (План 33, не з подій): `game.terms_changed` — учасникам і авторам
+ * заявок на розгляді (`applicant`), через 10 хв тиші після правок майстра (`changedFields` — лише
+ * назви полів, без значень). Голосування за час (категорія `schedule`): `poll.created` (учасникам: `pollId`,
  * `pollKind`, `pollOptions`, дедлайн `closesAt`; у Telegram — кнопки відповіді), `poll.closed`
  * (майстру, коли закрилось само: `closeReason`, `startsAt` переможця або без нього). Розумне
  * перенесення (не з подій, `schedule`): `session.rsvp_declined` — майстру, що учасник(и)
@@ -196,6 +197,8 @@ export interface NotificationParams {
   note?: string | null;
   /** Що змінилось в умовах гри (`game.terms_changed`): лише назви полів, значень тут немає. */
   changedFields?: GameTermField[];
+  /** `game.terms_changed` автору заявки на розгляді, а не учаснику. */
+  applicant?: boolean;
   /** Відновлення з донабором (`game.resumed`). */
   recruit?: boolean;
   /**
