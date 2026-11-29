@@ -33,7 +33,7 @@ const me = (over: Partial<MeDto> = {}): MeDto => ({
 describe('AuthStore', () => {
   describe('removeAccount', () => {
     it.each([
-      ['soft', 'DELETE', '/api/me'],
+      ['soft', 'POST', '/api/me/delete'],
       ['erase', 'POST', '/api/me/erase'],
     ] as const)(
       '%s: guest afterwards; the socket signal before the response does not race to /login',
@@ -53,7 +53,7 @@ describe('AuthStore', () => {
     it('a failed request rejects and re-checks the session', async () => {
       store.setMe(me());
       const done = store.removeAccount('soft');
-      http.expectOne('/api/me').flush('x', { status: 500, statusText: 'x' });
+      http.expectOne('/api/me/delete').flush('x', { status: 500, statusText: 'x' });
       await expect(done).rejects.toBeTruthy();
       expect(store.me()).not.toBeNull();
       const check = http.expectOne('/api/me');

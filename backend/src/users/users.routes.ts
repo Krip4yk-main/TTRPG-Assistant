@@ -114,6 +114,15 @@ export function usersRouter(deps: AppDeps): Router {
     res.json({ identities: me.identities });
   });
 
+  // Видалення з можливістю відновити (План 31). Окрема адреса, бо попередній образ бекенду на
+  // `DELETE /api/me` стирає остаточно: новий сайт проти нього отримає 404 й нічого не втратить.
+  router.post('/delete', auth, requireActive, async (req, res) => {
+    await deleteAccount(deps, req.user!.userId);
+    clearSessionCookie(res);
+    res.status(204).end();
+  });
+
+  // Те саме для відкритих вкладок старого сайту (незавершену реєстрацію стирає).
   router.delete('/', auth, async (req, res) => {
     await deleteAccount(deps, req.user!.userId);
     clearSessionCookie(res);

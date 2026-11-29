@@ -26,10 +26,12 @@ function isInternal(url: string): boolean {
  */
 export function safeReturnTo(url: unknown): string | null {
   if (typeof url !== 'string' || !isInternal(url)) return null;
-  if (url === '/' || url.startsWith('/login')) return null;
-  const path = url.split(/[?#]/, 1)[0]!;
+  const raw = url.split(/[?#]/, 1)[0]!;
+  // Роутер сам прибирає кінцеву «/», матричні параметри й кодування — порівнюємо так само.
+  const path = decodeURIComponent(raw).split(';', 1)[0]!.replace(/\/+$/, '').toLowerCase();
+  if (url === '/' || path.startsWith('/login')) return null;
   if (path === COMPLETE_PROFILE || path === ACCOUNT_RESTORE_PATH) {
-    const query = url.slice(path.length).split('#', 1)[0];
+    const query = url.slice(raw.length).split('#', 1)[0];
     return safeReturnTo(new URLSearchParams(query).get('returnTo'));
   }
   return url;

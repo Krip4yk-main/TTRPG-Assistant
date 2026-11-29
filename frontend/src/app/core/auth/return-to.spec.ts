@@ -42,6 +42,11 @@ describe('returnTo', () => {
   it('the restore page is not a target itself either (no loop after sign-in)', () => {
     expect(safeReturnTo('/account/restore')).toBeNull();
     expect(safeReturnTo('/account/restore#x')).toBeNull();
+    expect(safeReturnTo('/account/restore/')).toBeNull();
+    expect(safeReturnTo('/Account/RESTORE')).toBeNull();
+    expect(safeReturnTo('/account/%72estore;a=1')).toBeNull();
+    expect(safeReturnTo('/LOGIN?returnTo=/games')).toBeNull();
+    expect(safeReturnTo('/account/restore/?returnTo=%2Fgames%2F7')).toBe('/games/7');
     expect(safeReturnTo('/account/restore?returnTo=%2Fgames%2F7')).toBe('/games/7');
     expect(safeReturnTo('/account/restore?returnTo=%2F%2Fevil.com')).toBeNull();
     expect(safeReturnTo('/account')).toBe('/account');

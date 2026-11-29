@@ -101,6 +101,15 @@ describe('AccountRestore', () => {
     (harness.fixture.nativeElement as HTMLElement).remove();
   });
 
+  it('уже ввійшли як інша людина: попередження, що вхід буде замінено', async () => {
+    await start('/account/restore', { ...me, id: 1, nickname: 'Saruman' });
+    await reply('GET', URL, 200, account);
+    expect(q('.ready .replaces')!.textContent).toContain('accountRestore.replaces');
+    await click('button.confirm');
+    await reply('POST', URL, 200, { user: me, returnTo: '/', nicknameChanged: false });
+    expect(TestBed.inject(AuthStore).me()!.id).toBe(7);
+  });
+
   it('маршрут без guard-ів і поза індексом', () => {
     // harness потрібен лише для afterEach
     return ready().then(() => {
@@ -117,6 +126,7 @@ describe('AccountRestore', () => {
     expect(document.activeElement).toBe(document.body);
     expect(q('time')!.getAttribute('datetime')).toBe(account.deletedAt);
     expect(q('.no-nickname')).toBeNull();
+    expect(q('.replaces')).toBeNull();
     await click('button.confirm');
     await reply('POST', URL, 200, { user: me, returnTo: '/calendar', nicknameChanged: false });
     expect(TestBed.inject(AuthStore).me()).toEqual(me);

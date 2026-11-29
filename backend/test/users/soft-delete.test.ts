@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
+import request from 'supertest';
 import { createApp, type AppDeps } from '../../src/app.js';
 import { linkIdentity, resolveLogin } from '../../src/auth/identity.service.js';
 import { createSession } from '../../src/auth/session.service.js';
@@ -125,52 +126,72 @@ const notify = (userId: number) => ({
   entityId: 5,
 });
 
-describe('DELETE /api/me — soft deletion', () => {
-  it('hides the profile, keeps the data and the identities', async () => {
-    const u = await hero();
-    await importOf(u.id);
-    const gm = await userWithAge(30, 'Gm');
-    const g = await createGame(gm.cookie);
-    await db.insert(calendarPinnedGames).values({ userId: u.id, gameId: g });
-    await db.insert(hiddenProfileGames).values({ userId: u.id, gameId: g });
+describe('POST /api/me/delete (and the old DELETE /api/me) — soft deletion', () => {
+  it('POST /api/me/delete never erases: pending is refused, the owner too, CSRF required', async () => {
+    const { userId } = await resolveLogin(deps, { provider: 'google', subject: 'p' });
+    expect((await call('post', '/api/me/delete', await login(userId))).status).toBe(403);
+    expect((await userRow(userId)).status).toBe('pending');
+    const owner = await createUser(db, { nickname: 'Boss', role: 'owner' });
+    const res = await call('post', '/api/me/delete', await login(owner.id));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('OWNER_CANNOT_DELETE');
+    const u = await createUser(db, { nickname: 'Plain' });
     const cookie = await login(u.id);
-    const res = await call('delete', '/api/me', cookie);
-    expect(res.status).toBe(204);
-
-    const row = await userRow(u.id);
-    expect(row).toMatchObject({
-      status: 'deleted',
-      role: 'user',
-      nickname: null,
-      deletedNickname: 'Hero',
-      avatarUrl: null,
-      avatarSource: 'custom',
-      customAvatarUrl: 'https://img.example.com/a.png',
-      birthDate: '1990-05-05',
-      myLimits: ['без розчленування'],
-    });
-    expect(row.deletedAt).not.toBeNull();
-    for (const t of [
-      authIdentities,
-      userProfiles,
-      availabilitySlots,
-      availabilityBusyDates,
-      calendarImports,
-      calendarImportBusy,
-      hiddenProfileGames,
-      notificationPrefs,
-    ] as const) {
-      expect(await db.select().from(t).where(eq(t.userId, u.id))).toHaveLength(1);
-    }
-    // Закріплення гри зникає разом із членством.
-    expect(await db.select().from(calendarPinnedGames)).toEqual([]);
-    // Ідентичність і так зайнята — надгробків немає; сесій теж.
-    expect(await db.select().from(identityTombstones)).toEqual([]);
-    expect(await db.select().from(sessions).where(eq(sessions.userId, u.id))).toEqual([]);
-    expect((await call('get', '/api/me', cookie)).status).toBe(401);
-    const ev = await db.select().from(events).where(eq(events.type, 'user.deleted'));
-    expect(ev).toHaveLength(1);
+    expect((await request(app).post('/api/me/delete').set('Cookie', cookie)).status).toBe(403);
+    expect((await userRow(u.id)).status).toBe('active');
   });
+
+  it.each([
+    ['post', '/api/me/delete'],
+    ['delete', '/api/me'],
+  ] as const)(
+    '%s %s hides the profile, keeps the data and the identities',
+    async (method, path) => {
+      const u = await hero();
+      await importOf(u.id);
+      const gm = await userWithAge(30, 'Gm');
+      const g = await createGame(gm.cookie);
+      await db.insert(calendarPinnedGames).values({ userId: u.id, gameId: g });
+      await db.insert(hiddenProfileGames).values({ userId: u.id, gameId: g });
+      const cookie = await login(u.id);
+      const res = await call(method, path, cookie);
+      expect(res.status).toBe(204);
+
+      const row = await userRow(u.id);
+      expect(row).toMatchObject({
+        status: 'deleted',
+        role: 'user',
+        nickname: null,
+        deletedNickname: 'Hero',
+        avatarUrl: null,
+        avatarSource: 'custom',
+        customAvatarUrl: 'https://img.example.com/a.png',
+        birthDate: '1990-05-05',
+        myLimits: ['без розчленування'],
+      });
+      expect(row.deletedAt).not.toBeNull();
+      for (const t of [
+        authIdentities,
+        userProfiles,
+        availabilitySlots,
+        availabilityBusyDates,
+        calendarImports,
+        calendarImportBusy,
+        hiddenProfileGames,
+        notificationPrefs,
+      ] as const) {
+        expect(await db.select().from(t).where(eq(t.userId, u.id))).toHaveLength(1);
+      }
+      // Закріплення гри зникає разом із членством.
+      expect(await db.select().from(calendarPinnedGames)).toEqual([]);
+      // Ідентичність і так зайнята — надгробків немає; сесій теж.
+      expect(await db.select().from(identityTombstones)).toEqual([]);
+      expect(await db.select().from(sessions).where(eq(sessions.userId, u.id))).toEqual([]);
+      expect((await call('get', '/api/me', cookie)).status).toBe(401);
+      const ev = await db.select().from(events).where(eq(events.type, 'user.deleted'));
+      expect(ev).toHaveLength(1);
+    },
+  );
 
   it('login is refused: no session, no new account; the identity cannot be linked elsewhere', async () => {
     const u = await hero();

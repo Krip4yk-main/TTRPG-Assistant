@@ -542,7 +542,7 @@ describe('AccountSettings — removing the account', () => {
   afterEach(() => http.verify());
 
   it.each([
-    ['delete-account', 'DELETE', '/api/me', 'accountDeleted'],
+    ['delete-account', 'POST', '/api/me/delete', 'accountDeleted'],
     ['erase-account', 'POST', '/api/me/erase', 'accountErased'],
   ])('%s: confirm → %s %s → login with a notice', async (cls, method, url, notice) => {
     await render();
@@ -583,6 +583,26 @@ describe('AccountSettings — removing the account', () => {
     expect(el.querySelector('#owner-remove-hint')!.textContent).toContain(
       'account.danger.ownerHint',
     );
+  });
+
+  it.each([
+    ['delete-account', '/api/me/delete'],
+    ['erase-account', '/api/me/erase'],
+  ])('%s on the previous backend (404): nothing is done, a clear message', async (cls, url) => {
+    await render();
+    button(cls).click();
+    await settle();
+    http
+      .expectOne(url)
+      .flush({ error: { code: 'NOT_FOUND' } }, { status: 404, statusText: 'Not Found' });
+    await settle();
+    http.expectOne('/api/me').flush(me);
+    await settle();
+    expect(el.querySelector('.danger-zone [role="alert"]')!.textContent).toContain(
+      'account.danger.updating',
+    );
+    expect(TestBed.inject(AuthStore).me()).not.toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('a server error stays on the page', async () => {

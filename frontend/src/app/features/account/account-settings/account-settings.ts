@@ -442,7 +442,14 @@ export class AccountSettings {
 
   private async removeAccount(mode: 'soft' | 'erase', notice: string): Promise<void> {
     await this.run(this.dangerMessage, async () => {
-      await this.auth.removeAccount(mode);
+      try {
+        await this.auth.removeAccount(mode);
+      } catch (err) {
+        if (toApiError(err).status !== 404) throw err;
+        // Сайт уже новий, а сервер ще попередній (оновлення): такої дії там немає.
+        this.dangerMessage.set({ kind: 'error', key: 'account.danger.updating' });
+        return;
+      }
       await this.router.navigate(['/login'], { queryParams: { notice } });
     });
   }

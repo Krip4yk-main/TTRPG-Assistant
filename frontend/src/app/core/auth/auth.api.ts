@@ -89,8 +89,9 @@ export class AuthApi {
     );
   }
 
+  /** Видалення з можливістю відновити. Не `DELETE /api/me`: старий бекенд ним стирає остаточно. */
   deleteAccount(): Observable<unknown> {
-    return this.http.delete('/api/me');
+    return this.http.post('/api/me/delete', {});
   }
 
   /** «Стерти назавжди» власний акаунт (незворотно). */

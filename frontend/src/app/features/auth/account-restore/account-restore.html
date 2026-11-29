@@ -94,8 +94,14 @@
           @if (a.nickname === null) {
             <p class="no-nickname">{{ 'accountRestore.noNickname' | translate }}</p>
           }
+          @if (currentName(); as name) {
+            <p class="nri-notice replaces">
+              {{ 'accountRestore.replaces' | translate: { name } }}
+            </p>
+          }
           <p>{{ 'accountRestore.back' | translate }}</p>
           <p class="nri-muted">{{ 'accountRestore.notBack' | translate }}</p>
+          <p class="nri-muted">{{ 'accountRestore.window' | translate }}</p>
           <div aria-live="assertive">
             @if (errorKey(); as key) {
               <p class="nri-alert" role="alert">{{ key | translate }}</p>
