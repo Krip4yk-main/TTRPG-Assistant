@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm';
 import {
   cancelSessionInputSchema,
+  earlierSessionsCursor,
   earlierSessionsQuerySchema,
   finishSessionInputSchema,
   rescheduleSessionInputSchema,
@@ -226,7 +227,10 @@ export async function listEarlierSessions(
   const last = page.at(-1);
   return {
     items: await viewerDtos(deps, userId, g, page),
-    nextCursor: rows.length > limit && last ? `${last.startsAt.getTime()}_${last.id}` : null,
+    nextCursor:
+      rows.length > limit && last
+        ? earlierSessionsCursor({ startsAt: last.startsAt.toISOString(), id: last.id })
+        : null,
   };
 }
 

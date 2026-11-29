@@ -26,6 +26,7 @@ import {
   SESSION_RATING_WINDOW_DAYS,
   X_CARD_COOLDOWN_SEC,
   xCardWindow,
+  earlierSessionsCursor,
   type EarlierSessionsDto,
   type RsvpStatus,
   type SessionDto,
@@ -457,10 +458,17 @@ export class SessionsList {
    */
   async reload(highlight = false): Promise<boolean> {
     const before = this.sessions();
+    const { floor } = this.earlier();
     const ok = await this.load(this.gameId(), true);
     const after = this.sessions();
     if (highlight && ok && after && after !== before) {
-      this.flash.flash(changedKeys(before, after, (x) => x.id));
+      // Рядок з-поза межі вже показаних раніших — не зміна: його просто ще не показували.
+      const known = new Set([...(before ?? []), ...(this.listed()?.items ?? [])].map((x) => x.id));
+      const revealed = after.filter(
+        (x) => !known.has(x.id) && (!floor || comparePos(x, floor) < 0),
+      );
+      const skip = new Set(revealed.map((x) => x.id));
+      this.flash.flash(changedKeys(before, after, (x) => x.id).filter((id) => !skip.has(id)));
     }
     return ok;
   }
@@ -684,7 +692,7 @@ export class SessionsList {
       let earlierError: unknown = null;
       if (listed.hasEarlier && target) {
         try {
-          earlier = await this.refetchEarlier(gameId, target);
+          earlier = await this.refetchEarlier(gameId, loaded, target);
         } catch (err) {
           // Список свіжий; раніші лишаються, якими були.
           earlier = loaded;
@@ -709,18 +717,32 @@ export class SessionsList {
     }
   }
 
-  /** Раніші сесії наново, до позиції `target`: найбільшими сторінками — менше послідовних запитів. */
-  private async refetchEarlier(gameId: number, target: SessionPos): Promise<EarlierSessions> {
+  /**
+   * Раніші сесії наново, рівно до позиції `target`: зайве з останньої сторінки відкидається (його
+   * не показували), а «Показати раніші» продовжить від останньої показаної.
+   */
+  private async refetchEarlier(
+    gameId: number,
+    loaded: EarlierSessions,
+    target: SessionPos,
+  ): Promise<EarlierSessions> {
+    const deeper = !loaded.floor || comparePos(target, loaded.floor) < 0;
+    const limit = deeper
+      ? EARLIER_SESSIONS_PAGE_MAX
+      : Math.min(EARLIER_SESSIONS_PAGE_MAX, Math.max(EARLIER_SESSIONS_PAGE, loaded.items.length));
     const items: SessionDto[] = [];
     let cursor: string | null = null;
     do {
       const page: EarlierSessionsDto = await firstValueFrom(
-        this.api.earlier(gameId, cursor, EARLIER_SESSIONS_PAGE_MAX),
+        this.api.earlier(gameId, cursor, limit),
       );
       items.push(...page.items);
       cursor = page.nextCursor;
     } while (cursor !== null && comparePos(items.at(-1)!, target) > 0);
-    return { items, floor: items.at(-1) ?? null, cursor };
+    const shown = items.filter((s) => comparePos(s, target) >= 0);
+    const floor = shown.at(-1) ?? null;
+    if (floor && shown.length < items.length) cursor = earlierSessionsCursor(floor);
+    return { items: shown, floor, cursor: floor && cursor };
   }
 
   /**

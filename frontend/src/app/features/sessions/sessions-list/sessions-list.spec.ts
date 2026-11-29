@@ -300,7 +300,7 @@ describe('SessionsList', () => {
       await settle();
       // Нові раніші відсунули 22 за першу сторінку — беремо далі.
       const first = expectEarlier();
-      expect(first.request.params.get('limit')).toBe('100');
+      expect(first.request.params.get('limit')).toBe('20');
       first.flush({ items: [old(26, '9-27'), e1], nextCursor: 'p1' });
       await settle();
       const second = expectEarlier();
@@ -309,6 +309,93 @@ describe('SessionsList', () => {
       expect(await reload).toBe(true);
       await settle();
       expect(past()).toEqual([2, 1, 26, 21, 22]);
+    });
+
+    it('20 shown stay 20 plus the newly closed; the next page continues from the trimmed tail', async () => {
+      const many = Array.from({ length: 45 }, (_, i) => ({
+        ...done,
+        id: 200 - i,
+        startsAt: new Date(Date.UTC(2026, 8, 30, 17) - i * 86_400_000).toISOString(),
+        summary: null,
+      }));
+      const flashed = () =>
+        [...el.querySelectorAll<HTMLElement>('.nri-flash')].map((n) =>
+          Number(n.dataset['sessionId']),
+        );
+      const cursorOf = (s: SessionDto) => `${Date.parse(s.startsAt)}_${s.id}`;
+      await open(false, [done]);
+      button()!.click();
+      await settle();
+      expectEarlier().flush({ items: many.slice(0, 20), nextCursor: cursorOf(many[19]!) });
+      await settle();
+      // Щойно закрита (раніше її тут не було) — перед усіма; остання з 20 — на другій сторінці.
+      const closed: SessionDto = { ...old(300, '10-10'), startsAt: '2026-10-10T17:00:00.000Z' };
+      const reload = fixture.componentInstance.reload(true);
+      http.expectOne(URL).flush([done], { headers });
+      await settle();
+      const first = expectEarlier();
+      expect(first.request.params.get('limit')).toBe('20');
+      first.flush({ items: [closed, ...many.slice(0, 19)], nextCursor: cursorOf(many[18]!) });
+      await settle();
+      const second = expectEarlier();
+      second.flush({ items: many.slice(19, 39), nextCursor: cursorOf(many[38]!) });
+      expect(await reload).toBe(true);
+      await settle();
+      expect(past()).toEqual([1, 300, ...many.slice(0, 20).map((s) => s.id)]);
+      expect(flashed()).toEqual([300]);
+      button()!.click();
+      await settle();
+      const next = expectEarlier();
+      expect(next.request.params.get('cursor')).toBe(cursorOf(many[19]!));
+      next.flush({ items: many.slice(20, 40), nextCursor: cursorOf(many[39]!) });
+      await settle();
+      expect(past()).toEqual([1, 300, ...many.slice(0, 40).map((s) => s.id)]);
+      // 41 показана — одним запитом на 41.
+      const again = fixture.componentInstance.reload();
+      http.expectOne(URL).flush([done], { headers });
+      await settle();
+      const one = expectEarlier();
+      expect(one.request.params.get('limit')).toBe('41');
+      one.flush({ items: [closed, ...many.slice(0, 40)], nextCursor: cursorOf(many[39]!) });
+      await again;
+      await settle();
+      expect(past()).toHaveLength(42);
+      expect(button()).not.toBeNull();
+    });
+
+    it('a row gone at the floor, the end of the history and an emptied tail stay consistent', async () => {
+      await showFirstPage();
+      // 22 (межа) зникла, 23 ще не показували.
+      const reload = fixture.componentInstance.reload(true);
+      http.expectOne(URL).flush(all, { headers });
+      await settle();
+      expectEarlier().flush({ items: [e1, e3], nextCursor: null });
+      await reload;
+      await settle();
+      expect(past()).toEqual([2, 1, 21]);
+      button()!.click();
+      await settle();
+      const next = expectEarlier();
+      expect(next.request.params.get('cursor')).toBe(`${Date.parse(e1.startsAt)}_21`);
+      next.flush({ items: [e3], nextCursor: null });
+      await settle();
+      expect(past()).toEqual([2, 1, 21, 23]);
+      expect(button()).toBeNull();
+      // Усі показані зникли, лишились давніші — кнопка знову з початку.
+      const emptied = fixture.componentInstance.reload();
+      http.expectOne(URL).flush(all, { headers });
+      await settle();
+      expectEarlier().flush({ items: [e4], nextCursor: null });
+      await emptied;
+      await settle();
+      expect(past()).toEqual([2, 1]);
+      button()!.click();
+      await settle();
+      const fromTop = expectEarlier();
+      expect(fromTop.request.params.get('cursor')).toBeNull();
+      fromTop.flush({ items: [e4], nextCursor: null });
+      await settle();
+      expect(past()).toEqual([2, 1, 24]);
     });
 
     it('a failed refetch keeps the loaded earlier sessions and reports the failure', async () => {
@@ -352,10 +439,14 @@ describe('SessionsList', () => {
       await settle();
       http.expectOne(URL).flush([done], { headers });
       await settle();
-      expectEarlier().flush({ items: [e1, e2, e3], nextCursor: null });
+      const deep = expectEarlier();
+      expect(deep.request.params.get('limit')).toBe('100');
+      deep.flush({ items: [e1, e2, e3], nextCursor: null });
       await settle();
       await settle();
-      expect(past()).toEqual([1, 21, 22, 23]);
+      // До цілі включно; давніше — за кнопкою.
+      expect(past()).toEqual([1, 21, 22]);
+      expect(button()).not.toBeNull();
       expect(buttons(22)).toEqual([]);
       expect(document.activeElement).toBe(row(22));
     });
@@ -400,13 +491,15 @@ describe('SessionsList', () => {
       expectEarlier().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
       await settle();
       await settle();
-      const reload = fixture.componentInstance.reload();
+      const reload = fixture.componentInstance.reload(true);
       http.expectOne(URL).flush([done], { headers });
       await settle();
       expectEarlier().flush({ items: [e1, e2], nextCursor: null });
       await reload;
       await settle();
       expect(past()).toEqual([1, 21, 22]);
+      // 21 просто ще не показували — не підсвічується.
+      expect(el.querySelector('.nri-flash')).toBeNull();
     });
 
     it('the list itself cannot be reread after finishing: the shown row gets the fresh state', async () => {

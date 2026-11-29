@@ -28,6 +28,10 @@ export const EARLIER_SESSIONS_PAGE_MAX = 100;
 /** Найбільший момент, який приймає `DATETIME` MySQL (кінець 9999 року), мс. */
 const MAX_DATETIME_MS = 253_402_300_799_000;
 
+/** Курсор сторінки раніших: усе, що йде після цієї сесії (новіші першими). */
+export const earlierSessionsCursor = (s: { startsAt: string; id: number }): string =>
+  `${Date.parse(s.startsAt)}_${s.id}`;
+
 /** `GET /api/games/:id/sessions/earlier?cursor=&limit=`; `cursor` — `nextCursor` попередньої. */
 export const earlierSessionsQuerySchema = z.object({
   // Порожній `cursor=` — як відсутній.
