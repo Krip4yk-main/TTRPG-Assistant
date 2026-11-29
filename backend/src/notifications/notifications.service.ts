@@ -20,6 +20,8 @@ import type { Db } from '../db/client.js';
 import { notificationPrefs, notifications, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import type { NewNotification } from './recipients.js';
+import { maskDeletedPeople } from './people.js';
+import { assertLiveUser } from '../users/live-account.js';
 import { enqueueTelegram } from './telegram-outbox.js';
 import { logger } from '../lib/logger.js';
 
@@ -181,17 +183,24 @@ export function emitNotificationsNew(
 
 // ---------- API ----------
 
-export function toNotificationDto(r: NotificationRow): NotificationDto {
-  const type = r.type as NotificationType;
-  return {
-    id: r.id,
-    type,
-    category: r.category,
-    params: r.payload,
-    link: notificationLink(type, r.payload),
-    createdAt: r.createdAt.toISOString(),
-    readAt: r.readAt ? r.readAt.toISOString() : null,
-  };
+/** Сповіщення для API: видалені люди в параметрах приховані (один запит на весь список). */
+async function toNotificationDtos(db: DbLike, rows: NotificationRow[]): Promise<NotificationDto[]> {
+  const params = await maskDeletedPeople(
+    db,
+    rows.map((r) => r.payload),
+  );
+  return rows.map((r, i) => {
+    const type = r.type as NotificationType;
+    return {
+      id: r.id,
+      type,
+      category: r.category,
+      params: params[i]!,
+      link: notificationLink(type, params[i]!),
+      createdAt: r.createdAt.toISOString(),
+      readAt: r.readAt ? r.readAt.toISOString() : null,
+    };
+  });
 }
 
 export async function listNotifications(
@@ -213,7 +222,7 @@ export async function listNotifications(
     .limit(limit + 1);
   const page = rows.slice(0, limit);
   return {
-    items: page.map(toNotificationDto),
+    items: await toNotificationDtos(deps.db, page),
     nextCursor: rows.length > limit ? page[page.length - 1]!.id : null,
   };
 }
@@ -239,7 +248,7 @@ export async function markRead(
     .where(and(own, isNull(notifications.readAt)));
   const [row] = await deps.db.select().from(notifications).where(own);
   if (!row) throw new AppError(404, 'NOT_FOUND');
-  return toNotificationDto(row);
+  return (await toNotificationDtos(deps.db, [row]))[0]!;
 }
 
 export async function markAllRead(deps: AppDeps, userId: number): Promise<void> {
@@ -312,10 +321,13 @@ export async function putPrefs(
     quietHoursStart: quiet.start,
     quietHoursEnd: quiet.end,
   };
-  await deps.db
-    .insert(notificationPrefs)
-    .values({ userId, ...set })
-    .onDuplicateKeyUpdate({ set });
+  await deps.db.transaction(async (tx) => {
+    await assertLiveUser(tx, userId);
+    await tx
+      .insert(notificationPrefs)
+      .values({ userId, ...set })
+      .onDuplicateKeyUpdate({ set });
+  });
   return getPrefs(deps, userId);
 }
 

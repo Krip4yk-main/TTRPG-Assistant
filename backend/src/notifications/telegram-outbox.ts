@@ -23,6 +23,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
+import { maskDeletedPeople } from './people.js';
 import { isAlwaysUrgent, isUrgent, quietHoursEnd } from './quiet-hours.js';
 
 type DbLike = Db | Tx;
@@ -318,8 +319,16 @@ export async function claimOutbox(
             live.map((r) => r.id),
           ),
         );
-      return live.map((r) =>
-        toItem({ ...r, attempts: r.attempts + 1 }, themeOf.get(r.userId) ?? DEFAULT_THEME),
+      // Людина, видалена після постановки, у тексті вже не називається.
+      const params = await maskDeletedPeople(
+        tx,
+        live.map((r) => r.params),
+      );
+      return live.map((r, i) =>
+        toItem(
+          { ...r, params: params[i]!, attempts: r.attempts + 1 },
+          themeOf.get(r.userId) ?? DEFAULT_THEME,
+        ),
       );
     },
     { isolationLevel: 'read committed' },

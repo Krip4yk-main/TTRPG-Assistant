@@ -44,6 +44,7 @@ import {
 import { logEvent } from '../events/events.service.js';
 import { AppError } from '../http/errors.js';
 import { assertImageUrl } from '../http/image-url.js';
+import { findStoredPerson, scrubStoredPerson, type StoredPerson } from '../notifications/people.js';
 import { cancelPendingOutbox } from '../notifications/telegram-outbox.js';
 import {
   leaveCandidates,
@@ -53,6 +54,7 @@ import {
   runLeaveCascade,
 } from './leave-cascade.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
+import { assertUpdated, liveUser } from './live-account.js';
 import { assertNicknameNotReserved } from './nickname.js';
 import {
   consumeOrAbort,
@@ -134,6 +136,12 @@ export async function changeAvatar(
   const { source, customUrl } = input;
   if (source === 'custom') await assertImageUrl(deps, 'customUrl', customUrl!);
   await db.transaction(async (tx) => {
+    const [u] = await tx
+      .select({ status: users.status })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (u?.status !== 'active') throw new AppError(401, 'UNAUTHENTICATED');
     if (source !== 'auto' && source !== 'none' && source !== 'custom') {
       // Перевірка в транзакції з блокуванням рядка ідентичності: паралельне відв'язування зачекає.
       const [row] = await tx
@@ -161,7 +169,8 @@ export async function changeMyLimits(
   userId: number,
   limits: string[],
 ): Promise<MeDto> {
-  await deps.db.update(users).set({ myLimits: limits }).where(eq(users.id, userId));
+  const [res] = await deps.db.update(users).set({ myLimits: limits }).where(liveUser(userId));
+  assertUpdated(res);
   return getMe(deps, userId);
 }
 
@@ -293,10 +302,11 @@ export async function changeUiPrefs(
   userId: number,
   prefs: UpdateUiPrefsInput,
 ): Promise<MeDto> {
-  await deps.db
+  const [res] = await deps.db
     .update(users)
     .set({ qbTearAnimation: prefs.tearAnimation, uiSendAnimation: prefs.sendAnimation })
-    .where(eq(users.id, userId));
+    .where(liveUser(userId));
+  assertUpdated(res);
   pingMeChanged(deps, userId, 'appearance');
   return getMe(deps, userId);
 }
@@ -307,7 +317,8 @@ export async function changeDefaultView(
   userId: number,
   defaultView: ViewMode,
 ): Promise<MeDto> {
-  await deps.db.update(users).set({ defaultView }).where(eq(users.id, userId));
+  const [res] = await deps.db.update(users).set({ defaultView }).where(liveUser(userId));
+  assertUpdated(res);
   pingMeChanged(deps, userId, 'appearance');
   return getMe(deps, userId);
 }
@@ -369,10 +380,11 @@ export async function unlinkIdentity(
   await db.transaction(async (tx) => {
     // Лок рядка користувача серіалізує паралельні відв'язування.
     const [u] = await tx
-      .select({ isBanned: users.isBanned, role: users.role })
+      .select({ isBanned: users.isBanned, role: users.role, status: users.status })
       .from(users)
       .where(eq(users.id, userId))
       .for('update');
+    if (!u || u.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
     const rows = await tx
       .select({
         id: authIdentities.id,
@@ -448,12 +460,14 @@ async function removeAccount(
   // що для глобального бану), з його порядком блокувань: ігри → `users` → заявки/членства.
   const result = await retryDeadlock(async () => {
     const lockIds = deleted ? [] : await leaveCandidates(db, userId);
+    const stored = mode === 'erase' ? await storedPerson(db, userId) : null;
     return db.transaction(async (tx) => {
       const active = await lockLeaveGames(tx, userId, lockIds);
       const u = deleted ? await lockDeletedAccount(tx, deleted) : await lockLiveAccount(tx, userId);
       if (u.role === 'owner') throw new AppError(409, 'OWNER_CANNOT_DELETE');
       const soft = mode === 'soft' && u.status === 'active';
       if (!soft) await erasePersonalData(tx, env.IDENTITY_PEPPER, u);
+      if (stored) await scrubStoredPerson(tx, u.publicId, stored);
       await cancelPendingOutbox(tx, userId, 'unlinked');
       const sess = await tx
         .select({ tokenHash: sessions.tokenHash })
@@ -499,7 +513,7 @@ async function removeAccount(
         });
       }
       if (deleted) await consumeOrAbort(deleted);
-      return { tokenHashes: sess.map((r) => r.tokenHash), cascade, soft };
+      return { tokenHashes: sess.map((r) => r.tokenHash), cascade, soft, publicId: u.publicId };
     });
   });
   await revokeTokenHashes(deps, result.tokenHashes);
@@ -512,6 +526,15 @@ async function removeAccount(
     ...(result.soft ? {} : { payload: { erased: true } }),
   });
   if (result.cascade) await pingLeaveCascade(deps, userId, result.cascade);
+  // Сповіщення, створені між пошуком і блокуванням рядка (пізніші людини вже не називають).
+  if (mode === 'erase') {
+    await scrubStoredPerson(db, result.publicId, await findStoredPerson(db, result.publicId));
+  }
+}
+
+async function storedPerson(db: AppDeps['db'], userId: number): Promise<StoredPerson | null> {
+  const [u] = await db.select({ publicId: users.publicId }).from(users).where(eq(users.id, userId));
+  return u ? findStoredPerson(db, u.publicId) : null;
 }
 
 async function lockLiveAccount(tx: Tx, userId: number): Promise<typeof users.$inferSelect> {
