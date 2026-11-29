@@ -18,6 +18,8 @@ const UNREACHABLE_RETRY_SEC = 15 * 60;
 const RATE_LIMIT_DEFAULT_SEC = 30;
 /** Скільки зупинка чекає на останні звіти. */
 export const CHANNEL_STOP_FLUSH_MS = 10_000;
+/** І на поточний цикл: разом з останніми звітами — менше за `stop_grace_period` (60 с). */
+export const CHANNEL_STOP_CYCLE_MS = 40_000;
 /** Межа пам'яті для незвітованих дописів. */
 const UNREPORTED_MAX = 1000;
 
@@ -141,8 +143,17 @@ async function report(
   }
 }
 
-async function flushReports(deps: Client, state: ChannelState, log: Log): Promise<void> {
-  for (const [gameId, r] of [...state.unreported]) await report(deps, state, gameId, r, log);
+/** Повторює незвітоване, доки не скажуть зупинитися. */
+async function flushReports(
+  deps: Client,
+  state: ChannelState,
+  log: Log,
+  done: () => boolean,
+): Promise<void> {
+  for (const [gameId, r] of [...state.unreported]) {
+    if (done()) return;
+    await report(deps, state, gameId, r, log);
+  }
 }
 
 /**
@@ -173,26 +184,28 @@ export async function channelOnce(
     }
   };
 
-  await flushReports(deps, state, log);
+  await flushReports(deps, state, log, () => state.stopping);
 
-  if (now() < state.pausedUntil) return 0;
+  // Зупиняємося — нових завдань не брати.
+  if (state.stopping || now() < state.pausedUntil) return 0;
   const items = await deps.client.claimChannel(CHANNEL_BATCH);
   const skipChat = new Map<string, Skip>();
   let skipAll: Skip | null = null;
   for (const item of items) {
     const { gameId, action } = item;
+    // Уже опубліковано (чи, можливо, опубліковано), але бекенд про це не знає. Спершу: звіт «без
+    // спроби» замінив би цей, і гра вийшла б удруге.
+    const known = state.unreported.get(gameId);
+    if (known && action === 'send' && maybePosted(known)) {
+      await report(deps, state, gameId, known, log);
+      continue;
+    }
     const stopping = state.stopping
       ? { retryable: true, rateLimited: true, error: 'stopping' }
       : null;
     const skip = skipAll ?? skipChat.get(item.chatId) ?? stopping;
     if (skip) {
       await report(deps, state, gameId, { failed: { ...skip, action } }, log);
-      continue;
-    }
-    // Уже опубліковано (чи, можливо, опубліковано), але бекенд про це не знає.
-    const known = state.unreported.get(gameId);
-    if (known && action === 'send' && maybePosted(known)) {
-      await report(deps, state, gameId, known, log);
       continue;
     }
     let messageId: number;
@@ -265,6 +278,13 @@ export type ChannelLoop = {
   stop(): Promise<void>;
 };
 
+/** Чекає `p`, але не довше за `ms`. */
+async function within(p: Promise<unknown>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([p, new Promise<void>((r) => (timer = setTimeout(r, ms)))]);
+  clearTimeout(timer);
+}
+
 /** Окремий цикл каналу: його збої не торкаються доставки особистих сповіщень. */
 export function startChannelLoop(deps: ChannelDeps): ChannelLoop {
   const log = deps.log ?? ((m: string) => logger.warn(m));
@@ -307,14 +327,14 @@ export function startChannelLoop(deps: ChannelDeps): ChannelLoop {
     async stop() {
       state.stopping = true;
       if (timer) clearTimeout(timer);
-      await current;
-      // Останні звіти — не довше за межу: бекенд теж може перезапускатися.
-      let limit: NodeJS.Timeout | undefined;
-      await Promise.race([
-        flushReports(deps, state, log),
-        new Promise<void>((r) => (limit = setTimeout(r, CHANNEL_STOP_FLUSH_MS))),
-      ]);
-      clearTimeout(limit);
+      // Поточний цикл і останні звіти — кожне не довше за межу: бекенд теж може перезапускатися.
+      await within(current ?? Promise.resolve(), CHANNEL_STOP_CYCLE_MS);
+      let late = false;
+      await within(
+        flushReports(deps, state, log, () => late),
+        CHANNEL_STOP_FLUSH_MS,
+      );
+      late = true;
     },
   };
 }

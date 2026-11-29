@@ -18,6 +18,12 @@ import {
   channelClaimSchema,
   channelFailedSchema,
   channelSentSchema,
+  dayNumber,
+  DEFAULT_TIMEZONE,
+  fromDayNumber,
+  localDate,
+  toZoned,
+  zonedToUtc,
   type ChannelPostItem,
   type GameChannelPostDto,
   type GameChannelPostReason,
@@ -61,9 +67,8 @@ export const CHANNEL_UNREACHABLE_MS = 15 * 60_000;
 export const CHANNEL_REVIVE_MS = 24 * 60 * 60_000;
 /** Те саме для прибирання: зайвий допис не має висіти добу. */
 export const CHANNEL_REMOVAL_REVIVE_MS = 60 * 60_000;
-/** Нових дописів одного майстра за добу. */
+/** Нових дописів одного майстра за добу (за Києвом). */
 export const CHANNEL_DAILY_POSTS = 5;
-const DAY_MS = 24 * 60 * 60_000;
 /** `last_error` публікації без відповіді: допис міг з'явитися, тож сама не повторюється. */
 export const OUTCOME_UNKNOWN = 'outcome unknown';
 /** `last_error` публікації, що чекає наступної доби. */
@@ -439,12 +444,22 @@ const givenUp = (action: PostRow['lastAction'], lastError: string, now: Date): P
   lastError,
 });
 
-/** Лічильник публікацій гри за добу з урахуванням нової. */
+/** Доба межі — календарна за Києвом. */
+const limitDay = (d: Date): string => localDate(d, DEFAULT_TIMEZONE);
+
+/** Лічильник публікацій гри за сьогодні з урахуванням нової. */
 function countPost(row: PostRow, now: Date): Pick<PostRow, 'dayPosts' | 'dayStartedAt'> {
-  const open = row.dayStartedAt !== null && plus(row.dayStartedAt, DAY_MS) > now;
-  return open
-    ? { dayPosts: row.dayPosts + 1, dayStartedAt: row.dayStartedAt }
-    : { dayPosts: 1, dayStartedAt: now };
+  const today = row.dayStartedAt !== null && limitDay(row.dayStartedAt) === limitDay(now);
+  return { dayPosts: today ? row.dayPosts + 1 : 1, dayStartedAt: now };
+}
+
+/** Початок наступної доби за Києвом. */
+function nextDay(now: Date): Date {
+  const { year, month, day } = toZoned(now, DEFAULT_TIMEZONE);
+  return zonedToUtc(
+    { ...fromDayNumber(dayNumber(year, month, day) + 1), hour: 0, minute: 0 },
+    DEFAULT_TIMEZONE,
+  );
 }
 
 /** Коли майстер зможе опублікувати ще; `null` — уже може. Рядок майстра під X-блокуванням. */
@@ -457,12 +472,15 @@ async function dailyLimitUntil(tx: Tx, gmUserId: number, now: Date): Promise<Dat
       and(
         eq(games.gmUserId, gmUserId),
         gt(channelPosts.dayPosts, 0),
-        gt(channelPosts.dayStartedAt, new Date(now.getTime() - DAY_MS)),
+        // Із запасом на добу 25 годин; точно — за датою нижче.
+        gt(channelPosts.dayStartedAt, plus(now, -26 * 60 * 60_000)),
       ),
-    )
-    .orderBy(asc(channelPosts.dayStartedAt));
-  const total = rows.reduce((sum, r) => sum + r.n, 0);
-  return total < CHANNEL_DAILY_POSTS ? null : plus(rows[0]!.from!, DAY_MS);
+    );
+  const total = rows.reduce(
+    (sum, r) => (r.from && limitDay(r.from) === limitDay(now) ? sum + r.n : sum),
+    0,
+  );
+  return total < CHANNEL_DAILY_POSTS ? null : nextDay(now);
 }
 
 /** X на рядки майстрів (за зростанням id): добову межу двоє ботів рахують по черзі. */
@@ -632,7 +650,7 @@ export async function markChannelFailed(
   const input = channelFailedSchema.parse(body);
   const lastError = (input.error ?? 'failed').slice(0, LAST_ERROR_MAX);
   const retryAt = (ms: number) => plus(now, Math.max(ms, (input.retryAfterSec ?? 0) * 1000));
-  const chatId = await deps.db.transaction(async (tx) => {
+  const handled = await deps.db.transaction(async (tx) => {
     const row = await lockRow(tx, gameId);
     if (!row) throw new AppError(404, 'NOT_FOUND');
     const uncertain = input.action === 'send' && input.uncertain === true;
@@ -643,11 +661,12 @@ export async function markChannelFailed(
       row.lastError === OUTCOME_UNKNOWN;
     // Запізнілий звіт: рядок уже не виданий або виданий з іншою дією.
     if (row.lastAction !== input.action || (row.lockedUntil === null && !resolves)) return null;
+    const freed = input.action === 'send' && !uncertain && row.dayPosts > 0;
     const base = {
       ...UNLOCKED,
       ...UNKNOWN_TEXT,
       // Публікації не було — до добової межі не рахується.
-      ...(input.action === 'send' && !uncertain ? { dayPosts: Math.max(0, row.dayPosts - 1) } : {}),
+      ...(freed ? { dayPosts: row.dayPosts - 1 } : {}),
       ...(resolves ? { state: 'pending' as const, dirty: true } : {}),
     };
     let patch: PostPatch;
@@ -681,8 +700,10 @@ export async function markChannelFailed(
       patch = { ...base, ...givenUp(input.action, lastError, now) };
     }
     await tx.update(channelPosts).set(patch).where(eq(channelPosts.gameId, gameId));
-    return row.chatId;
+    return { chatId: row.chatId, freed };
   });
+  if (handled?.freed) await reviveLimited(deps, gameId, now);
+  const chatId = handled?.chatId ?? null;
   if (input.channelUnreachable && chatId !== null) {
     const until = plus(now, CHANNEL_UNREACHABLE_MS);
     const sameChat = or(
@@ -703,4 +724,25 @@ export async function markChannelFailed(
       );
   }
   if (input.messageGone || input.action === 'send') await syncChannelPost(deps, gameId, now);
+}
+
+/** Місце в добовій межі звільнилося: інші ігри цього ж майстра, що чекали, — знову в черзі. */
+async function reviveLimited(deps: Deps, gameId: number, now: Date): Promise<void> {
+  const { db } = deps;
+  const [game] = await db.select({ gm: games.gmUserId }).from(games).where(eq(games.id, gameId));
+  if (!game) return;
+  await db
+    .update(channelPosts)
+    .set({ nextTryAt: now, lastError: null })
+    .where(
+      and(
+        eq(channelPosts.dirty, true),
+        eq(channelPosts.lastError, DAILY_LIMIT),
+        isNull(channelPosts.lockedUntil),
+        inArray(
+          channelPosts.gameId,
+          db.select({ id: games.id }).from(games).where(eq(games.gmUserId, game.gm)),
+        ),
+      ),
+    );
 }

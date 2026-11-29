@@ -649,7 +649,7 @@ export async function updateGame(
     if (patch.showInChannel !== false || Object.keys(patch).length !== 1) {
       throw new AppError(409, 'GAME_INVALID_TRANSITION');
     }
-    return withdrawFromChannel(deps, userId, id);
+    return seen.showInChannel ? withdrawFromChannel(deps, userId, id) : gmView(deps, id);
   }
   // Нове посилання на обкладинку перевіряється до транзакції; незмінене — ні (уже перевірене).
   if (patch.coverUrl != null && patch.coverUrl !== seen.coverUrl) {

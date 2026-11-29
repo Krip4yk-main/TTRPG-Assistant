@@ -5,6 +5,7 @@ import type { ChannelPostItem } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
   channelPosts,
+  events,
   gameMembers,
   games,
   sanctions,
@@ -26,6 +27,7 @@ import {
   CHANNEL_SEATS_EVERY_MS,
   CHANNEL_UNREACHABLE_MS,
   claimChannelPosts,
+  DAILY_LIMIT,
   markChannelFailed,
   markChannelSent,
   OUTCOME_UNKNOWN,
@@ -470,6 +472,13 @@ describe('закрита гра, тексти й склад', () => {
       updatedAt,
     );
     expect(await claim()).toMatchObject([{ gameId: id, action: 'delete' }]);
+    // Повтор нічого не міняє — без другої події.
+    const updates = async () =>
+      (await db.select().from(events)).filter((e) => e.type === 'game.updated').length;
+    const before = await updates();
+    const again = await call('patch', `/api/games/${id}`, gm.cookie, { showInChannel: false });
+    expect(again.status).toBe(200);
+    expect(await updates()).toBe(before);
   });
 
   it('посилання в назві: не публікується, майстер бачить причину; прибрав — публікується', async () => {
@@ -802,8 +811,24 @@ describe('видача й звіти', () => {
     for (const i of own) {
       await markChannelSent(deps, i.gameId, { action: 'send', messageId: 100 + i.gameId });
     }
-    const day = plus(24 * 60 * 60_000 + 5000);
-    expect(await claim(day)).toMatchObject([{ gameId: late, action: 'send' }]);
+    // Доба — календарна за Києвом: TEST_NOW — 12:00.
+    expect(await claim(new Date('2026-11-23T21:59:00Z'))).toEqual([]);
+    expect(await claim(new Date('2026-11-23T22:00:01Z'))).toMatchObject([
+      { gameId: late, action: 'send' },
+    ]);
+  });
+
+  it('публікація не вийшла — гра, що чекала через межу, повертається в чергу', async () => {
+    const gm = await userWithAge(30);
+    const ids: number[] = [];
+    for (let i = 0; i <= CHANNEL_DAILY_POSTS; i++) {
+      ids.push(await createGame(gm.cookie, { showInChannel: true }, true));
+    }
+    const sent = (await claim()).map((i) => i.gameId);
+    const late = ids.find((id) => !sent.includes(id))!;
+    expect((await row(late))!.lastError).toBe(DAILY_LIMIT);
+    await markChannelFailed(deps, sent[0]!, { action: 'send', retryable: false, error: 'e' });
+    expect(await claim()).toMatchObject([{ gameId: late, action: 'send' }]);
   });
 
   it('публікація, що не вийшла, до межі не рахується; повторний показ тієї ж гри — рахується', async () => {

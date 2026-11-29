@@ -4,6 +4,7 @@ import type { ChannelPostItem } from '@nri/shared';
 import { BackendError, createBackendClient } from '../api/backend-client.js';
 import {
   CHANNEL_POLL_EVERY_MS,
+  CHANNEL_STOP_CYCLE_MS,
   CHANNEL_STOP_FLUSH_MS,
   CHANNEL_SPACING_MS,
   CHANNEL_UNSUPPORTED_EVERY_MS,
@@ -249,6 +250,32 @@ describe('channelOnce', () => {
     expect(state.unreported.size).toBe(0);
   });
 
+  it('незвітована публікація важливіша за пропуск решти пачки', async () => {
+    const { client, api, deps } = setup([edit(2), item(1)]);
+    const state = newChannelState();
+    state.unreported.set(1, { sent: { action: 'send', messageId: 77 } });
+    client.channelSent.mockRejectedValueOnce(new BackendError(500));
+    api.editMessageText.mockRejectedValue(tgError(429, 'Too Many Requests', { retry_after: 5 }));
+    await channelOnce(deps, state);
+    expect(client.channelFailed.mock.calls.map((c) => (c as unknown[])[0])).toEqual([2]);
+    expect(client.channelSent).toHaveBeenLastCalledWith(1, { action: 'send', messageId: 77 });
+    expect(api.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('зупинка під час повтору звітів: решти звітів і нових завдань цикл не бере', async () => {
+    const { client, deps } = setup([item(9)]);
+    const state = newChannelState();
+    for (const id of [1, 2]) state.unreported.set(id, { sent: { action: 'send', messageId: id } });
+    client.channelSent.mockImplementation(async () => {
+      state.stopping = true;
+      return undefined;
+    });
+    expect(await channelOnce(deps, state)).toBe(0);
+    expect(client.channelSent).toHaveBeenCalledTimes(1);
+    expect(client.claimChannel).not.toHaveBeenCalled();
+    expect([...state.unreported.keys()]).toEqual([2]);
+  });
+
   it('незвітоване видалення не заважає новій публікації', async () => {
     const { api, client, deps } = setup([item(1)]);
     const state = newChannelState();
@@ -382,6 +409,21 @@ describe('startChannelLoop', () => {
     expect(stopped).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await stop;
+    expect(stopped).toBe(true);
+  });
+
+  it('зупинка не чекає завислого циклу довше за межу', async () => {
+    vi.useFakeTimers();
+    const { client, deps } = setup([]);
+    client.claimChannel.mockImplementation(() => new Promise(() => {}));
+    const loop = startChannelLoop(deps);
+    void loop.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    let stopped = false;
+    void loop.stop().then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(CHANNEL_STOP_CYCLE_MS - 1);
+    expect(stopped).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     expect(stopped).toBe(true);
   });
 
