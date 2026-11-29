@@ -38,6 +38,8 @@ const FRESH_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 /** Повтор дії, що закінчує чи переносить навчання, якщо мережа підвела. */
 const RETRY_ACTION_MS = 5_000;
+/** Як часто перевіряти, чи незбережене ще є, доки про нього питаємо. */
+export const LEAVE_CHECK_MS = 500;
 
 /** Картка, яку видно зараз. */
 export interface TourCardState {
@@ -50,6 +52,8 @@ export interface TourCardState {
   resume: boolean;
   /** «Незбережене зникне» — крок, на сторінку якого треба піти; спершу згода. */
   leaveTo: TourStepKey | null;
+  /** Змінилась сама, без дії людини в картці: фокус не забирає. */
+  quiet?: boolean;
 }
 
 interface Run {
@@ -57,6 +61,8 @@ interface Run {
   index: number;
   /** Картку якогось кроку вже показано (є куди «Залишитись»). */
   shown: boolean;
+  /** Остання показана картка — «Продовжимо?». */
+  asking: boolean;
 }
 
 /** Що відкрити саме. */
@@ -116,6 +122,7 @@ export class TourService {
   private lastUser: number | null | undefined;
   private loading: Promise<boolean> | null = null;
   private pendingIndex = 0;
+  private leaveCheck: ReturnType<typeof setInterval> | null = null;
   private loadedAt = -Infinity;
   private run: Run | null = null;
   /** Скасовує переходи й відповіді, що належать попередньому показу чи користувачу. */
@@ -150,7 +157,8 @@ export class TourService {
       });
     });
     inject(DestroyRef).onDestroy(() => {
-      this.win?.removeEventListener('pagehide', this.onPageHide);
+      this.listen(false);
+      this.stopLeaveCheck();
       this.cancelTimer();
       this.nav?.unsubscribe();
     });
@@ -206,7 +214,7 @@ export class TourService {
   /** «Залишитись» на сторінці з незбереженим. */
   stay(): void {
     if (!this.run) return;
-    if (this.run.shown) this.show(false);
+    if (this.run.shown) this.show(this.run.asking);
     else this.postpone();
   }
 
@@ -308,7 +316,10 @@ export class TourService {
     const homeVisit = url === '/' && this.lastPath !== '/';
     this.lastPath = path;
     if (path === '/games/new' && this.dtoState()?.roleOffer === 'gm') this.arm('gm');
-    if (this.run) return;
+    if (this.run) {
+      this.recheckLeave();
+      return;
+    }
     if (path !== '/') this.cancelTimer();
     if (homeVisit) {
       this.cancelTimer();
@@ -391,8 +402,8 @@ export class TourService {
     const index = Math.max(0, key ? dto.steps.indexOf(key) : 0);
     this.viewBefore = auto?.stored?.viewBefore ?? null;
     this.viewSet = auto?.stored?.viewSet ?? null;
-    this.run = { steps: dto.steps, index, shown: false };
-    this.win?.addEventListener('pagehide', this.onPageHide);
+    this.run = { steps: dto.steps, index, shown: false, asking: false };
+    this.listen(true);
     if (auto && this.mustMove(TOUR_STEP_VIEWS[dto.steps[index]!])) this.show(true);
     else await this.enter(index);
     return true;
@@ -421,8 +432,11 @@ export class TourService {
     if (!agreed && this.leavesPage(step) && this.unsaved.any()) {
       this.pendingIndex = index;
       this.cardState.set({ ...this.describe(run), resume: false, leaveTo: key });
+      // Редактори не всі на сигналах: доки питаємо, перевіряємо, чи є ще що губити.
+      this.leaveCheck ??= setInterval(() => this.recheckLeave(), LEAVE_CHECK_MS);
       return;
     }
+    this.stopLeaveCheck();
     this.busyState.set(true);
     this.dom.closeMenu();
     await this.prepare(step, cancelled);
@@ -461,12 +475,37 @@ export class TourService {
     };
   }
 
-  private show(resume: boolean): void {
+  /** Збережено чи людина вже пішла зі сторінки — питати нема про що: назад до кроку. */
+  private recheckLeave(): void {
+    const run = this.run;
+    if (!run || !this.cardState()?.leaveTo) {
+      this.stopLeaveCheck();
+      return;
+    }
+    const step = TOUR_STEP_VIEWS[run.steps[this.pendingIndex]!];
+    if (this.leavesPage(step) && this.unsaved.any()) return;
+    if (run.shown) {
+      this.show(run.asking, true);
+    } else {
+      // Ще нічого не показано: «Продовжимо?» замість переходу без дії людини.
+      run.index = this.pendingIndex;
+      this.show(true, true);
+    }
+  }
+
+  private stopLeaveCheck(): void {
+    if (this.leaveCheck) clearInterval(this.leaveCheck);
+    this.leaveCheck = null;
+  }
+
+  private show(resume: boolean, quiet = false): void {
+    this.stopLeaveCheck();
     const run = this.run!;
     const card = this.describe(run);
     const { key } = card;
     run.shown = true;
-    this.cardState.set({ ...card, resume, leaveTo: null });
+    run.asking = resume;
+    this.cardState.set({ ...card, resume, leaveTo: null, quiet });
     this.remember(key, false);
     const token = this.token;
     void this.post({ type: 'see', key }).then((dto) => {
@@ -484,7 +523,8 @@ export class TourService {
   private close(restoreView = true): void {
     this.token++;
     this.run = null;
-    this.win?.removeEventListener('pagehide', this.onPageHide);
+    this.listen(false);
+    this.stopLeaveCheck();
     this.dom.closeMenu();
     this.busyState.set(false);
     this.cardState.set(null);
@@ -523,6 +563,22 @@ export class TourService {
     this.remember(run.steps[run.index]!, true);
     this.api.actAndLeave({ type: 'postpone' });
   };
+
+  /** Сторінку повернуто з кешу браузера (bfcache): вона знову відкрита, запис — не «залишено». */
+  private readonly onPageShow = (e: PageTransitionEvent) => {
+    const run = this.run;
+    if (e.persisted && run) this.remember(run.steps[run.index]!, false);
+  };
+
+  private listen(on: boolean): void {
+    if (on) {
+      this.win?.addEventListener('pagehide', this.onPageHide);
+      this.win?.addEventListener('pageshow', this.onPageShow);
+    } else {
+      this.win?.removeEventListener('pagehide', this.onPageHide);
+      this.win?.removeEventListener('pageshow', this.onPageShow);
+    }
+  }
 
   // ---- Вид і пропозиція ----
 

@@ -450,7 +450,8 @@ export class GameForm {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
-    trackUnsaved(() => this.hasChanges());
+    // Копія форми зберігається сама (`flushDraft`) — незбережене не зникає.
+    trackUnsaved(() => this.hasChanges() && this.draftKey() === null);
     this.catalogStore.load().catch(() => this.loadError.set('errors.INTERNAL'));
     // Старт міг не дочекатися налаштувань, а без них галочки каналу немає.
     void this.publicConfig.ensureLoaded();

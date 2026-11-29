@@ -56,6 +56,7 @@ import {
   timezoneValidator,
 } from '../../../shared/forms/profile-validators';
 import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
+import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
 import { TextAlertsList } from '../../text-alerts/text-alerts-list/text-alerts-list';
 import { UserName } from '../../../shared/user-name/user-name';
@@ -235,6 +236,15 @@ export class AccountSettings {
   );
 
   constructor() {
+    trackUnsaved(() => {
+      const me = this.me();
+      const birth = this.birthDate.value;
+      return (
+        this.nickname.value.trim() !== (me?.nickname ?? '') ||
+        (birth ? toIsoDate(birth) : null) !== (me?.birthDate ?? null) ||
+        this.timezone.value.trim() !== (me?.timezone ?? '')
+      );
+    });
     focusFieldFromFragment(() => true, { nickname: 'input[formcontrolname="nickname"]' });
     void this.loadCalendarSettings();
     this.nickname.setValue(this.me()?.nickname ?? '');

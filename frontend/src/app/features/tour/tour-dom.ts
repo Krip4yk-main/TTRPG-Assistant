@@ -13,6 +13,8 @@ export class TourDom {
   private readonly doc = inject(DOCUMENT);
   /** Кнопка меню, яке відкрило навчання. */
   private openedMenu: HTMLElement | null = null;
+  /** Вона ж і після закриття: меню повертає їй фокус. */
+  private lastMenu: HTMLElement | null = null;
 
   /** Видимі елементи кроку: першого з `anchors`, що є на екрані; у меню — ще його кнопка. */
   find(step: TourStepView): HTMLElement[] {
@@ -40,7 +42,7 @@ export class TourDom {
     const button = step.menu ? this.menuButton() : null;
     if (!button) return;
     if (button.getAttribute('aria-expanded') !== 'true') button.click();
-    this.openedMenu = button;
+    this.openedMenu = this.lastMenu = button;
     await this.until(shown, MENU_WAIT_MS, cancelled);
   }
 
@@ -71,9 +73,18 @@ export class TourDom {
 
   /** Відкрито діалог, меню чи іншу накладку сайту (підказки не рахуються). */
   overlayOpen(): boolean {
-    return Array.from(this.doc.querySelectorAll('.cdk-overlay-pane')).some(
-      (p) => p.childElementCount > 0 && !p.classList.contains('mat-mdc-tooltip-panel'),
-    );
+    return this.panes().length > 0;
+  }
+
+  /** Те саме, крім меню, яке відкрило навчання. */
+  foreignOverlay(): boolean {
+    const own = this.menuPane();
+    return this.panes().some((p) => p !== own);
+  }
+
+  /** Елемент — меню навчання чи його кнопка (фокус там не людина поставила). */
+  ownsMenuFocus(el: Element): boolean {
+    return el === this.lastMenu || !!this.menuPane()?.contains(el);
   }
 
   /** Людина в полі введення. */
@@ -87,6 +98,17 @@ export class TourDom {
 
   hidden(): boolean {
     return this.doc.visibilityState === 'hidden';
+  }
+
+  private panes(): Element[] {
+    return Array.from(this.doc.querySelectorAll('.cdk-overlay-pane')).filter(
+      (p) => p.childElementCount > 0 && !p.classList.contains('mat-mdc-tooltip-panel'),
+    );
+  }
+
+  private menuPane(): Element | null {
+    const id = this.openedMenu?.getAttribute('aria-controls');
+    return (id ? this.doc.getElementById(id)?.closest('.cdk-overlay-pane') : null) ?? null;
   }
 
   private menuButton(): HTMLElement | null {

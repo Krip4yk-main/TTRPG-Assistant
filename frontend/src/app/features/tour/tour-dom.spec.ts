@@ -78,6 +78,31 @@ describe('TourDom', () => {
     expect(click).not.toHaveBeenCalled();
   });
 
+  it('чужа накладка — не меню навчання; фокус у ньому чи на його кнопці — його', async () => {
+    root = page(`
+      <a data-tour="nav-x" data-hidden></a>
+      <button data-tour="nav-menu" aria-expanded="false"></button>`);
+    const button = root.querySelector('button')!;
+    button.addEventListener('click', () => {
+      button.setAttribute('aria-expanded', 'true');
+      button.setAttribute('aria-controls', 'tour-menu');
+      const pane = document.createElement('div');
+      pane.className = 'cdk-overlay-pane';
+      pane.innerHTML = '<div id="tour-menu"><a data-tour="nav-x" id="item"></a></div>';
+      root!.append(pane);
+    });
+    await dom.reveal(menuStep, never);
+    const item = root.querySelector('#item')!;
+    expect([dom.overlayOpen(), dom.foreignOverlay()]).toEqual([true, false]);
+    expect([dom.ownsMenuFocus(item), dom.ownsMenuFocus(button)]).toEqual([true, true]);
+    expect(dom.ownsMenuFocus(document.body)).toBe(false);
+    const dialog = document.createElement('div');
+    dialog.className = 'cdk-overlay-pane';
+    dialog.innerHTML = '<p></p>';
+    root.append(dialog);
+    expect(dom.foreignOverlay()).toBe(true);
+  });
+
   it('зайнято: відкрита накладка (не підказка) чи поле введення', () => {
     expect(dom.overlayOpen()).toBe(false);
     root = page(`

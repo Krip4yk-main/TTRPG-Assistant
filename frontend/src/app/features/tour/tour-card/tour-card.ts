@@ -205,7 +205,7 @@ export class TourCard {
       const id = card && `${card.key}:${card.resume}:${card.leaveTo}`;
       if (!this.view() || id === shown) return;
       shown = id;
-      untracked(() => this.onStep());
+      untracked(() => this.onStep(!!card?.quiet));
     });
     // Голос дизайну змінився — текст інший, розмір і місце теж; сторінка могла перемалюватись.
     let texts = this.tour.texts();
@@ -218,14 +218,19 @@ export class TourCard {
     });
   }
 
-  private onStep(): void {
+  private onStep(quiet: boolean): void {
     this.needReveal = true;
+    // Картка змінилась сама (незбережене збережено), а людина — на сторінці: не перебиваємо.
+    if (quiet && !this.cardHasFocus()) {
+      this.schedule();
+      return;
+    }
     afterNextRender(
       () => {
         this.raise();
         this.focusHeading();
         this.update();
-        this.keepFocus();
+        this.keepFocus(this.heading()?.nativeElement ?? null);
       },
       { injector: this.injector },
     );
@@ -247,13 +252,31 @@ export class TourCard {
     this.heading()?.nativeElement.focus({ preventScroll: true });
   }
 
-  /** Меню, яке навчання відкрило чи закрило, забирає фокус собі трохи згодом. */
-  private keepFocus(): void {
+  /**
+   * Меню, яке навчання відкрило чи закрило, забирає фокус собі трохи згодом: повертаємо його
+   * туди, де був. Куди людина перейшла сама — не чіпаємо.
+   */
+  private keepFocus(prev: HTMLElement | null): void {
     setTimeout(() => {
       if (this.destroyed) return;
-      if (!this.cardHasFocus()) this.focusHeading();
+      this.restoreFocus(prev);
       this.schedule();
     }, 150);
+  }
+
+  private restoreFocus(prev: HTMLElement | null): void {
+    const active = this.doc.activeElement;
+    const lost = !active || active === this.doc.body;
+    if (!lost && !this.dom.ownsMenuFocus(active)) return;
+    if (prev?.isConnected) prev.focus({ preventScroll: true });
+    else if (prev) this.focusHeading();
+    else if (!lost) (active as HTMLElement).blur();
+  }
+
+  /** Елемент із фокусом; ніде — `null`. */
+  private focused(): HTMLElement | null {
+    const el = this.doc.activeElement;
+    return el instanceof HTMLElement && el !== this.doc.body ? el : null;
   }
 
   private cardHasFocus(): boolean {
@@ -290,18 +313,20 @@ export class TourCard {
     const { innerWidth } = this.win;
     const card = this.tour.card();
     if (innerWidth === this.width || !card || this.tour.busy()) return;
+    // Пише чи працює в діалозі: меню не чіпаємо, до наступної зміни ширини.
+    if (this.dom.typing() || this.dom.foreignOverlay()) return;
     this.width = innerWidth;
     // Навігація перейшла з рядка в меню чи навпаки: відкрите меню закриваємо, потрібне — відкриваємо.
-    const focused = this.cardHasFocus();
+    const prev = this.focused();
     const stale = () => this.destroyed || this.tour.card() !== card;
     this.dom.closeMenu();
     if (card.resume || card.leaveTo) return;
     void this.dom.reveal(TOUR_STEP_VIEWS[card.key], stale).then(() => {
       if (stale()) return;
       this.raise();
-      if (focused) this.focusHeading();
+      this.restoreFocus(prev);
       this.schedule();
-      if (focused) this.keepFocus();
+      this.keepFocus(prev);
     });
   };
 
@@ -325,9 +350,9 @@ export class TourCard {
     const anchors = card.resume || card.leaveTo ? [] : this.dom.find(TOUR_STEP_VIEWS[card.key]);
     // Під час переходу меню відкриває вже наступний крок.
     if (!this.tour.busy() && this.dom.menuInTheWay(anchors)) {
-      const focused = this.cardHasFocus();
+      const prev = this.focused();
       this.dom.closeMenu();
-      if (focused) this.keepFocus();
+      this.keepFocus(prev);
     }
     this.shortLabels.set(this.dom.shortViewLabels());
     const body = this.body()?.nativeElement;

@@ -5,6 +5,8 @@ import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { AvailabilityEditor } from '../../features/calendar/availability-editor/availability-editor';
+import { AccountSettings } from '../../features/account/account-settings/account-settings';
+import { GameForm } from '../../features/games/game-form/game-form';
 import { MyLimits } from '../../features/profile/my-limits/my-limits';
 import { ProfileEdit } from '../../features/profile/profile-edit/profile-edit';
 import { tourMe } from '../../../testing/tour-testing';
@@ -76,6 +78,34 @@ describe('UnsavedChanges', () => {
     ).cells;
     cells.update((c) => c.map((on, i) => i === 0 || on));
     expect(unsaved.any()).toBe(true);
+    fixture.destroy();
+  });
+
+  it('форма гри береже копію сама — не питаємо; без копії — питаємо', () => {
+    const fixture = TestBed.createComponent(GameForm);
+    const form = fixture.componentInstance as unknown as {
+      hasChanges: { set(v: boolean): void };
+    };
+    form.hasChanges.set(true);
+    expect(unsaved.any()).toBe(false);
+    TestBed.inject(AuthStore).setMe(null);
+    expect(unsaved.any()).toBe(true);
+    fixture.destroy();
+  });
+
+  it.each(['nickname', 'birthDate', 'timezone'])('налаштування: змінене поле %s', (name) => {
+    const fixture = TestBed.createComponent(AccountSettings);
+    const page = fixture.componentInstance as unknown as Record<
+      string,
+      { value: unknown; setValue(v: unknown): void }
+    >;
+    expect(unsaved.any()).toBe(false);
+    const field = page[name]!;
+    const old = field.value;
+    field.setValue(name === 'birthDate' ? new Date(1991, 1, 2) : 'Europe/Riga');
+    expect(unsaved.any()).toBe(true);
+    field.setValue(old);
+    expect(unsaved.any()).toBe(false);
     fixture.destroy();
   });
 

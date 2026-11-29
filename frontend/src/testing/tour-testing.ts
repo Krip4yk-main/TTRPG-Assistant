@@ -80,6 +80,9 @@ export class FakeTourDom {
   menuInTheWay = () => this.inTheWay;
   shortViewLabels = () => this.short;
   overlayOpen = () => this.busy;
+  foreignOverlay = () => this.busy;
+  menuFocus: Element | null = null;
+  ownsMenuFocus = (el: Element) => el === this.menuFocus;
   typing = () => this.isTyping;
   hidden = () => this.isHidden;
 }

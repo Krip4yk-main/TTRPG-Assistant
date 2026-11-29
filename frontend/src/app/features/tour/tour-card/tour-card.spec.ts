@@ -202,6 +202,65 @@ describe('TourCard', () => {
     vi.unstubAllGlobals();
   });
 
+  const wider = () => {
+    vi.stubGlobal('innerWidth', window.innerWidth + 50);
+    window.dispatchEvent(new Event('resize'));
+  };
+  const later = () => new Promise((r) => setTimeout(r, 200));
+
+  it('поворот, коли людина пише чи працює в діалозі, меню не чіпає', async () => {
+    await create(state({ key: 'myGames' }));
+    setup.dom.closeMenu.mockClear();
+    setup.dom.reveal.mockClear();
+    setup.dom.isTyping = true;
+    wider();
+    setup.dom.isTyping = false;
+    setup.dom.busy = true;
+    wider();
+    setup.dom.busy = false;
+    expect(setup.dom.closeMenu).not.toHaveBeenCalled();
+    expect(setup.dom.reveal).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('resize')); // звільнились — наступна зміна розміру наздоганяє
+    expect(setup.dom.reveal).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('фокус після меню навчання — туди, де був: кнопка картки, елемент сторінки', async () => {
+    await create(state({ key: 'myGames' }));
+    await later();
+    const menu = document.createElement('button');
+    document.body.append(menu);
+    setup.dom.menuFocus = menu;
+    for (const prev of [q('.next')!, before]) {
+      prev.focus();
+      wider();
+      menu.focus(); // меню забрало фокус
+      await later();
+      expect(document.activeElement).toBe(prev);
+    }
+    const other = document.createElement('button');
+    document.body.append(other);
+    q('.next')!.focus();
+    wider();
+    other.focus(); // людина сама пішла деінде
+    await later();
+    expect(document.activeElement).toBe(other);
+    other.remove();
+    menu.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('картка, що змінилась сама, фокусу зі сторінки не забирає', async () => {
+    await create(state({ leaveTo: 'calendar' }));
+    await later();
+    before.focus();
+    card.set(state({ quiet: true }));
+    await fixture.whenStable();
+    await later();
+    expect(document.activeElement).toBe(before);
+    expect(text()).toContain('Пошук');
+  });
+
   it('довгий текст — унизу видно, що є ще', async () => {
     await create(state());
     const body = q('.body')!;

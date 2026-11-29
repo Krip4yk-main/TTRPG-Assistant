@@ -9,7 +9,7 @@ import { UnsavedChanges } from '../../core/unsaved/unsaved-changes';
 import { ViewModeStore } from '../../core/view-mode/view-mode.store';
 import { type FakeTourDom, tourDtoOf, tourMe, tourProviders } from '../../../testing/tour-testing';
 import { TOUR_TEXT_SOURCE } from './tour-texts';
-import { TOUR_RETRY_MS, TOUR_START_DELAY_MS, TourService } from './tour.service';
+import { LEAVE_CHECK_MS, TOUR_RETRY_MS, TOUR_START_DELAY_MS, TourService } from './tour.service';
 
 const leave = signal(true);
 const PLAYER = [
@@ -515,6 +515,60 @@ describe('TourService', () => {
       expect(router.url).toBe('/calendar');
     });
 
+    it('«Залишитись» після «Продовжимо?» повертає питання, а не крок без сторінки', async () => {
+      TestBed.inject(UnsavedChanges).add(() => true);
+      await openAt('calendar');
+      expect(card()).toMatchObject({ key: 'calendar', resume: true });
+      void tour.next();
+      await flush();
+      expect(card()).toMatchObject({ leaveTo: 'calendar' });
+      tour.stay();
+      await answerPosts(tourDtoOf([...PLAYER]));
+      expect(card()).toMatchObject({ key: 'calendar', resume: true, leaveTo: null });
+      expect(router.url).toBe('/');
+    });
+
+    it('збережено, доки питали, — назад до кроку, тихо, без переходу', async () => {
+      const dirty = signal(true);
+      TestBed.inject(UnsavedChanges).add(() => dirty());
+      await openAt('welcome');
+      void tour.chooseRole('player');
+      await answerPosts(tourDtoOf([...PLAYER], { step: 'myGames' }));
+      void tour.next();
+      await answerPosts(tourDtoOf([...PLAYER]));
+      await pass(3 * LEAVE_CHECK_MS);
+      expect(card()).toMatchObject({ leaveTo: 'calendar' });
+      dirty.set(false);
+      await pass(LEAVE_CHECK_MS);
+      await answerPosts(tourDtoOf([...PLAYER]));
+      expect(card()).toMatchObject({ key: 'myGames', leaveTo: null, quiet: true });
+      expect(router.url).toBe('/');
+      const check = vi.spyOn(TestBed.inject(UnsavedChanges), 'any');
+      await pass(5 * LEAVE_CHECK_MS);
+      expect(check).not.toHaveBeenCalled(); // перевірку зупинено
+    });
+
+    it('людина сама пішла на сторінку кроку — питання знято', async () => {
+      await openDirty();
+      await go('/calendar');
+      await answerPosts(tourDtoOf([...PLAYER]));
+      expect(card()).toMatchObject({ key: 'myGames', leaveTo: null });
+    });
+
+    it('ще нічого не показано, а збережено — «Продовжимо?», не перехід', async () => {
+      const dirty = signal(true);
+      TestBed.inject(UnsavedChanges).add(() => dirty());
+      tour.start();
+      await answerGet(tourDtoOf([], { due: false }));
+      void tour.open({ type: 'startNew' });
+      await answerPosts(tourDtoOf(['calendar', 'profile']));
+      dirty.set(false);
+      await pass(LEAVE_CHECK_MS);
+      await answerPosts(tourDtoOf(['calendar', 'profile']));
+      expect(card()).toMatchObject({ key: 'calendar', resume: true, leaveTo: null });
+      expect(router.url).toBe('/');
+    });
+
     it('ще нічого не показано (налаштування) — «Залишитись» переносить', async () => {
       TestBed.inject(UnsavedChanges).add(() => true);
       tour.start();
@@ -595,8 +649,14 @@ describe('TourService', () => {
       expect(JSON.parse(String(init!.body))).toEqual({ action: { type: 'postpone' } });
       expect(Object.keys(init!.headers!)).toContain('X-CSRF-Token');
       expect(JSON.parse(sessionStorage.getItem('nri.tour')!)).toMatchObject({ left: true });
+      const back = new Event('pageshow') as Event & { persisted?: boolean };
+      back.persisted = true; // з кешу браузера: знову відкрита
+      window.dispatchEvent(back);
+      expect(JSON.parse(sessionStorage.getItem('nri.tour')!)).toMatchObject({ left: false });
       tour.decline();
       await answerPosts(tourDtoOf([]));
+      window.dispatchEvent(back);
+      expect(sessionStorage.getItem('nri.tour')).toBeNull();
       window.dispatchEvent(new Event('pagehide'));
       expect(fetchSpy).toHaveBeenCalledTimes(1); // слухача вже немає
     });
