@@ -363,7 +363,7 @@ describe('hidden profile games (План 30)', () => {
     const own = await profile(player.publicId, player.cookie);
     expect(ids(own.gamesAsPlayer)).toEqual([gameId]);
     expect(own.hiddenGameIds).toEqual([gameId]);
-    // Майстер не зачеплений: його профіль без поля.
+    // Майстер не зачеплений: у нього (як у власника) поле є, але порожнє.
     expect('hiddenGameIds' in (await profile(gm.publicId, gm.cookie))).toBe(true);
     expect((await profile(gm.publicId, gm.cookie)).hiddenGameIds).toEqual([]);
     // Сама гра не змінилась.

@@ -1333,6 +1333,47 @@ describe('oneshot: cancelled session can be moved; its session cannot be cancell
     }
   });
 
+  it.each(['scheduled', 'done'] as const)(
+    'another %s session exists → 409 SESSION_INVALID_STATE; the cancelled one is untouched',
+    async (status) => {
+      const { gm, gameId } = await oneshot();
+      const [s] = await rows(gameId);
+      await cancelDirect(s!.id);
+      await db.insert(gameSessions).values({
+        gameId,
+        startsAt: new Date(kyivAt(status === 'done' ? -2 : 5).startsAt),
+        durationMinutes: 180,
+        status,
+        origin: 'manual',
+      });
+      const res = await reschedule(s!.id, gm.cookie, { startsAt: kyivAt(9).startsAt });
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('SESSION_INVALID_STATE');
+      expect((await rows(gameId)).find((x) => x.id === s!.id)).toMatchObject({
+        status: 'cancelled',
+        cancelReason: 'хворію',
+        startsAt: s!.startsAt,
+      });
+      expect(await eventsOf('session.rescheduled')).toHaveLength(0);
+    },
+  );
+
+  it('reviving clears RSVP: members answer the new time again', async () => {
+    const { gm, gameId } = await oneshot();
+    const p = await userWithAge(25);
+    await join(gm, gameId, p);
+    const [s] = await rows(gameId);
+    const rsvps = () => db.select().from(sessionRsvp).where(eq(sessionRsvp.sessionId, s!.id));
+    expect(
+      (await call('put', `/api/sessions/${s!.id}/rsvp`, p.cookie, { status: 'going' })).status,
+    ).toBe(200);
+    await cancelDirect(s!.id);
+    expect(await rsvps()).toHaveLength(1);
+    const res = await reschedule(s!.id, gm.cookie, { startsAt: kyivAt(9).startsAt });
+    expect(res.status).toBe(200);
+    expect(await rsvps()).toHaveLength(0);
+  });
+
   it('a revived session gets a reminder for the new time (none while cancelled)', async () => {
     const { gm, gameId } = await oneshot();
     const [s] = await rows(gameId);
