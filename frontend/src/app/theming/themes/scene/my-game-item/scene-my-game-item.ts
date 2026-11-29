@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
-import { RANK_APPEARANCE } from '../../../../shared/action-rank';
+import { RANK_APPEARANCE, byDanger } from '../../../../shared/action-rank';
 import type {
   MyGameActionEvent,
   MyGameActionVm,
@@ -35,14 +35,7 @@ export class SceneMyGameItem implements MyGameItemSlot {
   /** Вигляд кнопки за рангом дії (залита / обведена / текстова). */
   protected readonly appearance = RANK_APPEARANCE;
   /** Дії двома групами: звичайні й небезпечні (завжди останні, `byRank`); порожніх немає. */
-  protected readonly actionGroups = computed(() =>
-    [false, true]
-      .map((danger) => ({
-        danger,
-        actions: this.item().actions.filter((a) => (a.rank === 'danger') === danger),
-      }))
-      .filter((group) => group.actions.length > 0),
-  );
+  protected readonly actionGroups = computed(() => byDanger(this.item().actions));
   /** Колір неону за id гри (спільне правило з карткою пошуку). */
   protected readonly neon = computed(() => neonOf(this.item().id));
 

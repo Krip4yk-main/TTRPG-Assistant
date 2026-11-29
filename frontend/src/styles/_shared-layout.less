@@ -111,9 +111,17 @@
   }
 }
 
+// Не вміщається жоден рядок: опису не видно, але програмі зчитування він доступний. Розмір не
+// стискаємо: для підказки (nriTruncateTooltip) текст не «обрізаний» — невидиме не отримує фокус;
+// виступає вгору (bottom: 0), тож прокрутки не додає.
 @container nri-desc (max-height: 0.95lh) {
   .nri-card-desc .desc-text {
-    display: none;
+    position: absolute;
+    inset: auto 0 0;
+    display: block;
+    max-height: none;
+    overflow: visible;
+    clip-path: inset(50%);
   }
 }
 

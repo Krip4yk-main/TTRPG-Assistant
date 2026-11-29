@@ -17,16 +17,8 @@
   font-size: var(--nri-chip-font-size, 0.875rem);
 }
 
-// Зона дотику ⓘ (40 × 40) — зсунута праворуч: ліворуч впритул до мітки-перемикача, праворуч — у
-// відступі чипа й проміжку до сусіднього.
+// ⓘ
 .info {
-  @media (pointer: coarse) {
-    &::before {
-      left: -8px;
-      transform: translateY(-50%);
-    }
-  }
-
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -35,6 +27,15 @@
   background: none;
   color: var(--nri-text-muted);
   cursor: help;
+
+  // Зона дотику (40 × 40) — зсунута праворуч: ліворуч впритул до мітки-перемикача, праворуч — у
+  // відступі чипа й проміжку до сусіднього.
+  @media (pointer: coarse) {
+    &::before {
+      left: -8px;
+      transform: translateY(-50%);
+    }
+  }
 
   mat-icon {
     width: 1rem;

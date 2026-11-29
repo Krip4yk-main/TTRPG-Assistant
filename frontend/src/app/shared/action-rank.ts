@@ -27,3 +27,15 @@ const RANK_ORDER: Readonly<Record<ActionRank, number>> = { primary: 0, secondary
 export function byRank<T extends { rank: ActionRank }>(actions: readonly T[]): T[] {
   return [...actions].sort((a, b) => RANK_ORDER[a.rank] - RANK_ORDER[b.rank]);
 }
+
+/** Дії двома групами: звичайні й небезпечні (останні); порядок у групах — як був, порожніх немає. */
+export function byDanger<T extends { rank: ActionRank }>(
+  actions: readonly T[],
+): { danger: boolean; actions: T[] }[] {
+  return [false, true]
+    .map((danger) => ({
+      danger,
+      actions: actions.filter((a) => (a.rank === 'danger') === danger),
+    }))
+    .filter((group) => group.actions.length > 0);
+}
