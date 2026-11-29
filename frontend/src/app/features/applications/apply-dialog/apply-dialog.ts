@@ -37,7 +37,7 @@ import {
   toZoned,
 } from '@nri/shared';
 import { catchError, firstValueFrom, throwError } from 'rxjs';
-import { toApiError, type ApiError } from '../../../core/api/api-error';
+import { isUnknownField, toApiError, type ApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { formatDateTime, formatTime, viewerTimeZone } from '../../../core/i18n/dates';
 import { ApplicationsApi } from '../../../core/applications/applications.api';
@@ -76,23 +76,6 @@ function cooldownRetryAt(err: ApiError): string | null {
 function questionsFromDetails(err: ApiError): string[] | null {
   const q = (err.details as Partial<QuestionsChangedDetails> | null | undefined)?.questions;
   return Array.isArray(q) && q.every((x) => typeof x === 'string') ? q : null;
-}
-
-/**
- * Сервер старої версії (фронт уже оновлено, бек — ще ні) не знає поля `questions` і відхиляє тіло:
- * 400 `VALIDATION` з `unrecognized_keys`. Інші помилки перевірки повторна спроба не виправить.
- */
-function questionsUnknown(err: ApiError): boolean {
-  return (
-    err.status === 400 &&
-    err.code === 'VALIDATION' &&
-    Array.isArray(err.details) &&
-    err.details.some((i: { code?: unknown; keys?: unknown } | null) => {
-      return (
-        i?.code === 'unrecognized_keys' && Array.isArray(i.keys) && i.keys.includes('questions')
-      );
-    })
-  );
 }
 
 /** Чи моменти `a` і `b` припадають на один календарний день у поясі `tz`. */
@@ -386,7 +369,7 @@ export class ApplyDialog {
     return firstValueFrom(
       this.api.apply(this.data.gameId, input).pipe(
         catchError((err: unknown) => {
-          if (!questionsUnknown(toApiError(err))) return throwError(() => err);
+          if (!isUnknownField(toApiError(err), 'questions')) return throwError(() => err);
           const rest = { ...input };
           delete rest.questions;
           return this.api.apply(this.data.gameId, rest);

@@ -23,3 +23,19 @@ export function toApiError(err: unknown): ApiError {
   }
   return { status: 0, code: 'INTERNAL' };
 }
+
+/**
+ * Сервер старої версії (фронт уже оновлено, бек — ще ні) не знає поля `key` і відхиляє тіло: 400
+ * `VALIDATION` з `unrecognized_keys`. Інші помилки перевірки повторна спроба без поля не виправить.
+ */
+export function isUnknownField(err: ApiError, key: string): boolean {
+  return (
+    err.status === 400 &&
+    err.code === 'VALIDATION' &&
+    Array.isArray(err.details) &&
+    err.details.some(
+      (i: { code?: unknown; keys?: unknown } | null) =>
+        i?.code === 'unrecognized_keys' && Array.isArray(i.keys) && i.keys.includes(key),
+    )
+  );
+}

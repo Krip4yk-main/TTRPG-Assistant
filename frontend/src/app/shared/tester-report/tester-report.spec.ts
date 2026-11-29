@@ -284,6 +284,58 @@ describe('TesterReport', () => {
     expect(dialog.querySelector('button.submit')).toBeNull();
   });
 
+  describe('сервер старої версії (без `version`)', () => {
+    const url = '/api/tester-reports';
+    const bad = { status: 400, statusText: 'Bad Request' };
+    const unknown = (...keys: string[]) => ({
+      error: { code: 'VALIDATION', details: [{ code: 'unrecognized_keys', keys }] },
+    });
+    async function send() {
+      const fixture = await create('dev');
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+      await settle(fixture);
+      const dialog = overlay()!.querySelector('nri-tester-report-dialog') as HTMLElement;
+      const textarea = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+      textarea.value = 'Баг';
+      textarea.dispatchEvent(new Event('input'));
+      dialog.querySelector<HTMLButtonElement>('button.submit')!.click();
+      await settle(fixture);
+      return { dialog, sync: () => settle(fixture) };
+    }
+
+    it('одна повторна спроба без `version`; решта тіла — та сама', async () => {
+      const { dialog, sync } = await send();
+      const first = http.expectOne(url);
+      const { version, ...context } = first.request.body.context;
+      expect(version).toBe(runtimeConfig.version);
+      first.flush(unknown('version'), bad);
+      await sync();
+      const retry = http.expectOne(url);
+      expect(retry.request.body).toEqual({ ...first.request.body, context });
+      retry.flush({ id: 1 }, { status: 201, statusText: 'Created' });
+      await sync();
+      expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Дякуємо!');
+    });
+
+    it('друга відмова — помилка, третьої спроби немає', async () => {
+      const { dialog, sync } = await send();
+      for (let i = 0; i < 2; i++) {
+        http.expectOne(url).flush(unknown('version'), bad);
+        await sync();
+      }
+      http.expectNone(url);
+      expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+    });
+
+    it('інша помилка перевірки — без повторної спроби', async () => {
+      const { dialog, sync } = await send();
+      http.expectOne(url).flush(unknown('other'), bad);
+      await sync();
+      http.expectNone(url);
+      expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+    });
+  });
+
   it('dev: server error is shown in the dialog (rate limit)', async () => {
     const fixture = await create('dev');
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();

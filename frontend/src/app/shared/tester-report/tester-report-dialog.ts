@@ -30,8 +30,8 @@ import {
   type TesterReportContext,
   type TesterReportKind,
 } from '@nri/shared';
-import { firstValueFrom } from 'rxjs';
-import { toApiError } from '../../core/api/api-error';
+import { catchError, firstValueFrom, throwError, type Observable } from 'rxjs';
+import { isUnknownField, toApiError } from '../../core/api/api-error';
 import { TesterReportsApi } from '../../core/tester-reports/tester-reports.api';
 
 /** Контекст звіту, зібраний віджетом у момент відкриття, і `publicId` (якщо ввійшов). */
@@ -100,11 +100,15 @@ export class TesterReportDialog {
     this.submitting.set(true);
     try {
       await firstValueFrom(
-        this.api.submit({
-          kind: this.kind.value,
-          text: this.text.value.trim(),
-          context: this.data.context,
-        }),
+        this.send(this.data.context).pipe(
+          catchError((err: unknown) => {
+            // Старий бек ще не знає `version`: одна спроба без неї (як `questions` у заявці).
+            if (!isUnknownField(toApiError(err), 'version')) return throwError(() => err);
+            const context = { ...this.data.context };
+            delete context.version;
+            return this.send(context);
+          }),
+        ),
       );
       this.sent.set(true);
       // Кнопка «Надіслати» зникає — фокус на «Закрити», щоб не загубився.
@@ -121,6 +125,10 @@ export class TesterReportDialog {
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private send(context: TesterReportContext): Observable<unknown> {
+    return this.api.submit({ kind: this.kind.value, text: this.text.value.trim(), context });
   }
 
   protected close(): void {
