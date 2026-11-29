@@ -203,10 +203,13 @@ describe('checkPublicText', () => {
       '«Почему только сейчас»',
       '"Почему только сейчас"',
       '“Почему только сейчас”',
+      '‹Почему только сейчас›',
+      'Гра\n— Почему только сейчас?\n– Зачем, никогда, потому',
     ]) {
       expect(checkPublicText(text).verdict).toBe('suspect');
     }
     expect(checkPublicText('«Почему только сейчас').verdict).toBe('block');
+    expect(checkPublicText('Почему — только сейчас').verdict).toBe('block');
   });
 
   it('ознака іншої мови знімає заборону', () => {

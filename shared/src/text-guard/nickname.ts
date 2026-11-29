@@ -32,23 +32,24 @@ const ALLOW_SPLIT = foldAll(NICKNAME_ALLOW_SPLIT);
 const COMPANION_SET = new Set(foldAll(COMPANIONS));
 const DIGIT_COMPANION_SET = new Set([...COMPANION_SET, ...foldAll(DIGIT_COMPANIONS)]);
 
-const ANY = foldAll(NEGATIONS.any);
-const BEFORE = foldAll(NEGATIONS.before);
-const WEAK = foldAll(NEGATIONS.weak);
-const AFTER = foldAll(NEGATIONS.after);
-const AGENTS = foldAll(NEGATIONS.agents);
 const ADJECTIVES = new Set(foldAll(NEGATIONS.adjectives));
-const WEAK_PREFIXES = new Set(['', ...foldAll(NEGATIONS.weakPrefixes)]);
-const JOINERS = ['', ...foldAll(NEGATIONS.joiners)];
-const NEGATORS = foldAll(NEGATIONS.negators);
-const PRAISE = foldAll(NEGATIONS.praise);
-const REVERSERS = foldAll(NEGATIONS.reversers);
-const FRIENDLY = foldAll(NEGATIONS.friendly);
-const TAILS = foldAll([
-  ...FRIENDLY,
-  ...NEGATIONS.tails.split(/\s+/),
-  ...NEGATIONS.any.split(/\s+/),
-]);
+const NOMINATIVES = new Set(foldAll(NEGATIONS.nominatives));
+const PREFIXES = foldAll(NEGATIONS.prefixes);
+const JOINERS = foldAll(NEGATIONS.joiners);
+const THINGS = foldAll(NEGATIONS.things);
+const ADJECTIVE_THINGS = [...THINGS, ...foldAll(NEGATIONS.adjectiveThings)];
+const TAILS = foldAll(`${NEGATIONS.tails} ${NEGATIONS.friendly}`);
+const AGENTS_BEFORE = foldAll(NEGATIONS.agentsBefore);
+/** Вислови перед прикметником-назвою та перед рештою назв. */
+const CURSES = foldAll(NEGATIONS.curses);
+const REFUSALS = foldAll(NEGATIONS.refusals);
+const BEFORE_ADJECTIVE = foldAll(`${NEGATIONS.curses} ${NEGATIONS.actions} ${NEGATIONS.weak}`);
+const BEFORE = [...BEFORE_ADJECTIVE, ...foldAll(NEGATIONS.insultsBefore)];
+const AFTER_ADJECTIVE = foldAll(`${NEGATIONS.curses} ${NEGATIONS.after}`);
+const AFTER = [...AFTER_ADJECTIVE, ...foldAll(NEGATIONS.nounsAfter)];
+/** Скільки слів одного виду може стояти поспіль. */
+const MAX_JOINERS = 3;
+const MAX_TAILS = 8;
 
 /** Назва ворога (з відмінковим закінченням) упритул перед лайкою або одразу після неї. */
 const ENEMY = foldAll(ENEMY_NAMES).join('|');
@@ -62,8 +63,6 @@ const MIN_SWAPPED_STEM = 5;
 const MIN_SPLIT_WORD = 5;
 /** Найменша довжина слова, яке шукаємо злитим із супутником. */
 const MIN_COMPANION_WORD = 4;
-/** Коротші заперечення рахуються лише окремим словом: «ні», «no», «бан». */
-const MIN_GLUED_NEGATION = 4;
 
 /** Збіг разом із проміжком ніка. */
 interface Found extends Span {
@@ -105,15 +104,17 @@ function withCompanions({ text, starts }: Reading, { start, end }: Span): boolea
  * відоме слово, інакше цифра стоїть замість літери довшого слова.
  */
 function softEdgesHold({ text, starts, soft }: Reading, { start, end }: Span): boolean {
+  const known = (rest: string): boolean =>
+    DIGIT_COMPANION_SET.has(rest) || rest === text.slice(start, end);
   if (soft[end]) {
     let right = end + 1;
     while (!starts[right]) right++;
-    if (!DIGIT_COMPANION_SET.has(text.slice(end, right))) return false;
+    if (!known(text.slice(end, right))) return false;
   }
   if (soft[start]) {
     let left = start - 1;
     while (!starts[left]) left--;
-    if (!DIGIT_COMPANION_SET.has(text.slice(left, start))) return false;
+    if (!known(text.slice(left, start))) return false;
   }
   return true;
 }
@@ -138,84 +139,58 @@ function stemMatches(reading: Reading, span: Span, rule: NicknameRule, swapped: 
   return rule.edge !== true || reading.starts[span.start] === true;
 }
 
-/** Чи стоїть слово окремо (короткі заперечення рахуються лише так: «ні», «no», «бан»). */
-const standsAlone = ({ starts }: Reading, start: number, end: number): boolean =>
-  starts[start] === true && starts[end] === true;
-
-const endsWithAlone = (reading: Reading, end: number, list: readonly string[]): boolean =>
-  list.some(
-    (word) => reading.text.endsWith(word, end) && standsAlone(reading, end - word.length, end),
-  );
-
-/** Після заперечення нік закінчується або лишаються самі дозволені слова. */
-function onlyTails(tail: string): boolean {
-  let rest = tail;
-  while (rest !== '') {
-    const word = TAILS.find((item) => rest.startsWith(item));
-    if (word === undefined) return false;
-    rest = rest.slice(word.length);
+/** Позиції, куди можна дійти від наявних, прочитавши від `min` до `max` слів переліку поспіль. */
+function read(
+  text: string,
+  from: ReadonlySet<number>,
+  list: readonly string[],
+  [min, max]: readonly [min: number, max: number],
+): Set<number> {
+  const result = new Set(min === 0 ? from : []);
+  let current = from;
+  for (let count = 1; count <= max && current.size > 0; count++) {
+    const next = new Set<number>();
+    for (const at of current) {
+      for (const word of list) if (text.startsWith(word, at)) next.add(at + word.length);
+    }
+    if (count >= min) next.forEach((at) => result.add(at));
+    current = next;
   }
-  return true;
+  return result;
 }
 
-/** Далі в ніку є слово, що перевертає зміст («…haters», «…за НАТО»). */
-function reversed(reading: Reading, from: number): boolean {
-  const friendly = FRIENDLY.flatMap((word) => occurrences(reading.text, word));
-  return REVERSERS.some((word) =>
-    occurrences(reading.text, word).some(
-      ({ start, end }) =>
-        start >= from &&
-        standsAlone(reading, start, end) &&
-        !friendly.some((ok) => ok.start <= start && ok.end >= end),
-    ),
-  );
-}
-
-/** Назва держави-агресора заперечена впритул, і решта ніка цього не перевертає. */
-function negated(reading: Reading, { start, end }: Span): boolean {
+/** Увесь нік — вислів проти держави-агресора, у якому назва стоїть на місці `span`. */
+function negated(reading: Reading, span: Span): boolean {
   const { text } = reading;
-  const alone = (from: number, to: number): boolean =>
-    to - from >= MIN_GLUED_NEGATION || standsAlone(reading, from, to);
-  const praised = endsWithAlone(reading, start, PRAISE);
-  const adjective = ADJECTIVES.has(text.slice(start, end));
+  const { start, end } = span;
   // «Россия_не…» — не «россияне…».
-  const inner = innerBoundaries(reading, { start, end });
-  if (inner > 0 && inner < end - start - 1) return false;
+  const inner = innerBoundaries(reading, span);
+  const slogan = THINGS.some((thing) => text.slice(start, end).endsWith(thing));
+  if (inner > 0 && inner < end - start - 1 && !slogan) return false;
 
-  return JOINERS.some((joiner) => {
-    if (text.endsWith(joiner, start)) {
-      const right = start - joiner.length;
-      const found = (
-        list: readonly string[],
-        accepts: (prefix: string) => boolean = () => true,
-      ): boolean =>
-        list.some(
-          (word) =>
-            text.endsWith(word, right) &&
-            accepts(text.slice(0, right - word.length)) &&
-            alone(right - word.length, right) &&
-            !endsWithAlone(reading, right - word.length, NEGATORS),
-        );
-      if ((found(ANY) || found(BEFORE)) && !reversed(reading, end)) return true;
-      const weak = found(WEAK, (prefix) => WEAK_PREFIXES.has(prefix));
-      if (weak && onlyTails(text.slice(end))) return true;
-    }
-    if (!praised && text.startsWith(joiner, end)) {
-      const left = end + joiner.length;
-      const found = (list: readonly string[], accepts: (tail: number) => boolean): boolean =>
-        list.some(
-          (word) =>
-            text.startsWith(word, left) &&
-            alone(left, left + word.length) &&
-            accepts(left + word.length),
-        );
-      return (
-        found(ANY, (tail) => !reversed(reading, tail)) ||
-        found(adjective ? AFTER : [...AFTER, ...AGENTS], (tail) => onlyTails(text.slice(tail)))
-      );
-    }
-    return false;
-  });
+  const name = text.slice(start, end);
+  const adjective = ADJECTIVES.has(name);
+  const genitive = !adjective && !NOMINATIVES.has(name) && /[аиую]$/.test(name);
+  const opening = read(text, new Set([0]), PREFIXES, [0, 2]);
+  const ending = (from: ReadonlySet<number>): boolean =>
+    read(text, from, TAILS, [0, MAX_TAILS]).has(text.length);
+  const named = read(text, new Set([end]), adjective ? ADJECTIVE_THINGS : THINGS, [0, 1]);
+
+  const before = [...(adjective ? BEFORE_ADJECTIVE : BEFORE), ...(genitive ? AGENTS_BEFORE : [])];
+  const link = (from: ReadonlySet<number>): Set<number> =>
+    read(text, from, JOINERS, [0, MAX_JOINERS]);
+  // Один вислів або два прокляття («гори_в_пеклі_путін»): інші пари перевертають зміст («не_без»).
+  const said = read(text, opening, before, [1, 1]);
+  const cursed = read(text, link(read(text, opening, CURSES, [1, 1])), CURSES, [1, 1]);
+  if (link(new Set([...said, ...cursed])).has(start) && ending(named)) return true;
+
+  if (!opening.has(start)) return false;
+  const linked = link(named);
+  // «Росія_ні» — але не «росіяни».
+  const separate = new Set([...linked].filter((at) => inner === 0 && reading.starts[at] === true));
+  if (read(text, separate, REFUSALS, [1, 1]).has(text.length)) return true;
+  const first = read(text, linked, adjective ? AFTER_ADJECTIVE : AFTER, [1, 1]);
+  return ending(new Set([...first, ...read(text, link(first), CURSES, [1, 1])]));
 }
 
 /** Винятки: звичайні слова без меж усередині та слова, дозволені й розділеними. */
@@ -238,12 +213,15 @@ function ordinary(reading: Reading): Span[] {
 const aimedAtEnemy = (text: string, { start, end }: Span): boolean =>
   ENEMY_BEFORE.test(text.slice(0, start)) || ENEMY_AFTER.test(text.slice(end));
 
-/** Проміжки ніка, які не забороняються: винятки, заперечені назви й лайка на ворога (у будь-якому прочитанні). */
+/** Проміжки ніка, які не забороняються: винятки й лайка на ворога; вислів проти нього — увесь нік. */
 function allowedIn(reading: Reading): Span[] {
   const { text, from, to } = reading;
+  const opposing = SUBJECTS.some((form) =>
+    occurrences(text, form).some((span) => negated(reading, span)),
+  );
   return [
+    ...(opposing ? [{ start: 0, end: text.length }] : []),
     ...ordinary(reading),
-    ...SUBJECTS.flatMap((form) => occurrences(text, form)).filter((span) => negated(reading, span)),
     ...SWEARS.flatMap((form) => occurrences(text, form)).filter((span) => aimedAtEnemy(text, span)),
   ].map(({ start, end }) => ({ start: from[start]!, end: to[end - 1]! }));
 }

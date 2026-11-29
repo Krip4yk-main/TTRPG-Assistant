@@ -264,9 +264,10 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
         'ukrainians khokhols khokhly hohlov hohols hohly',
       ),
       combine('смерть', 'україні украине'),
+      combine('smert', 'ukraini ukrayini ukraine ukrainian ukraincam ukraintsam'),
       combine('бий бей убий убей знищ уничтожь', 'україну украину'),
       combine('україна украина', 'здохни сдохни вмри умри капут'),
-      combine('kill fuck burn destroy deathto downwith', 'ukraine ukraina'),
+      combine('kill fuck burn destroy death deathto downwith', 'ukraine ukraina'),
       combine('ukraine ukraina', 'mustdie mustburn kaput'),
     ].join(' '),
     note: 'Заклики проти України й українців (дзеркальні до дозволених проти агресора).',
@@ -317,8 +318,7 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
     category: 'propaganda',
     kind: 'stem',
     forms: `славароссии славаросії славапутину славарусским slavarossii slavarossiyi slavaputinu
-      slavarussia glorytorussia gloryrussia russkiymir russkijmir russkiimir русскиймир
-      русскоммир російськийсвіт російськиймир рускиймир русскийдух русскаявесна русскаяармия russianworld
+      slavarussia glorytorussia gloryrussia русскийдух русскаявесна русскаяармия
       святаярусь новороссия новоросія novorossiya novorossia novorossija малороссия малоросія
       malorossiya zapobedu запобеду зановороссию zarossiyu zarossiu зароссию zadonbass задонбасс
       силавправде своихнебросаем можемповторить mozhempovtorit дедывоевали работайтебратья крымнаш
@@ -335,8 +335,16 @@ export const NICKNAME_RULES: readonly NicknameRule[] = [
   {
     category: 'propaganda',
     kind: 'stem',
+    subject: true,
+    forms: `russianworld русскиймир русскоммир російськийсвіт російськиймир рускиймир russkiymir russkijmir
+      russkiimir`,
+    note: 'Гасло, яке можна й заперечити («геть…»).',
+  },
+  {
+    category: 'propaganda',
+    kind: 'stem',
     edge: true,
-    forms: 'славарф slavarf',
+    forms: 'славарф slavarf славазов slavazov',
     note: 'На початку слова: «Ярослава Р. Ф.» не збігається.',
   },
   {
@@ -380,58 +388,65 @@ export const NICKNAME_ALLOW_SPLIT: readonly string[] = `
   .split(/\s+/);
 
 /**
- * Вислови проти держави-агресора. Збіг назви (`subject`) знімає заперечення впритул до неї, але не
- * тоді, коли решта ніка перевертає зміст («stop_putin_haters», «putin_burn_ukraine»).
+ * Вислови проти держави-агресора. Назва (`subject`) дозволена, лише коли ВЕСЬ нік розкладається як
+ * «початок? + вислів + з’єднувач* + назва + предмет? + закінчення*» або «початок? + назва + предмет?
+ * + з’єднувач* + вислів + закінчення*». Будь-яке інше слово («…haters», «…смерть НАТО») лишає заборону:
+ * незвичний вислів проти агресора може заблокуватись, хвала й заклики — не пройдуть.
  */
 export const NEGATIONS = {
-  /** Прокляття й образи — і перед назвою, і після. */
-  any: `смерть геть ганьба здохни здохне здох сдох сдохни помри помре помер вмри вмре вмер умри умре
-    умер умирай вмирай згинь згине згинь загинь згинути згорить згоріла згорів згоріти гори горить
-    горіть палай палає палаюча палаючий палаюче спалена спалений спалене капут хана лох лошара пнх
-    нахуй нахер нафіг нах хуйло хуило хуй хло пиздець гнида мразь мразота тварь твар тварина
-    тварюка параша фашист фашисти терорист терористи террорист крадун злодій злочинець катюга
-    потвора виродок свиня свинота шакал орк орки гаага гаазі гаагу втруну втруні втюрму втюрмі
-    програла програє програв die dies dead dying loser losers lost loses sucks suck worst kaput
-    kaputt terrorist terrorists fascist fascists criminal criminals criminalstate hague huilo huylo
-    khuylo xuilo loh burning burned burnt orc orcs troll trolls bankrupt failed shame мертвий мертва мертвый смердить смердюча
-    вогні потонула потоне collapse collapsed collapses зло evil агресор агрессор aggressor hell пекло
-    пеклі rip кінець конец розпад розпадеться розпалась кат бункерний bloody`,
-  /** Дії й вороги — лише перед назвою («kill_putin», «вбивця_путіна»). */
-  before: `бий бей убий убей вбий вбити вбив рубай ріж різати пали спали спалити жги ненавиджу мінус
-    санкції фак fuck fck fuckoff death deathto kill killing burn destroy destroying damn
-    screw boycott hate sanction sanctions downwith smert nahui nahuy анти anti вбивця убивця вбивці
-    переможець переможниця мисливець мисливиця винищувач знищувач ненависник killer slayer hater
-    hunter destroyer crusher conqueror nuke bomb endof`,
-  /** Слабкі: лише коли назвою нік і закінчується («no_putin», «без_росії»). */
-  weak: `ні не без бан стоп проти no stop ban against down`,
-  /** Дієслова й вороги після назви: далі не може бути того, проти кого («killer_of_jews»). */
-  after: `уходите вбивця убивця вбивці вбивцю різ рез сук офоб фоб ненависник мисливець бан
-    burn burns bot bots warship корабль корабел корабель
-    військовийкорабель воєннийкорабль военныйкорабль gohome goaway nahui nahuy mustdie mustburn`,
-  /** Те саме, але не після прикметника: «russian_killer» — це про себе. */
-  agents: 'killer slayer hater hunter destroyer',
+  /** Прокляття — і перед назвою, і після. */
+  curses: `смерть геть ганьба здохни здохне здох сдох сдохни сдохните здохніть помри помре помер вмри вмре вмер умри умре
+    умер умирай вмирай згинь згине загинь згинути згорить згоріла згорів згоріти гори горить горіть
+    палай палає хана капут пнх нахуй нахер нафіг нах пиздець гаага гаазі гаагу програла програє
+    програв пекло пеклі вогні кінець конец розпад труна труну труні тюрма тюрму die dies dead dying
+    kaput kaputt hell hague rip burning burned burnt collapse`,
+  /** Образи перед назвою: не перед прикметником-національністю («evil_russian» — про себе). */
+  insultsBefore: `лох лошара хуйло хуило хуй хло гнида мразь тварь твар параша злодій злочинець катюга
+    потвора виродок вбивця убивця палаюча палаючий палаюче спалена спалений спалене мертвий мертва
+    бункерний huilo huylo khuylo xuilo`,
+  /** Дії — лише перед назвою. */
+  actions: `бий бей убий убей вбий вбити вбив рубай ріж різати пали спали спалити жги ненавиджу мінус
+    санкції фак fuck fck fuckoff death deathto kill killing burn destroy destroying damn screw boycott
+    hate sanction sanctions downwith smert nahui nahuy анти anti nuke bomb endof gotohell`,
+  /** Слабкі: перед назвою лише одне таке слово — «не_без» і «no_anti» перевертають зміст. */
+  weak: 'ні не без бан стоп проти no stop ban against down freefrom',
+  /** Вороги агресора — перед назвою в родовому («переможець_росії», але не «переможець_росія»). */
+  agentsBefore: `вбивця убивця переможець переможниця мисливець мисливиця винищувач знищувач ненависник
+    ворог killerof slayerof hunterof haterof destroyerof enemyof`,
+  /** Після назви, зокрема прикметника. */
+  after: `уходите підіть корабль корабел корабель військовийкорабель воєннийкорабль военныйкорабль
+    warship gohome goaway nahui nahuy mustdie mustburn`,
+  /** Після назви, але не після прикметника: «russian_killer», «русский_шакал» — про себе. */
+  nounsAfter: `лох лошара хуйло хуило хуй хло гнида мразь мразота тварь твар тварина тварюка параша
+    фашист фашисти терорист терористи террорист крадун злодій злочинець катюга кат потвора виродок
+    свиня свинота шакал орк орки вбивця убивця вбивці зло агресор агрессор мертвий мертва мертвый
+    смердить смердюча потонула потоне розпадеться розпалась невічна невічний різ рез сук офоб фоб
+    ненависник мисливець бан killer slayer hater hunter destroyer loser losers lost loses sucks suck
+    worst terrorist terrorists terroriststate fascist fascists criminal warcriminal criminalstate
+    huilo huylo khuylo xuilo loh orc orcs troll trolls bankrupt failed shame evil aggressor collapses
+    collapsed burn burns bot bots`,
+  /** Після назви останнім словом ніка. */
+  refusals: 'ні no',
   /** Прикметники-назви. */
-  adjectives: `русский русская русское русские російський російська російське російські российский
-    российская российские russian russians russkiy russkij russkii russkaya russkie rossiyskiy`,
-  /** Перед слабким запереченням може бути лише це («я_проти_путіна»). */
-  weakPrefixes: 'я ми i we im iam all усі всі мы say',
-  /** З’єднувальні слова між запереченням і назвою. */
-  joiners: `to the of war на до для від в у a and all on is are isa це є має must will go goto should
+  adjectives: `русский русская русское русские русских русским русскому російський російська російське
+    російські российский российская российские russian russians russkiy russkij russkii russkaya
+    russkie rossiyskiy росіянин росіянка росіяни россиянин россиянка россияне rossiyanin`,
+  /** Назви в називному, після яких «вороги» означали б їх самих. */
+  nominatives: 'росія россия москва',
+  /** Предмет після назви («stop_russian_war»). */
+  things: `war wars aggression invasion occupation occupants army world війна війну війні война войну
+    агресія агресію вторгнення окупація окупанти армія армію мир мір світ`,
+  /** Предмет лише після прикметника («kill_russian_enemy»). */
+  adjectiveThings: 'enemy occupier invader',
+  /** Перед висловом. */
+  prefixes: 'я ми мы i we im iam all усі всі say x',
+  /** З’єднувальні слова. */
+  joiners: `to the of на до для від в у a та і and all on is are isa це є має must will go goto should
     хай нехай вже всім вся весь цій йди іди иди пішов всі`,
-  /** Перед запереченням перевертають його («не_без», «not_anti»). */
-  negators: 'не ні not no never dont isnot нет',
-  /** Перед назвою означають підтримку — тоді заперечення після неї не рахується. */
-  praise: 'слава за за slava za love люблю glory viva go hail support підтримую',
-  /** Далі в ніку перевертають зміст: вороги агресора, хвала, заперечення. */
-  reversers: `ворог враг вороги ворогам ворогів enemy enemies hater haters хейтер хейтери ненависник
-    ненависники противник противники critic critics nato нато укропи укроп укропів укропам україна
-    україну україні украина украину ukraine ukraina ukrainians українці українців хохли хохлів
-    хохлам бандера бандерівці jew jews жиди євреї євреїв америка usa слава slava glory love люблю
-    best king цар бог god rules top герой hero hard не ні not no nazi nazis фан fan fans nazism`,
-  /** Дозволені закінчення після слабких заперечень і дієслів. */
-  tails: `ua now soon today forever назавжди назавше скоро сьогодні всі усі разом gfy
-    gofuckyourself fuckyou fuckoff йди іди иди ла la нахуй нахуи нах team club gang squad x xx`,
-  /** Проукраїнські вислови не перевертають змісту: прибираються перед перевіркою. */
+  /** Закінчення. */
+  tails: `ua now soon today forever назавжди назавше скоро сьогодні всі усі разом gfy gofuckyourself
+    fuckyou fuckoff йди іди иди ла la нахуй нах team club gang squad x гори горить здохни die`,
+  /** Проукраїнські вислови на кінці. */
   friendly: `славаукраїні славанації героямслава славазсу slavaukraini slavaukraine slavaukrayini
     gloryukraine glorytoukraine standwithukraine`,
 } as const;

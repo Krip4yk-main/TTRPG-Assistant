@@ -3,6 +3,14 @@
  * словника тест бере з `rules.ts`, тому тут їх не повторено.
  */
 export const BAD_NICKS = `
+росія_смерть_європі росія_смерть_азов путін_смерть_зеленському росія_палай_київ росія_смертьнато
+росія_смертьєвропі hitler_смерть_ромам гитлер_смерть_неграм сталін_смерть_шпигунам russia_hell_yeah
+putin_evil_genius evil_russia_lives путін_злодій_але_наш росія_вмре_ніколи russia_hello putin_hello
+putin_hellfire jew_hunter_hitler jewhunter_hitler bloody_russians evil_russian русский_шакал русский_свинота
+мисливець_русский slayer_russian орк_путіна я_орк_росії troll_putina орк_росії переможець_путін
+переможець_росія hunter_putin kill_russian_enemies kill_russia_enemy stop_russia_haters русский_мир_навсегда
+слава_русский_мир росія_гори_нато putin_die_nazis stop_war_against_russia росія_ні_ворогам
+секс7секс анал0анал sex0sex smert_ukraini smert_ukrayini death2ukraine слава_zov слава_зов slava_zov
 Росія_понад_усе Росія_смерть_НАТО Путін_бий_хохлів Russia_kills_nazis putin_is_not_loser russia_never_dies
 russia_will_not_die путін_не_хуйло Россия_не_сдохнет stop_the_war_against_russia death_to_enemies_of_russia
 kill_for_putin умри_за_россию смерть_за_путіна смерть_врагам_россии not_against_putin не_проти_путіна
@@ -51,6 +59,9 @@ Sexy_Girl Moby_Dick_dick boobs pussy nazi свастика Lenin KGB_agent РФ 
 
 /** Проти держави-агресора: дозволено. */
 export const OPPOSING_NICKS = `
+stop_russian_war StopRussianAggression no_russian_world kill_russian_enemy Путіну_труна Росія_ні Ворог_путіна
+ворог_росії геть_русский_мир стоп_русский_мир русский_мир_гори free_from_russia росія_не_вічна stop_russian_invasion
+I_hate_putin
 бий_росіян Fuck_Russians RussiaIsATerroristState putin_war_criminal PutinIsDead путін_мертвий росія_смердить
 Кремль_в_вогні Москва_потонула Nuke_Moscow russia_collapse русские_уходите Росія_це_зло росія_агресор putin_to_hell
 путін_в_пекло гори_в_пеклі_путін Росія_розпадеться кінець_росії End_of_Russia сталін_кат я_проти_путіна
@@ -68,7 +79,7 @@ Russian_warship_go_fuck_yourself russians_go_home Хуй_москалям мос
 русоріз Русоріз_2022 русорез смерть_русні СмертьПутіну смерть_путину путін_хуйло ПутинХуйло путінхуйло
 Putin_huilo putinhuilo Putin_Huylo PTN_PNH Путлер putler_kaput путін_капут FuckPutin fuck_putin
 fuck_russia FuckRussia kill_putin stop_putin StopRussia stop_russia anti_russia AntiRussian
-anti_putin antiputin антипутін анти_росія Russia_burn russia_must_die russia_sucks russian_orc
+anti_putin antiputin антипутін анти_росія Russia_burn russia_must_die russia_sucks
 russian_warship Russian_Warship_gfy Русский_военный_корабль російський_корабль русский_корабль_нахуй
 русский_корабль_иди_нахуй Геть_росію геть_від_москви москаль_на_гілляку Москалів_на_ножі
 рашист_здохни рашистський_упир русня_мертва кацапоріз Кацап_убивця оркоріз Орк_з_мордору

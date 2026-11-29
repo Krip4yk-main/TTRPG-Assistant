@@ -42,7 +42,7 @@ const WEAK_WORDS = words(`
 const UKRAINIAN_WORDS = words(`
   що щоб якщо дуже треба буде це цей ця цю цього або але теж коли чому хто зараз потім лише дякую
   гра гру гри гравець гравця ми ви також привіт його був якщо немає ще вже чи як бо
-  шо може каже кажуть сказав навчу теж гарно трохи добре мене була було були бути має маю мають
+  шо може каже кажуть сказав навчу теж гарно трохи добре пан пані майстер майстра мене була було були бути має маю мають
   можна можеш щось хтось десь усе всього поки`);
 
 /** Закінчення й сполучення, яких російська не має. */
@@ -91,10 +91,28 @@ interface Word {
 /** Пари лапок; відкриті без закритих — не цитата. */
 const QUOTES: Readonly<Record<string, string>> = {
   '«': '»',
+  '‹': '›',
   '“': '”',
   '„': '“',
   '"': '"',
 };
+
+/** Репліки: рядки, що починаються з тире. */
+function dialogueRanges(text: string): { start: number; end: number }[] {
+  return [...text.matchAll(/^[ \t]*[—–-][ \t].*$/gmu)].map(({ 0: line, index }) => ({
+    start: index,
+    end: index + line.length,
+  }));
+}
+
+/** Чи належить позиція проміжку; позиції питають за зростанням, тому разом це лінійно. */
+function within(ranges: readonly { start: number; end: number }[]): (at: number) => boolean {
+  let current = 0;
+  return (at) => {
+    while (current < ranges.length && ranges[current]!.end < at) current++;
+    return current < ranges.length && ranges[current]!.start < at;
+  };
+}
 
 /** Проміжки тексту в лапках. Лінійно: марний пошук закритої лапки не повторюється. */
 function quotedRanges(text: string): { start: number; end: number }[] {
@@ -124,12 +142,11 @@ function wordsOf(text: string): Word[] {
     .normalize('NFC')
     .toLowerCase()
     .replace(/[\p{M}\p{Cf}]/gu, '');
-  const quotes = quotedRanges(clean);
-  let quote = 0;
+  const inQuotes = within(quotedRanges(clean));
+  const inDialogue = within(dialogueRanges(clean));
   const result: Word[] = [];
   for (const { 0: word, index } of clean.matchAll(/[\p{L}'’ʼ]+/gu)) {
-    while (quote < quotes.length && quotes[quote]!.end < index) quote++;
-    const quoted = quote < quotes.length && quotes[quote]!.start < index;
+    const quoted = [inQuotes(index), inDialogue(index)].some(Boolean);
     const cyrillic = /\p{Script=Cyrillic}/u.test(word);
     const mixed = cyrillic && /[a-z]/.test(word);
     result.push({
