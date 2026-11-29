@@ -4,6 +4,7 @@ import type { ChannelPostItem } from '@nri/shared';
 import { BackendError, createBackendClient } from '../api/backend-client.js';
 import {
   CHANNEL_POLL_EVERY_MS,
+  CHANNEL_STOP_FLUSH_MS,
   CHANNEL_SPACING_MS,
   CHANNEL_UNSUPPORTED_EVERY_MS,
   channelOnce,
@@ -179,6 +180,62 @@ describe('channelOnce', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain('nri_games');
   });
 
+  it('недосяжний старий канал не зупиняє завдань нового', async () => {
+    const { client, api, deps } = setup([del(1), { ...item(2), chatId: '@new_channel' }, edit(3)]);
+    api.deleteMessage.mockRejectedValue(tgError(403, 'Forbidden: bot is not a member'));
+    await channelOnce(deps);
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);
+    expect(api.editMessageText).not.toHaveBeenCalled();
+    expect(client.channelSent).toHaveBeenCalledWith(2, { action: 'send', messageId: 77 });
+    expect(client.channelFailed).toHaveBeenLastCalledWith(
+      3,
+      expect.objectContaining({ rateLimited: true, error: 'channel unreachable' }),
+    );
+  });
+
+  it('429: до кінця паузи нових завдань не бере, звіти — шле', async () => {
+    const { client, api, deps, sleep } = setup([item(1)]);
+    const state = newChannelState();
+    api.sendMessage.mockRejectedValueOnce(tgError(429, 'Too Many Requests', { retry_after: 17 }));
+    client.channelFailed.mockRejectedValueOnce(new BackendError(500));
+    await channelOnce(deps, state);
+    expect(await channelOnce(deps, state)).toBe(0);
+    expect(client.claimChannel).toHaveBeenCalledTimes(1);
+    expect(client.channelFailed).toHaveBeenCalledTimes(2);
+    expect(state.unreported.size).toBe(0);
+    await sleep(17_000);
+    expect(await channelOnce(deps, state)).toBe(1);
+  });
+
+  it('429 без retry_after — типова пауза', async () => {
+    const { client, api, deps } = setup([item(1)]);
+    const state = newChannelState();
+    api.sendMessage.mockRejectedValue(tgError(429, 'Too Many Requests'));
+    await channelOnce(deps, state);
+    expect(client.channelFailed).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ retryAfterSec: 30 }),
+    );
+    expect(await channelOnce(deps, state)).toBe(0);
+  });
+
+  it('звіт про невдачу не дійшов — повторюється; невідома публікація вдруге не йде', async () => {
+    const { client, api, deps } = setup([item(1)]);
+    const state = newChannelState();
+    api.sendMessage.mockRejectedValue(netError('ECONNRESET'));
+    client.channelFailed.mockRejectedValueOnce(new BackendError(500));
+    await channelOnce(deps, state);
+    client.channelFailed.mockRejectedValueOnce(new BackendError(500));
+    await channelOnce(deps, state); // видано знову, повтор звіту теж упав
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);
+    expect(client.channelFailed).toHaveBeenCalledTimes(3);
+    expect(client.channelFailed).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ uncertain: true }),
+    );
+    expect(state.unreported.size).toBe(0);
+  });
+
   it('звіт про публікацію не дійшов: не публікує вдруге, а звітує', async () => {
     const { client, api, deps } = setup([item(1)]);
     const state = newChannelState();
@@ -195,7 +252,7 @@ describe('channelOnce', () => {
   it('незвітоване видалення не заважає новій публікації', async () => {
     const { api, client, deps } = setup([item(1)]);
     const state = newChannelState();
-    state.unreported.set(1, { action: 'delete', messageId: 5 });
+    state.unreported.set(1, { sent: { action: 'delete', messageId: 5 } });
     client.channelSent.mockRejectedValueOnce(new BackendError(500));
     await channelOnce(deps, state);
     expect(api.sendMessage).toHaveBeenCalledTimes(1);
@@ -251,6 +308,15 @@ describe('classifyChannelError', () => {
     });
   });
 
+  it('5xx: публікація — uncertain, правка — повтор', () => {
+    expect(classifyChannelError(tgError(502, 'Bad Gateway'), 'send').uncertain).toBe(true);
+    expect(classifyChannelError(tgError(502, 'Bad Gateway'), 'edit')).toEqual({
+      action: 'edit',
+      retryable: true,
+      error: '502: Bad Gateway',
+    });
+  });
+
   it('інші 400 — без повтору; 5xx — з повтором', () => {
     expect(classifyChannelError(tgError(400, 'message is too long'), 'send')).toMatchObject({
       retryable: false,
@@ -300,6 +366,23 @@ describe('startChannelLoop', () => {
     await loop.tick();
     expect(client.claimChannel).toHaveBeenCalledTimes(2);
     await loop.stop();
+  });
+
+  it('зупинка дозвітовує, але не довше за межу', async () => {
+    vi.useFakeTimers();
+    const { client, deps } = setup([item(1)]);
+    const loop = startChannelLoop(deps);
+    client.channelSent.mockRejectedValueOnce(new BackendError(500));
+    await loop.tick();
+    client.channelSent.mockImplementation(() => new Promise(() => {}));
+    let stopped = false;
+    const stop = loop.stop().then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(CHANNEL_STOP_FLUSH_MS - 1);
+    expect(client.channelSent).toHaveBeenCalledTimes(2);
+    expect(stopped).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await stop;
+    expect(stopped).toBe(true);
   });
 
   it('завислий канал не тримає особистої доставки', async () => {

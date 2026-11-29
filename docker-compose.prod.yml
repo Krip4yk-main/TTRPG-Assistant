@@ -119,6 +119,8 @@ services:
       dockerfile: bot/Dockerfile
       args: *version-args
     env_file: bot/.env
+    # Бот дочікується звернення до Telegram і звітує про зроблене (дописи каналу, План 34).
+    stop_grace_period: 60s
     environment:
       BACKEND_INTERNAL_URL: http://backend:3000/api/internal
       # Поле `env` у логах бота (План 23) — те саме джерело, що й для бекенду.

@@ -14,6 +14,10 @@ export const CHANNEL_SPACING_MS = 3000;
 export const CHANNEL_API_TIMEOUT_SEC = 20;
 /** Решта пачки, коли канал недосяжний, чекає стільки. */
 const UNREACHABLE_RETRY_SEC = 15 * 60;
+/** Без `retry_after` у 429 — така пауза. */
+const RATE_LIMIT_DEFAULT_SEC = 30;
+/** Скільки зупинка чекає на останні звіти. */
+export const CHANNEL_STOP_FLUSH_MS = 10_000;
 /** Межа пам'яті для незвітованих дописів. */
 const UNREPORTED_MAX = 1000;
 
@@ -40,15 +44,22 @@ export type ChannelDeps = {
   now?: () => number;
 };
 
-/** Стан між циклами: звіти, що не дійшли до бекенду, і коли було останнє звернення до каналу. */
+type Report = { sent: ChannelSentInput } | { failed: ChannelFailedInput };
+
+/**
+ * Стан між циклами: звіти, що не дійшли до бекенду (останній на гру), коли було останнє звернення
+ * до каналу й до коли Telegram просив почекати (429).
+ */
 export type ChannelState = {
-  unreported: Map<number, ChannelSentInput>;
+  unreported: Map<number, Report>;
   lastCallAt: number;
+  pausedUntil: number;
   stopping: boolean;
 };
 export const newChannelState = (): ChannelState => ({
   unreported: new Map(),
   lastCallAt: 0,
+  pausedUntil: 0,
   stopping: false,
 });
 
@@ -71,7 +82,8 @@ function networkCode(err: HttpError): unknown {
 /**
  * Класифікація помилки каналу. Відрізняється від особистих (`classifySendError`): немає доступу чи
  * прав (403, chat not found) — не остаточно, бо власник може виправити, але чекають усі дописи; те
- * саме — 401/404 (токен). Публікація, відповіді на яку немає, — `uncertain`: повтор дав би дубль.
+ * саме — 401/404 (токен). Публікація без ясної відповіді (обрив мережі, 5xx) — `uncertain`: допис
+ * міг з'явитися, повтор дав би дубль.
  */
 export function classifyChannelError(
   err: unknown,
@@ -87,7 +99,8 @@ export function classifyChannelError(
     if ([401, 403, 404].includes(err.error_code) || NO_ACCESS.test(err.description)) {
       return { action, retryable: true, channelUnreachable: true, error };
     }
-    return { action, retryable, error };
+    const unclear = action === 'send' && err.error_code >= 500;
+    return { action, retryable, error, ...(unclear ? { uncertain: true } : {}) };
   }
   const sure = err instanceof HttpError && NOT_SENT.has(String(networkCode(err)));
   return {
@@ -98,13 +111,48 @@ export function classifyChannelError(
   };
 }
 
+type Skip = Omit<ChannelFailedInput, 'action'>;
+type Log = (msg: string) => void;
+type Client = Pick<ChannelDeps, 'client'>;
+
+const maybePosted = (r: Report): boolean =>
+  'sent' in r ? r.sent.action === 'send' : r.failed.uncertain === true;
+
+/** Звіт бекенду; не дійшов — запам'ятовується (замість попереднього цієї гри). */
+async function report(
+  { client }: Client,
+  state: ChannelState,
+  gameId: number,
+  r: Report,
+  log: Log,
+): Promise<void> {
+  try {
+    if ('sent' in r) await client.channelSent(gameId, r.sent);
+    else await client.channelFailed(gameId, r.failed);
+    state.unreported.delete(gameId);
+  } catch (err) {
+    // Гри вже немає або бекенд такого звіту не прийме ніколи.
+    if (err instanceof BackendError && (err.status === 404 || err.status === 400)) {
+      state.unreported.delete(gameId);
+    } else if (state.unreported.has(gameId) || state.unreported.size < UNREPORTED_MAX) {
+      state.unreported.set(gameId, r);
+    }
+    log(`channel post ${gameId}: report failed (${errName(err)})`);
+  }
+}
+
+async function flushReports(deps: Client, state: ChannelState, log: Log): Promise<void> {
+  for (const [gameId, r] of [...state.unreported]) await report(deps, state, gameId, r, log);
+}
+
 /**
  * Один цикл: повторити незвітоване, забрати пачку й виконати по одному, не частіше разу на 3 с.
  * - «message is not modified» — успіх; допису, який видаляємо, вже немає — успіх; редагованого
  *   немає — `messageGone` (чи публікувати знову, вирішує бекенд).
  * - Не вдалося видалити (немає права, допис застарий) — допис замінюється на `text` завдання.
- * - 429 чи недосяжний канал — решта пачки звітується без спроби; зупинка бота — теж.
- * - Збій звіту про успіх — запам'ятовується: вдруге не публікуємо, а звітуємо.
+ * - 429 — решта пачки звітується без спроби, і до кінця паузи нового не беремо; недосяжний канал —
+ *   без спроби лишаються завдання цього ж чату; зупинка бота — усі.
+ * - Збій звіту — запам'ятовується й повторюється; вдруге не публікуємо, а звітуємо.
  */
 export async function channelOnce(
   deps: ChannelDeps,
@@ -114,25 +162,6 @@ export async function channelOnce(
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
-  const reportSent = async (gameId: number, input: ChannelSentInput): Promise<void> => {
-    try {
-      await deps.client.channelSent(gameId, input);
-      state.unreported.delete(gameId);
-    } catch (err) {
-      // Гри вже немає або бекенд такого звіту не прийме ніколи.
-      if (err instanceof BackendError && (err.status === 404 || err.status === 400)) {
-        state.unreported.delete(gameId);
-      } else if (state.unreported.size < UNREPORTED_MAX) state.unreported.set(gameId, input);
-      log(`channel post ${gameId}: report failed (${errName(err)})`);
-    }
-  };
-  const reportFailed = async (gameId: number, input: ChannelFailedInput): Promise<void> => {
-    try {
-      await deps.client.channelFailed(gameId, input);
-    } catch (err) {
-      log(`channel post ${gameId}: report failed (${errName(err)})`);
-    }
-  };
   /** Звернення до каналу з паузою від попереднього. */
   const call = async <T>(run: () => Promise<T>): Promise<T> => {
     const wait = state.lastCallAt + CHANNEL_SPACING_MS - now();
@@ -144,22 +173,26 @@ export async function channelOnce(
     }
   };
 
-  for (const [gameId, input] of [...state.unreported]) await reportSent(gameId, input);
+  await flushReports(deps, state, log);
 
+  if (now() < state.pausedUntil) return 0;
   const items = await deps.client.claimChannel(CHANNEL_BATCH);
-  let skipRest: Omit<ChannelFailedInput, 'action'> | null = null;
+  const skipChat = new Map<string, Skip>();
+  let skipAll: Skip | null = null;
   for (const item of items) {
     const { gameId, action } = item;
-    const pause = state.stopping ? { retryable: true, rateLimited: true, error: 'stopping' } : null;
-    const skip = skipRest ?? pause;
+    const stopping = state.stopping
+      ? { retryable: true, rateLimited: true, error: 'stopping' }
+      : null;
+    const skip = skipAll ?? skipChat.get(item.chatId) ?? stopping;
     if (skip) {
-      await reportFailed(gameId, { ...skip, action });
+      await report(deps, state, gameId, { failed: { ...skip, action } }, log);
       continue;
     }
-    // Уже опубліковано, але бекенд про це не знає.
+    // Уже опубліковано (чи, можливо, опубліковано), але бекенд про це не знає.
     const known = state.unreported.get(gameId);
-    if (known?.action === 'send' && action === 'send') {
-      await reportSent(gameId, known);
+    if (known && action === 'send' && maybePosted(known)) {
+      await report(deps, state, gameId, known, log);
       continue;
     }
     let messageId: number;
@@ -179,20 +212,24 @@ export async function channelOnce(
       });
     } catch (err) {
       const failure = classifyChannelError(err, action);
-      if (failure.rateLimited || failure.channelUnreachable) {
-        skipRest = {
-          retryable: true,
-          rateLimited: true,
-          error: failure.rateLimited ? 'rate limited' : 'channel unreachable',
-          ...(failure.channelUnreachable ? { retryAfterSec: UNREACHABLE_RETRY_SEC } : {}),
-          ...(failure.retryAfterSec !== undefined ? { retryAfterSec: failure.retryAfterSec } : {}),
-        };
-        if (failure.channelUnreachable) log('channel unreachable (no access or rights)');
+      const wait = { retryable: true, rateLimited: true };
+      if (failure.rateLimited) {
+        const retryAfterSec = failure.retryAfterSec ?? RATE_LIMIT_DEFAULT_SEC;
+        failure.retryAfterSec = retryAfterSec;
+        state.pausedUntil = now() + retryAfterSec * 1000;
+        skipAll = { ...wait, error: 'rate limited', retryAfterSec };
+      } else if (failure.channelUnreachable) {
+        skipChat.set(item.chatId, {
+          ...wait,
+          error: 'channel unreachable',
+          retryAfterSec: UNREACHABLE_RETRY_SEC,
+        });
+        log('channel unreachable (no access or rights)');
       }
-      await reportFailed(gameId, failure);
+      await report(deps, state, gameId, { failed: failure }, log);
       continue;
     }
-    await reportSent(gameId, { action, messageId });
+    await report(deps, state, gameId, { sent: { action, messageId } }, log);
   }
   return items.length;
 }
@@ -224,7 +261,7 @@ async function replace(api: ChannelApi, item: ChannelPostItem, messageId: number
 export type ChannelLoop = {
   /** Один цикл; якщо попередній ще йде — нічого не робить. */
   tick(): Promise<void>;
-  /** Зупиняє таймер і чекає завершення поточного циклу (решта пачки — без спроби). */
+  /** Зупиняє таймер, чекає поточного циклу (решта пачки — без спроби) й дозвітовує. */
   stop(): Promise<void>;
 };
 
@@ -271,6 +308,13 @@ export function startChannelLoop(deps: ChannelDeps): ChannelLoop {
       state.stopping = true;
       if (timer) clearTimeout(timer);
       await current;
+      // Останні звіти — не довше за межу: бекенд теж може перезапускатися.
+      let limit: NodeJS.Timeout | undefined;
+      await Promise.race([
+        flushReports(deps, state, log),
+        new Promise<void>((r) => (limit = setTimeout(r, CHANNEL_STOP_FLUSH_MS))),
+      ]);
+      clearTimeout(limit);
     },
   };
 }
