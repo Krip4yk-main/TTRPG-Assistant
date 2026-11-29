@@ -114,6 +114,20 @@ describe('seed-demo', () => {
       assertDevTarget({ ...base, host: 'db.example.com', allowRemote: true }),
     ).not.toThrow();
     expect(() => assertDevTarget(base)).not.toThrow();
+    // Прод — ніколи, навіть із --allow-remote; бета й local — можна.
+    for (const host of ['localhost', 'db.example.com']) {
+      expect(() =>
+        assertDevTarget({ ...base, host, deployEnv: 'prod', allowRemote: true }),
+      ).toThrow(/DEPLOY_ENV/);
+    }
+    for (const deployEnv of [' PROD ', 'production']) {
+      expect(() => assertDevTarget({ ...base, deployEnv, allowRemote: true })).toThrow(
+        /DEPLOY_ENV/,
+      );
+    }
+    for (const deployEnv of ['dev', 'local', undefined]) {
+      expect(() => assertDevTarget({ ...base, deployEnv, allowRemote: true })).not.toThrow();
+    }
     expect(() => assertDevTarget({ ...base, host: 'mysql' })).not.toThrow();
     expect(dbHostOf('mysql://u:p@127.0.0.1:3306/nri')).toBe('127.0.0.1');
     // Тести працюють з NODE_ENV=test і БД nri_test* — без внутрішнього прапорця сидер відмовляє.

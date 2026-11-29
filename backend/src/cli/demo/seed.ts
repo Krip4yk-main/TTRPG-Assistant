@@ -128,6 +128,8 @@ export const LOCAL_DB_HOSTS = [
 
 export interface DevTarget {
   nodeEnv: string | undefined;
+  /** `DEPLOY_ENV`; усе, крім `local`, `dev` і порожнього, — відмова навіть з `allowRemote`. */
+  deployEnv?: string;
   dbName: string | null;
   /** Хост з DATABASE_URL; невідомий — відмова (без `allowRemote`). */
   host: string | undefined;
@@ -144,7 +146,12 @@ export function dbHostOf(url: string): string | undefined {
 }
 
 /** Відмова працювати поза локальною розробкою, на тестовій чи нелокальній БД. */
-export function assertDevTarget({ nodeEnv, dbName, host, allowRemote }: DevTarget): void {
+export function assertDevTarget(target: DevTarget): void {
+  const { nodeEnv, deployEnv, dbName, host, allowRemote } = target;
+  // Без винятків: у поді бекенду NODE_ENV перевизначає сама команда, а DEPLOY_ENV — справжній.
+  if (deployEnv?.trim() && !['local', 'dev'].includes(deployEnv.trim())) {
+    throw new Error(`refusing to seed: DEPLOY_ENV is "${deployEnv}" (only local or dev)`);
+  }
   if (nodeEnv !== 'development') {
     throw new Error(`refusing to seed: NODE_ENV must be "development" (got "${nodeEnv ?? ''}")`);
   }
@@ -384,6 +391,7 @@ export async function seedDemo(db: Db, options: SeedDemoOptions = {}): Promise<S
   if (!options.unsafeSkipTargetGuard) {
     assertDevTarget({
       nodeEnv: process.env.NODE_ENV,
+      deployEnv: process.env.DEPLOY_ENV,
       dbName: await currentDatabase(db),
       host: options.dbHost,
       allowRemote: options.allowRemote,
