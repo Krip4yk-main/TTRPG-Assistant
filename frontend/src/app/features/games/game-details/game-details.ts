@@ -20,9 +20,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  isOneshotHeld,
   isRestrictedGame,
   localDate,
+  oneshotPhase,
   windowEnd,
   type ApplicationConstraintDto,
   type GameChangeScope,
@@ -297,23 +297,27 @@ export class GameDetails {
     const g = this.game();
     return !!g && (g.status === 'recruiting' || (g.status === 'started' && g.showWhenFull));
   });
+  /** Переоцінити час без зміни гри (натиск «Подати заявку»). */
+  private readonly timeCheck = signal(0);
   /**
-   * Ваншот минув за межею пошуку (як на бекенді). «Зараз» — момент отримання гри: без таймера,
-   * стан оновлюється разом із грою.
+   * Стан ваншота за часом (як на бекенді); поза набором — `open`. «Зараз» — момент отримання гри
+   * чи натиску кнопки: таймера немає.
    */
-  protected readonly held = computed(() => {
+  private readonly phase = computed(() => {
+    this.timeCheck();
     const g = this.game();
-    return !!g && this.openStatus() && isOneshotHeld(g, new Date());
+    return g && this.openStatus() ? oneshotPhase(g, new Date()) : 'open';
   });
+  /** Ваншот почався чи минув: замість кнопки — пояснення. */
+  protected readonly held = computed(() => this.phase() !== 'open');
   protected readonly accepting = computed(() => this.openStatus() && !this.held());
   /** Чому заявок немає в нікого (ключ i18n). */
-  protected readonly closedKey = computed(() =>
-    this.paused()
-      ? 'games.details.pausedHint'
-      : this.held()
-        ? 'games.details.heldHint'
-        : 'games.details.closedHint',
-  );
+  protected readonly closedKey = computed(() => {
+    if (this.paused()) return 'games.details.pausedHint';
+    const phase = this.phase();
+    if (phase === 'started') return 'games.details.startedHint';
+    return phase === 'ended' ? 'games.details.heldHint' : 'games.details.closedHint';
+  });
   /** Чому подати заявку не можна (ключ i18n) або `null`. */
   protected readonly applyBlock = computed<string | null>(() => {
     const rel = this.relation();
@@ -727,7 +731,16 @@ export class GameDetails {
   /** Діалог заявки; запит робить сам діалог. */
   protected async apply(): Promise<void> {
     const g = this.game();
-    if (!g || this.busy() || this.applyBlock()) return;
+    if (!g || this.busy()) return;
+    // Сторінка могла простояти відкритою до початку гри.
+    this.timeCheck.update((n) => n + 1);
+    if (this.applyBlock()) {
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>('.apply-hint')?.focus(),
+        { injector: this.injector },
+      );
+      return;
+    }
     this.busy.set(true);
     this.notice.set(null);
     try {

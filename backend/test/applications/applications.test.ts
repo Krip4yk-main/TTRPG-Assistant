@@ -472,7 +472,7 @@ describe('GET /api/games/mine — pending counts (Task 9)', () => {
   });
 });
 
-describe('a oneshot that has already been held (PROD-2)', () => {
+describe('a oneshot whose start has passed (PROD-2)', () => {
   const ONESHOT = { kind: 'oneshot', recurrence: 'none', weekdays: [] };
   const MIN = 60_000;
   const at = (ms: number) => new Date(Math.floor((Date.now() + ms) / 1000) * 1000);
@@ -483,38 +483,65 @@ describe('a oneshot that has already been held (PROD-2)', () => {
     return (res.body.items as { id: number }[]).some((g) => g.id === gameId);
   };
 
-  it('apply and approve → 409 GAME_ALREADY_HELD exactly when search drops the game', async () => {
-    const { gm, gameId } = await setup(ONESHOT);
-    const early = await userWithAge(25);
-    const late = await userWithAge(25);
-    const { body } = await apply(gameId, early.cookie);
+  // Тривалість гри з фікстури — 240 хв.
+  const code = async (r: Promise<{ body: { error?: { code: string } } }>) =>
+    (await r).body.error?.code;
+  const approve = (id: number, cookie: string) =>
+    call('post', `/api/applications/${id}/approve`, cookie);
 
-    await setStart(gameId, at(-MIN));
-    expect(await listed(gameId)).toBe(false);
-    const a = await apply(gameId, late.cookie);
-    expect([a.status, a.body.error?.code]).toEqual([409, 'GAME_ALREADY_HELD']);
-    const ok = await call('post', `/api/applications/${body.id}/approve`, gm.cookie);
-    expect([ok.status, ok.body.error?.code]).toEqual([409, 'GAME_ALREADY_HELD']);
-    expect(await db.select().from(gameMembers).where(eq(gameMembers.gameId, gameId))).toEqual([]);
-
-    // Перенесено в майбутнє — знову приймає.
-    await setStart(gameId, at(5 * MIN));
-    expect(await listed(gameId)).toBe(true);
-    expect((await apply(gameId, late.cookie)).status).toBe(201);
-    expect((await call('post', `/api/applications/${body.id}/approve`, gm.cookie)).status).toBe(
-      200,
-    );
-  });
-
-  it('the boundary is the start, as in search: an unfinished start window does not extend it', async () => {
+  it('apply closes exactly when search drops the game: at the start', async () => {
     const { gameId } = await setup(ONESHOT);
     const p = await userWithAge(25);
-    await db
-      .update(games)
-      .set({ startsAt: at(-MIN), startWindowMinutes: 240 })
-      .where(eq(games.id, gameId));
+    for (const [start, expected] of [
+      [at(0), 'GAME_ALREADY_STARTED'],
+      [at(-239 * MIN), 'GAME_ALREADY_STARTED'],
+      [at(-240 * MIN), 'GAME_ALREADY_HELD'],
+      [at(-48 * 60 * MIN), 'GAME_ALREADY_HELD'],
+    ] as const) {
+      await setStart(gameId, start);
+      expect(await listed(gameId)).toBe(false);
+      const res = await apply(gameId, p.cookie);
+      expect([res.status, res.body.error?.code]).toEqual([409, expected]);
+    }
+    await setStart(gameId, at(5 * MIN));
+    expect(await listed(gameId)).toBe(true);
+    expect((await apply(gameId, p.cookie)).status).toBe(201);
+  });
+
+  it('approve is allowed until the end of the game, then 409 GAME_ALREADY_HELD', async () => {
+    const { gm, gameId } = await setup(ONESHOT);
+    const ids: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const p = await userWithAge(25);
+      ids.push((await apply(gameId, p.cookie)).body.id as number);
+    }
+    await setStart(gameId, at(-240 * MIN));
+    const late = await approve(ids[0]!, gm.cookie);
+    expect([late.status, late.body.error?.code]).toEqual([409, 'GAME_ALREADY_HELD']);
+    expect(await db.select().from(gameMembers).where(eq(gameMembers.gameId, gameId))).toEqual([]);
+    for (const [k, start] of [at(0), at(-239 * MIN)].entries()) {
+      await setStart(gameId, start);
+      expect((await approve(ids[k]!, gm.cookie)).status).toBe(200);
+    }
+    // Перенесено в майбутнє — як звичайно.
+    await setStart(gameId, at(5 * MIN));
+    expect((await approve(ids[2]!, gm.cookie)).status).toBe(200);
+  });
+
+  it('a start window: apply closes at its beginning, approve at its end plus the duration', async () => {
+    const { gm, gameId } = await setup(ONESHOT);
+    const a = await userWithAge(25);
+    const late = await userWithAge(25);
+    const id = (await apply(gameId, a.cookie)).body.id as number;
+    const setWindow = (startsAt: Date) =>
+      db.update(games).set({ startsAt, startWindowMinutes: 60 }).where(eq(games.id, gameId));
+    await setWindow(at(-30 * MIN));
     expect(await listed(gameId)).toBe(false);
-    expect((await apply(gameId, p.cookie)).body.error?.code).toBe('GAME_ALREADY_HELD');
+    expect(await code(apply(gameId, late.cookie))).toBe('GAME_ALREADY_STARTED');
+    await setWindow(at(-300 * MIN));
+    expect(await code(approve(id, gm.cookie))).toBe('GAME_ALREADY_HELD');
+    await setWindow(at(-299 * MIN));
+    expect((await approve(id, gm.cookie)).status).toBe(200);
   });
 
   it('rescheduling the session accepts applications again', async () => {
@@ -522,8 +549,8 @@ describe('a oneshot that has already been held (PROD-2)', () => {
     const p = await userWithAge(25);
     const s = await call('get', `/api/games/${gameId}/sessions`, gm.cookie);
     const sessionId = s.body[0].id as number;
-    await setStart(gameId, at(-MIN));
-    expect((await apply(gameId, p.cookie)).body.error?.code).toBe('GAME_ALREADY_HELD');
+    await setStart(gameId, at(-240 * MIN));
+    expect(await code(apply(gameId, p.cookie))).toBe('GAME_ALREADY_HELD');
     const moved = await call('post', `/api/sessions/${sessionId}/reschedule`, gm.cookie, {
       startsAt: `${new Date(Date.now() + 86_400_000).toISOString().slice(0, 16)}:00.000Z`,
     });
@@ -537,7 +564,7 @@ describe('a oneshot that has already been held (PROD-2)', () => {
     const b = await userWithAge(25);
     const appA = (await apply(gameId, a.cookie)).body.id as number;
     const appB = (await apply(gameId, b.cookie)).body.id as number;
-    await setStart(gameId, at(-MIN));
+    await setStart(gameId, at(-240 * MIN));
     expect((await call('post', `/api/applications/${appA}/reject`, gm.cookie)).status).toBe(200);
     expect((await call('delete', `/api/applications/${appB}`, b.cookie)).status).toBe(200);
   });
@@ -550,22 +577,23 @@ describe('a oneshot that has already been held (PROD-2)', () => {
     const first = await apply(gameId, a.cookie);
     expect(first.status).toBe(201);
     await setStart(gameId, at(-MIN));
-    expect((await apply(gameId, b.cookie)).body.error?.code).toBe('GAME_ALREADY_HELD');
-    const res = await call('post', `/api/applications/${first.body.id}/approve`, gm.cookie);
-    expect(res.body.error?.code).toBe('GAME_ALREADY_HELD');
+    expect(await code(apply(gameId, b.cookie))).toBe('GAME_ALREADY_STARTED');
+    await setStart(gameId, at(-240 * MIN));
+    expect(await code(apply(gameId, b.cookie))).toBe('GAME_ALREADY_HELD');
+    expect(await code(approve(first.body.id as number, gm.cookie))).toBe('GAME_ALREADY_HELD');
   });
 
   it('a closed game keeps its own code; campaigns are not affected', async () => {
     const { gm, gameId } = await setup(ONESHOT);
     const p = await userWithAge(25);
-    await setStart(gameId, at(-MIN));
+    await setStart(gameId, at(-240 * MIN));
     await call('post', `/api/games/${gameId}/cancel`, gm.cookie);
     expect((await apply(gameId, p.cookie)).body.error?.code).toBe('APPLICATION_CLOSED');
     const campaign = await createGame(gm.cookie, {}, true);
-    await setStart(campaign, at(-MIN));
+    await setStart(campaign, at(-48 * 60 * MIN));
     expect((await apply(campaign, p.cookie)).status).toBe(201);
     const single = await createGame(gm.cookie, { recurrence: 'none', weekdays: [] }, true);
-    await setStart(single, at(-MIN));
+    await setStart(single, at(-48 * 60 * MIN));
     expect((await apply(single, p.cookie)).status).toBe(201);
   });
 });

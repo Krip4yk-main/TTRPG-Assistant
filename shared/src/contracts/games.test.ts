@@ -5,8 +5,9 @@ import {
   GAME_STATUSES,
   gameInputSchema,
   gamePatchSchema,
-  isOneshotHeld,
   isOpenByDate,
+  oneshotEnd,
+  oneshotPhase,
   pauseInputSchema,
   resumeInputSchema,
   scheduleRuleInputSchema,
@@ -280,35 +281,52 @@ describe('campaign pause contracts', () => {
   });
 });
 
-describe('isOpenByDate / isOneshotHeld', () => {
-  const now = new Date('2027-01-04T17:00:00.000Z');
-  const oneshot = { kind: 'oneshot', recurrence: 'none' } as const;
+describe('isOpenByDate / oneshotEnd / oneshotPhase', () => {
+  const START = Date.parse('2027-01-04T17:00:00.000Z');
+  const MIN = 60_000;
+  const oneshot = {
+    kind: 'oneshot',
+    recurrence: 'none',
+    startsAt: new Date(START).toISOString(),
+    startWindowMinutes: null,
+    durationMinutes: 240,
+  } as const;
+  const windowed = { ...oneshot, startWindowMinutes: 60 };
+  const at = (min: number) => new Date(START + min * MIN);
 
-  it('the boundary is the start itself: strictly later than now is still ahead', () => {
-    const ahead = { ...oneshot, startsAt: '2027-01-04T17:00:01.000Z' };
-    expect(isOpenByDate(ahead, now)).toBe(true);
-    expect(isOneshotHeld(ahead, now)).toBe(false);
-    for (const startsAt of ['2027-01-04T17:00:00.000Z', '2027-01-04T16:59:59.000Z']) {
-      expect(isOpenByDate({ ...oneshot, startsAt }, now)).toBe(false);
-      expect(isOneshotHeld({ ...oneshot, startsAt }, now)).toBe(true);
-      // Рядок БД — `Date`, DTO — ISO: те саме правило.
-      expect(isOneshotHeld({ ...oneshot, startsAt: new Date(startsAt) }, now)).toBe(true);
+  it('the end is the end of the start window plus the duration', () => {
+    expect(oneshotEnd(oneshot)).toEqual(at(240));
+    expect(oneshotEnd(windowed)).toEqual(at(300));
+    expect(oneshotEnd({ ...oneshot, startsAt: new Date(START) })).toEqual(at(240));
+    expect(oneshotEnd({ ...oneshot, startsAt: null })).toBeNull();
+  });
+
+  it('open until the start (the search boundary), started until the end, then ended', () => {
+    const phase = (ms: number) => oneshotPhase(oneshot, new Date(START + ms));
+    expect([phase(-1), phase(0), phase(1)]).toEqual(['open', 'started', 'started']);
+    expect([phase(240 * MIN - 1), phase(240 * MIN)]).toEqual(['started', 'ended']);
+    for (const ms of [-1, 0]) {
+      expect(isOpenByDate(oneshot, new Date(START + ms))).toBe(phase(ms) === 'open');
     }
   });
 
-  it('campaigns are never held: recurring or with a single session', () => {
-    const past = '2026-12-01T17:00:00.000Z';
-    expect(isOpenByDate({ recurrence: 'weekly', startsAt: past }, now)).toBe(true);
-    expect(isOneshotHeld({ kind: 'campaign', recurrence: 'weekly', startsAt: past }, now)).toBe(
-      false,
-    );
-    expect(isOneshotHeld({ kind: 'campaign', recurrence: 'none', startsAt: past }, now)).toBe(
-      false,
-    );
+  it('a start window closes nothing earlier and postpones only the end', () => {
+    const phase = (min: number) => oneshotPhase(windowed, at(min));
+    expect([0, 30, 60, 299, 300].map(phase)).toEqual([
+      'started',
+      'started',
+      'started',
+      'started',
+      'ended',
+    ]);
   });
 
-  it('without a start date: not listed, but not held either', () => {
-    expect(isOpenByDate({ recurrence: 'none', startsAt: null }, now)).toBe(false);
-    expect(isOneshotHeld({ ...oneshot, startsAt: null }, now)).toBe(false);
+  it('campaigns and games without a date are always open here', () => {
+    const late = at(100_000);
+    expect(oneshotPhase({ ...oneshot, kind: 'campaign', recurrence: 'weekly' }, late)).toBe('open');
+    expect(oneshotPhase({ ...oneshot, kind: 'campaign' }, late)).toBe('open');
+    expect(oneshotPhase({ ...oneshot, startsAt: null }, late)).toBe('open');
+    expect(isOpenByDate({ recurrence: 'weekly', startsAt: oneshot.startsAt }, late)).toBe(true);
+    expect(isOpenByDate({ recurrence: 'none', startsAt: null }, late)).toBe(false);
   });
 });

@@ -234,7 +234,7 @@
               </button>
             } @else if (paused() || held()) {
               <!-- На паузі й після ваншота заявки не приймаються — кнопки немає, лише пояснення. -->
-              <p class="nri-muted apply-hint">{{ closedKey() | translate }}</p>
+              <p class="nri-muted apply-hint" tabindex="-1">{{ closedKey() | translate }}</p>
             } @else {
               <button
                 mat-flat-button

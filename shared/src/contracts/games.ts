@@ -96,15 +96,34 @@ export function isOpenByDate(
   return game.startsAt !== null && new Date(game.startsAt).getTime() > now.getTime();
 }
 
+type OneshotTimes = {
+  startsAt: Date | string | null;
+  startWindowMinutes: number | null;
+  durationMinutes: number;
+};
+
+/** Кінець ваншота: кінець вікна початку (без вікна — сам початок) плюс тривалість. */
+export function oneshotEnd(game: OneshotTimes): Date | null {
+  if (game.startsAt === null) return null;
+  const lastStart = windowEnd(new Date(game.startsAt), game.startWindowMinutes);
+  return new Date(lastStart.getTime() + game.durationMinutes * MINUTE_MS);
+}
+
+export type OneshotPhase = 'open' | 'started' | 'ended';
+
 /**
- * Ваншот уже відбувся: дата є й минула за межею пошуку. Заявок на нього не подати й не затвердити
- * (`GAME_ALREADY_HELD`); перенесений у майбутнє знову приймає. Кампейну не стосується.
+ * Стан ваншота за часом: `open` — до початку (межа пошуку, `isOpenByDate`); `started` — почався:
+ * заявок уже не подати (`GAME_ALREADY_STARTED`), але майстер ще може прийняти; `ended` — з
+ * `oneshotEnd`: ні подати, ні прийняти (`GAME_ALREADY_HELD`). Перенесений у майбутнє знову `open`;
+ * кампейн і гра без дати — завжди `open`.
  */
-export function isOneshotHeld(
-  game: { kind: GameKind; recurrence: Recurrence; startsAt: Date | string | null },
+export function oneshotPhase(
+  game: { kind: GameKind; recurrence: Recurrence } & OneshotTimes,
   now: Date,
-): boolean {
-  return game.kind === 'oneshot' && game.startsAt !== null && !isOpenByDate(game, now);
+): OneshotPhase {
+  const end = oneshotEnd(game);
+  if (game.kind !== 'oneshot' || end === null || isOpenByDate(game, now)) return 'open';
+  return now.getTime() < end.getTime() ? 'started' : 'ended';
 }
 
 /** Поля, які в `recruiting`/`started` змінювати не можна (рішення власника). */

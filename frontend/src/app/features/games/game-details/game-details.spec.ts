@@ -462,49 +462,78 @@ describe('GameDetails', () => {
     });
 
     describe('a oneshot whose start has passed (PROD-2)', () => {
-      const held = {
-        ...game,
-        kind: 'oneshot',
-        recurrence: 'none',
-        weekdays: [],
-        startsAt: '2026-11-22T17:00:00.000Z',
-      } as const satisfies PublicGameDto;
+      const MIN = 60_000;
+      // Відносно «зараз»: початок `min` хвилин від поточного моменту, тривалість гри — 240 хв.
+      const at = (min: number) =>
+        ({
+          ...game,
+          kind: 'oneshot',
+          recurrence: 'none',
+          weekdays: [],
+          startsAt: new Date(Date.now() + min * MIN).toISOString(),
+        }) satisfies PublicGameDto;
+      const started = () => at(-10);
+      const ended = () => at(-241);
       const hint = () => el().querySelector('.apply-hint')?.textContent;
 
-      it('no apply button, «already held» instead; also with showWhenFull after the start', async () => {
-        await open(me, (r) => r.flush(held));
-        expect(applyButton()).toBeNull();
-        expect(hint()).toContain('games.details.heldHint');
-        TestBed.resetTestingModule();
-        await open(me, (r) => r.flush({ ...held, status: 'started', showWhenFull: true }));
-        expect(applyButton()).toBeNull();
-        expect(hint()).toContain('games.details.heldHint');
-      });
+      for (const [name, make, key] of [
+        ['started, not ended', started, 'games.details.startedHint'],
+        ['ended', ended, 'games.details.heldHint'],
+      ] as const) {
+        it(`${name}: no apply button, the hint instead; also with showWhenFull`, async () => {
+          await open(me, (r) => r.flush(make()));
+          expect(applyButton()).toBeNull();
+          expect(hint()).toContain(key);
+          TestBed.resetTestingModule();
+          await open(me, (r) => r.flush({ ...make(), status: 'started', showWhenFull: true }));
+          expect(applyButton()).toBeNull();
+          expect(hint()).toContain(key);
+        });
 
-      it('guest: no login-to-apply link, the same text', async () => {
-        const guestView: PublicGameDto = { ...held };
-        delete guestView.viewer;
-        await open(null, (r) => r.flush(guestView));
-        expect(el().querySelector('a.apply-login')).toBeNull();
-        expect(hint()).toContain('games.details.heldHint');
+        it(`${name}, guest: no login-to-apply link, the same text`, async () => {
+          const guestView: PublicGameDto = { ...make() };
+          delete guestView.viewer;
+          await open(null, (r) => r.flush(guestView));
+          expect(el().querySelector('a.apply-login')).toBeNull();
+          expect(hint()).toContain(key);
+        });
+      }
+
+      it('the start window postpones the end', async () => {
+        await open(me, (r) => r.flush({ ...ended(), startWindowMinutes: 60 }));
+        expect(hint()).toContain('games.details.startedHint');
       });
 
       it('pending: withdrawing stays possible', async () => {
         await open(me, (r) =>
-          r.flush({ ...held, viewer: { relation: 'pending', applicationId: 3 } }),
+          r.flush({ ...ended(), viewer: { relation: 'pending', applicationId: 3 } }),
         );
         expect(el().querySelector('button.withdraw')).not.toBeNull();
       });
 
       it('rescheduled ahead, a campaign or a closed game: as before', async () => {
-        await open(me, (r) => r.flush({ ...held, startsAt: '2027-03-02T17:00:00.000Z' }));
+        await open(me, (r) => r.flush(at(60)));
         expect(applyButton()!.disabled).toBe(false);
         TestBed.resetTestingModule();
-        await open(me, (r) => r.flush({ ...held, kind: 'campaign' }));
+        await open(me, (r) => r.flush({ ...ended(), kind: 'campaign' }));
         expect(applyButton()!.disabled).toBe(false);
         TestBed.resetTestingModule();
-        await open(me, (r) => r.flush({ ...held, status: 'finished' }));
+        await open(me, (r) => r.flush({ ...ended(), status: 'finished' }));
         expect(hint()).toContain('games.details.closedHint');
+      });
+
+      it('the start passed while the page was open: a click shows the state, not the dialog', async () => {
+        await open(me, (r) => r.flush(at(1)));
+        const button = applyButton()!;
+        vi.setSystemTime(Date.now() + 2 * MIN);
+        button.click();
+        await settle();
+        expect(dialogOpen).not.toHaveBeenCalled();
+        expect(applyButton()).toBeNull();
+        expect(hint()).toContain('games.details.startedHint');
+        expect(el().querySelector('.notice-area')!.textContent!.trim()).toBe('');
+        // Кнопка зникла — фокус не губиться.
+        expect(document.activeElement).toBe(el().querySelector('.apply-hint'));
       });
     });
 
