@@ -28,6 +28,7 @@ import {
   completeProfile,
   changeMyLimits,
   deleteAccount,
+  eraseAccount,
   getMe,
   unlinkIdentity,
 } from './users.service.js';
@@ -115,6 +116,13 @@ export function usersRouter(deps: AppDeps): Router {
 
   router.delete('/', auth, async (req, res) => {
     await deleteAccount(deps, req.user!.userId);
+    clearSessionCookie(res);
+    res.status(204).end();
+  });
+
+  // «Стерти назавжди» (План 31): незворотно; власнику — 409 `OWNER_CANNOT_DELETE`.
+  router.post('/erase', auth, requireActive, async (req, res) => {
+    await eraseAccount(deps, req.user!.userId);
     clearSessionCookie(res);
     res.status(204).end();
   });

@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import {
   BIRTH_DATE_CHANGE_COOLDOWN_DAYS,
   ME_CHANGED_EVENT,
@@ -16,6 +16,7 @@ import {
   type ViewMode,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
+import type { Tx } from '../applications/applications.rules.js';
 import {
   evictUserSessionCache,
   revokeAllUserSessions,
@@ -29,8 +30,15 @@ import {
   calendarFeeds,
   calendarPinnedGames,
   availabilitySlots,
+  entityViews,
+  gmBlacklist,
+  hiddenProfileGames,
+  notes,
+  notificationPrefs,
+  notifications,
   sessions,
   userProfiles,
+  userSettings,
   users,
 } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
@@ -46,6 +54,11 @@ import {
 } from './leave-cascade.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
 import { assertNicknameNotReserved } from './nickname.js';
+import {
+  consumeOrAbort,
+  lockDeletedAccount,
+  type DeletedAccountAccess,
+} from './restore.service.js';
 import { deleteCalendarImportTx } from '../scheduling/ical/calendar-import.service.js';
 import { evictSitemap } from '../seo/sitemap-cache.js';
 import { logger } from '../lib/logger.js';
@@ -404,12 +417,28 @@ export async function deleteAccount(deps: AppDeps, userId: number): Promise<void
   await removeAccount(deps, userId, 'soft');
 }
 
-/** Повне стирання («Стерти назавжди»): дані й способи входу видаляються, лишаються надгробки. */
+/**
+ * Повне стирання («Стерти назавжди») чинного акаунта: каскад виходу, дані й способи входу
+ * видаляються, лишаються надгробки. Історія ігор, оцінки, скарги й санкції лишаються без імені.
+ */
 export async function eraseAccount(deps: AppDeps, userId: number): Promise<void> {
   await removeAccount(deps, userId, 'erase');
 }
 
-async function removeAccount(deps: AppDeps, userId: number, mode: 'soft' | 'erase'): Promise<void> {
+/** Повне стирання вже видаленого акаунта (за дозволом із входу): без повторного каскаду. */
+export async function eraseDeletedAccount(
+  deps: AppDeps,
+  access: DeletedAccountAccess,
+): Promise<void> {
+  await removeAccount(deps, access.userId, 'erase', access);
+}
+
+async function removeAccount(
+  deps: AppDeps,
+  userId: number,
+  mode: 'soft' | 'erase',
+  deleted?: DeletedAccountAccess,
+): Promise<void> {
   const { db, env } = deps;
   const now = new Date();
   // Хеші токенів збираємо в транзакції (до видалення рядків), щоб відкликання
@@ -417,76 +446,112 @@ async function removeAccount(deps: AppDeps, userId: number, mode: 'soft' | 'eras
   // FK-каскади не спрацьовують: профіль і календар стираємо явно, а вихід з ігор, заявки й
   // скасування своїх активних ігор (рішення R8) — спільний каскад `leave-cascade.ts` (той самий,
   // що для глобального бану), з його порядком блокувань: ігри → `users` → заявки/членства.
-  const lockIds = await leaveCandidates(db, userId);
-  const result = await db.transaction(async (tx) => {
-    const active = await lockLeaveGames(tx, userId, lockIds);
-    const [u] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
-    if (!u || u.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
-    if (u.role === 'owner') throw new AppError(409, 'OWNER_CANNOT_DELETE');
-    const soft = mode === 'soft' && u.status === 'active';
-    if (!soft) {
-      const identities = await tx
-        .select()
-        .from(authIdentities)
-        .where(eq(authIdentities.userId, userId));
-      for (const i of identities) {
-        await upsertTombstone(tx, env.IDENTITY_PEPPER, userId, u.isBanned, i);
+  const result = await retryDeadlock(async () => {
+    const lockIds = deleted ? [] : await leaveCandidates(db, userId);
+    return db.transaction(async (tx) => {
+      const active = await lockLeaveGames(tx, userId, lockIds);
+      const u = deleted ? await lockDeletedAccount(tx, deleted) : await lockLiveAccount(tx, userId);
+      if (u.role === 'owner') throw new AppError(409, 'OWNER_CANNOT_DELETE');
+      const soft = mode === 'soft' && u.status === 'active';
+      if (!soft) await erasePersonalData(tx, env.IDENTITY_PEPPER, u);
+      await cancelPendingOutbox(tx, userId, 'unlinked');
+      const sess = await tx
+        .select({ tokenHash: sessions.tokenHash })
+        .from(sessions)
+        .where(eq(sessions.userId, userId));
+      await tx.delete(sessions).where(eq(sessions.userId, userId));
+      await tx.delete(calendarFeeds).where(eq(calendarFeeds.userId, userId));
+      // Закріплення зникають разом із членством (каскад завершує його нижче).
+      await tx.delete(calendarPinnedGames).where(eq(calendarPinnedGames.userId, userId));
+      const cascade = deleted
+        ? null
+        : await runLeaveCascade(tx, userId, active, now, 'account_deleted');
+      const hide = (patch: Partial<typeof users.$inferInsert>) =>
+        tx
+          .update(users)
+          .set({
+            status: 'deleted',
+            role: 'user',
+            nickname: null,
+            avatarUrl: null,
+            deletedAt: u.deletedAt ?? now,
+            ...patch,
+          })
+          .where(eq(users.id, userId));
+      if (soft) {
+        try {
+          await hide({ deletedNickname: u.nickname });
+        } catch (err) {
+          // Цей нік уже зарезервовано за іншим видаленим акаунтом (попередній образ віддав його
+          // під час оновлення): видалення все одно відбувається, відновлення видасть інший нік.
+          if (!isDuplicateKey(err)) throw err;
+          await hide({ deletedNickname: null });
+        }
+      } else {
+        await hide({
+          deletedNickname: null,
+          avatarSource: 'auto',
+          customAvatarUrl: null,
+          myLimits: [],
+          privacy: {},
+          birthDate: null,
+          birthDateChangedAt: null,
+        });
       }
-      await tx.delete(authIdentities).where(eq(authIdentities.userId, userId));
-    }
-    await cancelPendingOutbox(tx, userId, 'unlinked');
-    const sess = await tx
-      .select({ tokenHash: sessions.tokenHash })
-      .from(sessions)
-      .where(eq(sessions.userId, userId));
-    await tx.delete(sessions).where(eq(sessions.userId, userId));
-    await tx.delete(calendarFeeds).where(eq(calendarFeeds.userId, userId));
-    // Закріплення зникають разом із членством (каскад завершує його нижче).
-    await tx.delete(calendarPinnedGames).where(eq(calendarPinnedGames.userId, userId));
-    if (!soft) {
-      await tx.delete(userProfiles).where(eq(userProfiles.userId, userId));
-      await tx.delete(availabilitySlots).where(eq(availabilitySlots.userId, userId));
-      await tx.delete(availabilityBusyDates).where(eq(availabilityBusyDates.userId, userId));
-      await deleteCalendarImportTx(tx, userId);
-    }
-    const cascade = await runLeaveCascade(tx, userId, active, now, 'account_deleted');
-    const hide = (patch: Partial<typeof users.$inferInsert>) =>
-      tx
-        .update(users)
-        .set({
-          status: 'deleted',
-          role: 'user',
-          nickname: null,
-          avatarUrl: null,
-          deletedAt: now,
-          ...patch,
-        })
-        .where(eq(users.id, userId));
-    if (soft) {
-      try {
-        await hide({ deletedNickname: u.nickname });
-      } catch (err) {
-        // Цей нік уже зарезервовано за іншим видаленим акаунтом (попередній образ віддав його
-        // під час оновлення): видалення все одно відбувається, відновлення видасть інший нік.
-        if (!isDuplicateKey(err)) throw err;
-        await hide({ deletedNickname: null });
-      }
-    } else {
-      await hide({
-        deletedNickname: null,
-        avatarSource: 'auto',
-        customAvatarUrl: null,
-        myLimits: [],
-        birthDate: null,
-        birthDateChangedAt: null,
-      });
-    }
-    return { tokenHashes: sess.map((r) => r.tokenHash), cascade };
+      if (deleted) await consumeOrAbort(deleted);
+      return { tokenHashes: sess.map((r) => r.tokenHash), cascade, soft };
+    });
   });
   await revokeTokenHashes(deps, result.tokenHashes);
   await revokeAllUserSessions(deps, userId);
   await evictSitemap(deps);
-  await logLeaveCascade(db, userId, result.cascade, 'account_deleted');
-  await logEvent(db, { type: 'user.deleted', userId });
-  await pingLeaveCascade(deps, userId, result.cascade);
+  if (result.cascade) await logLeaveCascade(db, userId, result.cascade, 'account_deleted');
+  await logEvent(db, {
+    type: 'user.deleted',
+    userId,
+    ...(result.soft ? {} : { payload: { erased: true } }),
+  });
+  if (result.cascade) await pingLeaveCascade(deps, userId, result.cascade);
+}
+
+async function lockLiveAccount(tx: Tx, userId: number): Promise<typeof users.$inferSelect> {
+  const [u] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+  if (!u || u.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
+  return u;
+}
+
+/**
+ * Особисте, що бачить лише сама людина, і способи входу (з надгробками, зі станом бану). Решта
+ * (заявки, членства, присутність, оцінки, голоси, скарги, санкції, журнали) — історія інших і
+ * модерації: лишається прив'язаною до безіменного рядка.
+ */
+async function erasePersonalData(
+  tx: Tx,
+  pepper: string,
+  u: Pick<typeof users.$inferSelect, 'id' | 'isBanned'>,
+): Promise<void> {
+  const userId = u.id;
+  const identities = await tx
+    .select()
+    .from(authIdentities)
+    .where(eq(authIdentities.userId, userId));
+  for (const i of identities) await upsertTombstone(tx, pepper, userId, u.isBanned, i);
+  for (const t of [
+    authIdentities,
+    userProfiles,
+    hiddenProfileGames,
+    availabilitySlots,
+    availabilityBusyDates,
+    userSettings,
+    notificationPrefs,
+    // Разом із рядками черги Telegram (FK CASCADE) — у них id чату.
+    notifications,
+    entityViews,
+  ] as const) {
+    await tx.delete(t).where(eq(t.userId, userId));
+  }
+  await deleteCalendarImportTx(tx, userId);
+  await tx.delete(gmBlacklist).where(eq(gmBlacklist.gmUserId, userId));
+  // Приватні нотатки бачить лише автор; спільні нотатки гри — її історія.
+  await tx.delete(notes).where(and(eq(notes.userId, userId), ne(notes.scope, 'game_shared')));
 }

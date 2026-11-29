@@ -75,6 +75,24 @@ describe('beta (DEPLOY_ENV=dev) dev login by code', () => {
     expect(ids).toEqual([expect.objectContaining({ provider: 'dev', subject: 'Tester' })]);
   });
 
+  it('a deleted account: a restore grant instead of a session, still journalled (Plan 31)', async () => {
+    const app = await appWith(BETA);
+    const ip = nextIp();
+    await codeLogin(app, { code: CODE_ALICE, nickname: 'Tester' }, ip);
+    await db.delete(sessions);
+    await db
+      .update(users)
+      .set({ status: 'deleted', nickname: null, deletedNickname: 'Tester', deletedAt: new Date() });
+    const res = await codeLogin(app, { code: CODE_ALICE, nickname: 'Tester' }, ip);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual({ code: 'ACCOUNT_DELETED', details: { restore: true } });
+    const set = (res.headers['set-cookie'] as unknown as string[]).join(';');
+    expect(set).toMatch(/nri_restore=/);
+    expect(set).not.toMatch(/nri_sid=/);
+    expect((await devLoginEvents()).at(-1)!.payload).toMatchObject({ restore: true });
+    expect(await db.select().from(sessions)).toEqual([]);
+  });
+
   it('logs every successful login with the code label/index, never the code', async () => {
     const app = await appWith(BETA);
     const ip = nextIp();

@@ -207,6 +207,14 @@ export async function linkIdentity(
   if (sameProvider) throw new AppError(409, 'PROVIDER_ALREADY_LINKED');
   try {
     await db.transaction(async (tx) => {
+      // Під блокуванням рядка: прив'язка, що летіла під час видалення чи стирання, не лишить
+      // способу входу на вже видаленому акаунті.
+      const [fresh] = await tx
+        .select({ status: users.status })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
+      if (!fresh || fresh.status === 'deleted') throw new AppError(404, 'NOT_FOUND');
       await tx.insert(authIdentities).values({
         userId,
         provider: identity.provider,

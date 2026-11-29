@@ -6,6 +6,7 @@ import type { AppDeps } from '../app.js';
 import { users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { logEvent } from '../events/events.service.js';
+import { isErased } from '../users/restorable.js';
 import { banAppealStatus, createBanAppeal } from '../moderation/appeals.service.js';
 
 const APPEAL_TTL_SEC = 30 * 60;
@@ -37,7 +38,7 @@ export async function bannedError(
 /**
  * Апеляція: одна на чинну санкцію-бан (`sanction_appeals`; бан лише прапорцем отримує системну
  * санкцію — `activeBanSanction`). Токен спалюється лише остаточною
- * відповіддю (201, 409, 403, 401 для видаленого акаунта); невалідне тіло чи неочікувана
+ * відповіддю (201, 409, 403, 401 для стертого акаунта); невалідне тіло чи неочікувана
  * помилка (5xx) лишають його дійсним до кінця TTL — можна повторити.
  */
 export async function createAppeal(deps: AppDeps, rawBody: unknown): Promise<{ id: number }> {
@@ -48,7 +49,7 @@ export async function createAppeal(deps: AppDeps, rawBody: unknown): Promise<{ i
   if (!Number.isSafeInteger(userId)) throw new AppError(401, 'UNAUTHENTICATED');
   const burn = () => deps.redis.del(tokenKey);
   const [u] = await deps.db.select().from(users).where(eq(users.id, userId));
-  if (!u || u.status === 'deleted') {
+  if (!u || isErased(u)) {
     await burn();
     throw new AppError(401, 'UNAUTHENTICATED');
   }

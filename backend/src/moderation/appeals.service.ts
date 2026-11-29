@@ -21,6 +21,7 @@ import {
   emitNotificationsNew,
   type NotificationRow,
 } from '../notifications/notifications.service.js';
+import { isErased } from '../users/restorable.js';
 import { writeLog } from './log.js';
 import { assertCan, can, ROLE_RANK, type Role } from './permissions.js';
 import { activeAt } from './sanctions.enforce.js';
@@ -169,11 +170,17 @@ export async function createBanAppeal(
   const now = new Date();
   const r = await deps.db.transaction(async (tx) => {
     const [u] = await tx
-      .select({ isBanned: users.isBanned, status: users.status })
+      .select({
+        isBanned: users.isBanned,
+        status: users.status,
+        birthDate: users.birthDate,
+        deletedNickname: users.deletedNickname,
+      })
       .from(users)
       .where(eq(users.id, userId))
       .for('update');
-    if (!u || u.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
+    // Видалений, але не стертий, оскаржує бан як усі: бан діє й на нього (План 31).
+    if (!u || isErased(u)) throw new AppError(401, 'UNAUTHENTICATED');
     if (!u.isBanned) throw new AppError(403, 'FORBIDDEN');
     const open = await tx
       .select()

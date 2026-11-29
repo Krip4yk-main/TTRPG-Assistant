@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '../applications/applications.rules.js';
+import { isDuplicateKey } from '../db/errors.js';
 import { users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 
@@ -29,4 +30,40 @@ export async function assertNicknameNotReserved(tx: Tx, nickname: string): Promi
     .where(eq(users.deletedNickname, nickname))
     .for('share');
   if (reserved) throw new AppError(409, 'NICKNAME_TAKEN');
+}
+
+const NICKNAME_MAX = 32;
+const FALLBACK_SUFFIX = 5;
+const FALLBACK_ATTEMPTS = 5;
+
+/** Нік на основі `base` з випадковим суфіксом (правила ніка дотримано). */
+function fallbackNickname(base: string): string {
+  let head = '';
+  for (const ch of base) {
+    if (head.length + ch.length > NICKNAME_MAX - FALLBACK_SUFFIX - 1) break;
+    head += ch;
+  }
+  return `${head}_${generatePublicId().slice(0, FALLBACK_SUFFIX)}`;
+}
+
+/**
+ * Записує нік `base`, а якщо він зайнятий (попередній образ під час оновлення не знає про
+ * `deleted_nickname`) — похідний від нього. `write` має бути повторюваним у межах транзакції:
+ * помилка UNIQUE відкочує лише сам запит. Повертає записаний нік.
+ */
+export async function writeNicknameOrFallback(
+  base: string,
+  write: (nickname: string) => Promise<void>,
+): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    const nickname = attempt === 0 ? base : fallbackNickname(base);
+    try {
+      await write(nickname);
+      return nickname;
+    } catch (err) {
+      const taken =
+        isDuplicateKey(err) || (err instanceof AppError && err.code === 'NICKNAME_TAKEN');
+      if (!taken || attempt >= FALLBACK_ATTEMPTS) throw err;
+    }
+  }
 }

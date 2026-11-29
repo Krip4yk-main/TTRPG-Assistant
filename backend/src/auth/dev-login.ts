@@ -7,9 +7,10 @@ import type { AppDeps } from '../app.js';
 import type { DevLoginCode, Env } from '../config/env.js';
 import { authIdentities, events, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
+import { isErased } from '../users/restorable.js';
 import { assertNicknameNotReserved } from '../users/nickname.js';
 import { getMe } from '../users/users.service.js';
-import { isDuplicateKey } from '../db/errors.js';
+import { isDeadlock, isDuplicateKey, retryDeadlock } from '../db/errors.js';
 import { resolveLogin } from './identity.service.js';
 import { bannedError } from '../appeals/appeals.service.js';
 import { logger } from '../lib/logger.js';
@@ -106,19 +107,23 @@ const bodySchema = devLoginSchema.extend({
 
 type StartSession = (req: Request, res: Response, userId: number) => Promise<void>;
 
+type UserRow = typeof users.$inferSelect;
+/** Видає дозвіл на відновлення видаленого акаунта й кидає 409 `ACCOUNT_DELETED`. */
+type OfferRestore = (req: Request, res: Response, u: UserRow) => Promise<never>;
+
 /** `local`: власник — лише за `DEV_OWNER_KEY`. `beta`: персонал не входить узагалі. */
 type Policy = { mode: 'local'; ownerKey: string | undefined } | { mode: 'beta' };
 
 /**
  * Знаходить або створює dev-акаунт за нікнеймом і перевіряє, чи можна в нього ввійти; повертає
- * id і чи створено його цим запитом. Сесію не відкриває — це робить викликач (на беті — лише
+ * id, чи створено його цим запитом і рядок видаленого, який можна відновити. Сесію не відкриває — це робить викликач (на беті — лише
  * після запису в журнал).
  */
 async function devSignIn(
   deps: AppDeps,
   nickname: string,
   policy: Policy,
-): Promise<{ userId: number; created: boolean }> {
+): Promise<{ userId: number; created: boolean; deleted: UserRow | null }> {
   const { env, db } = deps;
   const [viaIdentity] = await db
     .select({ userId: authIdentities.userId })
@@ -140,7 +145,7 @@ async function devSignIn(
 
   if (userId !== null) {
     const [u] = await db.select().from(users).where(eq(users.id, userId));
-    if (!u || u.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
+    if (!u || isErased(u)) throw new AppError(401, 'UNAUTHENTICATED');
     // Код тестера не дає прав персоналу: dev-акаунт із роллю персоналу — лише справжній вхід.
     if (policy.mode === 'beta' && u.role !== 'user') throw new AppError(403, 'FORBIDDEN');
     if (
@@ -151,7 +156,7 @@ async function devSignIn(
       throw new AppError(403, 'FORBIDDEN');
     }
     if (u.isBanned) throw await bannedError(deps, u.id);
-    return { userId, created: false };
+    return { userId, created: false, deleted: u.status === 'deleted' ? u : null };
   }
 
   const created = await resolveLogin(deps, {
@@ -160,27 +165,33 @@ async function devSignIn(
     displayName: nickname,
   });
   try {
-    await db.transaction(async (tx) => {
-      await tx
-        .update(users)
-        .set({ status: 'active', nickname, birthDate: '2000-01-01' })
-        .where(eq(users.id, created.userId));
-      await assertNicknameNotReserved(tx, nickname);
-    });
+    await retryDeadlock(() =>
+      db.transaction(async (tx) => {
+        await tx
+          .update(users)
+          .set({ status: 'active', nickname, birthDate: '2000-01-01' })
+          .where(eq(users.id, created.userId));
+        await assertNicknameNotReserved(tx, nickname);
+      }),
+    );
   } catch (err) {
     // Гонка за нікнейм або нік видаленого акаунта: прибираємо лише те, що створив цей запит.
     if (created.isNew) {
       await db.delete(authIdentities).where(eq(authIdentities.userId, created.userId));
       await db.delete(users).where(eq(users.id, created.userId));
     }
-    if (isDuplicateKey(err)) throw new AppError(409, 'NICKNAME_TAKEN');
+    if (isDuplicateKey(err) || isDeadlock(err)) throw new AppError(409, 'NICKNAME_TAKEN');
     throw err;
   }
-  return { userId: created.userId, created: created.isNew };
+  return { userId: created.userId, created: created.isNew, deleted: null };
 }
 
 /** Монтувати лише коли `devLoginMode(env)` не `null`; монтується лише маршрут свого режиму. */
-export function devLoginRouter(deps: AppDeps, startSession: StartSession): Router {
+export function devLoginRouter(
+  deps: AppDeps,
+  startSession: StartSession,
+  offerRestore: OfferRestore,
+): Router {
   const { env, db } = deps;
   const router = Router();
   const mode = devLoginMode(env);
@@ -190,7 +201,8 @@ export function devLoginRouter(deps: AppDeps, startSession: StartSession): Route
     router.post('/dev-login', async (req, res) => {
       if (!isLocalRequest(req)) throw new AppError(404, 'NOT_FOUND');
       const { nickname, ownerKey } = bodySchema.parse(req.body);
-      const { userId } = await devSignIn(deps, nickname, { mode: 'local', ownerKey });
+      const { userId, deleted } = await devSignIn(deps, nickname, { mode: 'local', ownerKey });
+      if (deleted) await offerRestore(req, res, deleted);
       await startSession(req, res, userId);
       res.json({ user: await getMe(deps, userId) });
     });
@@ -210,7 +222,7 @@ export function devLoginRouter(deps: AppDeps, startSession: StartSession): Route
       );
       if (codeIndex === -1) throw new AppError(403, 'FORBIDDEN');
       const { nickname } = devCodeLoginSchema.parse(raw);
-      const { userId, created } = await devSignIn(deps, nickname, { mode: 'beta' });
+      const { userId, created, deleted } = await devSignIn(deps, nickname, { mode: 'beta' });
       const codeLabel = env.DEV_LOGIN_CODES[codeIndex]!.label;
       // Журнал — до сесії і без «тихого» logEvent: не вдалося записати — входу немає (500).
       await db.insert(events).values({
@@ -218,8 +230,9 @@ export function devLoginRouter(deps: AppDeps, startSession: StartSession): Route
         userId,
         entityType: 'user',
         entityId: userId,
-        payload: { codeLabel, codeIndex, created },
+        payload: { codeLabel, codeIndex, created, ...(deleted ? { restore: true } : {}) },
       });
+      if (deleted) await offerRestore(req, res, deleted);
       await startSession(req, res, userId);
       logger.info(
         { event: 'auth.dev_login', codeLabel, userId, created },

@@ -4,7 +4,12 @@ import type { Request, RequestHandler, Response } from 'express';
 import { eq } from 'drizzle-orm';
 import { randomNonce, randomPKCECodeVerifier, randomState } from 'openid-client';
 import { z, ZodError } from 'zod';
-import type { ErrorCode } from '@nri/shared';
+import {
+  ACCOUNT_RESTORE_PATH,
+  type AccountDeletedDetails,
+  type AccountRestoredDto,
+  type ErrorCode,
+} from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { authIdentities, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
@@ -12,7 +17,19 @@ import { devLoginMode, devLoginRouter, warnDevLoginMisconfig } from './dev-login
 import { safeReturnTo, withReturnTo } from './return-to.js';
 import { linkIdentity, resolveLogin } from './identity.service.js';
 import { bootstrapOwner } from './owner-bootstrap.js';
-import { getMe } from '../users/users.service.js';
+import { eraseDeletedAccount, getMe } from '../users/users.service.js';
+import { isErased } from '../users/restorable.js';
+import {
+  restorableAccount,
+  restoreAccount,
+  type DeletedAccountAccess,
+} from '../users/restore.service.js';
+import {
+  dropRestoreGrant,
+  issueRestoreGrant,
+  readRestoreGrant,
+  type RestoreGrant,
+} from './restore-grant.js';
 import { bannedError, issueAppealToken } from '../appeals/appeals.service.js';
 import { verifyTelegramLogin } from './providers/telegram.js';
 import { defaultOAuthProviders } from './providers/index.js';
@@ -43,6 +60,8 @@ const oauthErrSummary = (err: unknown) => {
     message: err.message,
   };
 };
+
+type UserRow = typeof users.$inferSelect;
 
 type OAuthState = {
   codeVerifier: string;
@@ -96,10 +115,38 @@ export function authRouter(deps: AppDeps): Router {
       ip: req.ip,
     });
     setSessionCookie(res, token, expiresAt, env);
+    // Вхід в акаунт гасить дозвіл на відновлення, що міг лишитися в цьому браузері.
+    await dropRestoreGrant(deps, req, res);
+  };
+
+  /** Дозвіл на відновлення видаленого акаунта (План 31): сесії немає, кука — в цього браузера. */
+  const grantRestore = (
+    req: Request,
+    res: Response,
+    u: UserRow,
+    returnTo: unknown,
+    telegramId?: string,
+  ): Promise<void> =>
+    issueRestoreGrant(deps, req, res, {
+      userId: u.id,
+      deletedAt: u.deletedAt?.getTime() ?? 0,
+      returnTo,
+      ...(telegramId !== undefined ? { telegramId } : {}),
+    });
+
+  /** JSON-входи (Telegram, dev): дозвіл і 409, за яким сайт веде на `/account/restore`. */
+  const offerRestore = async (
+    req: Request,
+    res: Response,
+    u: UserRow,
+    telegramId?: string,
+  ): Promise<never> => {
+    await grantRestore(req, res, u, req.query.returnTo, telegramId);
+    throw new AppError(409, 'ACCOUNT_DELETED', { restore: true } satisfies AccountDeletedDetails);
   };
 
   warnDevLoginMisconfig(env);
-  if (devLoginMode(env)) router.use(devLoginRouter(deps, startSession));
+  if (devLoginMode(env)) router.use(devLoginRouter(deps, startSession, offerRestore));
 
   const requireTelegram: RequestHandler = (_req, _res, next) => {
     if (!env.TELEGRAM_BOT_TOKEN) throw new AppError(404, 'NOT_FOUND');
@@ -121,8 +168,9 @@ export function authRouter(deps: AppDeps): Router {
     const identity = verify(req.body);
     const { userId } = await resolveLogin(deps, identity);
     const [u] = await db.select().from(users).where(eq(users.id, userId));
-    if (!u || u.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
+    if (!u || isErased(u)) throw new AppError(401, 'UNAUTHENTICATED');
     if (u.isBanned) throw await bannedError(deps, userId);
+    if (u.status === 'deleted') await offerRestore(req, res, u, identity.subject);
     // Ідентичність перевірена підписом віджета — лише тут (і в прив'язці нижче) бутстрап власника.
     // Збій бутстрапу (наприклад, взаємне блокування) не має ламати сам вхід.
     await bootstrapOwner(deps, userId, identity, 'login').catch((err: unknown) => {
@@ -144,6 +192,65 @@ export function authRouter(deps: AppDeps): Router {
       .where(eq(authIdentities.userId, req.user!.userId))
       .orderBy(authIdentities.id);
     res.json({ identities: rows });
+  });
+
+  // ---- Відновлення видаленого акаунта (План 31) ----
+  /**
+   * Дія за дозволом цього браузера. Остаточна відмова (404, бан) гасить його; тимчасова помилка —
+   * ні. Забаненому — звичайна відмова бану з токеном апеляції.
+   */
+  const withRestoreGrant = async <T>(
+    req: Request,
+    res: Response,
+    run: (grant: RestoreGrant, access: DeletedAccountAccess) => Promise<T>,
+  ): Promise<T> => {
+    res.setHeader('Cache-Control', 'no-store');
+    const found = await readRestoreGrant(deps, req);
+    try {
+      if (!found) throw new AppError(404, 'NOT_FOUND');
+      const { userId, deletedAt } = found.grant;
+      return await run(found.grant, { userId, deletedAt, consume: found.consume });
+    } catch (err) {
+      if (!(err instanceof AppError)) throw err;
+      await dropRestoreGrant(deps, req, res);
+      if (found && err.code === 'ACCOUNT_BANNED') throw await bannedError(deps, found.grant.userId);
+      throw err;
+    }
+  };
+
+  router.get('/restore', async (req, res) => {
+    res.json(await withRestoreGrant(req, res, (_, access) => restorableAccount(deps, access)));
+  });
+
+  router.post('/restore', async (req, res) => {
+    const { grant, nicknameChanged } = await withRestoreGrant(req, res, async (g, access) => ({
+      grant: g,
+      ...(await restoreAccount(deps, access)),
+    }));
+    const { userId, telegramId, returnTo } = grant;
+    if (telegramId !== undefined) {
+      const identity = { provider: 'telegram' as const, subject: telegramId };
+      await bootstrapOwner(deps, userId, identity, 'login').catch((err: unknown) => {
+        logger.error({ err }, 'owner bootstrap failed');
+      });
+    }
+    await startSession(req, res, userId);
+    res.json({
+      user: await getMe(deps, userId),
+      returnTo: safeReturnTo(returnTo),
+      nicknameChanged,
+    } satisfies AccountRestoredDto);
+  });
+
+  router.post('/restore/erase', async (req, res) => {
+    await withRestoreGrant(req, res, (_, access) => eraseDeletedAccount(deps, access));
+    await dropRestoreGrant(deps, req, res);
+    res.status(204).end();
+  });
+
+  router.delete('/restore', async (req, res) => {
+    await dropRestoreGrant(deps, req, res);
+    res.status(204).end();
   });
 
   // ---- OAuth (Google, Discord) ----
@@ -305,13 +412,17 @@ export function authRouter(deps: AppDeps): Router {
       }
       const { userId } = await resolveLogin(deps, identity);
       const [u] = await db.select().from(users).where(eq(users.id, userId));
-      if (!u || u.status === 'deleted') return res.redirect(errorUrl(st, 'UNAUTHENTICATED'));
+      if (!u || isErased(u)) return res.redirect(errorUrl(st, 'UNAUTHENTICATED'));
       if (u.isBanned) {
         const { appealToken, appealSent, appealStatus } = await issueAppealToken(deps, userId);
         const sent = appealSent ? `&sent=1&appealStatus=${appealStatus}` : '';
         return res.redirect(
           withReturnTo(`/login?error=ACCOUNT_BANNED&appeal=${appealToken}${sent}`, st.returnTo),
         );
+      }
+      if (u.status === 'deleted') {
+        await grantRestore(req, res, u, st.returnTo);
+        return res.redirect(ACCOUNT_RESTORE_PATH);
       }
       await startSession(req, res, userId);
       return res.redirect(

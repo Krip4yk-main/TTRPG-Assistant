@@ -17,6 +17,8 @@ export const ERROR_CODES = [
   'NICKNAME_TAKEN',
   'PROFILE_INCOMPLETE',
   'ACCOUNT_BANNED',
+  /** Вхід у видалений акаунт, який можна відновити (`AccountDeletedDetails`). */
+  'ACCOUNT_DELETED',
   'OWNER_CANNOT_DELETE',
   'GAME_INVALID_TRANSITION',
   'GAME_FIELD_LOCKED',
