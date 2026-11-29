@@ -8,6 +8,8 @@ import {
 } from '@nri/shared';
 import type { z } from 'zod';
 import type { AppDeps } from '../app.js';
+import type { Tx } from '../applications/applications.rules.js';
+import type { Db } from '../db/client.js';
 import type { Role } from '../auth/session.service.js';
 import {
   gameMembers,
@@ -18,7 +20,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
-import { publicBio, syncTextAlerts } from '../text-guard/alerts.js';
+import { profileTarget, publicBio, syncTextAlerts } from '../text-guard/alerts.js';
 import { assertPublicText } from '../text-guard/texts.js';
 import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
@@ -39,8 +41,8 @@ const EMPTY: ProfileRow = {
   privacy: {},
 };
 
-async function loadRow(deps: AppDeps, userId: number): Promise<ProfileRow> {
-  const [row] = await deps.db.select().from(userProfiles).where(eq(userProfiles.userId, userId));
+async function loadRow(db: Db | Tx, userId: number): Promise<ProfileRow> {
+  const [row] = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId));
   return row ?? EMPTY;
 }
 
@@ -60,7 +62,7 @@ function toDto(row: ProfileRow): ProfileDto {
 }
 
 export async function getOwnProfile(deps: AppDeps, userId: number): Promise<ProfileDto> {
-  return toDto(await loadRow(deps, userId));
+  return toDto(await loadRow(deps.db, userId));
 }
 
 export async function updateProfile(
@@ -69,42 +71,50 @@ export async function updateProfile(
   patch: ProfilePatch,
 ): Promise<ProfileDto> {
   const { db } = deps;
-  const current = await loadRow(deps, userId);
-  // Як і в іграх: вимкнену систему можна лишити в улюблених, але не додати заново.
-  const stored = new Set(current.favoriteSystemIds);
-  const added = [...new Set(patch.favoriteSystemIds ?? [])].filter((id) => !stored.has(id));
-  if (added.length) {
-    const found = await db
-      .select({ id: gameSystems.id })
-      .from(gameSystems)
-      .where(and(inArray(gameSystems.id, added), eq(gameSystems.isActive, true)));
-    if (found.length !== added.length) {
-      throw new AppError(400, 'VALIDATION', { reason: 'UNKNOWN_SYSTEM' });
+  const { next, bioChanged } = await db.transaction(async (tx) => {
+    // X-блокування рядка користувача (як у `assertLiveUser`, але виключне): злиття й перевірка
+    // тексту — на свіжих даних, паралельні PATCH не складаються в неперевірений публічний опис.
+    const [u] = await tx
+      .select({ status: users.status })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (u?.status !== 'active') throw new AppError(401, 'UNAUTHENTICATED');
+    const current = await loadRow(tx, userId);
+    // Як і в іграх: вимкнену систему можна лишити в улюблених, але не додати заново.
+    const stored = new Set(current.favoriteSystemIds);
+    const added = [...new Set(patch.favoriteSystemIds ?? [])].filter((id) => !stored.has(id));
+    if (added.length) {
+      const found = await tx
+        .select({ id: gameSystems.id })
+        .from(gameSystems)
+        .where(and(inArray(gameSystems.id, added), eq(gameSystems.isActive, true)));
+      if (found.length !== added.length) {
+        throw new AppError(400, 'VALIDATION', { reason: 'UNKNOWN_SYSTEM' });
+      }
     }
-  }
-  const privacy: ProfileRow['privacy'] = { ...current.privacy };
-  for (const k of PROFILE_PRIVACY_KEYS) {
-    const v = patch.privacy?.[k];
-    if (v !== undefined) privacy[k] = v;
-  }
-  const next: ProfileRow = {
-    bio: patch.bio !== undefined ? patch.bio : current.bio,
-    city: patch.city !== undefined ? patch.city : current.city,
-    favoriteSystemIds: patch.favoriteSystemIds ?? current.favoriteSystemIds,
-    preferredFormats: patch.preferredFormats ?? current.preferredFormats,
-    experience: patch.experience !== undefined ? patch.experience : current.experience,
-    privacy,
-  };
-  // Текст, який бачать інші: схований опис перевіряється, коли його відкривають.
-  const bioBefore = publicBio(current);
-  const bio = publicBio(next);
-  assertPublicText('bio', bio, bioBefore);
-  await db.transaction(async (tx) => {
-    await assertLiveUser(tx, userId);
+    const privacy: ProfileRow['privacy'] = { ...current.privacy };
+    for (const k of PROFILE_PRIVACY_KEYS) {
+      const v = patch.privacy?.[k];
+      if (v !== undefined) privacy[k] = v;
+    }
+    const next: ProfileRow = {
+      bio: patch.bio !== undefined ? patch.bio : current.bio,
+      city: patch.city !== undefined ? patch.city : current.city,
+      favoriteSystemIds: patch.favoriteSystemIds ?? current.favoriteSystemIds,
+      preferredFormats: patch.preferredFormats ?? current.preferredFormats,
+      experience: patch.experience !== undefined ? patch.experience : current.experience,
+      privacy,
+    };
+    // Текст, який бачать інші: схований опис перевіряється, коли його відкривають.
+    const bio = publicBio(next);
+    const bioBefore = publicBio(current);
+    assertPublicText('bio', bio, bioBefore);
     await tx
       .insert(userProfiles)
       .values({ userId, ...next })
       .onDuplicateKeyUpdate({ set: next });
+    return { next, bioChanged: bio !== bioBefore };
   });
   await logEvent(db, {
     type: 'profile.updated',
@@ -115,9 +125,7 @@ export async function updateProfile(
       fields: Object.keys(patch).filter((k) => patch[k as keyof ProfilePatch] !== undefined),
     },
   });
-  if (bio !== bioBefore) {
-    await syncTextAlerts(deps, { userId, source: 'profile', entityId: userId, fields: ['bio'] });
-  }
+  if (bioChanged) await syncTextAlerts(deps, profileTarget(userId));
   return toDto(next);
 }
 
@@ -131,7 +139,7 @@ export async function getPublicProfile(
   if (u.status === 'deleted') {
     return { publicId: u.publicId, status: 'deleted', ratings: { ...NO_RATINGS } };
   }
-  const row = await loadRow(deps, u.id);
+  const row = await loadRow(deps.db, u.id);
   const visible = resolvePrivacy(row.privacy);
   const dto: PublicProfileDto = {
     publicId: u.publicId,
@@ -242,7 +250,7 @@ export async function getPublicProfileHead(
   if (u.status === 'deleted') {
     return { status: 'deleted', isBanned: false, nickname: null, avatarUrl: null, bio: null };
   }
-  const row = await loadRow(deps, u.id);
+  const row = await loadRow(deps.db, u.id);
   const visible = resolvePrivacy(row.privacy);
   return {
     status: 'active',

@@ -40,11 +40,10 @@ export interface TextAlertReason {
   match: string;
 }
 
-/** Гра тривоги. `published: false` — чернетка: сторінки для інших немає. */
+/** Гра тривоги (завжди опублікована: чернетки тривог не мають). */
 export interface TextAlertGameDto {
   id: number;
   title: string;
-  published: boolean;
 }
 
 /** Моє попередження (`GET /api/me/text-alerts`): без слів, що спрацювали. */
@@ -55,7 +54,7 @@ export interface MyTextAlertDto {
   /** `language` — схоже на російську; `rules` — нік не відповідає правилам. */
   cause: 'language' | 'rules';
   /** Гра (для `game` і `rating`); інакше `null`. */
-  game: Pick<TextAlertGameDto, 'id' | 'title'> | null;
+  game: TextAlertGameDto | null;
   text: string;
   createdAt: string;
 }
@@ -68,26 +67,32 @@ export interface AdminTextAlertDto {
   /** `null` — автора стерто чи видалено фізично. */
   author: ModerationUserRefDto | null;
   game: TextAlertGameDto | null;
-  /** Знімок тексту; після «Стерти назавжди» — порожній. */
+  /**
+   * Знімок тексту; порожній — після «Стерти назавжди» або якщо текст відгуку приховано модерацією
+   * (нижче адміна; тоді й `reasons` порожні).
+   */
   text: string;
   reasons: TextAlertReason[];
   /** Автора стерто назавжди: запис знеособлено, дій немає. */
   erased: boolean;
-  /** Тривога про самого переглядача: діяти не можна. */
+  /** Тривога про самого переглядача (лише в історії): діяти не можна. */
   own: boolean;
   /** Коли автор позначив «Хибна тривога». */
   userFalseAt: string | null;
   state: TextAlertState;
   decidedBy: ModerationUserRefDto | null;
   decidedAt: string | null;
-  /** Коли текст змінили чи прибрали; `null` — він ще на місці. */
+  /** Коли текст змінили чи прибрали (тоді тривога в історії, дій немає); `null` — він на місці. */
   supersededAt: string | null;
   createdAt: string;
 }
 
 const emptyAsUndefined = (v: unknown) => (v === '' ? undefined : v);
 
-/** Query `GET /api/admin/text-alerts`: `open` — нерозглянуті, `history` — решта; новіші першими. */
+/**
+ * Query `GET /api/admin/text-alerts`: `open` — нерозглянуті (текст на місці, автор
+ * активний і не переглядач), `history` — решта; новіші першими.
+ */
 export const textAlertsQuerySchema = z.object({
   state: z.preprocess(emptyAsUndefined, z.enum(['open', 'history']).default('open')),
   cursor: z.preprocess(emptyAsUndefined, z.coerce.number().int().positive().optional()),

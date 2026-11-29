@@ -1,4 +1,17 @@
-import { and, count, desc, eq, isNull, lt, ne, or, sql, inArray, type SQL } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  inArray,
+  type SQL,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import {
   textAlertActionSchema,
@@ -20,7 +33,7 @@ import { games, ratings, textAlerts, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { visibleTargetRoles, type StaffViewer } from '../moderation/complaints.service.js';
 import { writeLog } from '../moderation/log.js';
-import { assertCan, type Role } from '../moderation/permissions.js';
+import { assertCan, hasRole, type Role } from '../moderation/permissions.js';
 import { actorRole } from '../moderation/sanctions.service.js';
 
 type DbLike = Db | Tx;
@@ -96,13 +109,23 @@ export function checkPrivateText(body: unknown): TextCheckDto {
 
 // ---------- персонал ----------
 
-/** Відкрита для адміністрації (знеособлену вже немає що розглядати). */
-const openWhere = and(eq(textAlerts.adminState, 'open'), ne(textAlerts.entityId, 0));
+/**
+ * Відкрита для переглядача: текст на місці, автор активний (видалений повернеться разом із
+ * тривогою) і не він сам. Решта — історія. Запит має приєднати `authorU`.
+ */
+const openWhere = (viewer: StaffViewer) =>
+  and(
+    eq(textAlerts.adminState, 'open'),
+    ne(textAlerts.entityId, 0),
+    isNull(textAlerts.supersededAt),
+    eq(sql`COALESCE(${authorU.status}, 'deleted')`, 'active'),
+    ne(sql`COALESCE(${textAlerts.userId}, 0)`, viewer.userId),
+  );
 
 /**
  * Видимість — як у скарг: за роллю автора (стертий чи видалений — як користувач); тривоги про
- * відгук на самого переглядача приховано (анонімність оцінювача). Запит має приєднати
- * `authorU` і `ratings`.
+ * відгук на самого переглядача приховано (анонімність оцінювача), як і будь-що про неопубліковану
+ * гру. Запит має приєднати `authorU`, `ratings` і `games`.
  */
 function visibleWhere(viewer: StaffViewer): SQL | undefined {
   const roles = visibleTargetRoles(viewer.role);
@@ -110,6 +133,7 @@ function visibleWhere(viewer: StaffViewer): SQL | undefined {
   return and(
     inArray(sql`COALESCE(${authorU.role}, 'user')`, roles),
     or(isNull(ratings.id), ne(ratings.rateeId, viewer.userId)),
+    or(isNull(games.id), isNotNull(games.publishedAt)),
   );
 }
 
@@ -119,7 +143,8 @@ function baseQuery(db: DbLike) {
       a: textAlerts,
       author: { publicId: authorU.publicId, nickname: authorU.nickname, role: authorU.role },
       admin: { publicId: adminU.publicId, nickname: adminU.nickname, role: adminU.role },
-      game: { id: games.id, title: games.title, publishedAt: games.publishedAt },
+      game: { id: games.id, title: games.title },
+      moderated: ratings.moderated,
     })
     .from(textAlerts)
     .leftJoin(authorU, eq(authorU.id, textAlerts.userId))
@@ -132,17 +157,19 @@ type Row = Awaited<ReturnType<ReturnType<typeof baseQuery>['execute']>>[number];
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
-function toDto({ a, author, admin, game }: Row, viewerId: number): AdminTextAlertDto {
+function toDto({ a, author, admin, game, moderated }: Row, viewer: StaffViewer): AdminTextAlertDto {
+  // Прихований модерацією текст відгуку бачать лише адмін+ (як у журналі).
+  const hidden = moderated !== null && moderated !== 'none' && !hasRole(viewer.role, 'admin');
   return {
     id: a.id,
     source: a.source,
     field: a.field,
     author,
-    game: game ? { id: game.id, title: game.title, published: game.publishedAt !== null } : null,
-    text: a.text,
-    reasons: a.reasons,
+    game,
+    text: hidden ? '' : a.text,
+    reasons: hidden ? [] : a.reasons,
     erased: a.entityId === 0,
-    own: a.userId === viewerId,
+    own: a.userId === viewer.userId,
     userFalseAt: iso(a.userFalseAt),
     state: a.adminState,
     decidedBy: admin,
@@ -164,7 +191,7 @@ export async function listTextAlerts(
     .where(
       and(
         visibleWhere(viewer),
-        state === 'open' ? openWhere : sql`NOT (${openWhere})`,
+        state === 'open' ? openWhere(viewer) : sql`NOT (${openWhere(viewer)})`,
         cursor !== undefined ? lt(textAlerts.id, cursor) : undefined,
       ),
     )
@@ -172,25 +199,20 @@ export async function listTextAlerts(
     .limit(limit + 1);
   const page = rows.slice(0, limit);
   return {
-    items: page.map((r) => toDto(r, viewer.userId)),
+    items: page.map((r) => toDto(r, viewer)),
     nextCursor: rows.length > limit ? page[page.length - 1]!.a.id : null,
   };
 }
 
-/** Відкриті тривоги, які переглядач може розглянути (щоденне зведення); своїх не рахуємо. */
+/** Відкриті тривоги, які переглядач може розглянути (щоденне зведення). */
 export async function countOpenTextAlerts(db: DbLike, viewer: StaffViewer): Promise<number> {
   const [r] = await db
     .select({ n: count() })
     .from(textAlerts)
     .leftJoin(authorU, eq(authorU.id, textAlerts.userId))
     .leftJoin(ratings, alertRating)
-    .where(
-      and(
-        openWhere,
-        visibleWhere(viewer),
-        or(isNull(textAlerts.userId), ne(textAlerts.userId, viewer.userId)),
-      ),
-    );
+    .leftJoin(games, alertGame)
+    .where(and(openWhere(viewer), visibleWhere(viewer)));
   return r?.n ?? 0;
 }
 
@@ -202,7 +224,7 @@ const NEXT: Record<TextAlertAction, { from: readonly TextAlertState[]; to: TextA
 
 /**
  * `POST /api/admin/text-alerts/:id {action}`. Невидима для ролі, стерта чи відсутня → 404; своя →
- * 403; стан уже інший (хтось випередив) → 409 `TEXT_ALERT_RESOLVED`. Журнал — без тексту.
+ * 403; стан уже інший (хтось випередив) або текст змінено → 409 `TEXT_ALERT_RESOLVED`. Журнал — без тексту.
  */
 export async function decideTextAlert(
   deps: Pick<AppDeps, 'db'>,
@@ -224,7 +246,8 @@ export async function decideTextAlert(
       if (!seen) throw new AppError(404, 'NOT_FOUND');
       if (a.userId === viewer.userId) throw new AppError(403, 'MODERATION_FORBIDDEN');
       const { from, to } = NEXT[action];
-      if (!from.includes(a.adminState)) throw new AppError(409, 'TEXT_ALERT_RESOLVED');
+      if (a.supersededAt || !from.includes(a.adminState))
+        throw new AppError(409, 'TEXT_ALERT_RESOLVED');
       const reopen = action === 'reopen';
       await tx
         .update(textAlerts)
@@ -242,7 +265,7 @@ export async function decideTextAlert(
         meta: { source: a.source, field: a.field },
       });
       const [fresh] = await baseQuery(tx).where(eq(textAlerts.id, id));
-      return toDto(fresh!, viewer.userId);
+      return toDto(fresh!, actor);
     }),
   );
 }

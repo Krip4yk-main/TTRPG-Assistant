@@ -8,7 +8,7 @@ import {
   type NotificationRow,
 } from '../notifications/notifications.service.js';
 import { countVisibleAppeals } from './appeals.service.js';
-import { countVisibleComplaints } from './complaints.service.js';
+import { countVisibleComplaints, type StaffViewer } from './complaints.service.js';
 import type { Role } from './permissions.js';
 import { countOpenTextAlerts } from '../text-guard/text-alerts.service.js';
 import { logger } from '../lib/logger.js';
@@ -54,6 +54,16 @@ export function isDigestSlot(runAt: Date): boolean {
   return kyivLocal(digestSlot(runAt)).hour === DIGEST_LOCAL_HOUR;
 }
 
+/** Тривоги про тексти для зведення: збій не має забрати скарги й апеляції — тоді без них. */
+async function openTexts(deps: AppDeps, viewer: StaffViewer): Promise<number> {
+  try {
+    return await countOpenTextAlerts(deps.db, viewer);
+  } catch (err) {
+    logger.error({ err }, 'moderation digest: text alerts count failed');
+    return 0;
+  }
+}
+
 /**
  * Щоденне зведення скарг, апеляцій і тривог про тексти для задачі, запланованої на `runAt` (поза слотом 09:00 за Києвом —
  * нічого): кожному активному незабаненому модератору/адміну/власнику — одне `moderation.digest`
@@ -92,7 +102,7 @@ export async function sendModerationDigest(deps: AppDeps, runAt: Date): Promise<
     const queues = byRole.get(s.role);
     if (!queues) continue;
     try {
-      const texts = await countOpenTextAlerts(deps.db, { userId: s.id, role: s.role });
+      const texts = await openTexts(deps, { userId: s.id, role: s.role });
       const params = { ...queues, texts };
       if (params.count + params.appeals + params.texts === 0) continue;
       const row = await deps.db.transaction(async (tx) => {

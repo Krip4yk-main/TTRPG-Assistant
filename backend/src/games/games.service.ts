@@ -556,8 +556,6 @@ export async function createGame(deps: AppDeps, userId: number, body: unknown): 
     return gameId;
   });
   await logEvent(db, { type: 'game.created', userId, entityType: 'game', entityId: id });
-  // Чернетка: заборони мови немає (повна перевірка — при публікації), лише тривога.
-  await syncTextAlerts(deps, wholeGameTarget(userId, id));
   await markOwnChange(deps, userId, 'game', [id]);
   return gmView(deps, id);
 }
@@ -612,7 +610,6 @@ export async function cloneGame(deps: AppDeps, userId: number, id: number): Prom
     entityId: copyId,
     payload: { clonedFrom: id },
   });
-  await syncTextAlerts(deps, wholeGameTarget(userId, copyId));
   await markOwnChange(deps, userId, 'game', [copyId]);
   return gmView(deps, copyId);
 }
@@ -675,7 +672,8 @@ export async function updateGame(
     if ((ruleChanged || startsMoved) && next.startsAt !== null && new Date(next.startsAt) <= now) {
       throw new AppError(422, 'GAME_IN_PAST');
     }
-    const changedTexts = changedGameFields(columns(next), row);
+    // Чернетка: ні заборони, ні тривог (повна перевірка — при публікації).
+    const changedTexts = row.status === 'draft' ? [] : changedGameFields(columns(next), row);
     if (row.status !== 'draft') assertGameTexts(columns(next), row);
     await tx.update(games).set(columns(next)).where(eq(games.id, id));
     // Під X-блокуванням гри (затвердження бере FOR SHARE) кількість учасників не зміниться.

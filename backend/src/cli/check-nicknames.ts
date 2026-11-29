@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { and, asc, eq, gt, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { checkNickname, type GuardCategory, type GuardVerdict } from '@nri/shared/text-guard';
 import { createDb } from '../db/client.js';
 import type { Db } from '../db/client.js';
-import { users } from '../db/schema/index.js';
+import { textAlerts, users } from '../db/schema/index.js';
 import { logger } from '../lib/logger.js';
 import { dbErrorCode, nicknameTarget, reconcileTextAlerts } from '../text-guard/alerts.js';
 
@@ -20,7 +20,8 @@ const BATCH = 500;
 
 /**
  * Перевірка наявних ніків активних користувачів. Без `apply` — лише звіт; з `apply` на кожен
- * підозрілий чи заборонений нік — тривога (та сама вдруге не створюється; нік не змінюється).
+ * підозрілий чи заборонений нік — тривога (та сама вдруге не створюється; нік не змінюється), а
+ * чинна тривога про нік, який за новим словником уже підходить, закривається (`relaxed`).
  */
 export async function checkNicknames(
   db: Db,
@@ -29,12 +30,14 @@ export async function checkNicknames(
   checked: number;
   found: NicknameFinding[];
   raised: number;
+  relaxed: number;
   failed: { publicId: string; code: string }[];
 }> {
   const found: NicknameFinding[] = [];
   const failed: { publicId: string; code: string }[] = [];
   let checked = 0;
   let raised = 0;
+  let relaxed = 0;
   for (let after = 0; ;) {
     const rows = await db
       .select({ id: users.id, publicId: users.publicId, nickname: users.nickname })
@@ -42,15 +45,33 @@ export async function checkNicknames(
       .where(and(gt(users.id, after), eq(users.status, 'active'), isNotNull(users.nickname)))
       .orderBy(asc(users.id))
       .limit(BATCH);
+    const active = rows.length
+      ? await db
+          .select({ entityId: textAlerts.entityId })
+          .from(textAlerts)
+          .where(
+            and(
+              eq(textAlerts.source, 'nickname'),
+              isNull(textAlerts.supersededAt),
+              inArray(
+                textAlerts.entityId,
+                rows.map((r) => r.id),
+              ),
+            ),
+          )
+      : [];
+    const alerted = new Set(active.map((a) => a.entityId));
     for (const u of rows) {
       const { verdict, reasons } = checkNickname(u.nickname!);
-      if (verdict === 'ok') continue;
-      found.push({
-        userId: u.id,
-        publicId: u.publicId,
-        verdict,
-        categories: [...new Set(reasons.map((r) => r.category))],
-      });
+      if (verdict !== 'ok') {
+        found.push({
+          userId: u.id,
+          publicId: u.publicId,
+          verdict,
+          categories: [...new Set(reasons.map((r) => r.category))],
+        });
+      } else if (alerted.has(u.id)) relaxed++;
+      else continue;
       if (!opts.apply) continue;
       try {
         raised += await reconcileTextAlerts(db, nicknameTarget(u.id));
@@ -59,7 +80,7 @@ export async function checkNicknames(
       }
     }
     checked += rows.length;
-    if (rows.length < BATCH) return { checked, found, raised, failed };
+    if (rows.length < BATCH) return { checked, found, raised, relaxed, failed };
     after = rows[rows.length - 1]!.id;
   }
 }
@@ -71,7 +92,7 @@ async function main(): Promise<void> {
   if (!url) throw new Error('DATABASE_URL is required');
   const { db, pool } = createDb(url);
   try {
-    const { checked, found, raised, failed } = await checkNicknames(db, { apply });
+    const { checked, found, raised, relaxed, failed } = await checkNicknames(db, { apply });
     for (const f of found) {
       logger.info(
         `user ${f.userId} (/users/${f.publicId}): ${f.verdict}, ${f.categories.join(', ')}`,
@@ -79,7 +100,7 @@ async function main(): Promise<void> {
     }
     for (const f of failed) logger.error(`user ${f.publicId}: skipped, ${f.code}`);
     logger.info(
-      `checked: ${checked}, found: ${found.length}, ` +
+      `checked: ${checked}, found: ${found.length}, no longer suspect: ${relaxed}, ` +
         (apply
           ? `alerts created: ${raised}, failed: ${failed.length}`
           : 'report only, pass --apply to create alerts'),

@@ -10,7 +10,7 @@ import { AppError } from '../http/errors.js';
 import { cancelPendingOutbox } from '../notifications/telegram-outbox.js';
 import { markRatingDeadlines } from '../ratings/ratings.reminders.js';
 import { evictSitemap } from '../seo/sitemap-cache.js';
-import { supersedeTextAlerts } from '../text-guard/alerts.js';
+import { nicknameTarget, profileTarget, syncTextAlerts } from '../text-guard/alerts.js';
 import { recomputeAvatar } from './avatar.js';
 import { assertNicknameNotReserved, writeNicknameOrFallback } from './nickname.js';
 import { isRestorable } from './restorable.js';
@@ -89,8 +89,6 @@ export async function restoreAccount(
         await assertNicknameNotReserved(tx, nickname);
       };
       const nickname = await writeNicknameOrFallback(u.deletedNickname ?? NO_NICKNAME, write);
-      // Запасний нік не перевіряється; тривоги про попередній — уже про минулий текст.
-      if (nickname !== u.deletedNickname) await supersedeTextAlerts(tx, 'nickname', userId);
       // Попередній образ під час оновлення міг лишити сесію чи ICS-посилання.
       const sess = await tx
         .select({ tokenHash: sessions.tokenHash })
@@ -112,5 +110,8 @@ export async function restoreAccount(
   await revokeTokenHashes(deps, done.tokenHashes);
   await revokeAllUserSessions(deps, userId);
   await evictSitemap(deps);
+  // Відновлення не забороняється: лише тривоги за ніком і описом, які знову видно.
+  await syncTextAlerts(deps, nicknameTarget(userId));
+  await syncTextAlerts(deps, profileTarget(userId));
   return { nicknameChanged: done.nicknameChanged };
 }

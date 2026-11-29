@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.js';
 import { checkNicknames } from '../../src/cli/check-nicknames.js';
 import {
+  complaints,
   games,
   moderationLog,
   notifications,
@@ -12,6 +13,7 @@ import {
   users,
 } from '../../src/db/schema/index.js';
 import { TEXT_CHECK_LIMIT } from '../../src/http/security.js';
+import { patchHooks } from '../../src/games/games.service.js';
 import { logger } from '../../src/lib/logger.js';
 import { sendModerationDigest } from '../../src/moderation/digest.js';
 import {
@@ -20,7 +22,7 @@ import {
   syncTextAlerts,
   wholeGameTarget,
 } from '../../src/text-guard/alerts.js';
-import { checkField } from '../../src/text-guard/texts.js';
+import { checkField, textHash } from '../../src/text-guard/texts.js';
 import { restoreAccount } from '../../src/users/restore.service.js';
 import { deleteAccount, eraseAccount, eraseDeletedAccount } from '../../src/users/users.service.js';
 import { closeDeps, createUser, failingDb, resetDb, testDeps } from '../helpers.js';
@@ -68,6 +70,15 @@ async function staff(role: 'moderator' | 'admin' | 'owner') {
 }
 const decide = (id: number, cookie: string, action: string) =>
   call('post', `/api/admin/text-alerts/${id}`, cookie, { action });
+const restore = async (userId: number) => {
+  const [row] = await db.select().from(users).where(eq(users.id, userId));
+  return restoreAccount(deps, {
+    userId,
+    deletedAt: row!.deletedAt!.getTime(),
+    consume: async () => true,
+  });
+};
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const queue = (cookie: string, query = '') => call('get', `/api/admin/text-alerts${query}`, cookie);
 
 it('fixtures have the expected verdicts', () => {
@@ -114,20 +125,25 @@ describe('nicknames', () => {
     expect(await brief()).toEqual([['nickname', 'nickname', 'open']]);
   });
 
-  it('restore with a fallback nickname is not checked; alerts of the old one are past', async () => {
+  it('restore is never refused; alerts follow the restored nickname and bio', async () => {
+    const u = await userWithAge(30, BAD_NICK);
+    await db.insert(userProfiles).values({ userId: u.id, bio: ODD });
+    await deleteAccount(deps, u.id);
+    expect(await restore(u.id)).toEqual({ nicknameChanged: false });
+    expect(await brief()).toEqual([
+      ['nickname', 'nickname', 'open'],
+      ['profile', 'bio', 'open'],
+    ]);
+  });
+
+  it('restore with a fallback nickname: the alert of the old one is past', async () => {
     const u = await userWithAge(30, 'Hero');
     await call('patch', '/api/me/nickname', u.cookie, { nickname: ODD_NICK });
     await deleteAccount(deps, u.id);
     // Попередній образ віддав нік іншому: відновлення видає похідний.
     await createUser(db, { nickname: ODD_NICK });
-    const [row] = await db.select().from(users).where(eq(users.id, u.id));
-    const done = await restoreAccount(deps, {
-      userId: u.id,
-      deletedAt: row!.deletedAt!.getTime(),
-      consume: async () => true,
-    });
-    expect(done.nicknameChanged).toBe(true);
-    expect(await brief()).toEqual([['nickname', 'nickname', 'past']]);
+    expect((await restore(u.id)).nicknameChanged).toBe(true);
+    expect((await brief())[0]).toEqual(['nickname', 'nickname', 'past']);
   });
 });
 
@@ -160,6 +176,25 @@ describe('profile', () => {
   });
 });
 
+describe('profile race', () => {
+  it('a bad bio and its showing sent at once: one of them is refused', async () => {
+    const u = await userWithAge(30, 'Hero');
+    const patch = (body: object) => call('patch', '/api/me/profile', u.cookie, body);
+    await patch({ privacy: { bio: false } });
+    const sent: Promise<{ status: number }>[] = [];
+    await db.transaction(async (tx) => {
+      await tx.select().from(users).where(eq(users.id, u.id)).for('update');
+      // `.then` відправляє запит одразу.
+      sent.push(patch({ bio: BAD }).then((r) => r));
+      sent.push(patch({ privacy: { bio: true } }).then((r) => r));
+      await pause(300);
+    });
+    expect((await Promise.all(sent)).map((r) => r.status).sort()).toEqual([200, 422]);
+    const [p] = await db.select().from(userProfiles).where(eq(userProfiles.userId, u.id));
+    expect(p!.privacy.bio !== false && p!.bio === BAD).toBe(false);
+  });
+});
+
 describe('games', () => {
   const TEXTS: Record<string, unknown> = {
     title: BAD,
@@ -171,10 +206,11 @@ describe('games', () => {
     veils: { warningIds: [], custom: ['Павуки', BAD] },
   };
 
-  it.each(Object.keys(TEXTS))('%s: a draft only raises an alert, publishing refuses', async (f) => {
+  it.each(Object.keys(TEXTS))('%s: a draft stores no alert, publishing refuses', async (f) => {
     const gm = await userWithAge(30, 'Gm');
     const id = await createGame(gm.cookie, { [f]: TEXTS[f] });
-    expect(await brief()).toEqual([['game', f, 'open']]);
+    expect(await reconcileTextAlerts(db, wholeGameTarget(gm.id, id))).toBe(0);
+    expect(await alerts()).toEqual([]);
     const res = await call('post', `/api/games/${id}/publish`, gm.cookie);
     expect([res.status, res.body]).toEqual([422, blocked(f)]);
     const [g] = await db.select().from(games).where(eq(games.id, id));
@@ -206,10 +242,34 @@ describe('games', () => {
     const save = (description: string) =>
       call('patch', `/api/games/${id}`, gm.cookie, { description });
     expect((await save(BAD)).status).toBe(200);
-    expect(await brief()).toEqual([['game', 'description', 'open']]);
     expect((await save('Звичайний опис')).status).toBe(200);
     expect((await call('post', `/api/games/${id}/publish`, gm.cookie)).status).toBe(200);
-    expect(await brief()).toEqual([['game', 'description', 'past']]);
+    expect(await alerts()).toEqual([]);
+  });
+
+  it('a draft PATCH that started before publishing cannot bring a bad text into the game', async () => {
+    const gm = await userWithAge(30, 'Gm');
+    const id = await createGame(gm.cookie);
+    patchHooks.beforeWrite = async () => {
+      patchHooks.beforeWrite = undefined;
+      expect((await call('post', `/api/games/${id}/publish`, gm.cookie)).status).toBe(200);
+    };
+    const res = await call('patch', `/api/games/${id}`, gm.cookie, { description: BAD });
+    expect([res.status, res.body.error.code]).toEqual([409, 'GAME_INVALID_TRANSITION']);
+  });
+
+  it('publishing checks the text saved while it waited for the game', async () => {
+    const gm = await userWithAge(30, 'Gm');
+    const id = await createGame(gm.cookie);
+    let sent: Promise<{ status: number; body: unknown }>;
+    await db.transaction(async (tx) => {
+      await tx.select().from(games).where(eq(games.id, id)).for('update');
+      sent = call('post', `/api/games/${id}/publish`, gm.cookie).then((r) => r);
+      await pause(300);
+      await tx.update(games).set({ description: BAD }).where(eq(games.id, id));
+    });
+    const res = await sent!;
+    expect([res.status, res.body]).toEqual([422, blocked('description')]);
   });
 
   it('publishing a suspect draft keeps one alert; a fix supersedes it, the same text reopens it', async () => {
@@ -228,22 +288,64 @@ describe('games', () => {
       ['game', 'description', 'past'],
       ['game', 'description', 'past'],
     ]);
+    await save(ODD);
     const mod = await staff('moderator');
     const [first] = await alerts();
-    await decide(first!.id, mod.cookie, 'handled');
+    expect((await decide(first!.id, mod.cookie, 'handled')).status).toBe(200);
+    await save('Звичайний опис');
+    expect((await queue(mod.cookie)).body.items).toEqual([]);
+    const reopen = await decide(first!.id, mod.cookie, 'reopen');
+    expect([reopen.status, reopen.body.error.code]).toEqual([409, 'TEXT_ALERT_RESOLVED']);
+    // Текст повернувся: «розглянуто» — знову відкрита.
     await save(ODD);
-    expect((await brief())[0]).toEqual(['game', 'description', 'open']);
+    expect((await queue(mod.cookie)).body.items).toMatchObject([
+      { id: first!.id, state: 'open', decidedBy: null, supersededAt: null },
+    ]);
     expect(await alerts()).toHaveLength(2);
   });
 
-  it('cloning a published game creates a draft: alerts, no refusal', async () => {
+  it('a clone stores nothing until published and takes over the staff false alarm, not the user flag', async () => {
+    const gm = await userWithAge(30, 'Gm');
+    const id = await createGame(gm.cookie, { description: ODD, requirements: ODD2 }, true);
+    const admin = await staff('admin');
+    const [a, b] = await alerts();
+    await decide(a!.id, admin.cookie, 'false_alarm');
+    await call('post', `/api/me/text-alerts/${b!.id}/false-alarm`, gm.cookie);
+    const copy = (await call('post', `/api/games/${id}/clone`, gm.cookie)).body.id as number;
+    expect(await alerts()).toHaveLength(2);
+    const startsAt = (await validGame()).startsAt;
+    await call('patch', `/api/games/${copy}`, gm.cookie, { startsAt });
+    expect((await call('post', `/api/games/${copy}/publish`, gm.cookie)).status).toBe(200);
+    const mineNew = (await alerts()).filter((x) => x.entityId === copy);
+    expect(mineNew.map((x) => [x.field, x.adminState, x.adminBy, x.userFalseAt])).toEqual([
+      ['description', 'false_alarm', admin.id, null],
+      ['requirements', 'open', null, null],
+    ]);
+    // Інший автор із тим самим текстом — нова тривога.
+    const other = await userWithAge(30, 'Other');
+    await createGame(other.cookie, { description: ODD }, true);
+    expect((await alerts()).at(-1)).toMatchObject({ userId: other.id, adminState: 'open' });
+  });
+
+  it('alerts of a game without publication never reach staff', async () => {
+    const gm = await userWithAge(30, 'Gm');
+    const id = await createGame(gm.cookie, { description: ODD }, true);
+    await db.update(games).set({ status: 'draft', publishedAt: null }).where(eq(games.id, id));
+    const mod = await staff('moderator');
+    const [a] = await alerts();
+    expect((await queue(mod.cookie)).body.items).toEqual([]);
+    expect((await queue(mod.cookie, '?state=history')).body.items).toEqual([]);
+    expect((await decide(a!.id, mod.cookie, 'handled')).status).toBe(404);
+    expect(await sendModerationDigest(deps, new Date('2026-12-01T07:00:00.000Z'))).toEqual([]);
+  });
+
+  it('cloning a published game with an old bad text is not refused', async () => {
     const gm = await userWithAge(30, 'Gm');
     const id = await createGame(gm.cookie, {}, true);
     await db.update(games).set({ description: BAD }).where(eq(games.id, id));
     const res = await call('post', `/api/games/${id}/clone`, gm.cookie);
     expect(res.status).toBe(201);
-    const [a] = await alerts();
-    expect(a).toMatchObject({ source: 'game', field: 'description', entityId: res.body.id });
+    expect(await alerts()).toEqual([]);
   });
 
   it('private and reference fields are not checked', async () => {
@@ -274,16 +376,16 @@ describe('games', () => {
     expect(current.map((a) => a.text)).toEqual([g!.description]);
   });
 
-  it('alerts follow the text in the database at the moment the author is free, not the request', async () => {
+  it('alerts follow the text committed while the sync waited, not the request', async () => {
     const gm = await userWithAge(30, 'Gm');
-    const id = await createGame(gm.cookie);
+    const id = await createGame(gm.cookie, {}, true);
     await db.update(games).set({ description: ODD }).where(eq(games.id, id));
     let pending: Promise<number>;
     await db.transaction(async (tx) => {
-      await tx.select().from(users).where(eq(users.id, gm.id)).for('update');
+      await tx.select().from(games).where(eq(games.id, id)).for('update');
       pending = reconcileTextAlerts(db, wholeGameTarget(gm.id, id));
-      await new Promise((r) => setTimeout(r, 200));
-      await db.update(games).set({ description: ODD2 }).where(eq(games.id, id));
+      await pause(200);
+      await tx.update(games).set({ description: ODD2 }).where(eq(games.id, id));
     });
     expect(await pending!).toBe(1);
     expect((await alerts()).map((x) => x.text)).toEqual([ODD2]);
@@ -306,7 +408,7 @@ describe('games', () => {
 
   it('a request in flight writes no alert for an account deleted meanwhile', async () => {
     const gm = await userWithAge(30, 'Gm');
-    const id = await createGame(gm.cookie, {});
+    const id = await createGame(gm.cookie, {}, true);
     await db.update(games).set({ description: ODD }).where(eq(games.id, id));
     await deleteAccount(deps, gm.id);
     expect(await reconcileTextAlerts(db, wholeGameTarget(gm.id, id))).toBe(0);
@@ -315,7 +417,7 @@ describe('games', () => {
 
   it('the snapshot is cut to 4000 code points', async () => {
     const gm = await userWithAge(30, 'Gm');
-    await createGame(gm.cookie, { description: `${ODD} ${'слово '.repeat(800)}` });
+    await createGame(gm.cookie, { description: `${ODD} ${'слово '.repeat(800)}` }, true);
     expect(Array.from((await alerts())[0]!.text)).toHaveLength(4000);
   });
 });
@@ -347,6 +449,43 @@ describe('ratings', () => {
     const [r] = await db.select().from(ratings);
     await call('post', `/api/admin/ratings/${r!.id}/hide-text`, mod.cookie, { reason: 'x' });
     expect(await brief()).toEqual([['rating', 'comment', 'past']]);
+  });
+
+  it('a hidden rating text is readable from admin up only', async () => {
+    const { rate } = await setup();
+    await rate(ODD);
+    const mod = await staff('moderator');
+    const admin = await staff('admin');
+    const [r] = await db.select().from(ratings);
+    const seen = async (cookie: string) =>
+      (await queue(cookie, '?state=history')).body.items as { text: string; reasons: unknown[] }[];
+    for (const action of ['hide-text', 'cancel']) {
+      await call('post', `/api/admin/ratings/${r!.id}/${action}`, mod.cookie, { reason: 'x' });
+      expect(await seen(mod.cookie)).toMatchObject([{ text: '', reasons: [] }]);
+      const [full] = await seen(admin.cookie);
+      expect(full!.text).toBe(ODD);
+      expect(full!.reasons.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('hiding a comment while its alert is being written leaves no open alert', async () => {
+    const { a, rate } = await setup();
+    await rate(ODD);
+    const [r] = await db.select().from(ratings);
+    await db.delete(textAlerts);
+    let pending: Promise<number>;
+    await db.transaction(async (tx) => {
+      await tx.update(ratings).set({ moderated: 'text_hidden' }).where(eq(ratings.id, r!.id));
+      pending = reconcileTextAlerts(db, {
+        userId: a.id,
+        source: 'rating',
+        entityId: r!.id,
+        fields: ['comment'],
+      });
+      await pause(200);
+    });
+    expect(await pending!).toBe(0);
+    expect(await alerts()).toEqual([]);
   });
 
   it('a staff member never sees (or counts) an alert of a rating about themselves', async () => {
@@ -440,6 +579,14 @@ describe('false alarms and the staff queue', () => {
     expect(JSON.stringify(log)).not.toContain('Алёна');
   });
 
+  it('an author promoted between the list and the decision is out of reach', async () => {
+    const { u, id, mod } = await one();
+    expect((await queue(mod.cookie)).body.items).toHaveLength(1);
+    await db.update(users).set({ role: 'admin' }).where(eq(users.id, u.id));
+    expect((await decide(id, mod.cookie, 'handled')).status).toBe(404);
+    expect((await alerts())[0]!.adminState).toBe('open');
+  });
+
   it('two moderators at once: one wins', async () => {
     const { id, mod } = await one();
     const other = await staff('admin');
@@ -465,12 +612,17 @@ describe('false alarms and the staff queue', () => {
     const owner = await staff('owner');
     await call('patch', '/api/me/profile', owner.cookie, { bio: ODD });
     const ownAlert = (await alerts())[2]!.id;
-    const items = (await queue(owner.cookie)).body.items as { id: number; own: boolean }[];
-    expect(items.map((i) => [i.id, i.own])).toEqual([
-      [ownAlert, true],
+    const ids = async (query = '') =>
+      ((await queue(owner.cookie, query)).body.items as { id: number; own: boolean }[]).map((i) => [
+        i.id,
+        i.own,
+      ]);
+    expect(await ids()).toEqual([
       [modAlert, false],
       [id, false],
     ]);
+    // Власні — лише в історії, без дій.
+    expect(await ids('?state=history')).toEqual([[ownAlert, true]]);
     expect((await decide(ownAlert, owner.cookie, 'handled')).status).toBe(403);
     expect((await decide(modAlert, owner.cookie, 'handled')).status).toBe(200);
   });
@@ -478,14 +630,10 @@ describe('false alarms and the staff queue', () => {
   it('pages by cursor; game alerts carry the game', async () => {
     const { mod } = await one();
     const gm = await userWithAge(30, 'Gm');
-    const gameId = await createGame(gm.cookie, { description: ODD, requirements: ODD2 });
+    const gameId = await createGame(gm.cookie, { description: ODD, requirements: ODD2 }, true);
     const p1 = (await queue(mod.cookie, '?limit=2')).body;
     expect(p1.items).toHaveLength(2);
-    expect(p1.items[0].game).toEqual({
-      id: gameId,
-      title: 'Прокляття Страда',
-      published: false,
-    });
+    expect(p1.items[0].game).toEqual({ id: gameId, title: 'Прокляття Страда' });
     const p2 = (await queue(mod.cookie, `?limit=2&cursor=${p1.nextCursor}`)).body;
     expect(p2.items).toHaveLength(1);
     expect(p2.nextCursor).toBeNull();
@@ -495,11 +643,13 @@ describe('false alarms and the staff queue', () => {
     ]);
   });
 
-  it('an alert whose text was changed stays in the open queue with the mark', async () => {
-    const { u, mod } = await one();
+  it('an alert whose text was changed moves to history with the mark; no actions there', async () => {
+    const { u, id, mod } = await one();
     await call('patch', '/api/me/profile', u.cookie, { bio: 'Інакше' });
     expect(await mine(u.cookie)).toEqual([]);
-    const items = (await queue(mod.cookie)).body.items;
+    expect((await queue(mod.cookie)).body.items).toEqual([]);
+    expect((await decide(id, mod.cookie, 'handled')).body.error.code).toBe('TEXT_ALERT_RESOLVED');
+    const items = (await queue(mod.cookie, '?state=history')).body.items;
     expect(items[0]).toMatchObject({ text: ODD, supersededAt: expect.any(String) });
   });
 });
@@ -522,6 +672,39 @@ describe('digest', () => {
     });
   });
 
+  it('a failing alert count keeps complaints in the digest', async () => {
+    const mod = await staff('moderator');
+    const u = await userWithAge(30, 'Hero');
+    await db.insert(complaints).values({ reporterId: u.id, targetUserId: u.id, reason: 'other' });
+    const broken = new Proxy(db, {
+      get(target, prop) {
+        const v = Reflect.get(target, prop) as unknown;
+        if (prop === 'select') {
+          return (...args: []) => {
+            const builder = target.select(...args);
+            return {
+              from: (table: typeof textAlerts) => {
+                if (table === textAlerts) throw new Error('boom');
+                return builder.from(table);
+              },
+            };
+          };
+        }
+        return typeof v === 'function' ? (v as (...a: never[]) => unknown).bind(target) : v;
+      },
+    });
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    try {
+      const sent = await sendModerationDigest({ ...deps, db: broken }, WINTER_9);
+      expect(sent.map((n) => n.userId)).toEqual([mod.id]);
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
+    const [n] = await db.select().from(notifications);
+    expect(n!.payload).toMatchObject({ count: 1, texts: 0 });
+  });
+
   it('nothing open → no digest', async () => {
     const mod = await staff('moderator');
     const u = await userWithAge(30, 'Hero');
@@ -535,7 +718,7 @@ describe('deleted and erased authors', () => {
   async function withAlerts() {
     const u = await userWithAge(30, 'Hero');
     await call('patch', '/api/me/nickname', u.cookie, { nickname: ODD_NICK });
-    const gameId = await createGame(u.cookie, { description: ODD });
+    const gameId = await createGame(u.cookie, { description: ODD }, true);
     expect(await alerts()).toHaveLength(2);
     return { u, gameId, mod: await staff('moderator') };
   }
@@ -553,18 +736,16 @@ describe('deleted and erased authors', () => {
     expect((await decide(rows[0]!.id, modCookie, 'handled')).status).toBe(404);
   };
 
-  it('soft delete: staff still see them, after restoring the author does too', async () => {
+  it('soft delete: out of the open list and digest, in history; all back after restoring', async () => {
     const { u, mod } = await withAlerts();
     await deleteAccount(deps, u.id);
-    const items = (await queue(mod.cookie)).body.items;
+    expect((await queue(mod.cookie)).body.items).toEqual([]);
+    expect(await sendModerationDigest(deps, new Date('2026-12-01T07:00:00.000Z'))).toEqual([]);
+    const items = (await queue(mod.cookie, '?state=history')).body.items;
     expect(items).toHaveLength(2);
     expect(items[0].author).toMatchObject({ publicId: u.publicId, nickname: null });
-    const [row] = await db.select().from(users).where(eq(users.id, u.id));
-    await restoreAccount(deps, {
-      userId: u.id,
-      deletedAt: row!.deletedAt!.getTime(),
-      consume: async () => true,
-    });
+    await restore(u.id);
+    expect((await queue(mod.cookie)).body.items).toHaveLength(2);
     expect(await mine(await login(u.id))).toHaveLength(2);
   });
 
@@ -649,5 +830,27 @@ describe('check:nicknames', () => {
       ['nickname', 'nickname', 'handled'],
       ['nickname', 'nickname', 'open'],
     ]);
+  });
+
+  it('a relaxed dictionary: the alert of a now clean nickname is past; reasons are refreshed', async () => {
+    const clean = await createUser(db, { nickname: 'Hero' });
+    const odd = await createUser(db, { nickname: ODD_NICK });
+    for (const u of [clean, odd]) {
+      await db.insert(textAlerts).values({
+        userId: u.id,
+        source: 'nickname',
+        entityId: u.id,
+        field: 'nickname',
+        text: u.nickname!,
+        textHash: textHash(u.nickname!),
+        reasons: [{ category: 'erotic', match: 'old' }],
+      });
+    }
+    expect(await checkNicknames(db, { apply: false })).toMatchObject({ relaxed: 1, raised: 0 });
+    expect((await brief()).map((b) => b[2])).toEqual(['open', 'open']);
+    expect(await checkNicknames(db, { apply: true })).toMatchObject({ relaxed: 1, raised: 0 });
+    expect((await brief()).map((b) => b[2])).toEqual(['past', 'open']);
+    expect((await alerts())[1]!.reasons.map((r) => r.category)).toEqual(['russian']);
+    expect((await checkNicknames(db, { apply: true })).relaxed).toBe(0);
   });
 });
