@@ -47,6 +47,24 @@ docker compose -f docker-compose.prod.yml up -d
 - `DEPLOY_ENV` у compose за замовчуванням `prod`; для dev-сервера задайте `DEPLOY_ENV=dev` у його env-файлі (див. [environments.md](environments.md)).
 - Перезберіть фронтенд (`build`): `DEPLOY_ENV` потрапляє в нього як build-аргумент (банер dev, кнопка «Повідомити»).
 
+## Разове виправлення дат ваншотів (План 30)
+
+Раніше перенесення сесії ваншота могло не оновити дату гри (`games.starts_at`, тривалість, вікно початку) і слот сесії (`rule_starts_at`): пошук показував стару дату. Команда приводить гру й слот до єдиної сесії. Береться лише ваншот у `recruiting`/`started` з рівно однією сесією `scheduled`, перенесеною (`rescheduled=1`), чий слот розійшовся (є ще й завершена сесія — гру не чіпаємо). RSVP, статуси й `updated_at` не змінюються. Кожна гра — окрема транзакція з блокуванням і повторною перевіркою, тож повторний запуск нічого не змінює; гра, яку не вдалось виправити (наприклад, зайнятий слот), потрапляє у звіт як `skipped`, решта обробляються, код виходу 1.
+
+1. Спершу звіт (нічого не змінює; для кожної гри — id, «було», «стане»):
+
+   ```sh
+   docker compose -f docker-compose.prod.yml run --rm backend node --import tsx src/cli/fix-oneshot-dates.ts
+   ```
+
+2. Застосування:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml run --rm backend node --import tsx src/cli/fix-oneshot-dates.ts --apply
+   ```
+
+Локально: `npm run fix:oneshot-dates -w backend [-- --apply]`.
+
 ## Якщо `migrate` впав
 
 `backend` не стартує. Дивіться причину:

@@ -13,6 +13,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:checksums": "tsx src/db/checksums.ts",
     "seed:owner": "tsx src/cli/seed-owner.ts",
+    "fix:oneshot-dates": "tsx src/cli/fix-oneshot-dates.ts",
     "seed:demo": "tsx src/cli/seed-demo.ts"
   },
   "dependencies": {
