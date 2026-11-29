@@ -1012,6 +1012,19 @@ describe('GameDetails', () => {
       expect(el().querySelector('.notice-area')!.textContent).toContain('games.my.done.cancel');
     });
 
+    it('a running campaign is not cancelled by a stale pause action', async () => {
+      await open(me, (r) => r.flush(own));
+      await flushGmExtras();
+      const page = harness.routeDebugElement!.componentInstance as {
+        runPauseAction(a: 'cancel'): Promise<void>;
+      };
+      dialogOpen.mockClear();
+      nextDialog(false);
+      await page.runPauseAction('cancel');
+      expect(dialogOpen).not.toHaveBeenCalled();
+      http.expectNone('/api/games/7/cancel');
+    });
+
     it('oneshot, GM: «Скасувати гру» in the sessions list asks for the game cancel confirmation and POSTs cancel', async () => {
       const oneshot = { ...own, kind: 'oneshot', recurrence: 'none', weekdays: [] } as const;
       await open(me, (r) => r.flush(oneshot));

@@ -676,7 +676,8 @@ export class GameDetails {
   private async closeGame(action: 'finish' | 'cancel'): Promise<void> {
     const g = this.game();
     if (!g || this.busy() || !this.isGm()) return;
-    if (g.status !== 'paused' && !(action === 'cancel' && this.manageable())) return;
+    const oneshotCancel = action === 'cancel' && g.kind === 'oneshot' && this.manageable();
+    if (g.status !== 'paused' && !oneshotCancel) return;
     this.busy.set(true);
     this.notice.set(null);
     try {
