@@ -73,6 +73,8 @@ export interface PublicProfileDto {
   status: UserStatus;
   /** Акаунт глобально заблоковано адміністрацією (позначка «Акаунт заблоковано»); інакше поля немає. */
   blocked?: true;
+  /** Глядач сам заблокував цю людину (лише йому; зворотного — «вас заблоковано» — немає). */
+  blockedByMe?: true;
   nickname?: string | null;
   avatarUrl?: string | null;
   bio?: string;

@@ -46,6 +46,7 @@ import {
   gameMembers,
   gameSafetyTopics,
   games,
+  gmBlacklist,
   publishedRatings,
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
@@ -445,6 +446,16 @@ function hideRestricted(viewer: Viewer, now: Date): SQL | undefined {
   return viewer ? or(notFailed, eq(games.gmUserId, viewer.userId)) : notFailed;
 }
 
+/** Без ігор майстрів, яких глядач заблокував (зокрема тих, де він сам учасник). */
+function notBlockedGm(deps: AppDeps, userId: number): SQL {
+  return notExists(
+    deps.db
+      .select({ one: sql`1` })
+      .from(gmBlacklist)
+      .where(and(eq(gmBlacklist.gmUserId, userId), eq(gmBlacklist.userId, games.gmUserId))),
+  );
+}
+
 // ---------- пошук ----------
 
 /**
@@ -484,6 +495,7 @@ export async function searchGames(
     const hide = hideRestricted(viewer, now);
     if (hide) base.push(hide);
   }
+  if (user) base.push(notBlockedGm(deps, user.userId));
   const batch = filter ? BATCH : f.limit + 1;
 
   const picked: { l: Loaded; fit?: 'full' | 'partial' }[] = [];

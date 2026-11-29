@@ -15,6 +15,7 @@ import {
   gameMembers,
   gameSystems,
   games,
+  gmBlacklist,
   hiddenProfileGames,
   userProfiles,
   users,
@@ -147,6 +148,7 @@ export async function getPublicProfile(
     avatarUrl: u.avatarUrl,
     status: u.status,
     ...(u.isBanned ? { blocked: true as const } : {}),
+    ...((await isBlockedBy(deps, viewer, u.id)) ? { blockedByMe: true as const } : {}),
     ratings: await userRatings(deps, u.id),
   };
   if (visible.bio && row.bio !== null) dto.bio = row.bio;
@@ -167,6 +169,16 @@ export async function getPublicProfile(
     dto.hiddenGameIds = rows.map((r) => r.gameId);
   }
   return dto;
+}
+
+/** Чи заблокував глядач цю людину (зворотний бік блокування назовні не видно). */
+async function isBlockedBy(deps: AppDeps, viewer: Viewer, userId: number): Promise<boolean> {
+  if (!viewer || viewer.userId === userId) return false;
+  const [b] = await deps.db
+    .select({ id: gmBlacklist.userId })
+    .from(gmBlacklist)
+    .where(and(eq(gmBlacklist.gmUserId, viewer.userId), eq(gmBlacklist.userId, userId)));
+  return Boolean(b);
 }
 
 const STAFF_ROLES: Role[] = ['moderator', 'admin', 'owner'];

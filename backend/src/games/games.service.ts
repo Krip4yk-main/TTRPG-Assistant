@@ -4,10 +4,12 @@ import {
   count,
   desc,
   eq,
+  exists,
   inArray,
   isNotNull,
   isNull,
   notExists,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -1215,8 +1217,9 @@ export async function getGameView(deps: AppDeps, viewer: Viewer, id: number): Pr
   if (!base) throw new AppError(404, 'NOT_FOUND');
   // Стосунок (4 запити) — лише для автентифікованого глядача з повним видом.
   if (!viewer || isRestrictedGame(base)) return base;
-  const [rel, seen] = await Promise.all([
+  const [rel, blocks, seen] = await Promise.all([
     viewerRelation(deps, l.row, viewer.userId),
+    blockMarks(deps, l.row, viewer.userId),
     seenFor(deps, viewer.userId, 'game', [l.row]),
   ]);
   const view =
@@ -1229,7 +1232,7 @@ export async function getGameView(deps: AppDeps, viewer: Viewer, id: number): Pr
     // Перегляд — побічний ефект: його збій не ламає показ гри.
     logger.error({ err }, '[views] mark game viewed failed');
   }
-  return { ...view, viewer: rel, seen: seen.get(id) ?? 'new' };
+  return { ...view, viewer: rel, ...blocks, seen: seen.get(id) ?? 'new' };
 }
 
 /** Стосунок автентифікованого глядача до гри (див. `GameViewerDto`). */
@@ -1268,6 +1271,78 @@ async function viewerRelation(deps: AppDeps, g: GameRow, userId: number): Promis
   if (ban) return { ...none('banned'), ...former };
   if (black) return { ...none('blacklisted'), ...former };
   return { ...none('none'), ...former };
+}
+
+/** Статуси, у яких у грі «грають» — лише для них є попередження про заблокованого гравця. */
+const PLAYED_STATUSES: GameStatus[] = ['recruiting', 'started', 'paused'];
+
+/**
+ * Позначки для того, хто сам когось заблокував: майстра цієї гри (`blockedGm`) чи когось із
+ * `pending`-заявників або активних учасників (`blockedPlayer`, без імені). Майстру гри — нічого.
+ * Блокування не має ставати способом стежити за людиною, тож гра, що не триває, і гра, яку людина
+ * сховала зі свого профілю, попередження не дають. Один запит від власного списку глядача.
+ */
+async function blockMarks(
+  deps: AppDeps,
+  g: GameRow,
+  userId: number,
+): Promise<Pick<GameDto, 'blockedGm' | 'blockedPlayer'>> {
+  if (g.gmUserId === userId) return {};
+  const { db } = deps;
+  const one = { one: sql`1` };
+  const plays = and(
+    or(
+      exists(
+        db
+          .select(one)
+          .from(gameMembers)
+          .where(
+            and(
+              eq(gameMembers.gameId, g.id),
+              eq(gameMembers.userId, gmBlacklist.userId),
+              isNull(gameMembers.leftAt),
+            ),
+          ),
+      ),
+      exists(
+        db
+          .select(one)
+          .from(gameApplications)
+          .where(
+            and(
+              eq(gameApplications.gameId, g.id),
+              eq(gameApplications.userId, gmBlacklist.userId),
+              eq(gameApplications.status, 'pending'),
+            ),
+          ),
+      ),
+    ),
+    notExists(
+      db
+        .select(one)
+        .from(hiddenProfileGames)
+        .where(
+          and(
+            eq(hiddenProfileGames.userId, gmBlacklist.userId),
+            eq(hiddenProfileGames.gameId, g.id),
+          ),
+        ),
+    ),
+  );
+  const isGm = eq(gmBlacklist.userId, g.gmUserId);
+  const rows = await db
+    .selectDistinct({ gm: sql<number>`${isGm}` })
+    .from(gmBlacklist)
+    .where(
+      and(
+        eq(gmBlacklist.gmUserId, userId),
+        PLAYED_STATUSES.includes(g.status) ? or(isGm, plays) : isGm,
+      ),
+    );
+  return {
+    ...(rows.some((r) => Number(r.gm) === 1) ? { blockedGm: true as const } : {}),
+    ...(rows.some((r) => Number(r.gm) === 0) ? { blockedPlayer: true as const } : {}),
+  };
 }
 
 /** «Мої ігри»: усі ігри майстра в усіх статусах. */
