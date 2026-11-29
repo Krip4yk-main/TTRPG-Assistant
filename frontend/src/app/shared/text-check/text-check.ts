@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
+import type { Subscription } from 'rxjs';
 import { TextCheckService } from '../../core/text-alerts/text-check.service';
 
 /** Пауза після введення до перевірки, мс. */
@@ -41,10 +42,11 @@ export class TextCheck {
   private readonly trimmed = computed(() => this.text().trim());
   /** Останній перевірений підозрілий текст. */
   private readonly suspect = signal<string | null>(null);
-  protected readonly shown = computed(() => this.suspect() !== null && this.trimmed() !== '');
+  /** Попередження — лише про текст, що зараз у полі: після правки чекає нової перевірки. */
+  protected readonly shown = computed(() => this.suspect() === this.trimmed());
 
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private seq = 0;
+  private request: Subscription | null = null;
 
   constructor() {
     let last: string | null = null;
@@ -57,15 +59,10 @@ export class TextCheck {
         if (!initial) this.schedule(text);
       });
     });
-    inject(DestroyRef).onDestroy(() => {
-      this.seq++;
-      this.cancel();
-    });
+    inject(DestroyRef).onDestroy(() => this.cancel());
   }
 
   protected close(): void {
-    const checked = this.suspect();
-    if (checked !== null) this.service.close(checked);
     this.service.close(this.trimmed());
     this.suspect.set(null);
     // Кнопка зникає — фокус на поле, під яким вона стояла.
@@ -76,22 +73,22 @@ export class TextCheck {
 
   private schedule(text: string): void {
     this.cancel();
-    const seq = ++this.seq;
-    if (!text) {
-      this.suspect.set(null);
-      return;
-    }
-    this.timer = setTimeout(() => void this.run(text, seq), TEXT_CHECK_DELAY_MS);
+    this.suspect.set(null);
+    if (text) this.timer = setTimeout(() => this.run(text), TEXT_CHECK_DELAY_MS);
   }
 
-  private async run(text: string, seq: number): Promise<void> {
+  private run(text: string): void {
     this.timer = null;
-    const suspect = !this.service.isClosed(text) && (await this.service.check(text)) === true;
-    // Тим часом введено інше (буде своя перевірка), закрито чи поле зникло.
-    if (seq === this.seq) this.suspect.set(suspect && !this.service.isClosed(text) ? text : null);
+    if (this.service.isClosed(text)) return;
+    this.request = this.service.check(text).subscribe((suspect) => {
+      if (suspect) this.suspect.set(text);
+    });
   }
 
+  /** Скасовує відкладену перевірку й запит, що ще триває (відповідь уже застаріла). */
   private cancel(): void {
+    this.request?.unsubscribe();
+    this.request = null;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
   }

@@ -4,9 +4,10 @@
     <p class="nri-muted">{{ 'textAlerts.hint' | translate }}</p>
     <ul class="list">
       @for (a of items(); track a.id) {
+        @let field = 'textAlerts.fields.' + a.field | translate;
         <li [attr.data-alert]="a.id">
           <p class="what">
-            {{ messageKey(a) | translate: { field: ('textAlerts.fields.' + a.field | translate) } }}
+            {{ messageKey(a) | translate: { field } }}
             @if (a.source !== 'nickname' && a.game) {
               {{ 'textAlerts.game' | translate: { title: a.game.title } }}
             }
@@ -20,6 +21,7 @@
                 class="to-field"
                 [routerLink]="l.path"
                 [fragment]="l.fragment"
+                [attr.aria-label]="(linkKey(a) | translate) + ': ' + field"
                 >{{ linkKey(a) | translate }}</a
               >
             }
@@ -28,6 +30,7 @@
               type="button"
               class="false-alarm"
               [attr.aria-disabled]="busy()"
+              [attr.aria-label]="('textAlerts.falseAlarm' | translate) + ': ' + field"
               (click)="falseAlarm(a.id)"
             >
               {{ 'textAlerts.falseAlarm' | translate }}
@@ -38,16 +41,11 @@
     </ul>
   </section>
 }
-<div aria-live="polite">
-  @if (message(); as m) {
-    <p
-      class="message"
-      tabindex="-1"
-      [class.nri-alert]="m.kind === 'error'"
-      [class.nri-notice]="m.kind === 'info'"
-      [attr.role]="m.kind === 'error' ? 'alert' : null"
-    >
-      {{ m.key | translate }}
-    </p>
+<div role="status">
+  @if (message(); as key) {
+    <p class="message nri-notice" tabindex="-1">{{ key | translate }}</p>
   }
 </div>
+@if (error(); as key) {
+  <p class="message nri-alert" role="alert">{{ key | translate }}</p>
+}

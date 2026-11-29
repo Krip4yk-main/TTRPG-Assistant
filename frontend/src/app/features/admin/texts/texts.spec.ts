@@ -106,6 +106,9 @@ describe('AdminTexts', () => {
     const r = row(1);
     expect(r.querySelector('h2')!.textContent).toContain('textAlerts.fields.description');
     expect(r.querySelector('.snapshot')!.textContent).toBe('Знімок тексту');
+    expect(r.querySelector('[data-action="handled"]')!.getAttribute('aria-label')).toBe(
+      'admin.texts.actions.handled: textAlerts.fields.description, Ярема',
+    );
     expect(r.querySelector('.reasons')!.textContent).toContain(
       'admin.texts.reasons.russian: «аа», «бб»',
     );
@@ -115,6 +118,15 @@ describe('AdminTexts', () => {
     expect(row(2).querySelector('.where a')!.getAttribute('href')).toBe('/users/user000001');
     expect(row(2).querySelector('.user-mark')!.textContent).toContain('admin.texts.userNone');
     expect(actions(1)).toEqual(['false_alarm', 'handled']);
+  });
+
+  it('слова, що спрацювали, виділено; розмітка знімка — лише текст', async () => {
+    const text = 'Перший <b>аа</b>\n  другий ббб';
+    await open([alert(1, { text })]);
+    const snapshot = row(1).querySelector('.snapshot')!;
+    expect(snapshot.textContent).toBe(text);
+    expect([...snapshot.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['аа']);
+    expect(snapshot.querySelector('b')).toBeNull();
   });
 
   it('«Хибна тривога» прибирає з відкритих, фокус — на повідомлення', async () => {

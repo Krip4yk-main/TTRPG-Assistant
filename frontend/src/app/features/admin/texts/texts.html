@@ -88,7 +88,15 @@
         }
       </dl>
       @if (a.text) {
-        <p class="text snapshot">{{ a.text }}</p>
+        <p class="text snapshot">
+          @for (part of parts(a); track $index) {
+            @if (part.hit) {
+              <mark [textContent]="part.text"></mark>
+            } @else {
+              <span [textContent]="part.text"></span>
+            }
+          }
+        </p>
       } @else if (a.erased) {
         <p class="nri-muted erased">{{ 'admin.texts.erased' | translate }}</p>
       } @else {
@@ -105,6 +113,7 @@
               type="button"
               [attr.data-action]="action"
               [attr.aria-disabled]="busyId() !== null"
+              [attr.aria-label]="actionLabel(a, action)"
               (click)="decide(a, action)"
             >
               {{ 'admin.texts.actions.' + action | translate }}

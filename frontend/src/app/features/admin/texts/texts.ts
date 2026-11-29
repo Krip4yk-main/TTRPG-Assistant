@@ -10,7 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type {
   AdminTextAlertDto,
   TextAlertAction,
@@ -22,6 +22,7 @@ import { toApiError } from '../../../core/api/api-error';
 import { AdminApi } from '../../../core/moderation/admin.api';
 import { AdminDatePipe } from '../admin-date.pipe';
 import { Paged } from '../paged';
+import { highlight, type TextPart } from './highlight';
 import { AdminPager } from '../pager/pager';
 import { AdminUserRef } from '../user-ref/user-ref';
 
@@ -56,6 +57,7 @@ export class AdminTexts {
   private readonly api = inject(AdminApi);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly translate = inject(TranslateService);
 
   protected readonly filters: readonly Filter[] = ['open', 'history'];
   protected readonly filter = signal<Filter>('open');
@@ -97,6 +99,18 @@ export class AdminTexts {
       groups.set(r.category, [...(groups.get(r.category) ?? []), `«${r.match}»`]);
     }
     return [...groups].map(([category, words]) => ({ category, words: words.join(', ') }));
+  }
+
+  /** Знімок шматками: слова, що спрацювали, виділено. */
+  protected parts(a: AdminTextAlertDto): TextPart[] {
+    return highlight(a.text, a.reasons);
+  }
+
+  /** «Розглянуто: Опис гри, Ярема» — щоб однакові кнопки карток розрізнялись на слух. */
+  protected actionLabel(a: AdminTextAlertDto, action: TextAlertAction): string {
+    const what = this.translate.instant(`textAlerts.fields.${a.field}`) as string;
+    const name = this.translate.instant(`admin.texts.actions.${action}`) as string;
+    return `${name}: ${[what, a.author?.nickname].filter(Boolean).join(', ')}`;
   }
 
   /** Де видно текст: гра (її тексти й відгуки) або профіль автора. */

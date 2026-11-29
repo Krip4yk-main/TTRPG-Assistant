@@ -38,7 +38,8 @@ export class TextAlertsList {
 
   protected readonly items = this.store.items;
   protected readonly busy = signal(false);
-  protected readonly message = signal<{ kind: 'error' | 'info'; key: string } | null>(null);
+  protected readonly message = signal<string | null>(null);
+  protected readonly error = signal<string | null>(null);
 
   protected readonly link = textAlertLink;
   protected readonly linkKey = textAlertLinkKey;
@@ -58,9 +59,10 @@ export class TextAlertsList {
     if (this.busy()) return;
     this.busy.set(true);
     this.message.set(null);
+    this.error.set(null);
     try {
       await this.store.markFalse(id);
-      this.message.set({ kind: 'info', key: 'textAlerts.marked' });
+      this.message.set('textAlerts.marked');
       // Рядок (а то й розділ) зник разом із кнопкою — фокус на повідомлення.
       afterNextRender(
         () => this.host.nativeElement.querySelector<HTMLElement>('.message')?.focus(),
@@ -68,7 +70,7 @@ export class TextAlertsList {
       );
     } catch (err) {
       const { code } = toApiError(err);
-      if (code !== 'UNAUTHENTICATED') this.message.set({ kind: 'error', key: `errors.${code}` });
+      if (code !== 'UNAUTHENTICATED') this.error.set(`errors.${code}`);
     } finally {
       this.busy.set(false);
     }

@@ -17,12 +17,12 @@ import { MyTextAlertsStore } from '../../../core/text-alerts/my-text-alerts.stor
 import {
   textAlertLink,
   textAlertLinkKey,
-  textAlertMessageKey,
+  textAlertBandKey,
 } from '../../../core/text-alerts/text-alert-link';
 
 /**
  * Смуга під шапкою: збережений текст (чи нік) підозрілий. Показує найновіше попередження з
- * посиланням на поле, «Хибна тривога» й «Закрити»; коли їх кілька — ще й посилання на всі.
+ * посиланням на поле, «Хибна тривога» й хрестиком; коли їх кілька — ще й посилання «ще N».
  */
 @Component({
   selector: 'nri-text-alerts-banner',
@@ -44,7 +44,7 @@ export class TextAlertsBanner {
 
   protected readonly link = textAlertLink;
   protected readonly linkKey = textAlertLinkKey;
-  protected readonly messageKey = textAlertMessageKey;
+  protected readonly messageKey = textAlertBandKey;
 
   protected close(): void {
     this.error.set(null);

@@ -22,8 +22,14 @@ export function textAlertLinkKey(a: MyTextAlertDto): string {
   return a.source === 'rating' ? 'textAlerts.link.game' : 'textAlerts.link.field';
 }
 
-/** Текст попередження (ключ i18n; параметр — `field`). */
+/** Повний текст попередження в налаштуваннях (ключ i18n; параметр — `field`). */
 export function textAlertMessageKey(a: MyTextAlertDto): string {
   if (a.source === 'nickname') return `textAlerts.message.nickname.${a.cause}`;
   return a.source === 'rating' ? 'textAlerts.message.rating' : 'textAlerts.message.text';
+}
+
+/** Коротке повідомлення смуги (ключ i18n; параметр — `field`). */
+export function textAlertBandKey(a: MyTextAlertDto): string {
+  if (a.source === 'nickname') return `textAlerts.band.nickname.${a.cause}`;
+  return a.source === 'rating' ? 'textAlerts.band.rating' : 'textAlerts.band.text';
 }

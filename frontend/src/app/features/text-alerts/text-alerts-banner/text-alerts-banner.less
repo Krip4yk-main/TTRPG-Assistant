@@ -16,8 +16,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--nri-space-sm);
-  padding: var(--nri-space-sm) var(--nri-space-md);
+  gap: 2px var(--nri-space-md);
+  // Згори більше: шапки деяких дизайнів мають звисаючий край.
+  padding: var(--nri-space-sm) var(--nri-space-md) var(--nri-space-xs);
   border-bottom: 1px solid var(--nri-new-highlight-border);
   // Колір підсвітки може бути напівпрозорим — під ним непрозора поверхня.
   background:
@@ -25,35 +26,86 @@
   color: var(--nri-text);
 }
 
+.text {
+  display: flex;
+  align-items: center;
+  gap: var(--nri-space-sm);
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
 mat-icon {
   flex: none;
 }
 
-.text {
-  min-width: 0;
-  max-width: 70ch;
+// Не більше двох рядків: повний перелік — у налаштуваннях.
+.message {
+  display: -webkit-box;
+  overflow: hidden;
   overflow-wrap: anywhere;
-}
-
-.error {
-  display: block;
-  color: var(--nri-danger-text);
-  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .actions {
+  --mat-button-outlined-container-height: 36px;
+  --mat-button-text-container-height: 36px;
+  --mat-button-outlined-horizontal-padding: 20px;
+  --mat-button-text-horizontal-padding: 10px;
+  --mat-icon-button-state-layer-size: 36px;
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--nri-space-xs) var(--nri-space-sm);
+  gap: 0 var(--nri-space-xs);
+
+  // Розмір іконкової кнопки Material задає і відступ, і ширину.
+  .close {
+    width: 36px;
+    height: 36px;
+    padding: 6px;
+  }
+}
+
+.more {
+  padding: 6px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.error {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--nri-danger-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 @media (max-width: 599px) {
-  .text {
-    flex: 1 1 0;
+  .banner {
+    padding: var(--nri-space-sm) var(--nri-space-sm) var(--nri-space-xs);
   }
 
+  .text,
   .actions {
     flex: 1 1 100%;
+  }
+
+  .close {
+    margin-left: auto;
+  }
+}
+
+// Найвужчі екрани: усі дії — одним рядком.
+@media (max-width: 399px) {
+  .actions {
+    --mat-button-text-horizontal-padding: 4px;
+    --mat-button-outlined-horizontal-padding: 18px;
+
+    gap: 0 2px;
   }
 }

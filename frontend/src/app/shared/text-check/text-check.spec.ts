@@ -8,6 +8,7 @@ import { Subject } from 'rxjs';
 import { TEXT_CHECK_MAX, type MeDto } from '@nri/shared';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SocketService } from '../../core/realtime/socket.service';
+import { TEXT_CHECK_PAUSE_MS } from '../../core/text-alerts/text-check.service';
 import { TEXT_CHECK_DELAY_MS, TextCheck } from './text-check';
 
 @Component({
@@ -43,7 +44,7 @@ describe('TextCheck', () => {
     await flush();
     return req.request.body as { text: string };
   };
-  const warning = () => el.querySelector('.warning');
+  const warning = () => (el.querySelector('.close') ? el.querySelector('.warning') : null);
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -120,35 +121,76 @@ describe('TextCheck', () => {
     expect(warning()).toBeNull();
   });
 
-  it('застаріла відповідь не показується; порожнє поле — без попередження й запиту', async () => {
+  it('нове введення скасовує запит і ховає попередження; порожнє поле — без запиту', async () => {
     type('перший');
     await pause();
     const stale = http.expectOne('/api/text-check');
     type('другий');
-    stale.flush({ suspect: true });
-    await flush();
-    expect(warning()).toBeNull();
+    expect(stale.cancelled).toBe(true);
     await pause();
     await answer(true);
-    type('   ');
-    fixture.detectChanges();
+    expect(warning()).not.toBeNull();
+    type('другий!');
     expect(warning()).toBeNull();
+    type('   ');
     await pause();
     http.expectNone('/api/text-check');
   });
 
-  it('збій чи ліміт — мовчки; наступна зміна перевіряється знову', async () => {
+  it('той самий текст удруге — з пам’яті, без запиту', async () => {
     type('абв');
     await pause();
-    http
-      .expectOne('/api/text-check')
-      .flush({ error: { code: 'RATE_LIMITED' } }, { status: 429, statusText: 'X' });
+    await answer(true);
+    type('інше');
+    await pause();
+    await answer(false);
+    type('абв');
+    await pause();
+    await flush();
+    http.expectNone('/api/text-check');
+    expect(warning()).not.toBeNull();
+    type('інше');
+    await pause();
+    http.expectNone('/api/text-check');
+  });
+
+  const fail = async (status: number) => {
+    http.expectOne('/api/text-check').flush(null, { status, statusText: 'X' });
     await flush();
     expect(warning()).toBeNull();
+  };
+
+  it('звичайний збій — мовчки; наступна зміна перевіряється', async () => {
+    type('абв');
+    await pause();
+    await fail(500);
     type('абвг');
     await pause();
     await answer(true);
     expect(warning()).not.toBeNull();
+  });
+
+  it('429 — без запитів 5 хвилин, потім знову', async () => {
+    type('абв');
+    await pause();
+    await fail(429);
+    type('абвг');
+    await pause();
+    http.expectNone('/api/text-check');
+    await vi.advanceTimersByTimeAsync(TEXT_CHECK_PAUSE_MS);
+    type('абвгд');
+    await pause();
+    await answer(true);
+  });
+
+  it.each([404, 501])('%s — без запитів до перезавантаження', async (status) => {
+    type('абв');
+    await pause();
+    await fail(status);
+    await vi.advanceTimersByTimeAsync(TEXT_CHECK_PAUSE_MS * 10);
+    type('абвг');
+    await pause();
+    http.expectNone('/api/text-check');
   });
 
   it('довгий текст обрізається до межі сервера', async () => {

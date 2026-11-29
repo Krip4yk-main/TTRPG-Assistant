@@ -83,31 +83,37 @@ describe('попередження про тексти', () => {
   describe('смуга', () => {
     it('без попереджень порожня й не займає місця', async () => {
       const { el } = await render(TextAlertsBanner, []);
-      expect(el.querySelector('.banner')).toBeNull();
+      expect(el.querySelector('.banner[data-alert]')).toBeNull();
       expect(el.classList).toContain('empty');
     });
 
     it('найновіше попередження з посиланням на поле; кілька — посилання на всі', async () => {
       const { el } = await render(TextAlertsBanner, [alert(2), nick(1)]);
-      expect(el.querySelector('.banner')!.textContent).toContain('textAlerts.message.text');
+      expect(el.querySelector('.banner')!.textContent).toContain('textAlerts.band.text');
       expect(el.querySelector('a.to-field')!.getAttribute('href')).toBe(
         '/games/5/edit#description',
       );
-      expect(el.querySelector('a.all')!.getAttribute('href')).toBe('/account#text-alerts');
+      const more = el.querySelector('a.more')!;
+      expect(more.getAttribute('href')).toBe('/account#text-alerts');
+      expect(more.getAttribute('aria-label')).toBe('textAlerts.moreAria');
+      // Живий регіон — лише повідомлення: без кнопок і посилань.
+      expect(el.querySelector('[role="status"]')!.querySelector('a, button')).toBeNull();
+      expect(el.querySelector('.close')!.getAttribute('aria-label')).toBe('textAlerts.close');
+      expect(el.querySelector('.false-alarm')!.getAttribute('aria-label')).toBe(
+        'textAlerts.falseAlarm: textAlerts.fields.description',
+      );
     });
 
     it('нік — до зміни ніка; відгук — до гри (змінити його не можна)', async () => {
       const { el, settle } = await render(TextAlertsBanner, [nick(1)]);
-      expect(el.querySelector('.banner')!.textContent).toContain(
-        'textAlerts.message.nickname.rules',
-      );
+      expect(el.querySelector('.banner')!.textContent).toContain('textAlerts.band.nickname.rules');
       expect(el.querySelector('a.to-field')!.getAttribute('href')).toBe('/account#nickname');
-      expect(el.querySelector('a.all')).toBeNull();
+      expect(el.querySelector('a.more')).toBeNull();
 
       TestBed.inject(TextAlertsBus).notifySaved();
       list([alert(3, { source: 'rating', field: 'comment' })]);
       await settle();
-      expect(el.querySelector('.banner')!.textContent).toContain('textAlerts.message.rating');
+      expect(el.querySelector('.banner')!.textContent).toContain('textAlerts.band.rating');
       expect(el.querySelector('a.to-field')!.getAttribute('href')).toBe('/games/5');
     });
 
@@ -123,7 +129,7 @@ describe('попередження про тексти', () => {
       await settle();
       list([]);
       await settle();
-      expect(el.querySelector('.banner')).toBeNull();
+      expect(el.querySelector('.banner[data-alert]')).toBeNull();
       expect(document.activeElement?.id).toBe('main-content');
     });
 
@@ -136,21 +142,22 @@ describe('попередження про тексти', () => {
         .flush({ error: { code: 'RATE_LIMITED' } }, { status: 429, statusText: 'X' });
       await settle();
       await settle();
+      expect(el.querySelector('[role="status"] [role="alert"]')).toBeNull();
       expect(el.querySelector('.error')!.textContent).toContain('errors.RATE_LIMITED');
-      expect(el.querySelector('.banner')).not.toBeNull();
+      expect(el.querySelector('.banner[data-alert]')).not.toBeNull();
     });
 
     it('закрите не повертається для тих самих текстів, а для нового — з’являється', async () => {
       const { el, settle } = await render(TextAlertsBanner, [alert(2), nick(1)]);
       el.querySelector<HTMLButtonElement>('.close')!.click();
       await settle();
-      expect(el.querySelector('.banner')).toBeNull();
+      expect(el.querySelector('.banner[data-alert]')).toBeNull();
       expect(localStorage.getItem('nri.textAlerts.closed.7')).toBe('[2,1]');
 
       connected$.next();
       list([alert(2), nick(1)]);
       await settle();
-      expect(el.querySelector('.banner')).toBeNull();
+      expect(el.querySelector('.banner[data-alert]')).toBeNull();
 
       TestBed.inject(TextAlertsBus).notifySaved();
       list([alert(3), nick(1)]);
