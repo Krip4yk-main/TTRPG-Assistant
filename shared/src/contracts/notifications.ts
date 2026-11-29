@@ -29,7 +29,8 @@ export type SiteOptionalCategory = (typeof SITE_OPTIONAL_CATEGORIES)[number];
  * `session.reminder` (нагадування перед сесією, не з подій) і запрошення/нагадування оцінити
  * (`rating.*`: з подій завершення сесії/гри та виходу; `rating.deadline` — за 2 дні до кінця
  * вікна, не з подій). Модерація (не з подій): `complaint.resolved` — скаржнику, без подробиць;
- * `moderation.digest` — персоналу щоденне зведення нових скарг (`count`) і апеляцій (`appeals`); `sanction.imposed` /
+ * `moderation.digest` — персоналу щоденне зведення нових скарг (`count`), апеляцій (`appeals`)
+ * і тривог про тексти (`texts`); `sanction.imposed` /
  * `sanction.lifted` — покараному: тип (`sanctionType`), кінець (`endsAt`), причина (`reason`,
  * лише для накладення — її бачить сам покараний); `appeal.decided` — автору апеляції: тип
  * санкції, `accepted` і примітка (`reason`, необов'язкова). Детектор «мертвих» ігор (не з
@@ -171,6 +172,8 @@ export interface NotificationParams {
    * зведеннях немає.
    */
   appeals?: number;
+  /** Кількість відкритих тривог про тексти, видимих отримувачу (`moderation.digest`, План 37). */
+  texts?: number;
   /** Тип санкції (`sanction.imposed` / `sanction.lifted`). */
   sanctionType?: SanctionType;
   /** Рішення по апеляції (`appeal.decided`): прийнято — санкцію знято. */
@@ -334,9 +337,10 @@ export const NOTIFICATION_NEW_EVENT = 'notification.new';
 /** Маршрут фронтенду для сповіщення (без домену). */
 export function notificationLink(type: NotificationType, p: NotificationParams): string {
   // Модерація — без гри: черга скарг персоналу; «скаргу розглянуто» — без подробиць.
-  // Лише апеляції — одразу до них.
+  // Лише апеляції (чи лише тривоги про тексти) — одразу до них.
   if (type === 'moderation.digest') {
-    return !p.count && p.appeals ? '/admin/appeals' : '/admin/complaints';
+    if (!p.count && p.appeals) return '/admin/appeals';
+    return !p.count && p.texts ? '/admin/texts' : '/admin/complaints';
   }
   if (type === 'complaint.resolved') return '/';
   if (type === 'tester.report') return '/admin/tester-reports';

@@ -89,6 +89,10 @@
       "digest_complaints": "🛡️ На розгляд: {complaints}.",
       "digest_appeals": "🛡️ На розгляд: {appeals}.",
       "digest_both": "🛡️ На розгляд: {complaints} та {appeals}.",
+      "digest_texts": "🛡️ На розгляд: {texts}.",
+      "digest_complaints_texts": "🛡️ На розгляд: {complaints} та {texts}.",
+      "digest_appeals_texts": "🛡️ На розгляд: {appeals} та {texts}.",
+      "digest_all": "🛡️ На розгляд: {complaints}, {appeals} та {texts}.",
       "units": {
         "complaints": {
           "one": "{n} нова скарга",
@@ -101,6 +105,12 @@
           "few": "{n} нові апеляції",
           "many": "{n} нових апеляцій",
           "other": "{n} нової апеляції"
+        },
+        "texts": {
+          "one": "{n} підозрілий текст",
+          "few": "{n} підозрілі тексти",
+          "many": "{n} підозрілих текстів",
+          "other": "{n} підозрілого тексту"
         }
       }
     },

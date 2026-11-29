@@ -359,7 +359,23 @@ describe('notificationView', () => {
     expect(both.appeals).toEqual({ key: `${units}.appeals.many`, params: { n: 12 } });
     expect(view({ count: 2, appeals: 0 }).key).toBe('notifications.moderation.digest_complaints');
     expect(view({}).key).toBe('notifications.moderation.digest');
-    for (const kind of ['complaints', 'appeals']) {
+    // Тривоги про тексти (План 37).
+    const texts = view({ count: 0, appeals: 0, texts: 3 });
+    expect(texts.key).toBe('notifications.moderation.digest_texts');
+    expect(texts.texts).toEqual({ key: `${units}.texts.few`, params: { n: 3 } });
+    const combos: [NotificationDto['params'], string, string[]][] = [
+      [{ texts: 1 }, 'digest_texts', ['texts']],
+      [{ count: 1, texts: 1 }, 'digest_complaints_texts', ['complaints', 'texts']],
+      [{ appeals: 1, texts: 1 }, 'digest_appeals_texts', ['appeals', 'texts']],
+      [{ count: 1, appeals: 1, texts: 1 }, 'digest_all', ['complaints', 'appeals', 'texts']],
+    ];
+    for (const [params, key, vars] of combos) {
+      expect(view(params).key).toBe(`notifications.moderation.${key}`);
+      for (const v of vars) {
+        expect(lookup(`notifications.moderation.${key}`), key).toContain(`{{${v}}}`);
+      }
+    }
+    for (const kind of ['complaints', 'appeals', 'texts']) {
       for (const form of ['one', 'few', 'many', 'other']) {
         expect(lookup(`${units}.${kind}.${form}`), `${kind}.${form}`).toContain('{{n}}');
       }

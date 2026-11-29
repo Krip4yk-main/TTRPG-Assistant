@@ -156,6 +156,14 @@ describe('notificationLink', () => {
     // Лише апеляції — до апеляцій; старе зведення без `appeals` — як було.
     expect(notificationLink('moderation.digest', { count: 0, appeals: 2 })).toBe('/admin/appeals');
     expect(notificationLink('moderation.digest', {})).toBe('/admin/complaints');
+    // Лише тривоги про тексти (План 37) — до них; інакше — як було.
+    expect(notificationLink('moderation.digest', { count: 0, appeals: 0, texts: 1 })).toBe(
+      '/admin/texts',
+    );
+    expect(notificationLink('moderation.digest', { count: 0, appeals: 1, texts: 1 })).toBe(
+      '/admin/appeals',
+    );
+    expect(notificationLink('moderation.digest', { count: 1, texts: 1 })).toBe('/admin/complaints');
     expect(notificationLink('complaint.resolved', {})).toBe('/');
     expect(notificationLink('tester.report', {})).toBe('/admin/tester-reports');
     expect(notificationLink('staff.telegram_required', {})).toBe('/account');

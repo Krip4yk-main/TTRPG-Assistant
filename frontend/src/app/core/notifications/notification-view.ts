@@ -106,6 +106,8 @@ export interface NotificationView {
   complaints: Translatable | null;
   /** «1 нова апеляція» (`moderation.digest`); немає (зокрема у старих зведеннях) — `null`. */
   appeals: Translatable | null;
+  /** «2 підозрілі тексти» (`moderation.digest`, План 37); немає — `null`. */
+  texts: Translatable | null;
   /** Ключ назви типу санкції (`sanction.*`, `notifications.sanction.types.<type>`); інакше null. */
   sanction: string | null;
   /** Кінець санкції (`sanction.imposed`); безстрокова — окремий текст `_permanent`. */
@@ -135,8 +137,17 @@ const LONG_PAUSE_ACTIONS: readonly NotificationActionView[] = [
 
 const plural = new Intl.PluralRules('uk-UA');
 
+/** Короткі назви ключів зведення для набору частин; решта — самі частини через `_`. */
+const DIGEST_KEYS: Record<string, string> = {
+  complaints_appeals: 'both',
+  complaints_appeals_texts: 'all',
+};
+
 /** Кількість із правильною формою множини; 0 чи немає — `null`. */
-function digestUnit(kind: 'complaints' | 'appeals', n: number | undefined): Translatable | null {
+function digestUnit(
+  kind: 'complaints' | 'appeals' | 'texts',
+  n: number | undefined,
+): Translatable | null {
   if (!n) return null;
   return { key: `notifications.moderation.units.${kind}.${plural.select(n)}`, params: { n } };
 }
@@ -161,6 +172,7 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     count: p.count ?? 0,
     complaints: null,
     appeals: null,
+    texts: null,
     sanction: null,
     until: null,
     excerpt: null,
@@ -220,9 +232,11 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   if (n.type === 'moderation.digest') {
     view.complaints = digestUnit('complaints', p.count);
     view.appeals = digestUnit('appeals', p.appeals);
-    if (view.complaints && view.appeals) view.key = 'notifications.moderation.digest_both';
-    else if (view.complaints) view.key = 'notifications.moderation.digest_complaints';
-    else if (view.appeals) view.key = 'notifications.moderation.digest_appeals';
+    view.texts = digestUnit('texts', p.texts);
+    const part = [view.complaints && 'complaints', view.appeals && 'appeals', view.texts && 'texts']
+      .filter(Boolean)
+      .join('_');
+    if (part) view.key = `notifications.moderation.digest_${DIGEST_KEYS[part] ?? part}`;
   }
   // Розклад: календарні нагадування й «не буду» — власні значки замість загального.
   if (n.type === 'calendar.empty' || n.type === 'calendar.import_broken') {

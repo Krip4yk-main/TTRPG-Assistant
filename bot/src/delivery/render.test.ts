@@ -80,6 +80,21 @@ describe('renderNotification', () => {
     expect(first({ count: 2, appeals: 11 })).toBe(
       '🛡️ На розгляд: 2 нові скарги та 11 нових апеляцій.',
     );
+    // Тривоги про тексти (План 37) — сама й разом з іншими.
+    expect(first({ count: 0, appeals: 0, texts: 1 })).toBe('🛡️ На розгляд: 1 підозрілий текст.');
+    expect(first({ texts: 22 })).toBe('🛡️ На розгляд: 22 підозрілі тексти.');
+    expect(first({ count: 1, texts: 5 })).toBe(
+      '🛡️ На розгляд: 1 нова скарга та 5 підозрілих текстів.',
+    );
+    expect(first({ appeals: 1, texts: 1 })).toBe(
+      '🛡️ На розгляд: 1 нова апеляція та 1 підозрілий текст.',
+    );
+    expect(first({ count: 2, appeals: 1, texts: 3 })).toBe(
+      '🛡️ На розгляд: 2 нові скарги, 1 нова апеляція та 3 підозрілі тексти.',
+    );
+    expect(render('moderation.digest', { texts: 2 }).text).toContain(
+      'https://nri.example/admin/texts',
+    );
     // Порожні параметри (зіпсований запис) — без нулів.
     expect(first({})).toBe('🛡️ Є нові звернення на розгляд.');
     expect(render('moderation.digest', { count: 0, appeals: 2 }).text).toContain(

@@ -79,6 +79,12 @@ export const ERROR_CODES = [
   'CALENDAR_IMPORT_FAILED',
   'IMAGE_URL_INVALID',
   'AVATAR_SOURCE_UNAVAILABLE',
+  /** Нік порушує правила (яке слово — не кажемо). */
+  'NICKNAME_NOT_ALLOWED',
+  /** Публічний текст російською (`TextLanguageDetails`). */
+  'TEXT_LANGUAGE',
+  /** Стан тривоги про текст уже інший (її змінив хтось інший). */
+  'TEXT_ALERT_RESOLVED',
   'INTERNAL',
 ] as const;
 

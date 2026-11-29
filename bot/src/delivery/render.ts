@@ -133,6 +133,7 @@ export function renderNotification(
     count: String(params.count ?? 0),
     complaints: unitPhrase('complaints', params.count, t),
     appeals: unitPhrase('appeals', params.appeals, t),
+    texts: unitPhrase('texts', params.texts, t),
     sanction: params.sanctionType
       ? t(`notify.sanction.types.${params.sanctionType}`)
       : t('notify.sanction.types.unknown'),
@@ -177,17 +178,15 @@ export function renderNotification(
     if (kind === 'session.rsvp_declined' && (params.count ?? 0) > 0) {
       key = 'notify.session.rsvp_declined_many';
     }
-    // Зведення модерації: лише ненульові частини (у старих зведеннях `appeals` немає).
+    // Зведення модерації: лише ненульові частини (у старих зведеннях `appeals`, `texts` немає).
     if (kind === 'moderation.digest') {
-      const part =
-        params.count && params.appeals
-          ? 'both'
-          : params.count
-            ? 'complaints'
-            : params.appeals
-              ? 'appeals'
-              : null;
-      if (part) key = `notify.moderation.digest_${part}`;
+      const part = [
+        params.count && 'complaints',
+        params.appeals && 'appeals',
+        params.texts && 'texts',
+      ].filter(Boolean);
+      if (part.length)
+        key = `notify.moderation.digest_${DIGEST_KEYS[part.join('_')] ?? part.join('_')}`;
     }
     // Голосування за час: окремий текст для регулярного; закриття — за причиною й переможцем.
     if (kind === 'poll.created' && params.pollKind === 'regular')
@@ -284,8 +283,18 @@ export function renderItem(item: TelegramOutboxItem, siteUrl: string): Rendered 
 
 const plural = new Intl.PluralRules('uk-UA');
 
+/** Короткі назви ключів зведення для набору частин; решта — самі частини через `_`. */
+const DIGEST_KEYS: Record<string, string> = {
+  complaints_appeals: 'both',
+  complaints_appeals_texts: 'all',
+};
+
 /** «3 нові скарги» / «1 нова апеляція» — кількість із правильною формою множини. */
-function unitPhrase(kind: 'complaints' | 'appeals', n: number | undefined, t: Translate): string {
+function unitPhrase(
+  kind: 'complaints' | 'appeals' | 'texts',
+  n: number | undefined,
+  t: Translate,
+): string {
   if (!n) return '';
   return t(`notify.moderation.units.${kind}.${plural.select(n)}`, { n: String(n) });
 }

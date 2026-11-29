@@ -618,6 +618,9 @@
     "MODERATION_FORBIDDEN": "Недостатньо прав для цієї дії модерації.",
     "COMPLAINT_NOT_ALLOWED": "Ви не можете подати цю скаргу.",
     "COMPLAINT_RESOLVED": "Цю скаргу вже розглянуто.",
+    "NICKNAME_NOT_ALLOWED": "Такий нікнейм не підходить. Оберіть інший.",
+    "TEXT_LANGUAGE": "Схоже, текст російською. Напишіть українською або англійською.",
+    "TEXT_ALERT_RESOLVED": "Стан цієї тривоги вже змінено. Оновіть список.",
     "SANCTION_ACTIVE": "Ця дія недоступна через обмеження вашого акаунта.",
     "APPLICATION_COOLDOWN": "Ви нещодавно подавали заявку на цю гру. Спробуйте після {{time}}.",
     "SANCTION_NOT_ACTIVE": "Це обмеження вже знято або його строк минув.",
@@ -1866,6 +1869,10 @@
       "digest_complaints": "На розгляд: {{complaints}}.",
       "digest_appeals": "На розгляд: {{appeals}}.",
       "digest_both": "На розгляд: {{complaints}} та {{appeals}}.",
+      "digest_texts": "На розгляд: {{texts}}.",
+      "digest_complaints_texts": "На розгляд: {{complaints}} та {{texts}}.",
+      "digest_appeals_texts": "На розгляд: {{appeals}} та {{texts}}.",
+      "digest_all": "На розгляд: {{complaints}}, {{appeals}} та {{texts}}.",
       "units": {
         "complaints": {
           "one": "{{n}} нова скарга",
@@ -1878,6 +1885,12 @@
           "few": "{{n}} нові апеляції",
           "many": "{{n}} нових апеляцій",
           "other": "{{n}} нової апеляції"
+        },
+        "texts": {
+          "one": "{{n}} підозрілий текст",
+          "few": "{{n}} підозрілі тексти",
+          "many": "{{n}} підозрілих текстів",
+          "other": "{{n}} підозрілого тексту"
         }
       }
     },
@@ -2523,6 +2536,7 @@
       "empty": "Записів поки немає.",
       "target": "{{type}} #{{id}}",
       "targetTypes": {
+        "text_alert": "Тривога про текст",
         "user": "Користувач",
         "game": "Гра",
         "game_system": "Система каталогу",
@@ -2554,7 +2568,10 @@
         "sponsors_publish": "Публікація спонсора",
         "sponsors_unpublish": "Приховування спонсора",
         "sponsors_move": "Зміна порядку спонсорів",
-        "sponsors_delete": "Видалення спонсора"
+        "sponsors_delete": "Видалення спонсора",
+        "text_alert_false_alarm": "Тривога про текст: хибна",
+        "text_alert_handled": "Тривога про текст: розглянуто",
+        "text_alert_reopen": "Тривогу про текст відкрито знову"
       },
       "labels": {
         "when": "Коли",
