@@ -69,6 +69,9 @@ describe('ScheduleRuleDialog', () => {
     expect(v.time).toBe('19:00');
     expect(v.recurrence).toBe('weekly');
     expect(v.weekdays).toEqual([1]);
+    // Вузький екран: сім рівних колонок в один рядок (styles/_shared-layout.less).
+    const days = el.querySelector('mat-button-toggle-group[formcontrolname="weekdays"]')!;
+    expect(days.classList).toContain('nri-weekday-toggles');
   });
 
   it('a candidate from the common-time finder prefills start and weekday', async () => {

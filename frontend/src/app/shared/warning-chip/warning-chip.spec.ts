@@ -26,6 +26,7 @@ describe('WarningChip', () => {
     const info = el.querySelector<HTMLElement>('.info')!;
     expect(info.tagName).toBe('BUTTON');
     expect(info.tabIndex).toBeGreaterThanOrEqual(0);
+    expect(info.classList).toContain('nri-touch'); // зона дотику 40px
     const tip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
     expect(tip.message).toBe(uk.warnings.gore.hint);
     const describedBy = info.getAttribute('aria-describedby')!;
@@ -45,6 +46,7 @@ describe('WarningChip', () => {
     fixture.detectChanges();
     const toggle = el.querySelector<HTMLButtonElement>('button.label')!;
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.classList).toContain('nri-touch'); // зона дотику 40px
     expect(toggle.querySelector('.info')).toBeNull();
     toggle.click();
     expect(toggled).toHaveBeenCalledTimes(1);

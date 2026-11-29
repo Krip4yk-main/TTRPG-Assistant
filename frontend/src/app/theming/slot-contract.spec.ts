@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
@@ -6,7 +6,8 @@ import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import type { DebugElement, Type } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { MatTooltip } from '@angular/material/tooltip';
-import type { MyGameCardDto, SearchGameCardDto } from '@nri/shared';
+import { Subject } from 'rxjs';
+import type { MeDto, MyGameCardDto, SearchGameCardDto } from '@nri/shared';
 import uk from '../../assets/i18n/uk.json';
 import type { ThemeSlots } from './slots';
 import { SCENE_SLOTS } from './themes/scene/slots';
@@ -23,6 +24,8 @@ import {
   type MyGameItemVm,
 } from '../core/games/my-game-item.vm';
 import { browserZone } from '../core/i18n/dates';
+import { AuthStore } from '../core/auth/auth.store';
+import { SocketService } from '../core/realtime/socket.service';
 
 /**
  * Спільний контракт слотів «картка гри» й «рядок моєї гри» для всіх дизайнів (RF 4 —
@@ -33,6 +36,27 @@ const DESIGNS: [string, ThemeSlots][] = [
   ['quest-board', QUEST_BOARD_SLOTS],
   ['night-city', SCENE_SLOTS],
 ];
+
+const me = {
+  id: 1,
+  publicId: 'abcdefghjk',
+  nickname: 'Gandalf',
+  avatarUrl: null,
+  birthDate: '1990-01-01',
+  role: 'user',
+  status: 'active',
+  timezone: 'Europe/Kyiv',
+  locale: 'uk',
+  uiTheme: 'quest-board',
+  availableThemes: ['quest-board'],
+  uiPrefs: { tearAnimation: true, sendAnimation: true },
+  myLimits: [],
+  defaultView: 'player',
+  avatarSource: 'auto',
+  customAvatarUrl: null,
+  avatarOptions: [],
+  identities: [],
+} satisfies MeDto;
 
 const game: SearchGameCardDto = {
   id: 5,
@@ -91,11 +115,23 @@ describe.each(DESIGNS)('slot contract — design «%s»', (_name, slots) => {
   beforeEach(async () => {
     vi.spyOn(browserZone, 'get').mockReturnValue('Europe/Kyiv');
     await TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
         provideTranslateService({ lang: 'uk' }),
+        {
+          provide: SocketService,
+          useValue: {
+            connect: vi.fn(),
+            disconnect: vi.fn(),
+            on: () => new Subject(),
+            connected$: new Subject(),
+            isConnected: () => false,
+            sessionLost$: new Subject(),
+          },
+        },
       ],
     }).compileComponents();
     const t = TestBed.inject(TranslateService);
@@ -122,6 +158,16 @@ describe.each(DESIGNS)('slot contract — design «%s»', (_name, slots) => {
   const cardVm = (g: object): GameCardVm =>
     toGameCardVm(g as SearchGameCardDto, null, { guest: false, genreKey: () => null });
 
+  describe('shell', () => {
+    it('logo and account button have the touch-area hook (40px on touch screens)', async () => {
+      TestBed.inject(AuthStore).setMe(me);
+      const el: HTMLElement = (await mount(slots['shell'], {})).nativeElement;
+      for (const sel of ['header a[href="/"]', 'header button.avatar']) {
+        expect(el.querySelector(sel)!.classList, sel).toContain('nri-touch');
+      }
+    });
+  });
+
   describe('game-card', () => {
     it('shows title, system, schedule, seats, price, age, status, link and GM signature', async () => {
       const el = (await mount(slots['game-card'], { game: cardVm(game) })).nativeElement;
@@ -146,6 +192,11 @@ describe.each(DESIGNS)('slot contract — design «%s»', (_name, slots) => {
       const fixture = await mount(slots['game-card'], { game: cardVm({ ...game, summary: long }) });
       expect(fixture.nativeElement.textContent).toContain(long);
       expect(tooltips(fixture.debugElement)).toContain(long);
+      // Цілі рядки (.nri-card-desc, styles/_shared-layout.less): висоту дає копія тексту з
+      // data-text — без неї опис має нульову висоту.
+      const desc: HTMLElement = fixture.nativeElement.querySelector('.nri-card-desc')!;
+      expect(desc.dataset['text']).toBe(long);
+      expect(desc.querySelector(':scope > .desc-box > .desc-text')!.textContent).toBe(long);
       const none = await mount(slots['game-card'], { game: cardVm({ ...game, summary: null }) });
       expect(none.nativeElement.textContent).not.toContain('Готичний жах');
     });
@@ -289,7 +340,8 @@ describe.each(DESIGNS)('slot contract — design «%s»', (_name, slots) => {
       expect(text).toContain('19:00');
       expect(text).toContain('Оновлено');
       expect(text).toContain('3 з 5 зайняті'); // вид гравця — зайняті місця
-      expect(el.querySelector('a[href="/games/5/applications"]')).not.toBeNull();
+      const applications = el.querySelector('a[href="/games/5/applications"]')!;
+      expect(applications.classList).toContain('nri-touch'); // зона дотику 40px
       expect(text).toContain('Нових: 3');
       expect(el.querySelector('a[href="/games/5/edit"]')).not.toBeNull();
       for (const action of ['start', 'cancel']) {

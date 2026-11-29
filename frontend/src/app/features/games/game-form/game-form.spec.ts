@@ -192,6 +192,13 @@ describe('GameForm', () => {
     vi.restoreAllMocks();
   });
 
+  it('weekdays: one row of seven equal segments on narrow screens (layout hook)', async () => {
+    await setup(5, game({ id: 5, recurrence: 'weekly', weekdays: [1] }));
+    const group = q<HTMLElement>('mat-button-toggle-group[formcontrolname="weekdays"]');
+    expect(group.classList).toContain('nri-weekday-toggles');
+    expect(group.querySelectorAll('mat-button-toggle')).toHaveLength(7);
+  });
+
   it('choosing cyberpunk-red sets the default genre cyberpunk', async () => {
     await setup();
     await choose('system', 'Cyberpunk RED');
