@@ -11,6 +11,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./text-guard": {
+      "types": "./dist/text-guard/index.d.ts",
+      "import": "./dist/text-guard/index.js"
     }
   },
   "files": [
