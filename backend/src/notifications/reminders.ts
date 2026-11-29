@@ -198,26 +198,25 @@ async function remindSession(deps: AppDeps, planned: Planned[]): Promise<Notific
         if (isDuplicateKey(err)) continue;
         throw err;
       }
-      rows.push(
-        await createNotification(deps, tx, {
-          userId: p.userId,
-          type: 'session.reminder',
-          category: 'reminders',
-          params: {
-            gameId: session.gameId,
-            gameTitle: session.gameTitle,
-            sessionId: session.id,
-            startsAt: session.startsAt.toISOString(),
-            offsetMin: p.offsetMin,
-            // Приблизний час: нагадування рахується від початку вікна, текст — з вікном.
-            ...(session.startWindowMinutes !== null
-              ? { startWindowMinutes: session.startWindowMinutes }
-              : {}),
-          },
-          entityType: 'session',
-          entityId: session.id,
-        }),
-      );
+      const row = await createNotification(deps, tx, {
+        userId: p.userId,
+        type: 'session.reminder',
+        category: 'reminders',
+        params: {
+          gameId: session.gameId,
+          gameTitle: session.gameTitle,
+          sessionId: session.id,
+          startsAt: session.startsAt.toISOString(),
+          offsetMin: p.offsetMin,
+          // Приблизний час: нагадування рахується від початку вікна, текст — з вікном.
+          ...(session.startWindowMinutes !== null
+            ? { startWindowMinutes: session.startWindowMinutes }
+            : {}),
+        },
+        entityType: 'session',
+        entityId: session.id,
+      });
+      if (row) rows.push(row);
     }
     return rows;
   });

@@ -113,7 +113,14 @@ export async function enqueueTelegram(
     })
     .from(authIdentities)
     .innerJoin(users, eq(users.id, authIdentities.userId))
-    .where(and(eq(authIdentities.provider, 'telegram'), inArray(authIdentities.userId, userIds)));
+    .where(
+      and(
+        eq(authIdentities.provider, 'telegram'),
+        inArray(authIdentities.userId, userIds),
+        // Ідентичність видаленого акаунта лишається, але писати йому не можна.
+        ne(users.status, 'deleted'),
+      ),
+    );
   if (idents.length === 0) return 0;
   const chatOf = new Map(idents.map((i) => [i.userId, i.subject]));
   const zoneOf = new Map(idents.map((i) => [i.userId, i.timeZone]));
@@ -215,7 +222,7 @@ const toItem = (r: typeof telegramOutbox.$inferSelect, theme: ThemeId): Telegram
  * крутиться вічно — після 5 видач він `failed 'lock expired'`. Не надіслане за добу —
  * `failed 'stale'`. Рядок, чий `chat_id` уже не є Telegram-ідентичністю користувача, —
  * `failed 'unlinked'` (не видається). Коротка транзакція READ COMMITTED з `FOR UPDATE SKIP LOCKED`: паралельні
- * виклики не отримують той самий рядок.
+ * виклики не отримують той самий рядок. Рядки видаленого акаунта — теж `unlinked`.
  */
 export async function claimOutbox(
   deps: { db: Db },
@@ -282,6 +289,7 @@ export async function claimOutbox(
           and(
             eq(authIdentities.provider, 'telegram'),
             inArray(authIdentities.userId, [...new Set(rows.map((r) => r.userId))]),
+            ne(users.status, 'deleted'),
           ),
         );
       const chatOf = new Map(idents.map((i) => [i.userId, i.subject]));

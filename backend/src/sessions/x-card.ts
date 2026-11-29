@@ -100,5 +100,5 @@ export async function raiseXCard(
     await releaseOnce(redis, key);
     throw err;
   }
-  emitNotificationsNew(deps, [row]);
+  if (row) emitNotificationsNew(deps, [row]);
 }

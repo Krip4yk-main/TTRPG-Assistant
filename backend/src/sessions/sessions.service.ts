@@ -694,7 +694,10 @@ async function notifySummary(
   }));
   const kept = await dropSiteMuted(tx, planned);
   const rows: NotificationRow[] = [];
-  for (const n of kept) rows.push(await createNotification(deps, tx, n));
+  for (const n of kept) {
+    const row = await createNotification(deps, tx, n);
+    if (row) rows.push(row);
+  }
   return rows;
 }
 

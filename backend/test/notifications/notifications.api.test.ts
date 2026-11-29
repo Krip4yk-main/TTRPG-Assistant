@@ -34,7 +34,7 @@ async function seed(userId: number, n: number): Promise<number[]> {
         entityId: 100 + i,
       }),
     );
-    out.push(row.id);
+    out.push(row!.id);
   }
   return out;
 }

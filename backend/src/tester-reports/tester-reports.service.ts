@@ -48,16 +48,15 @@ export async function submitTesterReport(
       .where(and(eq(users.role, 'owner'), eq(users.status, 'active'), eq(users.isBanned, false)));
     const rows: NotificationRow[] = [];
     for (const o of owners) {
-      rows.push(
-        await createNotification(deps, tx, {
-          userId: o.id,
-          type: 'tester.report',
-          category: 'moderation',
-          params: {},
-          entityType: null,
-          entityId: null,
-        }),
-      );
+      const row = await createNotification(deps, tx, {
+        userId: o.id,
+        type: 'tester.report',
+        category: 'moderation',
+        params: {},
+        entityType: null,
+        entityId: null,
+      });
+      if (row) rows.push(row);
     }
     return { id: res!.id, created: rows };
   });

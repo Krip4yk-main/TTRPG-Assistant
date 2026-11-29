@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import {
   NOTIFICATION_NEW_EVENT,
   defaultNotificationPrefs,
@@ -17,7 +17,7 @@ import {
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
-import { notificationPrefs, notifications } from '../db/schema/index.js';
+import { notificationPrefs, notifications, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import type { NewNotification } from './recipients.js';
 import { enqueueTelegram } from './telegram-outbox.js';
@@ -67,6 +67,27 @@ export async function dropSiteMuted<T extends Pick<NewNotification, 'userId' | '
   );
 }
 
+/**
+ * Прибирає сповіщення видаленим акаунтам — остання перевірка для всіх шляхів (запити одержувачів
+ * теж фільтрують). Під S-блокуванням рядків користувачів (його все одно бере FK вставки):
+ * видалення, що йде паралельно, або вже видно, або дочекається коміту сповіщень. Інакше
+ * сповіщення, створене видаленому, «вискочило» б після відновлення.
+ */
+async function dropDeleted<T extends Pick<NewNotification, 'userId'>>(
+  tx: DbLike,
+  list: T[],
+): Promise<T[]> {
+  if (list.length === 0) return list;
+  const rows = await tx
+    .select({ id: users.id, status: users.status })
+    .from(users)
+    .where(inArray(users.id, [...new Set(list.map((n) => n.userId))]))
+    .orderBy(asc(users.id))
+    .for('share');
+  const deleted = new Set(rows.filter((r) => r.status === 'deleted').map((r) => r.id));
+  return deleted.size === 0 ? list : list.filter((n) => !deleted.has(n.userId));
+}
+
 const toInsert = (n: NewNotification) => ({
   eventId: n.eventId,
   userId: n.userId,
@@ -87,7 +108,7 @@ export async function insertEventNotifications(
   tx: DbLike,
   planned: NewNotification[],
 ): Promise<NotificationRow[]> {
-  const list = await dropSiteMuted(tx, planned);
+  const list = await dropDeleted(tx, await dropSiteMuted(tx, planned));
   if (list.length === 0) return [];
   const eventIds = [...new Set(list.map((n) => n.eventId!))];
   const existing = new Set(
@@ -111,13 +132,16 @@ export async function insertEventNotifications(
 
 /**
  * Одне сповіщення не з події (нагадування, Task 3): `eventId` = null, дедуплікація — на
- * стороні викликача (`reminder_log`). Після коміту викликача — `emitNotificationsNew`.
+ * стороні викликача (`reminder_log`). Після коміту викликача — `emitNotificationsNew`. Видаленому
+ * акаунту — `null`, нічого не створено.
  */
 export async function createNotification(
   deps: Pick<AppDeps, 'env'>,
   tx: DbLike,
   input: Omit<NewNotification, 'eventId'>,
-): Promise<NotificationRow> {
+): Promise<NotificationRow | null> {
+  const [kept] = await dropDeleted(tx, [input]);
+  if (!kept) return null;
   const [res] = await tx
     .insert(notifications)
     .values(toInsert({ ...input, eventId: null }))

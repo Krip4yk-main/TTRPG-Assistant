@@ -148,7 +148,7 @@ describe('enqueue (Review Focus 5)', () => {
       { action: 'rsvp', sessionId: 42, value: 'going' },
       { action: 'rsvp', sessionId: 42, value: 'not_going' },
     ]);
-    expect(await enqueueTelegram(db, [n])).toBe(1);
+    expect(await enqueueTelegram(db, [n!])).toBe(1);
     expect(await outbox()).toHaveLength(1);
   });
 
