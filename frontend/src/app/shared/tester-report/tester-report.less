@@ -2,16 +2,12 @@
   display: contents;
 }
 
-:host:has(> .in-footer) {
-  display: flex;
-  flex: 1 0 100%;
-}
-
 // Широкий екран: фіксована кнопка в правому нижньому куті, над вмістом (і над банером оновлення), але під
 // оверлеями CDK (діалоги, меню — z-index 1000+). Кольори — токени основної дії чинного дизайну
 // з системним запасним варіантом, тож кнопку видно в усіх дизайнах. Дизайн може оформити кнопку
-// своїм матеріалом через --nri-fab-bg / -ink / -edge / -shadow / -shape (фон — шари `background`).
-.tester-report {
+// своїм матеріалом через --nri-fab-bg / -ink / -edge / -shadow / -shape (фон — шари `background`). У підвалі вигляд —
+// `.nri-footer-action` (styles/_footer.less).
+.floating {
   position: fixed;
   right: var(--nri-space-sm);
   bottom: var(--nri-space-sm);
@@ -60,19 +56,5 @@
     &:focus-visible {
       transform: none;
     }
-  }
-
-  // Вузький екран: у підвалі, у потоці (вмісту не заступає), з підписом і ціллю дотику 44px;
-  // окремим рядком по центру.
-  &.in-footer {
-    position: static;
-    min-height: 44px;
-    margin-inline: auto;
-    opacity: 1;
-  }
-
-  // На dev у лівому нижньому куті висить плашка середовища (до 30px від низу): кнопка — над нею.
-  &.above-banner {
-    margin-bottom: var(--nri-space-sm);
   }
 }

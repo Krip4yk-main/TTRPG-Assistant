@@ -72,9 +72,12 @@
     } @placeholder {
       <span class="bell-placeholder" aria-hidden="true"></span>
     }
+  }
 
-    <!-- Вузький екран: навігація — у меню. -->
+  @if (auth.isActive() || report.visible()) {
+    <!-- Вузький екран: навігація — у меню; «Відгук» (до 599.98px) — там само, навіть у гостя на dev. -->
     <button
+      #navButton
       mat-icon-button
       type="button"
       class="nav-menu-button"
@@ -84,20 +87,34 @@
       <mat-icon aria-hidden="true">menu</mat-icon>
     </button>
     <mat-menu #navMenu="matMenu" xPosition="before">
-      @if (viewMode.mode() === 'gm') {
-        <a mat-menu-item routerLink="/my-games">
-          <mat-icon aria-hidden="true">list_alt</mat-icon>
-          <span>{{ 'shell.myGames' | translate }}</span>
-        </a>
-        <a mat-menu-item routerLink="/games/new">
-          <mat-icon aria-hidden="true">add</mat-icon>
-          <span>{{ 'shell.newGame' | translate }}</span>
-        </a>
-      } @else {
-        <a mat-menu-item routerLink="/my-applications">
-          <mat-icon aria-hidden="true">assignment</mat-icon>
-          <span>{{ 'shell.myApplications' | translate }}</span>
-        </a>
+      @if (auth.isActive()) {
+        @if (viewMode.mode() === 'gm') {
+          <a mat-menu-item routerLink="/my-games">
+            <mat-icon aria-hidden="true">list_alt</mat-icon>
+            <span>{{ 'shell.myGames' | translate }}</span>
+          </a>
+          <a mat-menu-item routerLink="/games/new">
+            <mat-icon aria-hidden="true">add</mat-icon>
+            <span>{{ 'shell.newGame' | translate }}</span>
+          </a>
+        } @else {
+          <a mat-menu-item routerLink="/my-applications">
+            <mat-icon aria-hidden="true">assignment</mat-icon>
+            <span>{{ 'shell.myApplications' | translate }}</span>
+          </a>
+        }
+      }
+      @if (report.visible()) {
+        <button
+          mat-menu-item
+          type="button"
+          class="report-item"
+          [attr.aria-label]="report.texts + '.buttonLabel' | translate"
+          (click)="report.open(navButtonEl()!.nativeElement)"
+        >
+          <mat-icon aria-hidden="true">bug_report</mat-icon>
+          <span>{{ report.texts + '.button' | translate }}</span>
+        </button>
       }
     </mat-menu>
   }
@@ -165,19 +182,25 @@
   <router-outlet />
 </main>
 
-<footer class="bottom sc-bar">
-  <span class="nri-muted">© {{ 'app.title' | translate }}</span>
-  <a routerLink="/about">{{ 'shell.about' | translate }}</a>
-  <a routerLink="/sponsors">{{ 'shell.sponsors' | translate }}</a>
-  <a routerLink="/sponsors/list">{{ 'shell.sponsorsList' | translate }}</a>
-  <!-- Кнопка звіту вузького екрана (ширше — плаває, див. app.html): той самий відкладений чанк;
-       місце під неї зарезервоване. -->
-  @defer (on idle) {
-    <nri-tester-report placement="footer" />
-  } @placeholder {
-    @if (auth.me()) {
-      <span class="report-placeholder" aria-hidden="true"></span>
+<footer class="bottom sc-bar nri-footer">
+  <div class="nri-footer-links">
+    <a routerLink="/about">{{ 'shell.about' | translate }}</a>
+    <a routerLink="/sponsors">{{ 'shell.sponsors' | translate }}</a>
+    <a routerLink="/sponsors/list">{{ 'shell.sponsorsList' | translate }}</a>
+    <!-- Кнопка звіту вузького екрана (ширше — плаває, див. app.html): той самий відкладений чанк;
+         місце під неї зарезервоване. -->
+    @defer (on idle) {
+      <nri-tester-report placement="footer" />
+    } @placeholder {
+      @if (auth.me()) {
+        <span class="report-placeholder" aria-hidden="true">{{
+          report.texts + '.button' | translate
+        }}</span>
+      }
     }
-  }
-  <nri-app-version />
+  </div>
+  <div class="nri-footer-meta">
+    <span class="nri-muted">© {{ 'app.title' | translate }}</span>
+    <nri-app-version />
+  </div>
 </footer>

@@ -11,7 +11,8 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { SocketService } from '../../core/realtime/socket.service';
 import { ThemeService } from '../../theming/theme.service';
 import { runtimeConfig } from '../../../environments/runtime-config';
-import { REPORT_NARROW_QUERY, RESERVE_CLASS, TesterReport } from './tester-report';
+import { REPORT_NARROW_QUERY } from './report-visibility';
+import { RESERVE_CLASS, TesterReport } from './tester-report';
 
 const me: MeDto = {
   id: 1,

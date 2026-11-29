@@ -6,6 +6,7 @@ import { NotificationBell } from '../../../features/notifications/notification-b
 import { RateLink } from '../../../features/ratings/rate-link/rate-link';
 import { SanctionsBanner } from '../../../features/moderation/sanctions-banner/sanctions-banner';
 import { AppVersion } from '../../../shared/app-version/app-version';
+import { ReportMenu } from '../../../shared/tester-report/report-menu';
 import { TesterReport } from '../../../shared/tester-report/tester-report';
 import { BrandMark } from '../../../shared/brand-mark/brand-mark';
 import type { ShellSlot } from '../../slots';
@@ -35,4 +36,5 @@ export class FallbackShell implements ShellSlot {
   protected readonly shell = inject(ShellController);
   protected readonly auth = this.shell.auth;
   protected readonly viewMode = this.shell.viewMode;
+  protected readonly report = inject(ReportMenu);
 }

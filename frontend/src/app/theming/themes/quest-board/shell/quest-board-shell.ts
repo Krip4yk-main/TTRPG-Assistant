@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -12,6 +19,7 @@ import { NotificationBell } from '../../../../features/notifications/notificatio
 import { RateLink } from '../../../../features/ratings/rate-link/rate-link';
 import { SanctionsBanner } from '../../../../features/moderation/sanctions-banner/sanctions-banner';
 import { AppVersion } from '../../../../shared/app-version/app-version';
+import { ReportMenu } from '../../../../shared/tester-report/report-menu';
 import { TesterReport } from '../../../../shared/tester-report/tester-report';
 import { GuestThemeToggle } from '../../../guest-theme-toggle/guest-theme-toggle';
 import type { ShellSlot } from '../../../slots';
@@ -50,6 +58,9 @@ export class QuestBoardShell implements ShellSlot {
   protected readonly shell = inject(ShellController);
   protected readonly auth = this.shell.auth;
   protected readonly viewMode = this.shell.viewMode;
+  protected readonly report = inject(ReportMenu);
+  /** Кнопка меню навігації: сюди вертається фокус після діалогу «Відгук». */
+  protected readonly navButtonEl = viewChild('navButton', { read: ElementRef });
 
   /** Літера в латунному кружку акаунта (декор; назва кнопки — «Меню акаунта»). */
   protected readonly initial = computed(() => {

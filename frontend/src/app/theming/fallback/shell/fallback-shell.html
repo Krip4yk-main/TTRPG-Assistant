@@ -53,6 +53,18 @@
   } @else {
     <a routerLink="/login">{{ 'shell.login' | translate }}</a>
   }
+  @if (report.visible()) {
+    <button
+      #reportButton
+      type="button"
+      class="report-item"
+      aria-haspopup="dialog"
+      [attr.aria-label]="report.texts + '.buttonLabel' | translate"
+      (click)="report.open(reportButton)"
+    >
+      {{ report.texts + '.button' | translate }}
+    </button>
+  }
 </header>
 
 @if (auth.loadFailed()) {
@@ -74,19 +86,25 @@
   <router-outlet />
 </main>
 
-<footer class="bar">
-  <span class="nri-muted">© {{ 'app.title' | translate }}</span>
-  <a routerLink="/about">{{ 'shell.about' | translate }}</a>
-  <a routerLink="/sponsors">{{ 'shell.sponsors' | translate }}</a>
-  <a routerLink="/sponsors/list">{{ 'shell.sponsorsList' | translate }}</a>
-  <!-- Кнопка звіту вузького екрана (ширше — плаває, див. app.html): той самий відкладений чанк;
-       місце під неї зарезервоване. -->
-  @defer (on idle) {
-    <nri-tester-report placement="footer" />
-  } @placeholder {
-    @if (auth.me()) {
-      <span class="report-placeholder" aria-hidden="true"></span>
+<footer class="footer nri-footer">
+  <div class="nri-footer-links">
+    <a routerLink="/about">{{ 'shell.about' | translate }}</a>
+    <a routerLink="/sponsors">{{ 'shell.sponsors' | translate }}</a>
+    <a routerLink="/sponsors/list">{{ 'shell.sponsorsList' | translate }}</a>
+    <!-- Кнопка звіту вузького екрана (ширше — плаває, див. app.html): той самий відкладений чанк;
+         місце під неї зарезервоване. -->
+    @defer (on idle) {
+      <nri-tester-report placement="footer" />
+    } @placeholder {
+      @if (auth.me()) {
+        <span class="report-placeholder" aria-hidden="true">{{
+          report.texts + '.button' | translate
+        }}</span>
+      }
     }
-  }
-  <nri-app-version />
+  </div>
+  <div class="nri-footer-meta">
+    <span class="nri-muted">© {{ 'app.title' | translate }}</span>
+    <nri-app-version />
+  </div>
 </footer>

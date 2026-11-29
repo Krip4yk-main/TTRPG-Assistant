@@ -1,0 +1,109 @@
+// Підвал сторінки — спільний для каркасів дизайнів і резервного (фон і межа — їхні). Рядок
+// посилань (із «Відгуком» на вузькому екрані) і рядок «© · версія»; від 960px — усе в один рядок.
+.nri-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: var(--nri-space-lg);
+  padding: var(--nri-space-sm) var(--nri-space-md);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.nri-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--nri-space-md);
+
+  // Рядок — 36px; ціль дотику — 44px: невидимий ::before виходить у поля підвалу й рядок «©».
+  > a,
+  .nri-footer-action {
+    position: relative;
+    padding: 8px 0;
+  }
+
+  @media (pointer: coarse) {
+    > a::before,
+    .nri-footer-action::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+    }
+  }
+}
+
+// Дія підвалу («Відгук»), з вигляду — посилання поруч; дизайн міняє колір разом із посиланнями.
+.nri-footer-action {
+  border: 0;
+  background: none;
+  color: var(--nri-primary-text);
+  font: inherit;
+  text-decoration: underline;
+  transition: color var(--nri-transition);
+
+  &:hover {
+    color: var(--nri-accent-text);
+  }
+}
+
+.nri-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--nri-space-sm);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 959.98px) {
+  .nri-footer-links,
+  .nri-footer-meta {
+    flex: 0 0 100%;
+  }
+}
+
+// Місце під плаваючу кнопку «Відгук» — з боків (ліворуч на dev — плашка середовища), лише поки
+// кнопка плаває: клас на <html> ставить вона сама. Підвал не нижчий за кнопку з відступом.
+@media (min-width: 600px) {
+  html.nri-has-tester-report .nri-footer {
+    min-height: 56px;
+    padding-inline: 10rem;
+  }
+}
+
+// Вузький екран на dev: під рядком «©» — місце для плашки середовища в лівому нижньому куті.
+@media (max-width: 599.98px) {
+  .nri-footer {
+    padding-inline: var(--nri-space-sm);
+  }
+
+  .nri-footer-links {
+    column-gap: 12px;
+  }
+
+  body:has(.env-banner) .nri-footer {
+    padding-bottom: 36px;
+  }
+}
+
+// 320px: чотири короткі посилання — в один рядок.
+@media (max-width: 359.98px) {
+  .nri-footer {
+    font-size: 0.8125rem;
+  }
+
+  .nri-footer-links {
+    column-gap: 8px;
+  }
+}
+
+// Доки чанк «Відгуку» вантажиться — його місце в рядку (лише вузький екран: ширше він плаває).
+.nri-footer .report-placeholder {
+  visibility: hidden;
+  padding: 8px 0;
+
+  @media (min-width: 600px) {
+    display: none;
+  }
+}

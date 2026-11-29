@@ -1,16 +1,18 @@
 @if (visible()) {
-  @let ns = dev() ? 'testerReport' : 'testerReport.feedback';
   <button
     type="button"
     class="tester-report"
+    [class.floating]="!inFooter()"
     [class.in-footer]="inFooter()"
-    [class.above-banner]="inFooter() && dev()"
-    [attr.aria-label]="ns + '.buttonLabel' | translate"
-    [title]="ns + '.buttonLabel' | translate"
+    [class.nri-footer-action]="inFooter()"
+    [attr.aria-label]="texts() + '.buttonLabel' | translate"
+    [title]="texts() + '.buttonLabel' | translate"
     aria-haspopup="dialog"
     (click)="open()"
   >
-    <mat-icon aria-hidden="true">bug_report</mat-icon>
-    <span class="label">{{ ns + '.button' | translate }}</span>
+    @if (!inFooter()) {
+      <mat-icon aria-hidden="true">bug_report</mat-icon>
+    }
+    <span class="label">{{ texts() + '.button' | translate }}</span>
   </button>
 }

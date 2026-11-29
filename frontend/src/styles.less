@@ -1,6 +1,7 @@
 // Іконки Material Symbols — локально (статичний шрифт ваги 400, без Google Fonts).
 @import (css) '@material-symbols/font-400/outlined.css';
 @import 'styles/themes/_tokens.less';
+@import 'styles/_footer.less';
 // Кольори, шрифти й Material кожного дизайну — окремі бандли `theme-<id>.css`
 // (src/app/theming/themes/<id>/), які підключає ThemeService.
 
@@ -13,17 +14,6 @@
 html,
 body {
   height: 100%;
-}
-
-// Нижній запас під плаваючу кнопку «Відгук» (TesterReport): клас на <html> ставить сама
-// кнопка, поки плаває (до 599.98px вона стоїть у підвалі — запасу немає); підвали оболонок
-// додають цей запас до нижнього відступу.
-:root {
-  --nri-floating-reserve: 0px;
-}
-
-html.nri-has-tester-report {
-  --nri-floating-reserve: 48px;
 }
 
 // Вміст сторінки (у всіх оболонках): декор, що виглядає з-за карток (обкладинка, заклепки), не

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -10,6 +11,7 @@ import { routes } from '../../../../app.routes';
 import { runtimeConfig } from '../../../../../environments/runtime-config';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { ViewModeStore } from '../../../../core/view-mode/view-mode.store';
+import { ReportMenu } from '../../../../shared/tester-report/report-menu';
 import { SocketService } from '../../../../core/realtime/socket.service';
 
 const me = {
@@ -82,9 +84,57 @@ describe('QuestBoardShell (slot «shell»)', () => {
     localStorage.clear();
   });
 
+  describe('phone menu: «Відгук»', () => {
+    const report = (visible: boolean) => {
+      const open = vi.fn();
+      Object.assign(TestBed.inject(ReportMenu), { visible: signal(visible), open });
+      return open;
+    };
+    const menuButton = () => el.querySelector<HTMLButtonElement>('button.nav-menu-button');
+    const item = () =>
+      document.querySelector<HTMLButtonElement>('.mat-mdc-menu-panel .report-item');
+
+    afterEach(() => document.querySelector('.cdk-overlay-container')?.replaceChildren());
+
+    it('opens the report with the menu button as the focus target', async () => {
+      const open = report(true);
+      await settle();
+      menuButton()!.click();
+      await settle();
+      expect(item()!.textContent).toContain('testerReport.feedback.button');
+      item()!.click();
+      expect(open).toHaveBeenCalledWith(menuButton());
+    });
+
+    it('wide screen or no right to report: no item, the links stay', async () => {
+      report(false);
+      await settle();
+      menuButton()!.click();
+      await settle();
+      expect(item()).toBeNull();
+      expect(document.querySelector('.mat-mdc-menu-panel a[mat-menu-item]')).not.toBeNull();
+    });
+
+    it('a guest (dev) gets the menu for this item only; without it — no menu', async () => {
+      const visible = signal(true);
+      Object.assign(TestBed.inject(ReportMenu), { visible });
+      TestBed.inject(AuthStore).setMe(null);
+      await settle();
+      menuButton()!.click();
+      await settle();
+      expect(document.querySelectorAll('.mat-mdc-menu-panel [mat-menu-item]')).toHaveLength(1);
+      expect(item()).not.toBeNull();
+      visible.set(false);
+      await settle();
+      expect(menuButton()).toBeNull();
+    });
+  });
+
   it('footer: the service version is its last element', async () => {
     await settle();
-    const last = el.querySelector('footer')!.lastElementChild!;
+    const meta = el.querySelector('footer')!.lastElementChild!;
+    expect(meta.textContent).toContain('©');
+    const last = meta.lastElementChild!;
     expect(last.tagName).toBe('NRI-APP-VERSION');
     expect(last.textContent!.trim()).toBe(`v${runtimeConfig.version}`);
   });

@@ -158,17 +158,6 @@ nri-guest-theme-toggle {
   scroll-margin-top: 76px;
 }
 
-.bottom {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--nri-space-lg);
-  padding: var(--nri-space-lg) var(--nri-space-md);
-  // Місце під плаваючу кнопку «Відгук» (лише коли вона є) — не заступає останній рядок.
-  padding-bottom: calc(var(--nri-space-lg) + var(--nri-floating-reserve));
-}
-
 .connection-banner {
   display: flex;
   flex-wrap: wrap;
@@ -219,7 +208,7 @@ nri-guest-theme-toggle {
   }
 }
 
-// Дуже вузький екран із перемикачем виду: лише знак (назва лишається для читачів екрана);
+// Дуже вузький екран із кнопкою меню: лише знак (назва лишається для читачів екрана);
 // щільніші кнопки, щоб усе вміщалось у 360px, а на ще вужчому — переносилось.
 @media (max-width: 479.98px) {
   .top {
@@ -244,7 +233,7 @@ nri-guest-theme-toggle {
     height: 32px;
   }
 
-  .top:has(.view-mode) .brand-name {
+  .top:has(.nav-menu-button) .brand-name {
     position: absolute;
     width: 1px;
     height: 1px;

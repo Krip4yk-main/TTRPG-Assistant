@@ -1,16 +1,3 @@
-// Батько (підвал) — flex із перенесенням і `position: relative`.
 :host {
-  flex: 1 0 100%;
-  text-align: right;
-  font-size: 0.8125rem;
-  line-height: 1.5rem;
   user-select: text;
-}
-
-@media (min-width: 960px) {
-  :host {
-    position: absolute;
-    right: var(--nri-space-md);
-    bottom: calc(var(--nri-space-lg) + var(--nri-floating-reserve));
-  }
 }

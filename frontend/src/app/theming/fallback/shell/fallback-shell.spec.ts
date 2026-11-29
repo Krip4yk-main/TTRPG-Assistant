@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -9,6 +10,7 @@ import { FallbackShell } from './fallback-shell';
 import { routes } from '../../../app.routes';
 import { runtimeConfig } from '../../../../environments/runtime-config';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { ReportMenu } from '../../../shared/tester-report/report-menu';
 import { SocketService } from '../../../core/realtime/socket.service';
 
 const me = {
@@ -83,7 +85,9 @@ describe('FallbackShell', () => {
 
   it('footer: the service version is its last element', async () => {
     await settle();
-    const last = el.querySelector('footer')!.lastElementChild!;
+    const meta = el.querySelector('footer')!.lastElementChild!;
+    expect(meta.textContent).toContain('©');
+    const last = meta.lastElementChild!;
     expect(last.tagName).toBe('NRI-APP-VERSION');
     expect(last.textContent!.trim()).toBe(`v${runtimeConfig.version}`);
   });
@@ -95,6 +99,20 @@ describe('FallbackShell', () => {
     expect(el.querySelector('footer .report-placeholder')).not.toBeNull();
     await block.render(DeferBlockState.Complete);
     expect(el.querySelector('footer nri-tester-report')).not.toBeNull();
+  });
+
+  it('narrow header: «Відгук» (there is no menu here)', async () => {
+    const visible = signal(true);
+    const open = vi.fn();
+    Object.assign(TestBed.inject(ReportMenu), { visible, open });
+    await settle();
+    const item = el.querySelector<HTMLButtonElement>('header .report-item')!;
+    expect(item.textContent).toContain('testerReport.feedback.button');
+    item.click();
+    expect(open).toHaveBeenCalledWith(item);
+    visible.set(false);
+    await settle();
+    expect(el.querySelector('header .report-item')).toBeNull();
   });
 
   it('footer links «About» and «Sponsors»', async () => {
