@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { TourState } from '@nri/shared';
 import {
   bigint,
   boolean,
@@ -64,6 +65,11 @@ export const users = mysqlTable('users', {
     .$type<string[]>()
     .notNull()
     .default(sql`(json_array())`),
+  /**
+   * Навчання (План 35). NULL — саме не відкривається (наявні до нього користувачі); читати лише
+   * через `parseTour`. Новим ставить завершення профілю.
+   */
+  tour: json('tour').$type<TourState>(),
   privacy: json('privacy')
     .$type<Record<string, unknown>>()
     .notNull()

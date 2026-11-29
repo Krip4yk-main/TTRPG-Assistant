@@ -5,6 +5,7 @@ import {
   availableThemes,
   canRegister,
   localDate,
+  newTour,
   resolveTheme,
   type CompleteProfileInput,
   type MeChangeScope,
@@ -226,6 +227,7 @@ export async function completeProfile(
             nickname: input.nickname,
             birthDate: input.birthDate,
             status: 'active',
+            tour: newTour(),
             ...(input.timezone ? { timezone: input.timezone } : {}),
           })
           .where(and(eq(users.id, userId), eq(users.status, 'pending')));
@@ -538,6 +540,7 @@ async function removeAccount(
           avatarSource: 'auto',
           customAvatarUrl: null,
           myLimits: [],
+          tour: null,
           privacy: {},
           birthDate: null,
           birthDateChangedAt: null,

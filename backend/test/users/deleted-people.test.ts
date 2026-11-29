@@ -56,6 +56,7 @@ import {
   unlinkIdentity,
 } from '../../src/users/users.service.js';
 import { markViewedByUser } from '../../src/views/views.service.js';
+import { changeTour } from '../../src/tour/tour.service.js';
 import { closeDeps, createUser, DEADLOCK, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
@@ -448,6 +449,11 @@ describe('requests in flight during the deletion write nothing', () => {
       'default view',
       (c) => changeDefaultView(deps, c.id, 'gm'),
       async (c) => ((await userRow(c.id)).defaultView === 'player' ? 0 : 1),
+    ],
+    [
+      'tour',
+      (c) => changeTour(deps, c.id, { type: 'reset' }),
+      async (c) => ((await userRow(c.id)).tour === null ? 0 : 1),
     ],
     [
       'unlink',
