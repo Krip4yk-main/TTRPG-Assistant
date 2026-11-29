@@ -129,6 +129,14 @@ describe('SavedSearchesDialog', () => {
     expect(q('.muted-digest')).toBeNull();
   });
 
+  it.each([
+    ['five saved', [1, 2, 3, 4, 5].map((id) => item(id))],
+    ['muted', [item(1, { notify: true })]],
+  ])('the category hint is above the list: %s', async (_, items) => {
+    await create(list(items));
+    expect(q('.turns-on')).not.toBeNull();
+  });
+
   it('digest on but the category off: says nothing comes and links to the settings', async () => {
     await create(list([item(1, { notify: true })]));
     expect(q('.muted-digest')!.querySelector('a')!.getAttribute('href')).toBe(

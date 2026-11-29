@@ -10,6 +10,7 @@ import {
   Router,
 } from '@angular/router';
 import { type ViewMode, isViewMode } from '@nri/shared';
+import { AuthStore } from '../auth/auth.store';
 import { ViewModeStore } from './view-mode.store';
 
 /** `data` маршруту, що належить одному виду. Решта сторінок — спільні (без `view`). */
@@ -34,7 +35,7 @@ const VIEW_PARAM = 'view';
 
 /**
  * Сторінка обох видів (своя в кожному): посилання може задати вид параметром `?view=gm|player`.
- * Застосований параметр прибирається з адреси — далі вид перемикає лише людина.
+ * Застосований параметр прибирається з адреси (гостю — після входу) — далі вид перемикає лише людина.
  */
 export function bothViewsPage(): { viewParam: true } {
   return { viewParam: true };
@@ -85,6 +86,7 @@ function switchOf(info: unknown): ViewMode | null {
 export class ViewModeRouting {
   private readonly router = inject(Router);
   private readonly store = inject(ViewModeStore);
+  private readonly auth = inject(AuthStore);
 
   /** Вид, який навігація `id` застосує, коли завершиться успішно. */
   private pending: { id: number; view: ViewMode } | null = null;
@@ -113,8 +115,9 @@ export class ViewModeRouting {
     });
   }
 
+  /** Гостю параметр лишається до входу: повернення на цю адресу відкриє потрібний вид. */
   private dropViewParam(): void {
-    if (!paramView(this.router.routerState.snapshot.root)) return;
+    if (!this.auth.isActive() || !paramView(this.router.routerState.snapshot.root)) return;
     void this.router.navigate([], {
       queryParams: { [VIEW_PARAM]: null },
       queryParamsHandling: 'merge',

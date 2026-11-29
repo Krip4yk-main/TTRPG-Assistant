@@ -1,6 +1,6 @@
 <a class="skip-link" href="#main-content">{{ 'shell.skipToContent' | translate }}</a>
 
-<header class="plank qb-wood">
+<header class="plank qb-wood" [class.player-nav]="auth.isActive() && viewMode.mode() === 'player'">
   <a class="brand nri-touch" routerLink="/">
     <nri-brand-mark class="mark" [size]="30" />
     <span class="brand-name">{{ 'app.title' | translate }}</span>

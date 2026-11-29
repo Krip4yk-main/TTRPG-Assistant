@@ -131,6 +131,74 @@ describe('GmFilter', () => {
     expect(el.querySelector('[data-gm="b"]')!.textContent).toContain('Майстер b');
   });
 
+  it('after a choice the focused field gets a fresh list: ArrowDown opens it', async () => {
+    await create();
+    await focus();
+    await wait();
+    await answer(http.expectOne(URL), [gm('a'), gm('b')]);
+    options()[0]!.click();
+    fixture.componentRef.setInput('selected', ['a']);
+    fixture.componentRef.setInput('request', { format: 'online', gmPublicIds: ['a'] });
+    await settle();
+    expect(document.activeElement).toBe(field());
+    await wait();
+    await answer(http.expectOne(URL), [gm('a'), gm('b')]);
+    field().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true } as never),
+    );
+    await settle();
+    expect(options().map((o) => o.textContent)).toEqual([expect.stringContaining('Майстер b')]);
+  });
+
+  it.each(['click', 'keydown'])('an idle list is asked for on %s', async (kind) => {
+    await create();
+    field().dispatchEvent(
+      kind === 'click'
+        ? new Event('click', { bubbles: true })
+        : new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    await settle();
+    await wait();
+    await answer(http.expectOne(URL), [gm('a')]);
+  });
+
+  it.each([
+    ['another filter', { format: 'offline' as const }, { format: 'offline' }],
+    [
+      'the calendar resolved',
+      { calendar: { mode: 'mine' as const } },
+      { calendar: { mode: 'mine' } },
+    ],
+  ])('%s while typing: asked again with the typed text', async (_, request, filters) => {
+    await create();
+    await type('ga');
+    fixture.componentRef.setInput('request', request);
+    await settle();
+    await wait();
+    const req = http.expectOne(URL);
+    expect(body(req)).toMatchObject({ filters, q: 'ga' });
+    await answer(req, [gm('a')]);
+    expect(options()).toHaveLength(1);
+    expect(field().value).toBe('ga');
+  });
+
+  it('the tenth choice turns the field off: the focus goes to its chip', async () => {
+    const ids = Array.from({ length: SEARCH_GMS_MAX - 1 }, (_, i) => `g${i}`);
+    await create(ids);
+    await answer(
+      http.expectOne(URL),
+      ids.map((id) => gm(id)),
+    );
+    await type('z');
+    await wait();
+    await answer(http.expectOne(URL), [gm('z')]);
+    options()[0]!.click();
+    fixture.componentRef.setInput('selected', [...ids, 'z']);
+    await settle();
+    expect(field().disabled).toBe(true);
+    expect(document.activeElement).toBe(el.querySelector('[data-gm="z"] .chip-remove'));
+  });
+
   it('«more» loads the next page by the cursor; empty pages go on by themselves', async () => {
     await create();
     await type('x');
@@ -218,13 +286,15 @@ describe('GmFilter', () => {
     expect(status()).toBe('search.filters.gms.full');
   });
 
-  it('other filters changed: the found list is dropped and asked again on focus', async () => {
+  it('other filters changed without focus: dropped, asked again on focus', async () => {
     await create();
     await focus();
     await wait();
     await answer(http.expectOne(URL), [gm('a')]);
+    field().blur();
     fixture.componentRef.setInput('request', { format: 'offline' });
     await settle();
+    await wait();
     expect(options()).toHaveLength(0);
     await focus();
     await wait();

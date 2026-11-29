@@ -98,6 +98,9 @@
       @if (st.items.length === 0) {
         <p class="nri-muted empty">{{ 'search.saved.empty' | translate }}</p>
       } @else {
+        @if (discoveryOff()) {
+          <p class="nri-muted hint turns-on">{{ 'search.saved.turnsOn' | translate }}</p>
+        }
         <ul class="items">
           @for (s of st.items; track s.id) {
             <li class="item" [attr.data-saved]="s.id">
@@ -190,9 +193,6 @@
             </li>
           }
         </ul>
-        @if (discoveryOff() && !digestMuted()) {
-          <p class="nri-muted hint">{{ 'search.saved.turnsOn' | translate }}</p>
-        }
       }
     </section>
   } @else {

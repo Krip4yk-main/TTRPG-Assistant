@@ -260,7 +260,25 @@ describe('SearchPage', () => {
       await flush(expectSearch(), { items: [], nextCursor: null });
       expect(button('save-filter')).toBeNull();
       const link = el().querySelector<HTMLAnchorElement>('a.save-login')!;
-      expect(link.getAttribute('href')).toBe('/login?returnTo=%2F%3Fformat%3Donline');
+      expect(link.getAttribute('href')).toBe(
+        '/login?returnTo=%2F%3Fformat%3Donline%26view%3Dplayer',
+      );
+    });
+
+    it('«view» of a guest survives a filter change', async () => {
+      await setup(null, '/?sort=newest&view=player');
+      await flush(expectSearch(), { items: [], nextCursor: null });
+      await pickText(
+        el().querySelector<HTMLElement>('mat-select[name="format"]')!,
+        'games.format.online',
+        settle,
+      );
+      expect(router.parseUrl(router.url).queryParams).toEqual({
+        sort: 'newest',
+        view: 'player',
+        format: 'online',
+      });
+      await flush(expectSearch(), { items: [], nextCursor: null });
     });
 
     it('«save» gets the current request without a cursor', async () => {

@@ -167,6 +167,24 @@ describe('ViewModeRouting', () => {
       expect(store.mode()).toBe(mode);
     });
 
+    it('гостю параметр лишається до входу', async () => {
+      const { router, store } = setup('gm');
+      TestBed.inject(AuthStore).setMe(null);
+      await router.navigateByUrl('/?sort=newest&view=player');
+      await new Promise((r) => setTimeout(r));
+      expect(router.url).toBe('/?sort=newest&view=player');
+      TestBed.inject(AuthStore).setMe({
+        id: 1,
+        status: 'active',
+        defaultView: 'gm',
+      } as unknown as MeDto);
+      expect(store.mode()).toBe('gm');
+      await router.navigateByUrl('/calendar');
+      await router.navigateByUrl('/?sort=newest&view=player');
+      await vi.waitFor(() => expect(router.url).toBe('/?sort=newest'));
+      expect(store.mode()).toBe('player');
+    });
+
     it('невідоме значення й сторінки без нього вид не змінюють', async () => {
       const { router, store } = setup('gm');
       await router.navigateByUrl('/my-games?view=admin');

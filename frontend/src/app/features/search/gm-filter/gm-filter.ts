@@ -104,6 +104,8 @@ export class GmFilter {
   private readonly trigger = viewChild(MatAutocompleteTrigger);
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private query = '';
+  /** Щойно вибрано майстра, після якого місць немає. */
+  private pickedLast = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listSub: Subscription | null = null;
   private labelsSub: Subscription | null = null;
@@ -113,10 +115,23 @@ export class GmFilter {
       const selected = this.selected();
       untracked(() => this.loadLabels(selected));
     });
-    // Решта фільтрів змінилась — знайдене вже не про них.
+    // Решта фільтрів змінилась — знайдене вже не про них; поле у фокусі лишається з живим списком.
     effect(() => {
       this.request();
-      untracked(() => this.resetList());
+      untracked(() => {
+        this.resetList();
+        if (this.fieldFocused()) this.ensureList();
+      });
+    });
+    // Вибрано останнього можливого: поле вимикається — фокус на його кнопку, а не в нікуди.
+    effect(() => {
+      if (!this.full() || !this.pickedLast) return;
+      this.pickedLast = false;
+      afterNextRender(
+        () =>
+          this.host.nativeElement.querySelector<HTMLElement>('li:last-child .chip-remove')?.focus(),
+        { injector: this.injector },
+      );
     });
     inject(DestroyRef).onDestroy(() => {
       this.cancelList();
@@ -151,8 +166,14 @@ export class GmFilter {
     this.labels.update((map) => new Map([...map, ...items.map((g) => [g.publicId, g] as const)]));
   }
 
-  protected onFocus(): void {
-    if (this.state() === 'idle') this.schedule(this.query);
+  /** Фокус, клік чи ↓ у полі: списку ще (або вже) немає — запитуємо. */
+  protected ensureList(): void {
+    if (this.state() === 'idle' && !this.full()) this.schedule(this.query);
+  }
+
+  private fieldFocused(): boolean {
+    const field = this.field()?.nativeElement;
+    return !!field && field.ownerDocument.activeElement === field;
   }
 
   protected onInput(event: Event): void {
@@ -217,8 +238,10 @@ export class GmFilter {
     if (field) field.value = '';
     const gm = this.found().find((g) => g.publicId === publicId);
     if (gm) this.remember([gm]);
-    if (!this.full()) this.changed.emit([...this.selected(), publicId]);
     this.query = '';
+    if (this.full()) return;
+    this.pickedLast = this.selected().length === SEARCH_GMS_MAX - 1;
+    this.changed.emit([...this.selected(), publicId]);
     this.resetList();
   }
 

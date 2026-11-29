@@ -269,10 +269,12 @@ export class SearchPage {
     void this.navigate({ ...this.filters(), sort });
   }
 
-  /** Вхід гостя з поверненням до цього ж пошуку. */
+  /** Вхід гостя з поверненням до цього ж пошуку, а не до «Моїх ігор» майстра. */
   protected readonly loginParams = computed(() => {
     this.params();
-    return returnToParams(this.router.url);
+    const url = this.router.parseUrl(this.router.url);
+    url.queryParams = { ...url.queryParams, view: 'player' };
+    return returnToParams(this.router.serializeUrl(url));
   });
   /** Чанк діалогу вантажиться або діалог відкрито — друге натискання не діє. */
   private savedOpening = false;
@@ -328,6 +330,8 @@ export class SearchPage {
     return this.router.navigate([], {
       relativeTo: this.route,
       queryParams: toSearchParams(f),
+      // Фільтри задають усі свої параметри; `view` гостя лишається до входу.
+      queryParamsHandling: 'merge',
       replaceUrl: true,
     });
   }

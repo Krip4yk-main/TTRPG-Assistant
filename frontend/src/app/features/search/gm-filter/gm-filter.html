@@ -10,7 +10,9 @@
     spellcheck="false"
     [matAutocomplete]="auto"
     [disabled]="full()"
-    (focus)="onFocus()"
+    (focus)="ensureList()"
+    (click)="ensureList()"
+    (keydown.arrowdown)="ensureList()"
     (input)="onInput($event)"
   />
   <mat-autocomplete

@@ -286,6 +286,11 @@ html .cdk-overlay-dark-backdrop {
   outline-offset: -1px;
 }
 
+// Список над полем не закриває його плаваючої мітки (клас — на панелі оверлея).
+.mat-mdc-autocomplete-panel-above .mat-mdc-autocomplete-panel.mat-mdc-autocomplete-panel {
+  margin-bottom: 10px;
+}
+
 // Одиночний вибір у mat-select: галочка вибраного варіанта за типовою схемою — світла
 // (on-secondary-container), тобто майже невидима на підсвіченому рядку; беремо колір акценту.
 // Мультиселект малює повні чекбокси — його не торкається.
