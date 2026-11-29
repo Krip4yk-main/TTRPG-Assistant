@@ -527,9 +527,10 @@ type ApplyPlan =
  *   `details.currentWeekdays`. У правила один час початку — час варіанта стає часом усіх днів.
  *   Перша сесія — найближча майбутня в день варіанта.
  * - `one_off` з цільовою сесією — її перенесення (`rescheduleSession`); сесії вже немає чи вона
- *   не запланована — 409 `SESSION_INVALID_STATE`, якщо не передано `asNewSession: true`.
- * - `one_off` без цілі — для ваншота його єдина сесія, для кампейну нова разова сесія
- *   (`createManualSession`, подія `session.created`).
+ *   не запланована — 409 `SESSION_INVALID_STATE`, якщо не передано `asNewSession: true`
+ *   (скасовану сесію ваншота перенесення оживляє).
+ * - `one_off` без цілі — для ваншота його єдина сесія (скасована — оживає), для
+ *   кампейну нова разова сесія (`createManualSession`, подія `session.created`).
  *
  * Ідемпотентність і паралельність: захоплення — умовний `UPDATE` (`applying_at`, лише якщо
  * `applied_at IS NULL` і немає свіжого захоплення); паралельний виклик під час застосування —
@@ -651,6 +652,17 @@ async function planApply(
     if (s && s.gameId === game.id && s.status === 'scheduled') {
       return { kind: 'reschedule', sessionId: poll.sessionId, startsAt };
     }
+    // Скасовану сесію ваншота перенесення оживляє (`rescheduleSession`; поруч із запланованою
+    // чи завершеною — 409).
+    if (
+      s &&
+      s.gameId === game.id &&
+      s.status === 'cancelled' &&
+      game.kind === 'oneshot' &&
+      !input.asNewSession
+    ) {
+      return { kind: 'reschedule', sessionId: poll.sessionId, startsAt };
+    }
     // Намір був перенести саме цю сесію — без явної згоди нову не створюємо.
     if (!input.asNewSession) throw new AppError(409, 'SESSION_INVALID_STATE');
   }
@@ -689,14 +701,22 @@ async function runPlan(
       });
       return plan.sessionId;
     case 'oneshot': {
-      // Ваншот: його єдина запланована сесія (матеріалізуємо, якщо ще немає).
+      // Ваншот: його єдина запланована сесія (матеріалізуємо, якщо ще немає); якщо її скасовано —
+      // остання скасована: перенесення її оживляє (поруч із завершеною — 409).
       await materializeSessions(deps, game.id);
-      const [s] = await deps.db
-        .select({ id: gameSessions.id })
+      const open = await deps.db
+        .select({ id: gameSessions.id, status: gameSessions.status })
         .from(gameSessions)
-        .where(and(eq(gameSessions.gameId, game.id), eq(gameSessions.status, 'scheduled')))
-        .orderBy(asc(gameSessions.startsAt))
-        .limit(1);
+        .where(
+          and(
+            eq(gameSessions.gameId, game.id),
+            inArray(gameSessions.status, ['scheduled', 'cancelled']),
+          ),
+        )
+        .orderBy(asc(gameSessions.startsAt), asc(gameSessions.id));
+      const s =
+        open.find((x) => x.status === 'scheduled') ??
+        open.filter((x) => x.status === 'cancelled').at(-1);
       if (!s) throw new AppError(409, 'SESSION_INVALID_STATE');
       await rescheduleSession(deps, userId, s.id, {
         startsAt: plan.startsAt,

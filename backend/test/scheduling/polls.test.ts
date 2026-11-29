@@ -511,6 +511,83 @@ describe('polls: apply (GM, closed only, idempotent)', () => {
     ]);
   });
 
+  it.each(['no target', 'the cancelled session as the target', 'asNewSession'])(
+    'oneshot whose only session is cancelled (%s) → apply revives it',
+    async (mode) => {
+      const gm = await userWithAge(30, 'gm');
+      const a = await userWithAge(25, 'a');
+      const gameId = await createGame(
+        gm.cookie,
+        { kind: 'oneshot', recurrence: 'none', weekdays: [], startsAt: first.iso },
+        true,
+      );
+      await join(gm, gameId, a);
+      const sessions = () => db.select().from(gameSessions).where(eq(gameSessions.gameId, gameId));
+      const [s] = await sessions();
+      const poll = await createPoll(
+        gm,
+        gameId,
+        oneOffBody(mode === 'no target' ? {} : { sessionId: s!.id }),
+      );
+      await votes(a, poll, ['no', 'yes']);
+      await db
+        .update(gameSessions)
+        .set({ status: 'cancelled', cancelReason: 'Хворію' })
+        .where(eq(gameSessions.gameId, gameId));
+      // Давніша скасована лишається як є: оживає найпізніша.
+      await db.insert(gameSessions).values({
+        gameId,
+        startsAt: new Date(Date.now() - 5 * DAY),
+        durationMinutes: 180,
+        status: 'cancelled',
+        origin: 'manual',
+      });
+      const res = await call(
+        'post',
+        `/api/polls/${poll.id}/apply`,
+        gm.cookie,
+        mode === 'asNewSession' ? { asNewSession: true } : {},
+      );
+      expect(res.status).toBe(200);
+      expect(res.body.applied).toEqual({ kind: 'session', sessionId: s!.id });
+      const all = await sessions();
+      expect(all).toHaveLength(2);
+      expect(all.find((x) => x.id === s!.id)).toMatchObject({
+        status: 'scheduled',
+        cancelReason: null,
+        startsAt: new Date(poll.options[1]!.startsAt),
+      });
+    },
+  );
+
+  it('oneshot: a cancelled session is not revived next to a done one', async () => {
+    const gm = await userWithAge(30, 'gm');
+    const a = await userWithAge(25, 'a');
+    const gameId = await createGame(
+      gm.cookie,
+      { kind: 'oneshot', recurrence: 'none', weekdays: [], startsAt: first.iso },
+      true,
+    );
+    await join(gm, gameId, a);
+    const poll = await createPoll(gm, gameId);
+    await votes(a, poll, ['yes', 'no']);
+    await db
+      .update(gameSessions)
+      .set({ status: 'cancelled' })
+      .where(eq(gameSessions.gameId, gameId));
+    await db.insert(gameSessions).values({
+      gameId,
+      startsAt: new Date(Date.now() - DAY),
+      durationMinutes: 180,
+      status: 'done',
+      origin: 'manual',
+    });
+    const res = await call('post', `/api/polls/${poll.id}/apply`, gm.cookie, {});
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('SESSION_INVALID_STATE');
+    expect(await pollRow(poll.id)).toMatchObject({ appliedAt: null, applyingAt: null });
+  });
+
   it('a windowed session gets the exact option time (window cleared): target and oneshot', async () => {
     const { gm, a, b, gameId } = await group({ startWindowMinutes: 120 });
     await call('get', `/api/games/${gameId}/sessions`, gm.cookie);
