@@ -4,9 +4,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Meta } from '@angular/platform-browser';
-import { provideTranslateService } from '@ngx-translate/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import type { CatalogDto, GameCardDto, MeDto, PublicProfileDto } from '@nri/shared';
+import uk from '../../../../assets/i18n/uk.json';
 import { ProfilePage } from './profile-page';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
@@ -286,6 +288,32 @@ describe('ProfilePage', () => {
       http.expectOne({ method: 'DELETE', url: '/api/me/history/7/hidden' }).flush(null);
       await settle();
       expect(el().querySelector('[data-hidden-badge]')).toBeNull();
+    });
+
+    it('the toggle names the game and the change is announced', async () => {
+      await open(me, me.publicId, own([]));
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('uk', uk);
+      translate.use('uk');
+      await settle();
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+      const btn = () => el().querySelector<HTMLButtonElement>('button.hide-toggle')!;
+      expect(btn().getAttribute('aria-label')).toBe('Приховати з профілю гру «Туман над Дніпром»');
+      btn().click();
+      http.expectOne('/api/me/history/7/hidden').flush(null);
+      await settle();
+      expect(btn().getAttribute('aria-label')).toBe('Показати в профілі гру «Туман над Дніпром»');
+      expect(announce).toHaveBeenLastCalledWith(
+        'Гру «Туман над Дніпром» приховано з профілю.',
+        'polite',
+      );
+      btn().click();
+      http.expectOne('/api/me/history/7/hidden').flush(null);
+      await settle();
+      expect(announce).toHaveBeenLastCalledWith(
+        'Гру «Туман над Дніпром» знову видно в профілі.',
+        'polite',
+      );
     });
 
     it('a failed request leaves the state and shows an error', async () => {

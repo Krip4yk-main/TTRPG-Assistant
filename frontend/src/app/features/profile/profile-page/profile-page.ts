@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -55,6 +56,7 @@ export class ProfilePage {
   private readonly catalog = inject(CatalogStore);
   private readonly seo = inject(SeoService);
   private readonly translate = inject(TranslateService);
+  private readonly announcer = inject(LiveAnnouncer);
   private readonly dialog = inject(MatDialog);
 
   /** `:publicId` з маршруту. */
@@ -86,8 +88,20 @@ export class ProfilePage {
     if (!ids) return null;
     return ids.map((id) => this.catalog.systemName(id)).filter((n): n is string => !!n);
   });
-  protected readonly gamesAsGm = computed(() => this.profile()?.gamesAsGm ?? []);
-  protected readonly gamesAsPlayer = computed(() => this.profile()?.gamesAsPlayer ?? []);
+  /** Два однакові списки ігор профілю: веде й грає. */
+  protected readonly gameSections = computed(() => [
+    {
+      id: 'profile-gm',
+      title: 'profile.page.gamesAsGm',
+      games: this.profile()?.gamesAsGm ?? [],
+    },
+    {
+      id: 'profile-player',
+      title: 'profile.page.gamesAsPlayer',
+      games: this.profile()?.gamesAsPlayer ?? [],
+    },
+  ]);
+  protected readonly hasGames = computed(() => this.gameSections().some((s) => s.games.length > 0));
   /** id схованих ігор — бекенд надсилає їх лише власникові профілю й персоналу. */
   protected readonly hiddenIds = signal<ReadonlySet<number>>(new Set());
   /** Ігри, для яких триває запит «сховати/показати». */
@@ -126,7 +140,13 @@ export class ProfilePage {
   }
 
   /** «Приховати з профілю» / «Показати в профілі» — лише на власному профілі. */
-  protected async toggleHidden(gameId: number): Promise<void> {
+  protected async toggleHidden({
+    id: gameId,
+    title,
+  }: {
+    id: number;
+    title: string;
+  }): Promise<void> {
     if (!this.isMe() || this.hidePending().has(gameId)) return;
     const hide = !this.isHidden(gameId);
     this.hideError.set(false);
@@ -139,6 +159,12 @@ export class ProfilePage {
         else next.delete(gameId);
         return next;
       });
+      void this.announcer.announce(
+        this.translate.instant(hide ? 'profile.page.hidden.hidden' : 'profile.page.hidden.shown', {
+          title,
+        }) as string,
+        'polite',
+      );
     } catch {
       this.hideError.set(true);
     } finally {

@@ -159,7 +159,7 @@
             </div>
           </section>
 
-          @if (isMe() && (gamesAsGm().length || gamesAsPlayer().length)) {
+          @if (isMe() && hasGames()) {
             <p class="nri-muted hide-hint" data-hide-hint>
               {{ 'profile.page.hidden.hint' | translate }}
             </p>
@@ -170,87 +170,55 @@
             }
           }
 
-          <section class="games" aria-labelledby="profile-gm">
-            <h2 id="profile-gm">{{ 'profile.page.gamesAsGm' | translate }}</h2>
-            @if (gamesAsGm().length) {
-              <ul class="cards nri-card-grid">
-                @for (g of gamesAsGm(); track g.id) {
-                  <li [class.is-hidden]="isHidden(g.id)">
-                    <nri-game-card [game]="g" [guest]="!signedIn()" />
-                    @if (isHidden(g.id) || isMe()) {
-                      <div class="hide-row">
-                        @if (isHidden(g.id)) {
-                          <span class="hidden-badge" data-hidden-badge>
-                            <mat-icon aria-hidden="true">visibility_off</mat-icon>
-                            {{ 'profile.page.hidden.badge' | translate }}
-                          </span>
-                        }
-                        @if (isMe()) {
-                          <button
-                            mat-stroked-button
-                            type="button"
-                            class="hide-toggle"
-                            [disabled]="hidePending().has(g.id)"
-                            (click)="toggleHidden(g.id)"
-                          >
-                            {{
-                              (isHidden(g.id)
-                                ? 'profile.page.hidden.show'
-                                : 'profile.page.hidden.hide'
-                              ) | translate
-                            }}
-                          </button>
-                        }
-                      </div>
-                    }
-                  </li>
-                }
-              </ul>
-            } @else {
-              <p class="nri-muted">{{ 'profile.page.noGames' | translate }}</p>
-            }
-          </section>
-
-          <section class="games" aria-labelledby="profile-player">
-            <h2 id="profile-player">{{ 'profile.page.gamesAsPlayer' | translate }}</h2>
-            @if (gamesAsPlayer().length) {
-              <ul class="cards nri-card-grid">
-                @for (g of gamesAsPlayer(); track g.id) {
-                  <li [class.is-hidden]="isHidden(g.id)">
-                    <nri-game-card [game]="g" [guest]="!signedIn()" />
-                    @if (isHidden(g.id) || isMe()) {
-                      <div class="hide-row">
-                        @if (isHidden(g.id)) {
-                          <span class="hidden-badge" data-hidden-badge>
-                            <mat-icon aria-hidden="true">visibility_off</mat-icon>
-                            {{ 'profile.page.hidden.badge' | translate }}
-                          </span>
-                        }
-                        @if (isMe()) {
-                          <button
-                            mat-stroked-button
-                            type="button"
-                            class="hide-toggle"
-                            [disabled]="hidePending().has(g.id)"
-                            (click)="toggleHidden(g.id)"
-                          >
-                            {{
-                              (isHidden(g.id)
-                                ? 'profile.page.hidden.show'
-                                : 'profile.page.hidden.hide'
-                              ) | translate
-                            }}
-                          </button>
-                        }
-                      </div>
-                    }
-                  </li>
-                }
-              </ul>
-            } @else {
-              <p class="nri-muted">{{ 'profile.page.noGames' | translate }}</p>
-            }
-          </section>
+          @for (section of gameSections(); track section.id) {
+            <section class="games" [attr.aria-labelledby]="section.id">
+              <h2 [id]="section.id">{{ section.title | translate }}</h2>
+              @if (section.games.length) {
+                <ul class="cards nri-card-grid">
+                  @for (g of section.games; track g.id) {
+                    <li [class.is-hidden]="isHidden(g.id)">
+                      <nri-game-card [game]="g" [guest]="!signedIn()" />
+                      @if (isHidden(g.id) || isMe()) {
+                        <div class="hide-row">
+                          @if (isHidden(g.id)) {
+                            <span class="hidden-badge" data-hidden-badge>
+                              <mat-icon aria-hidden="true">visibility_off</mat-icon>
+                              {{ 'profile.page.hidden.badge' | translate }}
+                            </span>
+                          }
+                          @if (isMe()) {
+                            <button
+                              mat-stroked-button
+                              type="button"
+                              class="hide-toggle"
+                              disabledInteractive
+                              [disabled]="hidePending().has(g.id)"
+                              [attr.aria-label]="
+                                (isHidden(g.id)
+                                  ? 'profile.page.hidden.showAria'
+                                  : 'profile.page.hidden.hideAria'
+                                ) | translate: { title: g.title }
+                              "
+                              (click)="toggleHidden(g)"
+                            >
+                              {{
+                                (isHidden(g.id)
+                                  ? 'profile.page.hidden.show'
+                                  : 'profile.page.hidden.hide'
+                                ) | translate
+                              }}
+                            </button>
+                          }
+                        </div>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="nri-muted">{{ 'profile.page.noGames' | translate }}</p>
+              }
+            </section>
+          }
         }
       }
     }
