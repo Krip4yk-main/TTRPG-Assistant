@@ -1,4 +1,7 @@
 import type {
+  ChannelFailedInput,
+  ChannelPostItem,
+  ChannelSentInput,
   TelegramActionInput,
   TelegramActionResult,
   TelegramOutboxFailedInput,
@@ -39,6 +42,12 @@ export type BackendClient = {
   markSent(id: number): Promise<void>;
   /** Повідомляє про невдачу (тимчасову чи остаточну). Кидає при збої. */
   markFailed(id: number, input: TelegramOutboxFailedInput): Promise<void>;
+  /** Забирає завдання Telegram-каналу (лок на 4 хв). Кидає при збої; старий бекенд — 404. */
+  claimChannel(limit: number): Promise<ChannelPostItem[]>;
+  /** Дію з дописом виконано. Кидає при збої. */
+  channelSent(gameId: number, input: ChannelSentInput): Promise<void>;
+  /** Дія з дописом не вдалася. Кидає при збої. */
+  channelFailed(gameId: number, input: ChannelFailedInput): Promise<void>;
   /** Сигнал життя бота для стану сервісів (План 25). Кидає при збої. */
   heartbeat(): Promise<void>;
 };
@@ -122,6 +131,17 @@ export function createBackendClient(
     },
     async markFailed(id, input) {
       await post(`/telegram/outbox/${id}/failed`, input);
+    },
+    async claimChannel(limit) {
+      const res = await post('/telegram/channel/claim', { limit });
+      const data = (await res.json()) as { items?: ChannelPostItem[] };
+      return Array.isArray(data.items) ? data.items : [];
+    },
+    async channelSent(gameId, input) {
+      await post(`/telegram/channel/${gameId}/sent`, input);
+    },
+    async channelFailed(gameId, input) {
+      await post(`/telegram/channel/${gameId}/failed`, input);
     },
     async heartbeat() {
       await post('/bot/heartbeat', {});

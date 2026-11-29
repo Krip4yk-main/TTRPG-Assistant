@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Bot } from 'grammy';
+import { Api, Bot } from 'grammy';
 import { createBackendClient } from './api/backend-client.js';
 import type { BackendClient } from './api/backend-client.js';
 import { loadEnv } from './config/env.js';
+import { CHANNEL_API_TIMEOUT_SEC, startChannelLoop } from './delivery/channel.js';
 import { handleCallback } from './delivery/callbacks.js';
 import { startPoller } from './delivery/poller.js';
 import { renderItem } from './delivery/render.js';
@@ -74,10 +75,15 @@ export async function main(): Promise<void> {
     api: bot.api,
     render: (item) => renderItem(item, env.PUBLIC_BASE_URL),
   });
+  // Дописи Telegram-каналу (План 34): окремий цикл і окремий клієнт із коротким таймаутом.
+  const channel = startChannelLoop({
+    client,
+    api: new Api(env.TELEGRAM_BOT_TOKEN, { timeoutSeconds: CHANNEL_API_TIMEOUT_SEC }),
+  });
   let heartbeat: { stop(): void } | undefined;
   const stop = (): void => {
     heartbeat?.stop();
-    void poller.stop().finally(() => void bot.stop());
+    void Promise.allSettled([poller.stop(), channel.stop()]).finally(() => void bot.stop());
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
