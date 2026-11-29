@@ -99,6 +99,7 @@ describe('SessionsList', () => {
     list: SessionDto[] = all,
     rateable = false,
     paused = false,
+    headers: Record<string, string> = {},
   ) {
     dialogOpen = vi.fn();
     changed = vi.fn<() => void>();
@@ -133,7 +134,7 @@ describe('SessionsList', () => {
     fixture.componentInstance.changed.subscribe(() => changed());
     el = fixture.nativeElement as HTMLElement;
     await settle();
-    http.expectOne('/api/games/3/sessions').flush(list);
+    http.expectOne('/api/games/3/sessions').flush(list, { headers });
     await settle();
   }
 
@@ -187,6 +188,196 @@ describe('SessionsList', () => {
     [...row(id)!.querySelectorAll<HTMLButtonElement>('button[data-action]')].map(
       (b) => b.dataset['action'],
     );
+
+  describe('earlier sessions (PROD-4)', () => {
+    const URL = '/api/games/3/sessions';
+    const EARLIER = `${URL}/earlier`;
+    const old = (id: number, day: string): SessionDto => ({
+      ...done,
+      id,
+      startsAt: `2026-0${day}T17:00:00.000Z`,
+      summary: null,
+    });
+    const e1 = old(21, '9-20');
+    const e2 = old(22, '9-13');
+    const e3 = old(23, '9-06');
+    const e4 = old(24, '8-30');
+    const headers = { 'X-Sessions-Earlier': '1' };
+    const button = () => el.querySelector<HTMLButtonElement>('.show-earlier');
+    const past = () =>
+      [...el.querySelectorAll<HTMLElement>('.past [data-session-id]')].map((n) =>
+        Number(n.dataset['sessionId']),
+      );
+    const expectEarlier = () => http.expectOne((r) => r.url === EARLIER);
+
+    async function open(isGm = false, list: SessionDto[] = all) {
+      await create(isGm, true, list, false, false, headers);
+    }
+    async function showFirstPage(isGm = false) {
+      await open(isGm);
+      document.body.append(el);
+      button()!.click();
+      await settle();
+      const req = expectEarlier();
+      expect(req.request.params.get('cursor')).toBeNull();
+      expect(req.request.params.get('limit')).toBe('20');
+      req.flush({ items: [e1, e2], nextCursor: 'c1' });
+      await settle();
+      await settle();
+    }
+
+    it('no button without earlier sessions (and from an old server)', async () => {
+      await create(false);
+      expect(button()).toBeNull();
+    });
+
+    it('shows pages below the list, focuses the first added row, hides the button at the end', async () => {
+      await showFirstPage();
+      expect(past()).toEqual([2, 1, 21, 22]);
+      expect(document.activeElement).toBe(row(21));
+      button()!.click();
+      button()!.click();
+      await settle();
+      const req = expectEarlier();
+      expect(req.request.params.get('cursor')).toBe('c1');
+      req.flush({ items: [e3], nextCursor: null });
+      await settle();
+      expect(past()).toEqual([2, 1, 21, 22, 23]);
+      expect(button()).toBeNull();
+    });
+
+    it('a game with only earlier sessions is not «empty»', async () => {
+      await open(false, []);
+      expect(el.textContent).not.toContain('sessions.empty');
+      expect(button()).not.toBeNull();
+    });
+
+    it('an error keeps the list and the button; the next click retries', async () => {
+      await open();
+      button()!.click();
+      await settle();
+      expectEarlier().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+      await settle();
+      expect(el.querySelector('.earlier [role="alert"]')!.textContent).toContain(
+        'sessions.earlierError',
+      );
+      expect(past()).toEqual([2, 1]);
+      button()!.click();
+      await settle();
+      expect(el.querySelector('.earlier [role="alert"]')).toBeNull();
+      expectEarlier().flush({ items: [e1], nextCursor: null });
+      await settle();
+      expect(past()).toEqual([2, 1, 21]);
+    });
+
+    it('a realtime reload refetches the loaded pages: nothing dropped, duplicated or stale', async () => {
+      await showFirstPage();
+      const reload = fixture.componentInstance.reload(true);
+      // Сесія 21 — і в списку (перекриття), 25 — постаріла зі списку, 22 — уже з підсумком.
+      http.expectOne(URL).flush([e1, done, upcoming], { headers });
+      await settle();
+      expectEarlier().flush({
+        items: [e1, old(25, '9-18'), { ...e2, summary: 'Підсумок' }],
+        nextCursor: 'c9',
+      });
+      await reload;
+      await settle();
+      expect(past()).toEqual([1, 21, 25, 22]);
+      expect(row(22)!.textContent).toContain('Підсумок');
+      button()!.click();
+      await settle();
+      const next = expectEarlier();
+      expect(next.request.params.get('cursor')).toBe('c9');
+      next.flush({ items: [], nextCursor: null });
+      await settle();
+      expect(button()).toBeNull();
+    });
+
+    it('the reload goes as deep as what was shown', async () => {
+      await showFirstPage();
+      const reload = fixture.componentInstance.reload();
+      http.expectOne(URL).flush(all, { headers });
+      await settle();
+      // Нові раніші відсунули 22 за першу сторінку — беремо далі.
+      expectEarlier().flush({ items: [old(26, '9-27'), e1], nextCursor: 'p1' });
+      await settle();
+      const second = expectEarlier();
+      expect(second.request.params.get('cursor')).toBe('p1');
+      second.flush({ items: [e2], nextCursor: 'p2' });
+      expect(await reload).toBe(true);
+      await settle();
+      expect(past()).toEqual([2, 1, 26, 21, 22]);
+    });
+
+    it('a failed refetch keeps the loaded earlier sessions and reports the failure', async () => {
+      await showFirstPage();
+      const reload = fixture.componentInstance.reload();
+      http.expectOne(URL).flush([done, upcoming], { headers });
+      await settle();
+      expectEarlier().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+      expect(await reload).toBe(false);
+      await settle();
+      expect(past()).toEqual([1, 21, 22]);
+    });
+
+    it('a page requested before a reload is asked again from the fresh state', async () => {
+      await showFirstPage();
+      button()!.click();
+      await settle();
+      const stale = expectEarlier();
+      const reload = fixture.componentInstance.reload();
+      stale.flush({ items: [e3], nextCursor: 'stale' });
+      await settle();
+      http.expectOne(URL).flush(all, { headers });
+      await settle();
+      expectEarlier().flush({ items: [e1, e2], nextCursor: 'fresh' });
+      await reload;
+      await settle();
+      const again = expectEarlier();
+      expect(again.request.params.get('cursor')).toBe('fresh');
+      again.flush({ items: [e3, e4], nextCursor: null });
+      await settle();
+      expect(past()).toEqual([2, 1, 21, 22, 23, 24]);
+    });
+
+    it('an old session just finished stays visible among the earlier ones', async () => {
+      const forgotten: SessionDto = { ...e2, status: 'scheduled', doneAt: null };
+      await open(true, [forgotten, done]);
+      document.body.append(el);
+      expect(buttons(22)).toEqual(['finish', 'reschedule', 'cancel']);
+      dialogOpen.mockReturnValueOnce({ afterClosed: () => of(e2) });
+      row(22)!.querySelector<HTMLButtonElement>('button[data-action="finish"]')!.click();
+      await settle();
+      http.expectOne(URL).flush([done], { headers });
+      await settle();
+      expectEarlier().flush({ items: [e1, e2, e3], nextCursor: null });
+      await settle();
+      await settle();
+      expect(past()).toEqual([1, 21, 22, 23]);
+      expect(buttons(22)).toEqual([]);
+      expect(document.activeElement).toBe(row(22));
+    });
+
+    it('earlier rows follow the same action rules; a summary edit updates the row', async () => {
+      await showFirstPage(true);
+      expect(buttons(21)).toEqual([]);
+      dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ ...e1, summary: 'Дописано' }) });
+      row(21)!.querySelector<HTMLButtonElement>('[data-summary-action="edit"]')!.click();
+      await settle();
+      expect(row(21)!.textContent).toContain('Дописано');
+    });
+
+    it('another game starts from its own list', async () => {
+      await showFirstPage();
+      fixture.componentRef.setInput('gameId', 4);
+      await settle();
+      expect(past()).toEqual([]);
+      http.expectOne('/api/games/4/sessions').flush([done], { headers });
+      await settle();
+      expect(past()).toEqual([1]);
+      expect(button()).not.toBeNull();
+    });
+  });
 
   it('splits upcoming and past, marks rescheduled, shows reasons and summaries', async () => {
     await create(false);

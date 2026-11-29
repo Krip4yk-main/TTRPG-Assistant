@@ -21,7 +21,7 @@
       </button>
     </div>
   } @else if (sessions(); as list) {
-    @if (list.length === 0) {
+    @if (list.length === 0 && !moreEarlier()) {
       <p class="nri-muted">{{ 'sessions.empty' | translate }}</p>
     }
     @if (upcoming().length) {
@@ -39,6 +39,23 @@
           <ng-container *ngTemplateOutlet="row; context: { $implicit: s }" />
         }
       </ul>
+    }
+    @if (moreEarlier()) {
+      <div class="earlier">
+        @if (earlierFailed()) {
+          <p class="nri-alert" role="alert">{{ 'sessions.earlierError' | translate }}</p>
+        }
+        <button
+          mat-stroked-button
+          type="button"
+          class="show-earlier"
+          [disabled]="earlierBusy()"
+          [disabledInteractive]="true"
+          (click)="showEarlier()"
+        >
+          {{ (earlierBusy() ? 'common.loading' : 'sessions.showEarlier') | translate }}
+        </button>
+      </div>
     }
   } @else {
     <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>

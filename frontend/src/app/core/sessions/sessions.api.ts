@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { map, type Observable } from 'rxjs';
 import type {
   CancelSessionInput,
+  EarlierSessionsDto,
   FinishSessionInput,
   RescheduleSessionInput,
   RsvpStatus,
@@ -11,14 +12,45 @@ import type {
   SessionWindowSlotsDto,
 } from '@nri/shared';
 
+/** Дзеркало `SESSIONS_EARLIER_HEADER` з @nri/shared. */
+const EARLIER_HEADER = 'X-Sessions-Earlier';
+
+/** Список сесій; `hasEarlier` — є ще раніші (`earlier`). */
+export interface SessionsPage {
+  items: SessionDto[];
+  hasEarlier: boolean;
+}
+
 /** Тонкий шар над HTTP API сесій гри. */
 @Injectable({ providedIn: 'root' })
 export class SessionsApi {
   private readonly http = inject(HttpClient);
 
-  /** Сесії гри (минулі 30 діб і всі майбутні) — майстру й активним учасникам. */
+  /**
+   * Сесії гри (минулі 30 діб, усі майбутні й незавершені) — майстру й активним учасникам.
+   * Без заголовка (старий бекенд) раніших немає.
+   */
+  listPage(gameId: number): Observable<SessionsPage> {
+    return this.http
+      .get<SessionDto[]>(`/api/games/${gameId}/sessions`, { observe: 'response' })
+      .pipe(
+        map((res) => ({
+          items: res.body ?? [],
+          hasEarlier: res.headers.get(EARLIER_HEADER) === '1',
+        })),
+      );
+  }
+
+  /** Те саме без ознаки раніших — для вибору серед майбутніх сесій. */
   list(gameId: number): Observable<SessionDto[]> {
-    return this.http.get<SessionDto[]>(`/api/games/${gameId}/sessions`);
+    return this.listPage(gameId).pipe(map((page) => page.items));
+  }
+
+  /** Раніші сесії (решта, якої немає в `listPage`), новіші першими. */
+  earlier(gameId: number, cursor: string | null, limit: number): Observable<EarlierSessionsDto> {
+    return this.http.get<EarlierSessionsDto>(`/api/games/${gameId}/sessions/earlier`, {
+      params: { limit, ...(cursor ? { cursor } : {}) },
+    });
   }
 
   reschedule(id: number, input: RescheduleSessionInput): Observable<SessionDto> {

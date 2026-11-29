@@ -21,9 +21,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+  EARLIER_SESSIONS_PAGE,
+  EARLIER_SESSIONS_PAGE_MAX,
   SESSION_RATING_WINDOW_DAYS,
   X_CARD_COOLDOWN_SEC,
   xCardWindow,
+  type EarlierSessionsDto,
   type RsvpStatus,
   type SessionDto,
 } from '@nri/shared';
@@ -32,7 +35,7 @@ import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { NotesApi, type NoteSource } from '../../../core/notes/notes.api';
 import { formatDateTime, formatWindow, viewerTimeZone } from '../../../core/i18n/dates';
-import { SessionsApi } from '../../../core/sessions/sessions.api';
+import { SessionsApi, type SessionsPage } from '../../../core/sessions/sessions.api';
 import { changedKeys, Highlighter } from '../../../core/realtime/highlight';
 import { ViewsService } from '../../../core/views/views.service';
 import {
@@ -70,6 +73,23 @@ export type SummaryAction = 'edit' | 'send';
 const SUMMARY_CLAMP_CHARS = 240;
 const SUMMARY_CLAMP_LINES = 3;
 
+/** Позиція сесії в списку (порядок: час початку, потім id). */
+type SessionPos = Pick<SessionDto, 'id' | 'startsAt'>;
+
+const comparePos = (a: SessionPos, b: SessionPos): number =>
+  Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id - b.id;
+
+/** Завантажені раніші сесії: до якої позиції дійшли й звідки продовжити. */
+interface EarlierSessions {
+  items: SessionDto[];
+  /** Остання (найстаріша) завантажена; `null` — ще не завантажували. */
+  floor: SessionPos | null;
+  /** Наступна сторінка; `null` — з початку (`floor = null`) або кінець. */
+  cursor: string | null;
+}
+
+const NO_EARLIER: EarlierSessions = { items: [], floor: null, cursor: null };
+
 interface Message {
   kind: 'error' | 'info';
   key: string;
@@ -101,6 +121,7 @@ const DIALOG_OPTIONS = {
  * може його змінити й один раз надіслати учасникам). Час — у поясі глядача з назвою поясу,
  * якщо він відрізняється від поясу гри. Майстер (поки гра набирає чи йде) може перенести чи
  * скасувати заплановану сесію, а завершити — лише ту, що вже почалась (також на паузі).
+ * Проведені й скасовані понад 30 діб тому — за кнопкою «Показати раніші».
  */
 @Component({
   selector: 'nri-sessions-list',
@@ -140,7 +161,27 @@ export class SessionsList {
   /** Глядач сам змінив дані (RSVP) — власний пінг не має піднімати банер. */
   readonly mutated = output<void>();
 
-  protected readonly sessions = signal<SessionDto[] | null>(null);
+  /** Список із сервера; `null` — ще не завантажено. */
+  private readonly listed = signal<SessionsPage | null>(null);
+  private readonly earlier = signal<EarlierSessions>(NO_EARLIER);
+  /** Список разом із завантаженими ранішими, без повторів (свіжіший — зі списку). */
+  protected readonly sessions = computed<SessionDto[] | null>(() => {
+    const listed = this.listed();
+    if (!listed) return null;
+    const ids = new Set(listed.items.map((s) => s.id));
+    const rest = this.earlier().items.filter((s) => !ids.has(s.id));
+    return [...rest, ...listed.items].sort(comparePos);
+  });
+  /** Є ще не показані раніші сесії — кнопка «Показати раніші». */
+  protected readonly moreEarlier = computed(() => {
+    const { floor, cursor } = this.earlier();
+    return floor ? cursor !== null : (this.listed()?.hasEarlier ?? false);
+  });
+  protected readonly earlierBusy = signal(false);
+  protected readonly earlierFailed = signal(false);
+  /** Останнє завантаження списку: застарілі відповіді не застосовуються. */
+  private current: Promise<boolean> = Promise.resolve(true);
+  private loadSeq = 0;
   protected readonly loadFailed = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal<Message | null>(null);
@@ -183,7 +224,12 @@ export class SessionsList {
   constructor() {
     effect(() => {
       const id = this.gameId();
-      untracked(() => void this.load(id));
+      untracked(() => {
+        this.listed.set(null);
+        this.earlier.set(NO_EARLIER);
+        this.earlierFailed.set(false);
+        void this.load(id);
+      });
     });
     const clock = setInterval(() => this.now.set(Date.now()), CLOCK_MS);
     inject(DestroyRef).onDestroy(() => {
@@ -381,9 +427,9 @@ export class SessionsList {
   }
 
   private patch(id: number, patch: Partial<SessionDto>): void {
-    this.sessions.update(
-      (list) => list?.map((x) => (x.id === id ? { ...x, ...patch } : x)) ?? list,
-    );
+    const apply = (list: SessionDto[]) => list.map((x) => (x.id === id ? { ...x, ...patch } : x));
+    this.listed.update((l) => l && { ...l, items: apply(l.items) });
+    this.earlier.update((e) => ({ ...e, items: apply(e.items) }));
   }
 
   /** Розгорнути/згорнути приватну нотатку сесії (лише учасникам і майстру — як і сам список). */
@@ -522,8 +568,9 @@ export class SessionsList {
         done = 'pinThenFinish';
       }
       if (!result) return;
-      // Завершення зсуває вікно матеріалізації — беремо список із сервера.
-      await this.load(this.gameId(), true);
+      // Завершення зсуває вікно матеріалізації — беремо список із сервера. Стара сесія після
+      // завершення переходить до раніших — дозавантажуємо до неї, щоб рядок не зник.
+      await this.load(this.gameId(), true, s);
       this.message.set({ kind: 'info', key: `sessions.done.${done}` });
       this.changed.emit();
       this.focus(`[data-session-id="${s.id}"]`);
@@ -574,20 +621,111 @@ export class SessionsList {
     });
   }
 
-  private async load(gameId: number, silent = false): Promise<boolean> {
+  /** «Показати раніші»: наступна сторінка; фокус — на першу з доданих. */
+  protected async showEarlier(): Promise<void> {
+    if (this.earlierBusy()) return;
+    this.earlierBusy.set(true);
+    this.earlierFailed.set(false);
+    const gameId = this.gameId();
+    const shown = new Set((this.sessions() ?? []).map((s) => s.id));
+    try {
+      for (;;) {
+        await this.current;
+        if (gameId !== this.gameId()) return;
+        if (!this.moreEarlier()) break;
+        const seq = this.loadSeq;
+        const { items, floor, cursor } = this.earlier();
+        const page = await firstValueFrom(this.api.earlier(gameId, cursor, EARLIER_SESSIONS_PAGE));
+        // Поки чекали, список почали перечитувати — продовжимо вже від його стану.
+        if (seq !== this.loadSeq) continue;
+        this.earlier.set({
+          items: [...items, ...page.items],
+          floor: page.items.at(-1) ?? floor,
+          cursor: page.nextCursor,
+        });
+        // Раніших уже немає (змінились із часу списку) — кнопка зникає.
+        if (!page.items.length) this.listed.update((l) => l && { ...l, hasEarlier: false });
+        if (!this.isGm()) this.seen.track(page.items);
+        break;
+      }
+    } catch (err) {
+      if (toApiError(err).code !== 'UNAUTHENTICATED') this.earlierFailed.set(true);
+      return;
+    } finally {
+      this.earlierBusy.set(false);
+    }
+    const added = this.past().find((s) => !shown.has(s.id));
+    this.focus(added ? `[data-session-id="${added.id}"]` : '#sessions-title');
+  }
+
+  /**
+   * `keep` — сесія, рядок якої має лишитись видимим, навіть якщо вона тепер серед раніших.
+   * Уже завантажені раніші перечитуються до тієї самої глибини.
+   */
+  private load(gameId: number, silent = false, keep: SessionPos | null = null): Promise<boolean> {
+    this.current = this.runLoad(gameId, silent, keep, ++this.loadSeq);
+    return this.current;
+  }
+
+  private async runLoad(
+    gameId: number,
+    silent: boolean,
+    keep: SessionPos | null,
+    seq: number,
+  ): Promise<boolean> {
     if (!silent) this.loadFailed.set(false);
     try {
-      const list = await firstValueFrom(this.api.list(gameId));
+      const listed = await firstValueFrom(this.api.listPage(gameId));
+      const loaded = this.earlier();
+      const missing = keep && !listed.items.some((s) => s.id === keep.id) ? keep : null;
+      const target = [loaded.floor, missing].filter((p) => p !== null).sort(comparePos)[0];
+      let earlier = NO_EARLIER;
+      let earlierError: unknown = null;
+      if (listed.hasEarlier && target) {
+        try {
+          earlier = await this.refetchEarlier(gameId, loaded.items.length, target);
+        } catch (err) {
+          // Список свіжий; раніші лишаються, якими були.
+          earlier = loaded;
+          earlierError = err;
+        }
+      }
+      if (seq !== this.loadSeq) return this.current;
       this.now.set(Date.now());
-      this.sessions.set(list);
-      if (!this.isGm()) this.seen.track(list);
+      this.listed.set(listed);
+      this.earlier.set(earlier);
+      if (!this.isGm()) this.seen.track([...listed.items, ...earlier.items]);
+      if (earlierError !== null) throw earlierError;
       return true;
     } catch (err) {
+      if (seq !== this.loadSeq) return this.current;
       const { code } = toApiError(err);
       if (code === 'UNAUTHENTICATED') return false;
-      if (silent) this.message.set({ kind: 'error', key: `errors.${code}` });
+      if (silent && this.listed()) this.message.set({ kind: 'error', key: `errors.${code}` });
       else this.loadFailed.set(true);
       return false;
     }
+  }
+
+  /** Раніші сесії наново, до позиції `target` (скільки їх уже показано — орієнтир сторінки). */
+  private async refetchEarlier(
+    gameId: number,
+    loadedCount: number,
+    target: SessionPos,
+  ): Promise<EarlierSessions> {
+    const items: SessionDto[] = [];
+    let cursor: string | null = null;
+    do {
+      const limit = Math.min(
+        EARLIER_SESSIONS_PAGE_MAX,
+        Math.max(EARLIER_SESSIONS_PAGE, loadedCount - items.length),
+      );
+      const page: EarlierSessionsDto = await firstValueFrom(
+        this.api.earlier(gameId, cursor, limit),
+      );
+      items.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor !== null && comparePos(items.at(-1)!, target) > 0);
+    return { items, floor: items.at(-1) ?? null, cursor };
   }
 }
