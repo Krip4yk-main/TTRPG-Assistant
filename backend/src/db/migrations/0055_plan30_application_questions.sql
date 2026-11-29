@@ -1,0 +1,1 @@
+ALTER TABLE `game_applications` ADD `questions` json;

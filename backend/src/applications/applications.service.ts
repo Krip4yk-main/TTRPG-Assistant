@@ -14,6 +14,7 @@ import {
   type ConstraintResponse,
   type GameApplicationDto,
   type MyApplicationDto,
+  type QuestionsChangedDetails,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { isDuplicateKey } from '../db/errors.js';
@@ -119,6 +120,7 @@ function toDto(
     status: row.status,
     message: row.message,
     answers: row.answers,
+    questions: row.questions,
     constraints: row.constraints.map((c) => {
       const r = responses?.get(c.id);
       return {
@@ -327,6 +329,16 @@ export async function createApplication(
         throw new AppError(400, 'WARNINGS_NOT_ACCEPTED');
       }
       const questions = g.applicationQuestions;
+      // Питання змінилися між відкриттям форми й поданням: відповіді не можна прив'язати до чужих
+      // питань. Нове чинне — у `details`, щоб форма перезавантажилась без зайвого запиту.
+      if (
+        input.questions !== undefined &&
+        (input.questions.length !== questions.length ||
+          input.questions.some((q, i) => q !== questions[i]))
+      ) {
+        const details: QuestionsChangedDetails = { questions };
+        throw new AppError(409, 'QUESTIONS_CHANGED', details);
+      }
       if (input.answers.length !== questions.length || input.answers.some((a) => a === '')) {
         throw new AppError(400, 'ANSWERS_REQUIRED');
       }
@@ -338,6 +350,7 @@ export async function createApplication(
           userId,
           message: input.message,
           answers: input.answers,
+          questions,
           constraints: input.constraints.map((text) => ({ id: constraintId(), text })),
           warningsAcceptedAt: now,
         })

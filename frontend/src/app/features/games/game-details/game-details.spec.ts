@@ -104,6 +104,7 @@ const application: ApplicationDto = {
   status: 'pending',
   message: null,
   answers: [],
+  questions: null,
   constraints: [],
   cancelReason: null,
   createdAt: '2026-11-25T10:00:00.000Z',

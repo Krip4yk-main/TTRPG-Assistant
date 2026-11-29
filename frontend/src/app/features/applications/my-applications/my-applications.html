@@ -103,6 +103,25 @@
                     </p>
                   }
 
+                  @if (a.answers.length) {
+                    <div class="block">
+                      <h4>{{ 'games.applications.my.answers' | translate }}</h4>
+                      <dl class="answers">
+                        @for (item of qa(a); track $index) {
+                          @if (item.question !== null) {
+                            <dt>{{ item.question }}</dt>
+                          }
+                          <dd>{{ item.answer }}</dd>
+                        }
+                      </dl>
+                      @if (a.questions === null) {
+                        <p class="nri-muted questions-note">
+                          {{ 'games.applications.my.questionsMayHaveChanged' | translate }}
+                        </p>
+                      }
+                    </div>
+                  }
+
                   @if (a.message) {
                     <div class="block">
                       <h4>{{ 'games.applications.my.message' | translate }}</h4>

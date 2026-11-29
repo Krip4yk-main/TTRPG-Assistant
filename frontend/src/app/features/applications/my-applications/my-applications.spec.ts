@@ -40,6 +40,7 @@ const base: MyApplicationDto = {
   status: 'pending',
   message: 'Привіт, майстре',
   answers: [],
+  questions: null,
   constraints: [
     { id: 'aaaaaaaa', text: 'Без павуків', response: 'partial', comment: 'Лише згадки' },
     { id: 'bbbbbbbb', text: 'До 22:00', response: null, comment: null },
@@ -168,6 +169,23 @@ describe('MyApplications', () => {
     expect(c.textContent).toContain('games.applications.cancelReason.age_rating');
     expect(c.textContent).toContain('Темна вежа');
     expect(c.textContent).toContain('games.ageRating.18+');
+  });
+
+  it('показує питання зі знімка й відповіді; без знімка — лише відповіді з приміткою', async () => {
+    await create([
+      { ...base, answers: ['Ельф'], questions: ['Хто ваш персонаж?'] },
+      { ...base, id: 3, answers: ['Багато'], questions: null },
+    ]);
+    const snap = card$(1);
+    expect(snap.querySelector('dt')!.textContent).toContain('Хто ваш персонаж?');
+    expect(snap.querySelector('dd')!.textContent).toContain('Ельф');
+    expect(snap.querySelector('.questions-note')).toBeNull();
+    const old = card$(3);
+    expect(old.querySelector('dt')).toBeNull();
+    expect(old.querySelector('dd')!.textContent).toContain('Багато');
+    expect(old.querySelector('.questions-note')!.textContent).toContain(
+      'games.applications.my.questionsMayHaveChanged',
+    );
   });
 
   it('shows the GM responses to my constraints', async () => {

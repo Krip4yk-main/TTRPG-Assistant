@@ -208,9 +208,12 @@ export class GameApplications {
     return EDITABLE.has(a.status) && (a.membership ?? 'active') === 'active';
   }
 
-  /** Пари «питання — відповідь» (питання з гри; зайві відповіді — без питання). */
+  /**
+   * Пари «питання — відповідь»: питання зі знімка заявки, а без знімка (`null`) — чинні питання
+   * гри (зайві відповіді — без питання).
+   */
   protected qa(a: ApplicationDto): { question: string | null; answer: string }[] {
-    const questions = this.game()?.applicationQuestions ?? [];
+    const questions = a.questions ?? this.game()?.applicationQuestions ?? [];
     return a.answers.map((answer, i) => ({ question: questions[i] ?? null, answer }));
   }
 

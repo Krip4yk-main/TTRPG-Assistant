@@ -120,6 +120,11 @@
                           <dd>{{ item.answer }}</dd>
                         }
                       </dl>
+                      @if (a.questions === null) {
+                        <p class="nri-muted questions-note">
+                          {{ 'games.applications.gm.questionsMayHaveChanged' | translate }}
+                        </p>
+                      }
                     </div>
                   }
 

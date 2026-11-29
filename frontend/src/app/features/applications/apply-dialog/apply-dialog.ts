@@ -31,6 +31,7 @@ import {
   type ApplicationCooldownDetails,
   type ApplicationDto,
   type ErrorCode,
+  type QuestionsChangedDetails,
   type SanctionActiveDetails,
   toZoned,
 } from '@nri/shared';
@@ -68,6 +69,12 @@ function cooldownRetryAt(err: ApiError): string | null {
   if (err.code !== 'APPLICATION_COOLDOWN') return null;
   const at = (err.details as Partial<ApplicationCooldownDetails> | null | undefined)?.retryAt;
   return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : null;
+}
+
+/** Чинні питання з `details` помилки 409 `QUESTIONS_CHANGED`; без коректних — `null`. */
+function questionsFromDetails(err: ApiError): string[] | null {
+  const q = (err.details as Partial<QuestionsChangedDetails> | null | undefined)?.questions;
+  return Array.isArray(q) && q.every((x) => typeof x === 'string') ? q : null;
 }
 
 /** Чи моменти `a` і `b` припадають на один календарний день у поясі `tz`. */
@@ -136,24 +143,17 @@ export class ApplyDialog {
   protected readonly hasWarnings =
     this.data.warningSlugs.length > 0 || this.data.customWarnings.length > 0;
 
+  /** Питання, які бачить гравець; після `QUESTIONS_CHANGED` оновлюються з відповіді сервера. */
+  protected readonly questions = signal<string[]>([...this.data.questions]);
+  /** Питання змінилися, поки форма була відкрита (показано пояснення). */
+  protected readonly questionsChanged = signal(false);
+
   protected readonly form = new FormGroup({
     accepted: new FormControl(false, {
       nonNullable: true,
       validators: this.hasWarnings ? [Validators.requiredTrue] : [],
     }),
-    answers: new FormArray(
-      this.data.questions.map(
-        () =>
-          new FormControl('', {
-            nonNullable: true,
-            validators: [
-              Validators.required,
-              Validators.pattern(/\S/),
-              Validators.maxLength(APPLICATION_ANSWER_MAX),
-            ],
-          }),
-      ),
-    ),
+    answers: new FormArray(this.data.questions.map(() => this.answerControl(''))),
     message: new FormControl('', {
       nonNullable: true,
       validators: [Validators.maxLength(APPLICATION_MESSAGE_MAX)],
@@ -177,6 +177,39 @@ export class ApplyDialog {
   constructor() {
     // Чанк ефекту — наперед, поки гравець заповнює форму.
     this.themes.preloadEffect('applicationSent');
+  }
+
+  private answerControl(value: string): FormControl<string> {
+    return new FormControl(value, {
+      nonNullable: true,
+      validators: [
+        Validators.required,
+        Validators.pattern(/\S/),
+        Validators.maxLength(APPLICATION_ANSWER_MAX),
+      ],
+    });
+  }
+
+  /**
+   * Нові питання з `QUESTIONS_CHANGED`: відповідь зберігається, лише якщо текст питання лишився
+   * (збіг за текстом, кожне старе питання — не більше одного разу); решта полів форми не чіпається.
+   */
+  private applyNewQuestions(next: string[]): void {
+    const old = this.questions();
+    const values = this.answers.controls.map((c) => c.value);
+    const used = new Set<number>();
+    const carried = next.map((q) => {
+      const i = old.findIndex((o, k) => o === q && !used.has(k));
+      if (i < 0) return '';
+      used.add(i);
+      return values[i] ?? '';
+    });
+    this.answers.clear();
+    for (const v of carried) this.answers.push(this.answerControl(v));
+    this.questions.set(next);
+    this.questionsChanged.set(true);
+    this.submitted.set(false);
+    this.form.markAsUntouched();
   }
 
   protected get answers(): FormArray<FormControl<string>> {
@@ -285,6 +318,7 @@ export class ApplyDialog {
         this.api.apply(this.data.gameId, {
           warningsAccepted: v.accepted,
           answers: v.answers.map((a) => a.trim()),
+          questions: this.questions(),
           message: message || null,
           constraints: v.constraints.map((c) => c.trim()),
         }),
@@ -296,6 +330,12 @@ export class ApplyDialog {
       const { code } = apiError;
       if (code === 'APPLICATION_EXISTS') {
         this.ref.close({ status: 'exists' });
+        return;
+      }
+      const changed = code === 'QUESTIONS_CHANGED' ? questionsFromDetails(apiError) : null;
+      if (changed) {
+        this.applyNewQuestions(changed);
+        this.submitting.set(false);
         return;
       }
       const sanction = sanctionActiveDetails(apiError);

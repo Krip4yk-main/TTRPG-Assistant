@@ -58,6 +58,11 @@ export interface ApplicationCooldownDetails {
   retryAt: string;
 }
 
+/** `details` помилки 409 `QUESTIONS_CHANGED`: чинні питання гри. */
+export interface QuestionsChangedDetails {
+  questions: string[];
+}
+
 /**
  * Тіло `POST /api/games/:id/applications`. Обов'язковість погодження й відповідей
  * залежить від гри — перевіряє сервіс (`WARNINGS_NOT_ACCEPTED`, `ANSWERS_REQUIRED`).
@@ -66,6 +71,11 @@ export const applicationInputSchema = z
   .object({
     warningsAccepted: z.boolean(),
     answers: z.array(z.string().trim().max(APPLICATION_ANSWER_MAX)).max(10),
+    /**
+     * Питання, які бачив гравець (необов'язково; старий клієнт без нього — як раніше). Якщо вони
+     * вже інші — 409 `QUESTIONS_CHANGED`.
+     */
+    questions: z.array(z.string().max(300)).max(10).optional(),
     message: z
       .string()
       .trim()
@@ -112,6 +122,11 @@ export interface ApplicationDto {
   status: ApplicationStatus;
   message: string | null;
   answers: string[];
+  /**
+   * Знімок питань на мить подання (відповіді — за індексами). `null` — заявка до появи знімка:
+   * питання беруться з гри й могли змінитися.
+   */
+  questions: string[] | null;
   constraints: ApplicationConstraintDto[];
   cancelReason: ApplicationCancelReason | null;
   createdAt: string;

@@ -134,6 +134,14 @@ export class MyApplications {
     });
   }
 
+  /**
+   * Пари «питання — відповідь» зі знімка заявки; без знімка (`null`) чинні питання гри картка не
+   * містить — лише відповіді.
+   */
+  protected qa(a: MyApplicationDto): { question: string | null; answer: string }[] {
+    return a.answers.map((answer, i) => ({ question: a.questions?.[i] ?? null, answer }));
+  }
+
   /** Повна картка гри або `null` для обмеженої (16+/18+/21+, яку глядач не проходить). */
   protected fullGame(a: MyApplicationDto): GameCardDto | null {
     return isRestrictedGame(a.game) ? null : a.game;

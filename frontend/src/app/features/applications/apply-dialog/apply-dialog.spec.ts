@@ -28,6 +28,7 @@ const created: ApplicationDto = {
   status: 'pending',
   message: null,
   answers: ['Багато'],
+  questions: null,
   constraints: [],
   cancelReason: null,
   createdAt: '2026-11-25T10:00:00.000Z',
@@ -141,6 +142,56 @@ describe('ApplyDialog', () => {
     }
   });
 
+  it('QUESTIONS_CHANGED: нові питання, відповіді на незмінені лишаються, решта полів — теж', async () => {
+    await create({ ...data, questions: ['Перше?', 'Друге?', 'Третє?'] });
+    await accept();
+    const areas = () => [...el.querySelectorAll<HTMLTextAreaElement>('textarea.answer')];
+    const fill = async (i: number, v: string) => {
+      const a = areas()[i]!;
+      a.value = v;
+      a.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    await fill(0, 'А1');
+    await fill(1, 'А2');
+    await fill(2, 'А3');
+    await type('textarea.message', 'Привіт!');
+    el.querySelector<HTMLButtonElement>('button.add-constraint')!.click();
+    await settle();
+    await type('input.constraint', 'Без павуків');
+    await submit();
+    const req = http.expectOne('/api/games/7/applications');
+    expect(req.request.body.questions).toEqual(['Перше?', 'Друге?', 'Третє?']);
+    req.flush(
+      {
+        error: {
+          code: 'QUESTIONS_CHANGED',
+          details: { questions: ['Перше?', 'Нове?', 'Третє?'] },
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+    expect(el.querySelector('.questions-changed')).not.toBeNull();
+    expect(
+      [...el.querySelectorAll('label.question')].map((l) => l.textContent!.replace('*', '').trim()),
+    ).toEqual(['Перше?', 'Нове?', 'Третє?']);
+    expect(areas().map((a) => a.value)).toEqual(['А1', '', 'А3']);
+    expect(el.querySelector<HTMLTextAreaElement>('textarea.message')!.value).toBe('Привіт!');
+    expect(el.querySelector<HTMLInputElement>('input.constraint')!.value).toBe('Без павуків');
+    expect(el.querySelector<HTMLInputElement>('.accept input')!.checked).toBe(true);
+    // Повторна відправка: нові питання, кнопка знову активна.
+    await fill(0, 'А1 виправлена');
+    await fill(1, 'Нова відповідь');
+    await submit();
+    const again = http.expectOne('/api/games/7/applications');
+    expect(again.request.body.questions).toEqual(['Перше?', 'Нове?', 'Третє?']);
+    expect(again.request.body.answers).toEqual(['А1 виправлена', 'Нова відповідь', 'А3']);
+    again.flush(created, { status: 201, statusText: 'Created' });
+    await settle();
+  });
+
   it('no game safety info: no safety section', async () => {
     await create();
     expect(el.querySelector('section.safety')).toBeNull();
@@ -203,6 +254,7 @@ describe('ApplyDialog', () => {
     expect(req.request.body).toEqual({
       warningsAccepted: true,
       answers: ['Багато'],
+      questions: ['Який у вас досвід?'],
       message: 'Привіт!',
       constraints: ['Без павуків'],
     });
@@ -315,6 +367,7 @@ describe('ApplyDialog', () => {
     expect(req.request.body).toEqual({
       warningsAccepted: false,
       answers: [],
+      questions: [],
       message: null,
       constraints: [],
     });

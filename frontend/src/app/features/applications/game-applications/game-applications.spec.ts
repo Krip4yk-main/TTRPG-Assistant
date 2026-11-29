@@ -69,6 +69,7 @@ const pending: GameApplicationDto = {
   status: 'pending',
   message: 'Привіт, майстре',
   answers: ['Багато', 'Ельф'],
+  questions: null,
   constraints: [
     { id: 'aaaaaaaa', text: 'Без павуків', response: null, comment: null },
     { id: 'bbbbbbbb', text: 'До 22:00', response: 'accepted', comment: null },
@@ -194,6 +195,22 @@ describe('GameApplications', () => {
     // Закриті заявки — без дій і редагування обмежень.
     expect(card(12).querySelector('button.approve')).toBeNull();
     expect(card(12).querySelector('.save-constraint')).toBeNull();
+  });
+
+  it('питання береться зі знімка заявки; без знімка — з гри з приміткою', async () => {
+    const snap: GameApplicationDto = {
+      ...pending,
+      id: 21,
+      answers: ['Відповідь'],
+      questions: ['Старе питання?'],
+    };
+    await create([member('m1')], [snap, { ...pending, id: 22 }]);
+    expect(card(21).textContent).toContain('Старе питання?');
+    expect(card(21).querySelector('.questions-note')).toBeNull();
+    expect(card(22).textContent).toContain('Досвід?');
+    expect(card(22).querySelector('.questions-note')!.textContent).toContain(
+      'games.applications.gm.questionsMayHaveChanged',
+    );
   });
 
   it('shows an expired application as closed: own group, status label, no decisions', async () => {

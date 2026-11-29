@@ -41,7 +41,13 @@
       </section>
     }
 
-    @if (data.questions.length) {
+    @if (questionsChanged()) {
+      <p class="nri-notice questions-changed" role="status">
+        {{ 'games.applications.apply.questionsChanged' | translate }}
+      </p>
+    }
+
+    @if (questions().length) {
       <fieldset class="section" formArrayName="answers">
         <legend>{{ 'games.applications.apply.questionsTitle' | translate }}</legend>
         @if (serverField() === 'ANSWERS_REQUIRED') {
@@ -49,10 +55,11 @@
             {{ 'errors.ANSWERS_REQUIRED' | translate }}
           </p>
         }
-        @for (q of data.questions; track $index; let i = $index) {
+        <!-- Трекінг за контролом: після `QUESTIONS_CHANGED` поля перестворюються з новими контролами. -->
+        @for (ctrl of answers.controls; track ctrl; let i = $index) {
           <div class="question-block">
             <label class="question" [attr.for]="'apply-answer-' + i"
-              >{{ q }}<span class="required-mark" aria-hidden="true">*</span></label
+              >{{ questions()[i] }}<span class="required-mark" aria-hidden="true">*</span></label
             >
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <textarea
@@ -61,7 +68,7 @@
                 [id]="'apply-answer-' + i"
                 rows="2"
                 required
-                [formControlName]="i"
+                [formControl]="ctrl"
                 [attr.maxlength]="limits.answer"
               ></textarea>
               @if (errorKey(answers.at(i), 'games.applications.apply.answerRequired'); as key) {

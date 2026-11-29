@@ -671,3 +671,64 @@ describe('membership behind an approved application (PROD-10)', () => {
     await expectBoth(s, null);
   });
 });
+
+describe('знімок питань заявки (План 30)', () => {
+  it('зберігає питання, чинні на мить подання, і віддає їх у DTO майстра й гравця', async () => {
+    const { gm, gameId } = await setup({ applicationQuestions: ['Досвід?', 'Персонаж?'] });
+    const p = await userWithAge(25, 'Player');
+    const res = await apply(gameId, p.cookie, {
+      warningsAccepted: true,
+      answers: ['Багато', 'Ельф'],
+      questions: ['Досвід?', 'Персонаж?'],
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.questions).toEqual(['Досвід?', 'Персонаж?']);
+    // Майстер змінює питання після подання — знімок лишається.
+    await db
+      .update(games)
+      .set({ applicationQuestions: ['Зовсім інше?'] })
+      .where(eq(games.id, gameId));
+    const mine = await call('get', '/api/me/applications', p.cookie);
+    expect(mine.body[0].questions).toEqual(['Досвід?', 'Персонаж?']);
+    const forGm = await call('get', `/api/games/${gameId}/applications`, gm.cookie);
+    expect(forGm.body[0].questions).toEqual(['Досвід?', 'Персонаж?']);
+  });
+
+  it('старий клієнт без `questions`: знімок — чинні питання гри', async () => {
+    const { gameId } = await setup({ applicationQuestions: ['Q1'] });
+    const p = await userWithAge(25);
+    const res = await apply(gameId, p.cookie, { warningsAccepted: true, answers: ['a'] });
+    expect(res.status).toBe(201);
+    expect(res.body.questions).toEqual(['Q1']);
+  });
+
+  it('питання змінено після відкриття форми → 409 QUESTIONS_CHANGED з чинними питаннями', async () => {
+    const { gameId } = await setup({ applicationQuestions: ['Q1', 'Q2'] });
+    const p = await userWithAge(25);
+    await db
+      .update(games)
+      .set({ applicationQuestions: ['Q2', 'Q3'] })
+      .where(eq(games.id, gameId));
+    const res = await apply(gameId, p.cookie, {
+      warningsAccepted: true,
+      answers: ['a', 'b'],
+      questions: ['Q1', 'Q2'],
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('QUESTIONS_CHANGED');
+    expect(res.body.error.details).toEqual({ questions: ['Q2', 'Q3'] });
+    expect(await db.select().from(gameApplications)).toHaveLength(0);
+  });
+
+  it('стара заявка без знімка (NULL) віддається з `questions: null`', async () => {
+    const { gameId } = await setup({ applicationQuestions: ['Q1'] });
+    const p = await userWithAge(25);
+    const res = await apply(gameId, p.cookie, { warningsAccepted: true, answers: ['a'] });
+    await db
+      .update(gameApplications)
+      .set({ questions: null })
+      .where(eq(gameApplications.id, res.body.id));
+    const mine = await call('get', '/api/me/applications', p.cookie);
+    expect(mine.body[0].questions).toBeNull();
+  });
+});

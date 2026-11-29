@@ -62,6 +62,11 @@ export const gameApplications = mysqlTable(
     status: mysqlEnum('status', APPLICATION_STATUSES).notNull().default('pending'),
     message: text('message'),
     answers: json('answers').$type<string[]>().notNull(),
+    /**
+     * Знімок питань майстра на мить подання (тексти, як їх бачив гравець); відповіді — за
+     * індексами. NULL — заявка до появи знімка: питання беруться з гри, вони могли змінитися.
+     */
+    questions: json('questions').$type<string[]>(),
     constraints: json('constraints').$type<StoredConstraint[]>().notNull(),
     warningsAcceptedAt: datetime('warnings_accepted_at').notNull(),
     cancelReason: mysqlEnum('cancel_reason', APPLICATION_CANCEL_REASONS),
