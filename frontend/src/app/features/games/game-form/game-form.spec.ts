@@ -1231,13 +1231,26 @@ describe('GameForm', () => {
       await settle();
     });
 
-    it('the whole explanation describes the checkbox', async () => {
+    it('a short hint describes the checkbox; the rest is in closed details, not with an age mark', async () => {
       channelOn.set(true);
       await setup();
-      for (const k of ['hint', 'hintAfter', 'hintLimits']) {
-        expect(hint()).toContain(`games.form.channel.${k}`);
+      expect(hint().trim()).toBe('games.form.channel.hint');
+      const more = q<HTMLDetailsElement>('.channel-consent details');
+      expect(more.open).toBe(false);
+      expect(more.querySelector('summary')!.textContent).toContain('games.form.channel.more');
+      for (const k of ['hintPublic', 'hintAfter', 'hintLimits']) {
+        expect(more.textContent).toContain(`games.form.channel.${k}`);
       }
+      await choose('ageRating', 'games.ageRating.16+');
+      expect(el.querySelector('.channel-consent details')).toBeNull();
       expect(box()!.getAttribute('aria-describedby')!.split(' ')).toEqual(['channel-consent-hint']);
+    });
+
+    it('the short hint: what is public, the age marks, removal', () => {
+      const text = uk.games.form.channel.hint;
+      for (const part of ['назву', 'систему', 'час', 'місця', 'ціну', '16+', 'Прибрати']) {
+        expect(text).toContain(part);
+      }
     });
 
     it('the explanation tells what stays in the channel and when the post goes', () => {
