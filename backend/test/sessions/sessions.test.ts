@@ -264,6 +264,47 @@ describe('old sessions (PROD-4)', () => {
     expect(e.body.items.map((s: SessionDto) => s.id)).toEqual([done, ids[2], ids[1], ids[0]]);
   });
 
+  it('51 unfinished and nothing closed: exactly one is earlier; 50 — none', async () => {
+    const { gm, gameId } = await weekly();
+    const at = new Date(Math.floor(Date.now() / 1000) * 1000 - 90 * DAY);
+    const ids: number[] = [];
+    for (let i = 0; i < 50; i++) {
+      ids.push(await old(gameId, 0, { status: 'scheduled', startsAt: at }));
+    }
+    expect((await list(gameId, gm.cookie)).more).toBe('0');
+    expect((await earlier(gameId, gm.cookie)).body).toEqual({ items: [], nextCursor: null });
+    const oldest = await old(gameId, 91, { status: 'scheduled' });
+    const l = await list(gameId, gm.cookie);
+    expect(l.ids.slice(0, 50)).toEqual(ids);
+    expect(l.more).toBe('1');
+    const e = await earlier(gameId, gm.cookie);
+    expect(e.body.items.map((s: SessionDto) => s.id)).toEqual([oldest]);
+    expect(e.body.nextCursor).toBeNull();
+  });
+
+  it('limit=1 across the cap boundary: every session exactly once, in the list or a page', async () => {
+    const { gm, gameId } = await weekly();
+    const at = new Date(Math.floor(Date.now() / 1000) * 1000 - 90 * DAY);
+    const ids: number[] = [];
+    // Той самий час: кожна 10-та закрита, тож закриті є по обидва боки межі «50 найновіших».
+    for (let i = 0; i < 60; i++) {
+      const status = i % 10 === 0 ? 'done' : 'scheduled';
+      ids.push(await old(gameId, 0, { status, startsAt: at }));
+    }
+    const listed = (await list(gameId, gm.cookie)).ids.filter((id) => ids.includes(id));
+    expect(listed).toHaveLength(50);
+    const got: number[] = [];
+    let q = '?limit=1';
+    for (let guard = 0; guard < 20; guard++) {
+      const r = await earlier(gameId, gm.cookie, q);
+      got.push(...r.body.items.map((s: SessionDto) => s.id));
+      if (!r.body.nextCursor) break;
+      q = `?limit=1&cursor=${r.body.nextCursor}`;
+    }
+    expect(got).toEqual([...got].sort((a, b) => b - a));
+    expect([...listed, ...got].sort((a, b) => a - b)).toEqual(ids);
+  });
+
   it('earlier sessions: the same access as the list, per-viewer RSVP and summaries', async () => {
     const { gm, gameId } = await weekly();
     const p = await userWithAge(25);
