@@ -95,6 +95,23 @@ describe('DevCodeLogin', () => {
     expect(el.textContent).toContain('login.devCode.disabled');
   });
 
+  it('deleted account: goes to the restore page', async () => {
+    await render();
+    fixture.componentRef.setInput('returnTo', '/games/7');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    type('code', 'some-code');
+    type('nickname', 'Tester_1');
+    await submit();
+    http
+      .expectOne('/api/auth/dev-login/code?returnTo=%2Fgames%2F7')
+      .flush(
+        { error: { code: 'ACCOUNT_DELETED', details: { restore: true } } },
+        { status: 409, statusText: 'x' },
+      );
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith('/account/restore?returnTo=%2Fgames%2F7');
+  });
+
   it('a failing probe (5xx) does not hide the form', async () => {
     TestBed.configureTestingModule({
       providers: [
@@ -174,7 +191,9 @@ describe('DevCodeLogin', () => {
     type('code', 'x');
     type('nickname', 'Tester_1');
     await submit();
-    http.expectOne('/api/auth/dev-login/code').flush({ user: { id: 1, status: 'pending' } });
+    http
+      .expectOne('/api/auth/dev-login/code?returnTo=%2Fgames%2F7')
+      .flush({ user: { id: 1, status: 'pending' } });
     await fixture.whenStable();
     expect(nav).toHaveBeenCalledWith('/complete-profile?returnTo=%2Fgames%2F7');
   });

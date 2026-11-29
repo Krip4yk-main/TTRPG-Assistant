@@ -56,7 +56,7 @@ import {
   timezoneValidator,
 } from '../../../shared/forms/profile-validators';
 import { UserName } from '../../../shared/user-name/user-name';
-import { DeleteAccountDialog } from '../delete-account-dialog/delete-account-dialog';
+import { confirmDeleteAccount, confirmEraseAccount } from '../account-dialogs';
 import { ThemePicker } from '../theme-picker/theme-picker';
 
 /** Коди, для яких є специфічні для профілю тексти (`profile.errors.*`). */
@@ -132,6 +132,8 @@ export class AccountSettings {
     const role = this.me()?.role;
     return !!role && role !== 'user';
   });
+  /** Власник не може ні видалитись, ні стертись (бекенд відповів би 409 OWNER_CANNOT_DELETE). */
+  protected readonly isOwner = computed(() => this.me()?.role === 'owner');
   protected readonly canLinkTelegram = computed(
     () => !!this.publicConfig.telegramBotUsername() && !this.hasTelegram(),
   );
@@ -423,16 +425,25 @@ export class AccountSettings {
   }
 
   protected async deleteAccount(): Promise<void> {
-    const ref = this.dialog.open<DeleteAccountDialog, void, boolean>(DeleteAccountDialog, {
-      autoFocus: 'first-tabbable',
-      restoreFocus: true,
+    if (this.busy() || this.isOwner()) return;
+    if (!(await confirmDeleteAccount(this.dialog, { staff: this.isStaff() }))) return;
+    await this.removeAccount('soft', 'accountDeleted');
+  }
+
+  protected async eraseAccount(): Promise<void> {
+    if (this.busy() || this.isOwner()) return;
+    const confirmed = await confirmEraseAccount(this.dialog, {
+      nickname: this.me()?.nickname ?? null,
+      alreadyDeleted: false,
+      staff: this.isStaff(),
     });
-    const confirmed = await firstValueFrom(ref.afterClosed());
-    if (!confirmed) return;
+    if (confirmed) await this.removeAccount('erase', 'accountErased');
+  }
+
+  private async removeAccount(mode: 'soft' | 'erase', notice: string): Promise<void> {
     await this.run(this.dangerMessage, async () => {
-      await firstValueFrom(this.api.deleteAccount());
-      this.auth.setMe(null);
-      await this.router.navigateByUrl('/login');
+      await this.auth.removeAccount(mode);
+      await this.router.navigate(['/login'], { queryParams: { notice } });
     });
   }
 

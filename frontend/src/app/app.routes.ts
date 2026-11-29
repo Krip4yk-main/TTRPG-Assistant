@@ -42,6 +42,15 @@ export const routes: Routes = [
       import('./features/account/account-settings/account-settings').then((m) => m.AccountSettings),
   },
   {
+    // Вхід у видалений акаунт: без сесії, за одноразовим дозволом у куці (без guard-ів — і гість,
+    // і людина з іншим акаунтом у цьому браузері бачать те саме).
+    path: 'account/restore',
+    title: 'titles.accountRestore',
+    data: { noindex: true },
+    loadComponent: () =>
+      import('./features/auth/account-restore/account-restore').then((m) => m.AccountRestore),
+  },
+  {
     path: 'settings/notifications',
     canActivate: [activeGuard],
     title: 'titles.notificationSettings',

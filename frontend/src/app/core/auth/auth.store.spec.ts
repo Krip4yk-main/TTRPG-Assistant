@@ -31,6 +31,37 @@ const me = (over: Partial<MeDto> = {}): MeDto => ({
 });
 
 describe('AuthStore', () => {
+  describe('removeAccount', () => {
+    it.each([
+      ['soft', 'DELETE', '/api/me'],
+      ['erase', 'POST', '/api/me/erase'],
+    ] as const)(
+      '%s: guest afterwards; the socket signal before the response does not race to /login',
+      async (mode, method, url) => {
+        store.setMe(me());
+        const done = store.removeAccount(mode);
+        lost$.next('revoked');
+        const req = http.expectOne(url);
+        expect(req.request.method).toBe(method);
+        req.flush(null, { status: 204, statusText: 'No Content' });
+        await done;
+        expect(store.me()).toBeNull();
+        expect(navigate).not.toHaveBeenCalled();
+      },
+    );
+
+    it('a failed request rejects and re-checks the session', async () => {
+      store.setMe(me());
+      const done = store.removeAccount('soft');
+      http.expectOne('/api/me').flush('x', { status: 500, statusText: 'x' });
+      await expect(done).rejects.toBeTruthy();
+      expect(store.me()).not.toBeNull();
+      const check = http.expectOne('/api/me');
+      expect(check.request.method).toBe('GET');
+      check.flush(me());
+    });
+  });
+
   let store: AuthStore;
   let http: HttpTestingController;
   const lost$ = new Subject<SessionLostReason>();

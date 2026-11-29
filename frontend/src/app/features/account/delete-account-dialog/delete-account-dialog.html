@@ -1,9 +1,24 @@
 <h2 mat-dialog-title>{{ 'account.delete.confirmTitle' | translate }}</h2>
 <mat-dialog-content>
-  <p>{{ 'account.delete.confirmText' | translate }}</p>
+  <p id="delete-account-text">{{ 'account.delete.restorable' | translate }}</p>
+  <h3>{{ 'account.delete.nowTitle' | translate }}</h3>
+  <ul>
+    <li>{{ 'account.delete.now.profile' | translate }}</li>
+    <li>{{ 'account.delete.now.games' | translate }}</li>
+    <li>{{ 'account.delete.now.player' | translate }}</li>
+    <li>{{ 'account.delete.now.silence' | translate }}</li>
+    <li>{{ 'account.delete.now.sessions' | translate }}</li>
+    @if (data.staff) {
+      <li class="staff">{{ 'account.delete.now.staff' | translate }}</li>
+    }
+  </ul>
+  <h3>{{ 'account.delete.keptTitle' | translate }}</h3>
+  <p>{{ 'account.delete.kept' | translate }}</p>
+  <h3>{{ 'account.delete.lostTitle' | translate }}</h3>
+  <p>{{ 'account.delete.lost' | translate }}</p>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-  <button mat-stroked-button type="button" [mat-dialog-close]="false" cdkFocusInitial>
+  <button mat-stroked-button type="button" [mat-dialog-close]="false">
     {{ 'common.cancel' | translate }}
   </button>
   <button mat-flat-button class="nri-danger-filled" type="button" [mat-dialog-close]="true">

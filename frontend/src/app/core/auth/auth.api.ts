@@ -2,12 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { devLoginMode } from '../../../environments/runtime-config';
 import { throwError, type Observable } from 'rxjs';
+import { withReturnTo } from './return-to';
 import type {
+  AccountRestoredDto,
   CompleteProfileInput,
   DevLoginInput,
   IdentityDto,
   IdentityProvider,
   MeDto,
+  RestorableAccountDto,
   UpdateAvatarInput,
   ViewMode,
 } from '@nri/shared';
@@ -26,17 +29,18 @@ export class AuthApi {
     return this.http.get<MeDto>('/api/me');
   }
 
-  telegramLogin(data: TelegramAuthData): Observable<{ user: MeDto }> {
-    return this.http.post<{ user: MeDto }>('/api/auth/telegram', data);
+  /** `returnTo` бекенд запам'ятає лише для відновлення видаленого акаунта. */
+  telegramLogin(data: TelegramAuthData, returnTo?: string): Observable<{ user: MeDto }> {
+    return this.http.post<{ user: MeDto }>(withReturnTo('/api/auth/telegram', returnTo), data);
   }
 
   /**
    * Dev-вхід без OAuth — лише в режимі `local`. Гілка за build-time константою: у збірках
    * beta/prod шлях ендпоінта до бандла не потрапляє.
    */
-  devLogin(input: DevLoginInput): Observable<{ user: MeDto }> {
+  devLogin(input: DevLoginInput, returnTo?: string): Observable<{ user: MeDto }> {
     if (devLoginMode !== 'local') return throwError(() => new Error('disabled'));
-    return this.http.post<{ user: MeDto }>('/api/auth/dev-login', input);
+    return this.http.post<{ user: MeDto }>(withReturnTo('/api/auth/dev-login', returnTo), input);
   }
 
   logout(): Observable<unknown> {
@@ -87,6 +91,30 @@ export class AuthApi {
 
   deleteAccount(): Observable<unknown> {
     return this.http.delete('/api/me');
+  }
+
+  /** «Стерти назавжди» власний акаунт (незворотно). */
+  eraseAccount(): Observable<unknown> {
+    return this.http.post('/api/me/erase', {});
+  }
+
+  /** Видалений акаунт, на який у цього браузера є дозвіл; немає дозволу — 404. */
+  restorableAccount(): Observable<RestorableAccountDto> {
+    return this.http.get<RestorableAccountDto>('/api/auth/restore');
+  }
+
+  restoreAccount(): Observable<AccountRestoredDto> {
+    return this.http.post<AccountRestoredDto>('/api/auth/restore', {});
+  }
+
+  /** «Стерти назавжди» вже видалений акаунт (за дозволом). */
+  eraseDeletedAccount(): Observable<unknown> {
+    return this.http.post('/api/auth/restore/erase', {});
+  }
+
+  /** Відмова від відновлення: дозвіл гаситься. */
+  cancelRestore(): Observable<unknown> {
+    return this.http.delete('/api/auth/restore');
   }
 
   telegramLinkToken(): Observable<{ url: string }> {

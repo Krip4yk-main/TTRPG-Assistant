@@ -1,0 +1,142 @@
+<section class="nri-page restore">
+  @switch (state()) {
+    @case ('banned') {
+      @if (banned(); as b) {
+        <nri-banned-notice
+          [appealToken]="b.appealToken"
+          [appealSent]="b.appealSent"
+          [appealStatus]="b.appealStatus ?? null"
+          (back)="toLogin()"
+        />
+      }
+    }
+    @case ('loading') {
+      <div class="nri-card loading" aria-busy="true">
+        <h1>{{ 'accountRestore.title' | translate }}</h1>
+        <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+      </div>
+    }
+    @case ('failed') {
+      <div class="nri-card failed">
+        <h1 #stateTitle tabindex="-1">{{ 'accountRestore.title' | translate }}</h1>
+        @if (errorKey(); as key) {
+          <p class="nri-alert" role="alert">{{ key | translate }}</p>
+        }
+        <div class="actions">
+          <button mat-flat-button type="button" class="retry" (click)="load()">
+            {{ 'common.retry' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+    @case ('none') {
+      <div class="nri-card none">
+        <h1 #stateTitle tabindex="-1">{{ 'accountRestore.none.title' | translate }}</h1>
+        @if (signedIn()) {
+          <p>{{ 'accountRestore.none.signedIn' | translate }}</p>
+          <div class="actions">
+            <a mat-flat-button routerLink="/">{{ 'accountRestore.home' | translate }}</a>
+          </div>
+        } @else {
+          <p>{{ 'accountRestore.none.text' | translate }}</p>
+          <div class="actions">
+            <a mat-flat-button class="login" routerLink="/login" [queryParams]="loginParams()">{{
+              'accountRestore.none.login' | translate
+            }}</a>
+          </div>
+        }
+      </div>
+    }
+    @case ('erased') {
+      <div class="nri-card erased">
+        <h1 #stateTitle tabindex="-1">{{ 'accountRestore.erased.title' | translate }}</h1>
+        <p>{{ 'accountRestore.erased.text' | translate }}</p>
+        <div class="actions">
+          <a mat-flat-button routerLink="/">{{ 'accountRestore.home' | translate }}</a>
+        </div>
+      </div>
+    }
+    @case ('renamed') {
+      <div class="nri-card renamed">
+        <h1 #stateTitle tabindex="-1">{{ 'accountRestore.renamed.title' | translate }}</h1>
+        <p class="new-nickname">
+          {{ 'accountRestore.renamed.text' | translate: { name: newNickname() } }}
+        </p>
+        <div class="actions">
+          <a mat-stroked-button class="settings" routerLink="/account">{{
+            'accountRestore.renamed.settings' | translate
+          }}</a>
+          <button mat-flat-button type="button" class="continue" (click)="goOn()">
+            {{ 'accountRestore.renamed.continue' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+    @case ('ready') {
+      @if (account(); as a) {
+        <div class="nri-card ready" [attr.aria-busy]="busy()">
+          <h1 #stateTitle tabindex="-1">{{ 'accountRestore.title' | translate }}</h1>
+          <p>{{ 'accountRestore.intro' | translate }}</p>
+          <dl class="facts">
+            @if (a.nickname !== null) {
+              <div>
+                <dt>{{ 'accountRestore.nickname' | translate }}</dt>
+                <dd class="nickname">{{ a.nickname }}</dd>
+              </div>
+            }
+            <div>
+              <dt>{{ 'accountRestore.deletedAt' | translate }}</dt>
+              <dd>
+                <time [attr.datetime]="a.deletedAt">{{ deletedAt() }}</time>
+              </dd>
+            </div>
+          </dl>
+          @if (a.nickname === null) {
+            <p class="no-nickname">{{ 'accountRestore.noNickname' | translate }}</p>
+          }
+          <p>{{ 'accountRestore.back' | translate }}</p>
+          <p class="nri-muted">{{ 'accountRestore.notBack' | translate }}</p>
+          <div aria-live="assertive">
+            @if (errorKey(); as key) {
+              <p class="nri-alert" role="alert">{{ key | translate }}</p>
+            }
+          </div>
+          <div class="actions">
+            <button
+              mat-stroked-button
+              type="button"
+              class="cancel"
+              [disabled]="busy()"
+              (click)="cancel()"
+            >
+              {{ 'common.cancel' | translate }}
+            </button>
+            <button
+              mat-flat-button
+              type="button"
+              class="confirm"
+              [disabled]="busy()"
+              (click)="restore()"
+            >
+              {{
+                (restoring() ? 'accountRestore.restoring' : 'accountRestore.restore') | translate
+              }}
+            </button>
+          </div>
+          <div class="erase">
+            <p class="nri-muted">{{ 'accountRestore.eraseHint' | translate }}</p>
+            <button
+              mat-button
+              type="button"
+              class="erase-button nri-danger"
+              [disabled]="busy()"
+              (click)="erase()"
+            >
+              {{ 'account.erase.button' | translate }}
+            </button>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

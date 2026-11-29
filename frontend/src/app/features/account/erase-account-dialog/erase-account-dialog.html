@@ -1,0 +1,61 @@
+<h2 mat-dialog-title>{{ 'account.erase.confirmTitle' | translate }}</h2>
+<mat-dialog-content>
+  <p id="erase-account-warning" class="nri-alert">{{ 'account.erase.warning' | translate }}</p>
+  <h3>{{ 'account.erase.goneTitle' | translate }}</h3>
+  <ul>
+    <li>{{ 'account.erase.gone.data' | translate }}</li>
+    <li>{{ 'account.erase.gone.login' | translate }}</li>
+    @if (!data.alreadyDeleted) {
+      <li class="games">{{ 'account.erase.gone.games' | translate }}</li>
+    }
+    @if (data.staff) {
+      <li class="staff">{{ 'account.erase.gone.staff' | translate }}</li>
+    }
+  </ul>
+  <h3>{{ 'account.erase.keptTitle' | translate }}</h3>
+  <ul>
+    <li>{{ 'account.erase.kept.history' | translate }}</li>
+    <li>{{ 'account.erase.kept.technical' | translate }}</li>
+  </ul>
+  <p id="erase-account-instruction" class="confirm-text">
+    {{
+      (data.nickname === null ? 'account.erase.typeWord' : 'account.erase.typeNickname')
+        | translate: { text: expected }
+    }}
+  </p>
+  <!-- Не форма: Enter у полі нічого не стирає — лише натискання самої кнопки. -->
+  <mat-form-field appearance="outline" class="confirm-field" subscriptSizing="dynamic">
+    <mat-label>{{
+      (data.nickname === null ? 'account.erase.wordLabel' : 'account.erase.nicknameLabel')
+        | translate
+    }}</mat-label>
+    <input
+      matInput
+      [formControl]="typed"
+      aria-describedby="erase-account-instruction"
+      autocomplete="off"
+      autocapitalize="off"
+      autocorrect="off"
+      spellcheck="false"
+    />
+  </mat-form-field>
+  <p class="match nri-muted" role="status">
+    @if (matches()) {
+      {{ 'account.erase.matches' | translate }}
+    }
+  </p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-stroked-button type="button" [mat-dialog-close]="false">
+    {{ 'common.cancel' | translate }}
+  </button>
+  <button
+    mat-flat-button
+    class="confirm nri-danger-filled"
+    type="button"
+    [disabled]="!matches()"
+    [mat-dialog-close]="true"
+  >
+    {{ 'account.erase.confirm' | translate }}
+  </button>
+</mat-dialog-actions>

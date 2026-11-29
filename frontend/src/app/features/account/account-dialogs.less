@@ -1,0 +1,37 @@
+// Спільне для діалогів «Видалити акаунт» і «Стерти назавжди».
+h2:focus {
+  outline: none;
+}
+
+h3 {
+  margin: var(--nri-space-md) 0 var(--nri-space-xs);
+  font-size: 1rem;
+}
+
+p {
+  margin: 0;
+}
+
+ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+li + li {
+  margin-top: var(--nri-space-xs);
+}
+
+.confirm-text {
+  margin-top: var(--nri-space-lg);
+  overflow-wrap: anywhere;
+}
+
+.confirm-field {
+  width: 100%;
+  margin-top: var(--nri-space-sm);
+}
+
+// Місце під «збігається» зарезервоване — кнопки не стрибають.
+.match {
+  min-height: 1.5rem;
+}

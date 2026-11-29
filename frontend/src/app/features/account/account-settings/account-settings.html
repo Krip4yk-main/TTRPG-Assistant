@@ -344,14 +344,38 @@
       <button mat-stroked-button type="button" [disabled]="busy()" (click)="logoutAll()">
         {{ 'account.danger.logoutAll' | translate }}
       </button>
+    </div>
+    @if (isOwner()) {
+      <p id="owner-remove-hint" class="nri-notice owner-hint">
+        {{ 'account.danger.ownerHint' | translate }}
+      </p>
+    }
+    <div class="danger-item">
+      <h3>{{ 'account.delete.title' | translate }}</h3>
+      <p class="nri-muted">{{ 'account.delete.hint' | translate }}</p>
       <button
         mat-button
-        class="nri-danger"
+        class="nri-danger delete-account"
         type="button"
-        [disabled]="busy()"
+        [disabled]="busy() || isOwner()"
+        [attr.aria-describedby]="isOwner() ? 'owner-remove-hint' : null"
         (click)="deleteAccount()"
       >
         {{ 'account.delete.button' | translate }}
+      </button>
+    </div>
+    <div class="danger-item">
+      <h3>{{ 'account.erase.title' | translate }}</h3>
+      <p class="nri-muted">{{ 'account.erase.hint' | translate }}</p>
+      <button
+        mat-button
+        class="nri-danger erase-account"
+        type="button"
+        [disabled]="busy() || isOwner()"
+        [attr.aria-describedby]="isOwner() ? 'owner-remove-hint' : null"
+        (click)="eraseAccount()"
+      >
+        {{ 'account.erase.button' | translate }}
       </button>
     </div>
     <div aria-live="polite">

@@ -210,6 +210,25 @@ export class AuthStore {
     }
   }
 
+  /**
+   * Видаляє (`soft`) чи стирає назавжди власний акаунт. Сервер відкликає сесію ще до відповіді —
+   * сигнал сокета про це ігнорується, інакше він випередив би повідомлення про видалення. Якщо
+   * запит не вдався, сесію перевіряємо: відповідь могла загубитися вже після видалення.
+   */
+  async removeAccount(mode: 'soft' | 'erase'): Promise<void> {
+    this.loggingOut++;
+    try {
+      await firstValueFrom(mode === 'soft' ? this.api.deleteAccount() : this.api.eraseAccount());
+    } catch (err) {
+      this.loggingOut--;
+      void this.revalidate();
+      throw err;
+    }
+    this.loggingOut--;
+    this.setMe(null);
+    this.channel?.postMessage('logout');
+  }
+
   async logoutAll(): Promise<void> {
     this.loggingOut++;
     try {

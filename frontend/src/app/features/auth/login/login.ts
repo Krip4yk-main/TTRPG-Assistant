@@ -28,7 +28,7 @@ import { isErrorCode, toApiError } from '../../../core/api/api-error';
 import { AuthApi, type TelegramAuthData } from '../../../core/auth/auth.api';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { appealStatusOf, bannedDetails } from '../../../core/auth/banned';
-import { completeProfileUrl, safeReturnTo } from '../../../core/auth/return-to';
+import { completeProfileUrl, restoreAccountUrl, safeReturnTo } from '../../../core/auth/return-to';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { BannedNotice } from '../banned-notice/banned-notice';
 
@@ -40,6 +40,9 @@ export const DEV_LOGIN_MODE = new InjectionToken<DevLoginMode>('DEV_LOGIN_MODE',
 const TELEGRAM_WIDGET_SRC = 'https://telegram.org/js/telegram-widget.js?22';
 /** Глобальна функція, яку викликає віджет Telegram (`data-onauth`). */
 const TELEGRAM_CALLBACK = 'nriTelegramAuth';
+
+/** Повідомлення `?notice=` (ключі `login.notices.*`). */
+const LOGIN_NOTICES = ['accountDeleted', 'accountErased'];
 
 type TelegramWindow = Window & { [TELEGRAM_CALLBACK]?: (user: TelegramAuthData) => void };
 
@@ -69,6 +72,8 @@ export class Login implements OnInit {
   readonly error = input<string>();
   /** `?returnTo=/path` — куди повернутися після входу (лише внутрішні шляхи). */
   readonly returnTo = input<string>();
+  /** `?notice=` — підсумок дії, після якої людина вийшла (`LOGIN_NOTICES`). */
+  readonly notice = input<string>();
   /** `?appeal=TOKEN` разом з `error=ACCOUNT_BANNED` після OAuth-входу заблокованого. */
   readonly appeal = input<string>();
   /** `?sent=1` — апеляцію в цьому періоді бану вже надіслано. */
@@ -100,6 +105,14 @@ export class Login implements OnInit {
     const code = this.actionError() ?? this.error();
     if (!code) return null;
     return isErrorCode(code) ? `errors.${code}` : 'errors.UNKNOWN';
+  });
+
+  /** Помилка нового входу витісняє повідомлення про попередню дію. */
+  protected readonly noticeKey = computed(() => {
+    const notice = this.notice();
+    return notice && LOGIN_NOTICES.includes(notice) && !this.errorKey()
+      ? `login.notices.${notice}`
+      : null;
   });
 
   protected readonly devForm = new FormGroup({
@@ -194,12 +207,15 @@ export class Login implements OnInit {
     }
     const { nickname, ownerKey } = this.devForm.getRawValue();
     await this.signIn(
-      this.api.devLogin({ nickname: nickname.trim(), ...(ownerKey ? { ownerKey } : {}) }),
+      this.api.devLogin(
+        { nickname: nickname.trim(), ...(ownerKey ? { ownerKey } : {}) },
+        this.returnTo(),
+      ),
     );
   }
 
   private async onTelegramAuth(user: TelegramAuthData): Promise<void> {
-    await this.signIn(this.api.telegramLogin(user));
+    await this.signIn(this.api.telegramLogin(user, this.returnTo()));
   }
 
   private async signIn(request: Observable<{ user: MeDto }>): Promise<void> {
@@ -217,6 +233,9 @@ export class Login implements OnInit {
       const ban = code === 'ACCOUNT_BANNED' ? bannedDetails(details) : null;
       if (ban) {
         this.banned.set(ban);
+      } else if (code === 'ACCOUNT_DELETED') {
+        // Дозвіл на відновлення — у куці; екран «Відновити акаунт?» прочитає його сам.
+        await this.router.navigateByUrl(restoreAccountUrl(this.returnTo()));
       } else {
         this.actionError.set(code);
       }

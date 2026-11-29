@@ -1,13 +1,24 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
 
-/** Підтвердження видалення акаунта; закривається з `true`, якщо користувач погодився. */
+export interface DeleteAccountDialogData {
+  /** Персонал втрачає роль — і після відновлення теж. */
+  staff: boolean;
+}
+
+/**
+ * Підтвердження видалення акаунта (його можна відновити); закривається з `true`, якщо користувач
+ * погодився.
+ */
 @Component({
   selector: 'nri-delete-account-dialog',
   imports: [MatButtonModule, MatDialogModule, TranslatePipe],
   templateUrl: './delete-account-dialog.html',
+  styleUrl: '../account-dialogs.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DeleteAccountDialog {}
+export class DeleteAccountDialog {
+  protected readonly data = inject<DeleteAccountDialogData>(MAT_DIALOG_DATA);
+}

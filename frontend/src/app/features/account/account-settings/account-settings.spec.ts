@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import type { MeDto } from '@nri/shared';
 import { AccountSettings } from './account-settings';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -488,5 +489,115 @@ describe('AccountSettings staff Telegram', () => {
     const el = await render('user');
     expect(unlinkButtons(el)[0].disabled).toBe(false);
     expect(el.querySelector('#staff-telegram-hint')).toBeNull();
+  });
+});
+
+describe('AccountSettings — removing the account', () => {
+  let fixture: ComponentFixture<AccountSettings>;
+  let http: HttpTestingController;
+  let el: HTMLElement;
+  let confirmed: boolean;
+  let open: ReturnType<typeof vi.fn>;
+  let navigate: ReturnType<typeof vi.fn>;
+
+  const button = (s: string) => el.querySelector<HTMLButtonElement>(`button.${s}`)!;
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+  };
+
+  async function render(over: Partial<MeDto> = {}) {
+    open = vi.fn(() => ({ afterClosed: () => of(confirmed) }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideTranslateService(),
+        { provide: MatDialog, useValue: { open } },
+        {
+          provide: SocketService,
+          useValue: {
+            connect: vi.fn(),
+            disconnect: vi.fn(),
+            on: () => new Subject(),
+            sessionLost$: new Subject(),
+          },
+        },
+      ],
+    });
+    TestBed.inject(AuthStore).setMe({ ...me, ...over });
+    navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true) as unknown as ReturnType<typeof vi.fn>;
+    fixture = TestBed.createComponent(AccountSettings);
+    http = TestBed.inject(HttpTestingController);
+    el = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+    http.expectOne('/api/me/settings').flush({ calendarAutoBusy: true });
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => (confirmed = true));
+  afterEach(() => http.verify());
+
+  it.each([
+    ['delete-account', 'DELETE', '/api/me', 'accountDeleted'],
+    ['erase-account', 'POST', '/api/me/erase', 'accountErased'],
+  ])('%s: confirm → %s %s → login with a notice', async (cls, method, url, notice) => {
+    await render();
+    button(cls).click();
+    await settle();
+    const req = http.expectOne(url);
+    expect(req.request.method).toBe(method);
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    expect(TestBed.inject(AuthStore).me()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { notice } });
+  });
+
+  it.each(['delete-account', 'erase-account'])('%s: cancelled → no request', async (cls) => {
+    await render();
+    confirmed = false;
+    button(cls).click();
+    await settle();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('erase asks for the own nickname; staff is told about the role', async () => {
+    await render({ role: 'moderator' });
+    confirmed = false;
+    button('erase-account').click();
+    await settle();
+    expect(open.mock.calls[0]![1]).toMatchObject({
+      data: { nickname: 'Gandalf', alreadyDeleted: false, staff: true },
+    });
+  });
+
+  it('the owner can do neither and sees why', async () => {
+    await render({ role: 'owner' });
+    for (const cls of ['delete-account', 'erase-account']) {
+      expect(button(cls).disabled).toBe(true);
+      expect(button(cls).getAttribute('aria-describedby')).toBe('owner-remove-hint');
+    }
+    expect(el.querySelector('#owner-remove-hint')!.textContent).toContain(
+      'account.danger.ownerHint',
+    );
+  });
+
+  it('a server error stays on the page', async () => {
+    await render();
+    button('erase-account').click();
+    await settle();
+    http
+      .expectOne('/api/me/erase')
+      .flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+    await settle();
+    http.expectOne('/api/me').flush(me);
+    await settle();
+    expect(el.querySelector('.danger-zone [role="alert"]')!.textContent).toContain(
+      'errors.INTERNAL',
+    );
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

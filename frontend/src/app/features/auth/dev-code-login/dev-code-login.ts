@@ -11,7 +11,12 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { bannedDetails } from '../../../core/auth/banned';
-import { completeProfileUrl, safeReturnTo } from '../../../core/auth/return-to';
+import {
+  completeProfileUrl,
+  restoreAccountUrl,
+  safeReturnTo,
+  withReturnTo,
+} from '../../../core/auth/return-to';
 import { nicknameValidator } from '../../../shared/forms/profile-validators';
 import { BannedNotice } from '../banned-notice/banned-notice';
 
@@ -98,7 +103,7 @@ export class DevCodeLogin {
     this.actionError.set(null);
     try {
       const { user } = await firstValueFrom(
-        this.http.post<{ user: MeDto }>('/api/auth/dev-login/code', {
+        this.http.post<{ user: MeDto }>(withReturnTo('/api/auth/dev-login/code', this.returnTo()), {
           code,
           nickname: nickname.trim(),
         } satisfies DevCodeLoginInput),
@@ -118,7 +123,9 @@ export class DevCodeLogin {
       }
       const ban = errCode === 'ACCOUNT_BANNED' ? bannedDetails(details) : null;
       if (ban) this.banned.set(ban);
-      else this.actionError.set(errCode);
+      else if (errCode === 'ACCOUNT_DELETED') {
+        await this.router.navigateByUrl(restoreAccountUrl(this.returnTo()));
+      } else this.actionError.set(errCode);
     } finally {
       this.busy.set(false);
     }

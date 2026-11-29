@@ -1,4 +1,4 @@
-import { completeProfileUrl, returnToParams, safeReturnTo } from './return-to';
+import { completeProfileUrl, restoreAccountUrl, returnToParams, safeReturnTo } from './return-to';
 
 describe('returnTo', () => {
   it.each([
@@ -39,10 +39,21 @@ describe('returnTo', () => {
     );
   });
 
+  it('the restore page is not a target itself either (no loop after sign-in)', () => {
+    expect(safeReturnTo('/account/restore')).toBeNull();
+    expect(safeReturnTo('/account/restore#x')).toBeNull();
+    expect(safeReturnTo('/account/restore?returnTo=%2Fgames%2F7')).toBe('/games/7');
+    expect(safeReturnTo('/account/restore?returnTo=%2F%2Fevil.com')).toBeNull();
+    expect(safeReturnTo('/account')).toBe('/account');
+    expect(restoreAccountUrl('/games/7')).toBe('/account/restore?returnTo=%2Fgames%2F7');
+    expect(restoreAccountUrl('//evil.com')).toBe('/account/restore');
+  });
+
   it('complete-profile is not a target itself: its own returnTo is used, and it must be safe too', () => {
     expect(safeReturnTo('/complete-profile')).toBeNull();
     expect(safeReturnTo('/complete-profile?returnTo=%2Fgames%2F7')).toBe('/games/7');
     expect(safeReturnTo('/complete-profile?returnTo=%2F%2Fevil.com')).toBeNull();
+    expect(safeReturnTo('/complete-profile?returnTo=%2Fgames%2F7#top')).toBe('/games/7');
     expect(
       safeReturnTo(
         `/complete-profile?returnTo=${encodeURIComponent(completeProfileUrl('/games/7'))}`,

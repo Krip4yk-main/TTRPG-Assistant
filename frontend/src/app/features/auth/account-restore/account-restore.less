@@ -1,0 +1,63 @@
+:host {
+  display: block;
+}
+
+.restore {
+  max-width: 560px;
+}
+
+// Фокус на заголовок ставимо програмно (зміна стану) — рамку показуємо лише для клавіатури.
+h1:focus {
+  outline: none;
+}
+
+h1:focus-visible {
+  outline: 2px solid var(--nri-focus-ring);
+  outline-offset: 2px;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-md) var(--nri-space-xl);
+  margin: 0 0 var(--nri-space-md);
+
+  dt {
+    color: var(--nri-text-muted);
+    font-size: 0.9rem;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.new-nickname {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--nri-space-sm);
+  margin-top: var(--nri-space-lg);
+}
+
+.erase {
+  margin-top: var(--nri-space-xl);
+  padding-top: var(--nri-space-md);
+  border-top: 1px solid var(--nri-border);
+
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+
+  // Текстова кнопка — підпис на одній лінії з лівим краєм абзацу.
+  button {
+    margin-left: -12px;
+  }
+}

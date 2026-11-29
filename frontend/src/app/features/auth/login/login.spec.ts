@@ -104,7 +104,9 @@ describe('Login — banned account', () => {
       ).onTelegramAuth({
         id: 1,
       });
-      http.expectOne('/api/auth/telegram').flush({ user: { id: 1, status } });
+      http
+        .expectOne((r) => r.urlWithParams.split('?')[0] === '/api/auth/telegram')
+        .flush({ user: { id: 1, status } });
       await done;
       return TestBed.inject(Router).url;
     }
@@ -134,6 +136,51 @@ describe('Login — banned account', () => {
       const c = login as unknown as { googleUrl(): string; discordUrl(): string };
       expect(c.googleUrl()).toBe('/api/auth/google/start?mode=login&returnTo=%2Fgames%2F7');
       expect(c.discordUrl()).toBe('/api/auth/discord/start?mode=login&returnTo=%2Fgames%2F7');
+    });
+  });
+
+  describe('deleted account (Plan 31)', () => {
+    const deleted = { error: { code: 'ACCOUNT_DELETED', details: { restore: true } } };
+    const conflict = { status: 409, statusText: 'Conflict' };
+
+    it('Telegram: returnTo goes to the backend and to the restore page', async () => {
+      const login = await open('/login?returnTo=%2Fgames%2F7');
+      const done = (
+        login as unknown as { onTelegramAuth(u: unknown): Promise<void> }
+      ).onTelegramAuth({ id: 1 });
+      http.expectOne('/api/auth/telegram?returnTo=%2Fgames%2F7').flush(deleted, conflict);
+      await done;
+      expect(TestBed.inject(Router).url).toBe('/account/restore?returnTo=%2Fgames%2F7');
+      expect(TestBed.inject(AuthStore).me()).toBeNull();
+    });
+
+    it('dev login: without returnTo — plain requests and URL', async () => {
+      const login = await open('/login');
+      const c = login as unknown as {
+        devForm: { setValue(v: { nickname: string; ownerKey: string }): void };
+        devLogin(): Promise<void>;
+      };
+      c.devForm.setValue({ nickname: 'Bilbo', ownerKey: '' });
+      const done = c.devLogin();
+      http.expectOne('/api/auth/dev-login').flush(deleted, conflict);
+      await done;
+      expect(TestBed.inject(Router).url).toBe('/account/restore');
+    });
+
+    it('the notice after deleting or erasing; unknown ones are ignored, an error replaces it', async () => {
+      await open('/login?notice=accountDeleted');
+      expect(el().querySelector('[role="status"]')!.textContent).toContain(
+        'login.notices.accountDeleted',
+      );
+      await harness.navigateByUrl('/login?notice=accountErased');
+      await settle();
+      expect(el().textContent).toContain('login.notices.accountErased');
+      await harness.navigateByUrl('/login?notice=evil');
+      await settle();
+      expect(el().querySelector('.nri-notice')).toBeNull();
+      await harness.navigateByUrl('/login?notice=accountErased&error=OAUTH_CANCELLED');
+      await settle();
+      expect(el().querySelector('.nri-notice')).toBeNull();
     });
   });
 

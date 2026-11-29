@@ -12,6 +12,9 @@
     <h1 #loginTitle tabindex="-1">{{ 'login.title' | translate }}</h1>
     <p class="nri-muted">{{ 'login.intro' | translate }}</p>
 
+    @if (noticeKey(); as key) {
+      <p class="nri-notice" role="status">{{ key | translate }}</p>
+    }
     @if (errorKey(); as key) {
       <p class="nri-alert" role="alert">{{ key | translate }}</p>
     }
