@@ -28,7 +28,13 @@ export function fromIsoDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-/** Нативний адаптер, що розуміє введення `ДД.ММ.РРРР` (формат uk-UA). */
+/** Дні тижня в заголовку календаря (від неділі, як у `Date.getDay`): ті самі, що на сайті. */
+const WEEKDAYS_SHORT = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+
+/**
+ * Нативний адаптер, що розуміє введення `ДД.ММ.РРРР` (формат uk-UA). Найкоротші назви днів
+ * (`narrow`) — дволітерні: однолітерні в українській неоднозначні (П — понеділок і п'ятниця).
+ */
 @Injectable()
 export class UkDateAdapter extends NativeDateAdapter {
   override parse(value: unknown, parseFormat?: unknown): Date | null {
@@ -44,6 +50,10 @@ export class UkDateAdapter extends NativeDateAdapter {
 
   override getFirstDayOfWeek(): number {
     return 1;
+  }
+
+  override getDayOfWeekNames(style: 'long' | 'short' | 'narrow'): string[] {
+    return style === 'narrow' ? [...WEEKDAYS_SHORT] : super.getDayOfWeekNames(style);
   }
 }
 

@@ -1,9 +1,8 @@
-<h2 mat-dialog-title>
-  {{
-    (data.kind === 'user' ? 'moderation.complain.userTitle' : 'moderation.complain.gameTitle')
-      | translate: { name: data.name }
-  }}
-</h2>
+<!-- Без пробілів усередині h2: пробіл після невидимого ::before Material зсуває назву. -->
+@let title =
+  (data.kind === 'user' ? 'moderation.complain.userTitle' : 'moderation.complain.gameTitle')
+    | translate: { name: data.name };
+<h2 mat-dialog-title>{{ title }}</h2>
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <mat-dialog-content class="content">
     <p class="intro">{{ 'moderation.complain.intro' | translate }}</p>

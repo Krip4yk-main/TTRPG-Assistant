@@ -62,7 +62,8 @@ describe('ComplaintDialog', () => {
 
   it('the reason is required: nothing is sent without it', async () => {
     await create({ kind: 'user', publicId: 'u-7', name: 'Ярема' });
-    expect(el.querySelector('h2')!.textContent).toContain('moderation.complain.userTitle');
+    // Без пробілів по краях: інакше назва зсувається вправо (inline ::before Material).
+    expect(el.querySelector('h2')!.textContent).toBe('moderation.complain.userTitle');
     await type('Не прийшов');
     await submit();
     http.expectNone('/api/complaints');

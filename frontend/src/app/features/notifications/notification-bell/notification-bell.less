@@ -19,19 +19,32 @@
   overflow: hidden;
 }
 
+// Два рядки на будь-якій ширині: назва й «Прочитати все» / «Видалити прочитані» (текст — рівно
+// під назвою) й налаштування біля правого краю.
 .panel-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  flex-wrap: wrap;
   gap: var(--nri-space-xs);
   padding: var(--nri-space-sm) var(--nri-space-sm) var(--nri-space-sm) var(--nri-space-md);
   border-bottom: 1px solid var(--nri-border);
 }
 
 .panel-title {
-  flex: 1 1 auto;
   margin: 0;
   font-size: 1.25rem;
+}
+
+.mark-all {
+  grid-column: 2 / -1;
+  justify-self: end;
+}
+
+// Текстова кнопка: внутрішній відступ компенсовано, щоб підпис стояв під назвою.
+.remove-read {
+  grid-column: 1 / 3;
+  justify-self: start;
+  margin-inline-start: calc(-1 * var(--mat-button-text-horizontal-padding, 12px));
 }
 
 .panel-body {

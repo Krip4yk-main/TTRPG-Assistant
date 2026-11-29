@@ -60,6 +60,8 @@ describe('ScheduleRuleDialog', () => {
 
   it('prefills the current rule with the next session in the game zone', async () => {
     await create({ game, mode: 'schedule' });
+    // Без пробілів по краях: інакше назва зсувається вправо (inline ::before Material).
+    expect(el.querySelector('h2')!.textContent).toBe('sessions.rule.title');
     const v = form().getRawValue();
     expect([v.date!.getFullYear(), v.date!.getMonth() + 1, v.date!.getDate()]).toEqual([
       2027, 3, 2,

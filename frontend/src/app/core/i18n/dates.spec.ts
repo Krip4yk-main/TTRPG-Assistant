@@ -1,4 +1,20 @@
-import { formatWindow, weeklyInZone } from './dates';
+import { TestBed } from '@angular/core/testing';
+import { DateAdapter } from '@angular/material/core';
+import uk from '../../../assets/i18n/uk.json';
+import { formatWindow, provideUkDates, weeklyInZone } from './dates';
+
+describe('UkDateAdapter', () => {
+  it('заголовок календаря: дволітерні дні, як на решті сайту; тиждень — з понеділка', () => {
+    TestBed.configureTestingModule({ providers: [provideUkDates()] });
+    const adapter = TestBed.inject(DateAdapter);
+    const names = adapter.getDayOfWeekNames('narrow');
+    const site = Object.values(uk.games.weekdays); // від понеділка
+    expect([...names.slice(1), names[0]]).toEqual(site);
+    expect(new Set(names).size).toBe(7);
+    expect(adapter.getFirstDayOfWeek()).toBe(1);
+    expect(adapter.getDayOfWeekNames('long')[1]).toBe('понеділок');
+  });
+});
 
 describe('weeklyInZone', () => {
   // Пн 1 бер. 2027, 19:00 за Києвом (UTC+2) = 17:00 UTC.

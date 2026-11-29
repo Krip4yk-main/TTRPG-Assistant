@@ -147,7 +147,8 @@ describe('AdminCatalog', () => {
   it('adds a system: validates the slug, then POSTs and refreshes the public catalog', async () => {
     el.querySelector<HTMLButtonElement>('button.add-system')!.click();
     await settle();
-    expect(overlay().textContent).toContain('admin.catalog.createTitle');
+    // Без пробілів по краях: інакше назва зсувається вправо (inline ::before Material).
+    expect(overlay().querySelector('h2')!.textContent).toBe('admin.catalog.createTitle');
     expect(overlay().querySelector<HTMLInputElement>('input.sort')!.value).toBe('30');
     await typeIn('input.name', '  Blades in the Dark ');
     await typeIn('input.slug', 'Blades In Dark');

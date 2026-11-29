@@ -1,6 +1,6 @@
-<h2 mat-dialog-title>
-  {{ (convert ? 'sessions.rule.convertTitle' : 'sessions.rule.title') | translate }}
-</h2>
+<!-- Без пробілів усередині h2: пробіл після невидимого ::before Material зсуває назву. -->
+@let title = (convert ? 'sessions.rule.convertTitle' : 'sessions.rule.title') | translate;
+<h2 mat-dialog-title>{{ title }}</h2>
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <mat-dialog-content class="content">
     <p>{{ (convert ? 'sessions.rule.convertIntro' : 'sessions.rule.intro') | translate }}</p>
@@ -68,7 +68,7 @@
         }}</span>
         <mat-button-toggle-group
           multiple
-          class="weekdays"
+          class="weekdays nri-weekday-toggles"
           formControlName="weekdays"
           aria-labelledby="rule-weekdays-label"
           [attr.aria-describedby]="weekdaysError() ? 'rule-weekdays-error' : 'rule-weekdays-hint'"

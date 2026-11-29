@@ -118,7 +118,8 @@ describe('AdminSponsors', () => {
   it('create: validates required, lengths and https, then POSTs trimmed values', async () => {
     el.querySelector<HTMLButtonElement>('button.add-sponsor')!.click();
     await settle();
-    expect(overlay().textContent).toContain('admin.sponsors.createTitle');
+    // Без пробілів по краях: інакше назва зсувається вправо (inline ::before Material).
+    expect(overlay().querySelector('h2')!.textContent).toBe('admin.sponsors.createTitle');
     await submitDialog();
     expect(overlay().textContent).toContain('admin.sponsors.errors.required');
     await typeIn('input.name', 'x'.repeat(81));

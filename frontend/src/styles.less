@@ -185,6 +185,19 @@ a,
   row-gap: var(--nri-space-sm);
 }
 
+// Вузький екран: кнопки будь-якого діалогу — одна під одною на всю ширину (порядок той самий), а
+// не «як вийде» за шириною шрифту дизайну. `html` — стилі Material підключаються пізніше.
+@media (max-width: 479.98px) {
+  html .mat-mdc-dialog-actions {
+    flex-flow: column nowrap;
+    align-items: stretch;
+
+    .mat-mdc-button-base + .mat-mdc-button-base {
+      margin-inline: 0;
+    }
+  }
+}
+
 // Текстова кнопка Material у ряду інших кнопок: внутрішній відступ компенсовано, щоб значок
 // стояв на краю ряду (перенесена — під сусідами, у ряду — на звичайному проміжку).
 .nri-text-button-flush {
