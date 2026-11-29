@@ -1,0 +1,206 @@
+<h2 mat-dialog-title>{{ 'search.saved.title' | translate }}</h2>
+<mat-dialog-content class="content">
+  <div aria-live="polite">
+    @if (message(); as msg) {
+      <p
+        class="message"
+        [class.nri-alert]="msg.kind === 'error'"
+        [class.nri-notice]="msg.kind === 'info'"
+        [attr.role]="msg.kind === 'error' ? 'alert' : null"
+      >
+        {{ msg.key | translate: msg.params }}
+      </p>
+    }
+  </div>
+
+  @if (loadFailed()) {
+    <div class="nri-alert load-error" role="alert">
+      <span>{{ 'search.saved.loadError' | translate }}</span>
+      <button mat-stroked-button type="button" (click)="load()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (state(); as st) {
+    <section class="save" aria-labelledby="saved-new">
+      <h3 id="saved-new">{{ 'search.saved.new.title' | translate }}</h3>
+      @if (full()) {
+        <p class="nri-notice limit">{{ 'search.saved.new.limit' | translate: { max: st.max } }}</p>
+      } @else if (data.invalidDates) {
+        <p class="nri-notice invalid-dates">{{ 'search.saved.new.invalidDates' | translate }}</p>
+      } @else {
+        <form (submit)="$event.preventDefault(); save()" novalidate>
+          <mat-form-field class="name" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'search.saved.new.name' | translate }}</mat-label>
+            <input
+              matInput
+              name="savedName"
+              autocomplete="off"
+              [formControl]="name"
+              [attr.maxlength]="nameMax"
+              [attr.aria-invalid]="nameRequired() ? true : null"
+            />
+          </mat-form-field>
+          @if (nameRequired()) {
+            <p class="field-error" role="alert">{{ 'search.saved.nameRequired' | translate }}</p>
+          }
+          <mat-slide-toggle
+            class="new-notify"
+            aria-describedby="saved-notify-hint"
+            [checked]="notify()"
+            (change)="notify.set($event.checked)"
+            >{{ 'search.saved.notify' | translate }}</mat-slide-toggle
+          >
+          <p class="nri-muted hint" id="saved-notify-hint">
+            {{ 'search.saved.notifyHint' | translate }}
+            @if (discoveryOff()) {
+              {{ 'search.saved.turnsOn' | translate }}
+            }
+          </p>
+          @if (fixedDates) {
+            <p class="nri-muted hint dates-hint">{{ 'search.saved.new.dates' | translate }}</p>
+          }
+          @if (customCalendar) {
+            <p class="nri-muted hint calendar-hint">
+              {{ 'search.saved.new.calendar' | translate }}
+            </p>
+          }
+          <button
+            mat-flat-button
+            type="submit"
+            class="save-button"
+            [disabled]="busy() || !data.current"
+          >
+            {{ 'search.saved.new.save' | translate }}
+          </button>
+        </form>
+      }
+    </section>
+
+    <section class="saved" aria-labelledby="saved-list">
+      <h3 id="saved-list" class="list-title" tabindex="-1">
+        {{ 'search.saved.list' | translate: { count: st.items.length, max: st.max } }}
+      </h3>
+      @if (digestMuted()) {
+        <p class="nri-notice muted-digest">
+          {{ 'search.saved.muted' | translate }}
+          <a routerLink="/settings/notifications" mat-dialog-close>{{
+            'search.saved.settings' | translate
+          }}</a>
+        </p>
+      } @else if (digestSiteOnly()) {
+        <p class="nri-muted hint site-only">
+          {{ 'search.saved.siteOnly' | translate }}
+          <a routerLink="/settings/notifications" mat-dialog-close>{{
+            'search.saved.settings' | translate
+          }}</a>
+        </p>
+      }
+      @if (st.items.length === 0) {
+        <p class="nri-muted empty">{{ 'search.saved.empty' | translate }}</p>
+      } @else {
+        <ul class="items">
+          @for (s of st.items; track s.id) {
+            <li class="item" [attr.data-saved]="s.id">
+              @if (renaming() === s.id) {
+                <form
+                  class="rename"
+                  (submit)="$event.preventDefault(); rename(s)"
+                  (keydown.escape)="onRenameEscape($event, s)"
+                  novalidate
+                >
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ 'search.saved.new.name' | translate }}</mat-label>
+                    <input
+                      matInput
+                      name="renameSaved"
+                      autocomplete="off"
+                      [formControl]="newName"
+                      [attr.maxlength]="nameMax"
+                      [attr.aria-invalid]="newNameRequired() ? true : null"
+                    />
+                  </mat-form-field>
+                  @if (newNameRequired()) {
+                    <p class="field-error" role="alert">
+                      {{ 'search.saved.nameRequired' | translate }}
+                    </p>
+                  }
+                  <div class="actions">
+                    <button mat-flat-button type="submit" [disabled]="busy()">
+                      {{ 'common.save' | translate }}
+                    </button>
+                    <button mat-stroked-button type="button" (click)="cancelRename(s)">
+                      {{ 'common.cancel' | translate }}
+                    </button>
+                  </div>
+                </form>
+              } @else {
+                <p class="item-name">{{ s.name }}</p>
+                @if (!s.filters) {
+                  <p class="nri-notice broken">{{ 'search.saved.broken' | translate }}</p>
+                } @else {
+                  @if (past(s)) {
+                    <p class="nri-notice past">{{ 'search.saved.past' | translate }}</p>
+                  }
+                  <mat-slide-toggle
+                    class="item-notify"
+                    [checked]="s.notify"
+                    [disabled]="busy()"
+                    [disabledInteractive]="true"
+                    [attr.data-notify]="s.id"
+                    [aria-label]="'search.saved.notifyAria' | translate: { name: s.name }"
+                    (change)="toggleNotify(s, $event)"
+                    >{{ 'search.saved.notify' | translate }}</mat-slide-toggle
+                  >
+                }
+                <div class="actions">
+                  @if (s.filters) {
+                    <button
+                      mat-flat-button
+                      type="button"
+                      class="apply"
+                      [disabled]="busy()"
+                      [attr.aria-label]="'search.saved.applyAria' | translate: { name: s.name }"
+                      (click)="apply(s)"
+                    >
+                      {{ 'search.saved.apply' | translate }}
+                    </button>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      class="rename-start"
+                      [disabled]="busy()"
+                      [attr.aria-label]="'search.saved.renameAria' | translate: { name: s.name }"
+                      (click)="startRename(s)"
+                    >
+                      {{ 'search.saved.rename' | translate }}
+                    </button>
+                  }
+                  <button
+                    mat-button
+                    type="button"
+                    class="remove nri-danger"
+                    [disabled]="busy()"
+                    [attr.aria-label]="'search.saved.removeAria' | translate: { name: s.name }"
+                    (click)="remove(s)"
+                  >
+                    {{ 'common.remove' | translate }}
+                  </button>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+        @if (discoveryOff() && !digestMuted()) {
+          <p class="nri-muted hint">{{ 'search.saved.turnsOn' | translate }}</p>
+        }
+      }
+    </section>
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-stroked-button type="button" mat-dialog-close>
+    {{ 'common.close' | translate }}
+  </button>
+</mat-dialog-actions>

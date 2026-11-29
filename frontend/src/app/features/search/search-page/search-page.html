@@ -27,6 +27,28 @@
     <div class="results">
       <div class="results-header">
         <h2 class="nri-visually-hidden">{{ 'search.results' | translate }}</h2>
+        <div class="saved-actions">
+          @if (signedIn()) {
+            <button
+              mat-stroked-button
+              type="button"
+              class="save-filter"
+              (click)="openSaved('save')"
+            >
+              <mat-icon aria-hidden="true">bookmark_add</mat-icon>
+              {{ 'search.saved.saveButton' | translate }}
+            </button>
+            <button mat-button type="button" class="saved-filters" (click)="openSaved('list')">
+              <mat-icon aria-hidden="true">bookmarks</mat-icon>
+              {{ 'search.saved.title' | translate }}
+            </button>
+          } @else {
+            <a mat-button class="save-login" routerLink="/login" [queryParams]="loginParams()">
+              <mat-icon aria-hidden="true">bookmark_add</mat-icon>
+              {{ 'search.saved.login' | translate }}
+            </a>
+          }
+        </div>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
           <mat-label>{{ 'search.sort.label' | translate }}</mat-label>
           <mat-select name="sort" [value]="filters().sort" (selectionChange)="onSort($event.value)">
@@ -36,6 +58,10 @@
           </mat-select>
         </mat-form-field>
       </div>
+
+      @if (savedFailed()) {
+        <p class="nri-alert" role="alert">{{ 'search.saved.openError' | translate }}</p>
+      }
 
       <div class="live" aria-live="polite">
         @if (status() === 'loading') {

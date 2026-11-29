@@ -7,7 +7,9 @@ import {
   GAME_LANGUAGES,
   MAX_DATE_WINDOW_DAYS,
   PRICE_MODES,
+  SEARCH_GMS_MAX,
   SEARCH_SORTS,
+  toZoned,
   zonedToUtc,
   type AgeRating,
   type AvailabilityDto,
@@ -42,6 +44,8 @@ export interface SearchFilterState {
   /** Лише ігри, де майстер зазначив інструменти безпеки, межі чи завіси. */
   hasSafetyTools: boolean;
   excludeWarningIds: number[];
+  /** Лише ігри цих майстрів (`publicId`). */
+  gmPublicIds: string[];
   /** Не задано — типовий режим (`mine`, якщо в користувача є слоти). */
   calendar?: UrlCalendarMode;
   includePartial: boolean;
@@ -56,6 +60,7 @@ export const EMPTY_FILTERS: SearchFilterState = {
   hasFreeSlots: false,
   hasSafetyTools: false,
   excludeWarningIds: [],
+  gmPublicIds: [],
   includePartial: false,
   sort: 'soonest',
 };
@@ -78,6 +83,7 @@ const P = {
   free: 'free',
   safety: 'safety',
   noWarnings: 'noWarn',
+  gms: 'gms',
   calendar: 'cal',
   partial: 'partial',
   sort: 'sort',
@@ -96,6 +102,15 @@ function idList(v: string | null): number[] {
     .map(Number)
     .filter((n) => Number.isInteger(n) && n > 0);
   return [...new Set(ids)].slice(0, 50);
+}
+
+/**
+ * `publicId` майстрів. Неіснуючий не відкидаємо (пошук нічого не знайде, а сторінка пояснить):
+ * мовчки прибраний фільтр показав би ігри всіх.
+ */
+function gmList(v: string | null): string[] {
+  const ids = (v ?? '').split(',').map((id) => id.trim().slice(0, 32));
+  return [...new Set(ids.filter(Boolean))].slice(0, SEARCH_GMS_MAX);
 }
 
 function text(v: string | null, max: number): string | undefined {
@@ -139,6 +154,7 @@ export function parseSearchParams(params: ParamMap): SearchFilterState {
     hasFreeSlots: params.get(P.free) === '1',
     hasSafetyTools: params.get(P.safety) === '1',
     excludeWarningIds: idList(params.get(P.noWarnings)),
+    gmPublicIds: gmList(params.get(P.gms)),
     calendar: oneOf(['off', 'mine'] as const, params.get(P.calendar)),
     includePartial: params.get(P.partial) === '1',
     sort: oneOf(SEARCH_SORTS, params.get(P.sort)) ?? 'soonest',
@@ -165,6 +181,7 @@ export function toSearchParams(f: SearchFilterState): Params {
     [P.free]: f.hasFreeSlots ? '1' : null,
     [P.safety]: f.hasSafetyTools ? '1' : null,
     [P.noWarnings]: list(f.excludeWarningIds),
+    [P.gms]: list(f.gmPublicIds),
     [P.calendar]: f.calendar ?? null,
     [P.partial]: f.includePartial ? '1' : null,
     [P.sort]: f.sort === 'soonest' ? null : f.sort,
@@ -242,7 +259,56 @@ export function toSearchRequest(
   if (f.hasFreeSlots) req.hasFreeSlots = true;
   if (f.hasSafetyTools) req.hasSafetyTools = true;
   if (f.excludeWarningIds.length) req.excludeWarningIds = f.excludeWarningIds;
+  if (f.gmPublicIds.length) req.gmPublicIds = f.gmPublicIds;
   return req;
+}
+
+/** Календарна дата (`YYYY-MM-DD`) моменту в поясі `tz`. */
+function dateIn(ms: number, tz: string): string {
+  const { year, month, day } = toZoned(new Date(ms), tz);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+/**
+ * Тіло пошуку (збережений фільтр) → стан фільтрів і календар «для цього пошуку» (якого в URL
+ * немає). Обернене до `toSearchRequest`: `dateTo` — перша мить після останньої доби.
+ */
+export function fromSearchRequest(
+  req: SearchFiltersInput,
+  timezone: string,
+): { filters: SearchFilterState; customCalendar: AvailabilityDto | null } {
+  const { calendar } = req;
+  // Дні тижня перевірено схемою — у типі входу вони ще просто числа.
+  const custom =
+    calendar?.mode === 'custom'
+      ? ((calendar.availability ?? null) as AvailabilityDto | null)
+      : null;
+  return {
+    filters: {
+      systemIds: req.systemIds ?? [],
+      genreIds: req.genreIds ?? [],
+      format: req.format,
+      city: req.city,
+      kind: req.kind,
+      dateFrom: req.dateFrom && dateIn(Date.parse(req.dateFrom), timezone),
+      dateTo: req.dateTo && dateIn(Date.parse(req.dateTo) - 1, timezone),
+      priceMode: req.priceMode ?? 'any',
+      priceMax: req.priceMax,
+      ageRatings: req.ageRatings ?? [],
+      experience: req.experience,
+      platform: req.platform,
+      language: req.language,
+      hasFreeSlots: req.hasFreeSlots ?? false,
+      hasSafetyTools: req.hasSafetyTools ?? false,
+      excludeWarningIds: req.excludeWarningIds ?? [],
+      gmPublicIds: req.gmPublicIds ?? [],
+      calendar: calendar?.mode === 'mine' ? 'mine' : custom ? undefined : 'off',
+      includePartial: calendar?.includePartial ?? false,
+      sort: req.sort ?? 'soonest',
+    },
+    customCalendar: custom,
+  };
 }
 
 /** Режим календаря, що фактично застосовано до пошуку (`null` — ще визначається). */

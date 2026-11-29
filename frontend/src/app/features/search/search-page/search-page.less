@@ -19,8 +19,17 @@
 
 .results-header {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm) var(--nri-space-md);
   margin-bottom: var(--nri-space-md);
+}
+
+.saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
 }
 
 .sort {
@@ -96,10 +105,6 @@
 }
 
 @media (max-width: 599.98px) {
-  .results-header {
-    justify-content: stretch;
-  }
-
   .sort {
     width: 100%;
   }

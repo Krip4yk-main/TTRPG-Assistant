@@ -3,6 +3,7 @@ import {
   EMPTY_FILTERS,
   MAX_RANGE_DAYS,
   dateRangeError,
+  fromSearchRequest,
   hasActiveFilters,
   parseSearchParams,
   resolveCalendarMode,
@@ -136,6 +137,56 @@ describe('search-query', () => {
       const ok = toSearchRequest(range('2027-03-01', '2027-03-02'), { mode: 'off' }, 'UTC');
       expect(ok.dateFrom).toBe('2027-03-01T00:00:00.000Z');
       expect(ok.dateTo).toBe('2027-03-03T00:00:00.000Z');
+    });
+  });
+
+  describe('fromSearchRequest (saved filter → URL)', () => {
+    const full = parse({
+      systems: '1,2',
+      genres: '3',
+      format: 'offline',
+      city: 'Київ',
+      kind: 'campaign',
+      from: '2027-03-20',
+      to: '2027-04-05',
+      price: 'paid',
+      priceMax: '200',
+      age: '16+',
+      exp: 'novice',
+      platform: 'Foundry',
+      lang: 'uk',
+      free: '1',
+      safety: '1',
+      noWarn: '4',
+      gms: 'abcdefghjk,bbbbbbbbbb',
+      cal: 'mine',
+      partial: '1',
+      sort: 'newest',
+    });
+
+    it.each(['Europe/Kyiv', 'America/New_York', 'UTC'])('is the inverse in %s', (tz) => {
+      const req = toSearchRequest(full, { mode: 'mine' }, tz);
+      expect(req.gmPublicIds).toEqual(['abcdefghjk', 'bbbbbbbbbb']);
+      expect(fromSearchRequest(req, tz)).toEqual({ filters: full, customCalendar: null });
+    });
+
+    it('a bare filter resets everything; an own calendar is returned separately', () => {
+      expect(fromSearchRequest({}, 'UTC').filters).toEqual({ ...parse({}), calendar: 'off' });
+      const availability = { timezone: 'UTC', slots: [], busyDates: [] };
+      const custom = fromSearchRequest({ calendar: { mode: 'custom', availability } }, 'UTC');
+      expect(custom.customCalendar).toEqual(availability);
+      expect(custom.filters.calendar).toBeUndefined();
+    });
+  });
+
+  describe('gms', () => {
+    it('keeps unknown ids (never widens silently), drops repeats, at most 10', () => {
+      expect(parse({ gms: 'a, b,,a' }).gmPublicIds).toEqual(['a', 'b']);
+      expect(parse({ gms: 'x'.repeat(99) }).gmPublicIds).toEqual(['x'.repeat(32)]);
+      const many = Array.from({ length: 12 }, (_, i) => `id${i}`).join(',');
+      expect(parse({ gms: many }).gmPublicIds).toHaveLength(10);
+      expect(hasActiveFilters(parse({ gms: 'a' }))).toBe(true);
+      expect(toSearchParams(parse({ gms: 'a,b' }))['gms']).toBe('a,b');
     });
   });
 

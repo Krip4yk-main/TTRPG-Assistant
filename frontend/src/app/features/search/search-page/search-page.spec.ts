@@ -5,10 +5,11 @@ import {
   provideHttpClientTesting,
   type TestRequest,
 } from '@angular/common/http/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import type {
   AvailabilityDto,
   CatalogDto,
@@ -183,6 +184,68 @@ describe('SearchPage', () => {
       systemIds: [1],
       sort: 'newest',
       hasFreeSlots: true,
+    });
+  });
+
+  describe('saved filters', () => {
+    const opened = vi.fn();
+    const choose = (chosen: SearchFiltersInput | undefined) => {
+      opened.mockReset();
+      opened.mockReturnValue({ afterClosed: () => of(chosen) });
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(opened);
+    };
+    const button = (cls: string) => el().querySelector<HTMLElement>(`button.${cls}`)!;
+
+    it('a guest is asked to sign in and comes back to the same search', async () => {
+      await setup(null, '/?format=online');
+      await flush(expectSearch(), { items: [], nextCursor: null });
+      expect(button('save-filter')).toBeNull();
+      const link = el().querySelector<HTMLAnchorElement>('a.save-login')!;
+      expect(link.getAttribute('href')).toBe('/login?returnTo=%2F%3Fformat%3Donline');
+    });
+
+    it('«save» gets the current request without a cursor', async () => {
+      await setup(me, '/?format=online&cal=off', slots);
+      await flush(expectSearch(), { items: [card(1)], nextCursor: 'c1' });
+      choose(undefined);
+      button('save-filter').click();
+      await vi.waitFor(() => expect(opened).toHaveBeenCalled());
+      const { data } = opened.mock.calls[0]![1] as { data: Record<string, unknown> };
+      expect(data).toMatchObject({ focus: 'save', invalidDates: false });
+      expect(data['current']).toMatchObject({ format: 'online', calendar: { mode: 'off' } });
+      expect(data['current']).not.toHaveProperty('cursor');
+    });
+
+    it('applying replaces the whole URL state and its own calendar stays in memory', async () => {
+      await setup(me, '/?format=online&city=Київ&cal=off', slots);
+      await flush(expectSearch(), { items: [], nextCursor: null });
+      const availability = { ...slots, busyDates: ['2027-01-01'] };
+      choose({ kind: 'oneshot', calendar: { mode: 'custom', availability } });
+      button('saved-filters').click();
+      await vi.waitFor(() => expect(router.url).toBe('/?kind=oneshot'));
+      await settle();
+      const req = http
+        .match((r) => r.url === '/api/games/search')
+        .filter((r) => !r.cancelled)
+        .at(-1)!;
+      expect(body(req)).toMatchObject({
+        kind: 'oneshot',
+        calendar: { mode: 'custom', availability },
+      });
+      expect(body(req).format).toBeUndefined();
+      http.match('/api/me/availability');
+    });
+
+    it('a chunk that fails to load is reported', async () => {
+      await setup(me, '/?cal=off', slots);
+      await flush(expectSearch(), { items: [], nextCursor: null });
+      (page as unknown as { loadSavedDialog: unknown }).loadSavedDialog = () =>
+        Promise.reject(new Error('chunk'));
+      button('saved-filters').click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(el().textContent).toContain('search.saved.openError');
+      });
     });
   });
 

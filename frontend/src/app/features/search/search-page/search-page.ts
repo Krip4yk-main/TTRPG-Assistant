@@ -13,9 +13,11 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -28,8 +30,9 @@ import {
   type SearchResultDto,
   type SearchSort,
 } from '@nri/shared';
-import type { Subscription } from 'rxjs';
+import { firstValueFrom, type Subscription } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { returnToParams } from '../../../core/auth/return-to';
 import { AvailabilityApi } from '../../../core/availability/availability.api';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { GamesApi } from '../../../core/games/games.api';
@@ -37,9 +40,15 @@ import { viewerTimeZone } from '../../../core/i18n/dates';
 import { AvailabilityEditor } from '../../calendar/availability-editor/availability-editor';
 import { Slot } from '../../../theming/slot';
 import { GameCard } from '../game-card/game-card';
+import type {
+  SavedSearchesDialog,
+  SavedSearchesDialogData,
+} from '../saved-searches-dialog/saved-searches-dialog';
 import { SearchFilters, type EffectiveCalendarMode } from '../search-filters/search-filters';
 import {
   EMPTY_FILTERS,
+  dateRangeError,
+  fromSearchRequest,
   hasActiveFilters,
   parseSearchParams,
   resolveCalendarMode,
@@ -75,8 +84,10 @@ function isInvalidCursor(err: unknown): boolean {
   imports: [
     MatButtonModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatSelectModule,
+    RouterLink,
     TranslatePipe,
     AvailabilityEditor,
     GameCard,
@@ -93,6 +104,7 @@ export class SearchPage {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly dialog = inject(MatDialog);
 
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -239,6 +251,60 @@ export class SearchPage {
 
   protected onSort(sort: SearchSort): void {
     void this.navigate({ ...this.filters(), sort });
+  }
+
+  /** Вхід гостя з поверненням до цього ж пошуку. */
+  protected readonly loginParams = computed(() => {
+    this.params();
+    return returnToParams(this.router.url);
+  });
+  /** Чанк діалогу вантажиться або діалог відкрито — друге натискання не діє. */
+  private savedOpening = false;
+  protected readonly savedFailed = signal(false);
+
+  /** Окремо, щоб тест міг підмінити завантаження чанка. */
+  protected loadSavedDialog() {
+    return import('../saved-searches-dialog/saved-searches-dialog');
+  }
+
+  /** «Зберегти фільтр» / «Збережені фільтри»; вибраний у діалозі фільтр застосовується. */
+  protected async openSaved(focus: SavedSearchesDialogData['focus']): Promise<void> {
+    if (this.savedOpening) return;
+    this.savedOpening = true;
+    this.savedFailed.set(false);
+    try {
+      const { SavedSearchesDialog: dialog } = await this.loadSavedDialog();
+      const ref = this.dialog.open<
+        SavedSearchesDialog,
+        SavedSearchesDialogData,
+        SearchFiltersInput
+      >(dialog, {
+        data: {
+          focus,
+          current: this.request(),
+          invalidDates: dateRangeError(this.filters()) !== null,
+        },
+        autoFocus: 'dialog',
+        restoreFocus: true,
+        width: '560px',
+        maxWidth: 'calc(100vw - 32px)',
+      });
+      const chosen = await firstValueFrom(ref.afterClosed());
+      if (chosen) await this.applySaved(chosen);
+    } catch {
+      this.savedFailed.set(true);
+    } finally {
+      this.savedOpening = false;
+    }
+  }
+
+  /** Збережений фільтр цілком замінює поточний; його власний календар — лише в пам'яті. */
+  private async applySaved(saved: SearchFiltersInput): Promise<void> {
+    const { filters, customCalendar } = fromSearchRequest(saved, viewerTimeZone(this.auth.me()));
+    // `null` — та сама адреса (фільтри вже застосовано), `false` — перехід скасовано.
+    if ((await this.navigate(filters)) === false) return;
+    this.customStart.set(customCalendar);
+    this.customCalendar.set(customCalendar);
   }
 
   private navigate(f: SearchFilterState): Promise<boolean> {
