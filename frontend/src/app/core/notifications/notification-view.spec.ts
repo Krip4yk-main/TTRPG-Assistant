@@ -295,11 +295,42 @@ describe('notificationView', () => {
       { ...dto('moderation.digest'), category: 'moderation', params: { count: 3 } },
       'UTC',
     );
-    expect(digest.key).toBe('notifications.moderation.digest');
-    expect(digest.count).toBe(3);
-    expect(lookup(digest.key)).toContain('{{count}}');
+    // Старе зведення (до апеляцій) — лише `count`.
+    expect(digest.key).toBe('notifications.moderation.digest_complaints');
+    expect(digest.complaints).toEqual({
+      key: 'notifications.moderation.units.complaints.few',
+      params: { n: 3 },
+    });
+    expect(digest.appeals).toBeNull();
+    expect(lookup(digest.key)).toContain('{{complaints}}');
     expect(lookup('notifications.categories.moderation.label')).toBe('Модерація');
     expect(lookup('notifications.categories.moderation.hint')).toEqual(expect.any(String));
+  });
+
+  it('digest: complaints and appeals with plural keys; the zero part is not mentioned', () => {
+    const view = (params: NotificationDto['params']) =>
+      notificationView({ ...dto('moderation.digest'), category: 'moderation', params }, 'UTC');
+    const units = 'notifications.moderation.units';
+    const only = view({ count: 0, appeals: 1 });
+    expect(only.key).toBe('notifications.moderation.digest_appeals');
+    expect(only.complaints).toBeNull();
+    expect(only.appeals).toEqual({ key: `${units}.appeals.one`, params: { n: 1 } });
+    const both = view({ count: 21, appeals: 12 });
+    expect(both.key).toBe('notifications.moderation.digest_both');
+    expect(both.complaints).toEqual({ key: `${units}.complaints.one`, params: { n: 21 } });
+    expect(both.appeals).toEqual({ key: `${units}.appeals.many`, params: { n: 12 } });
+    expect(view({ count: 2, appeals: 0 }).key).toBe('notifications.moderation.digest_complaints');
+    expect(view({}).key).toBe('notifications.moderation.digest');
+    for (const kind of ['complaints', 'appeals']) {
+      for (const form of ['one', 'few', 'many', 'other']) {
+        expect(lookup(`${units}.${kind}.${form}`), `${kind}.${form}`).toContain('{{n}}');
+      }
+    }
+    expect(lookup('notifications.moderation.digest_both')).toBe(
+      'На розгляд: {{complaints}} та {{appeals}}.',
+    );
+    expect(lookup('notifications.moderation.digest_appeals')).toBe('На розгляд: {{appeals}}.');
+    expect(lookup('notifications.moderation.digest')).not.toMatch(/\{\{/);
   });
 
   it('appeal.decided: accepted/rejected texts with the sanction type and the note', () => {

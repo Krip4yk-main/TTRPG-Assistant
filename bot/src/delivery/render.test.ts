@@ -62,10 +62,29 @@ describe('renderNotification', () => {
     expect(resolved.keyboard).toBeUndefined();
     const digest = render('moderation.digest', { count: 4 });
     expect(digest.text.split('\n')).toEqual([
-      '🛡️ Нових скарг на розгляд: 4.',
+      '🛡️ На розгляд: 4 нові скарги.',
       '',
       'Детальніше: https://nri.example/admin/complaints',
     ]);
+  });
+
+  it('digest: complaints and appeals in Ukrainian plural forms, the zero part is not mentioned', () => {
+    const first = (params: Parameters<typeof render>[1]) =>
+      render('moderation.digest', params).text.split('\n')[0];
+    expect(first({ count: 1, appeals: 0 })).toBe('🛡️ На розгляд: 1 нова скарга.');
+    expect(first({ count: 5, appeals: 0 })).toBe('🛡️ На розгляд: 5 нових скарг.');
+    expect(first({ count: 21 })).toBe('🛡️ На розгляд: 21 нова скарга.');
+    expect(first({ count: 0, appeals: 1 })).toBe('🛡️ На розгляд: 1 нова апеляція.');
+    expect(first({ count: 0, appeals: 3 })).toBe('🛡️ На розгляд: 3 нові апеляції.');
+    expect(first({ count: 0, appeals: 12 })).toBe('🛡️ На розгляд: 12 нових апеляцій.');
+    expect(first({ count: 2, appeals: 11 })).toBe(
+      '🛡️ На розгляд: 2 нові скарги та 11 нових апеляцій.',
+    );
+    // Порожні параметри (зіпсований запис) — без нулів.
+    expect(first({})).toBe('🛡️ Є нові звернення на розгляд.');
+    expect(render('moderation.digest', { count: 0, appeals: 2 }).text).toContain(
+      'https://nri.example/admin/appeals',
+    );
   });
 
   it('sanctions: type, end date and reason; permanent without a date; lifted', () => {

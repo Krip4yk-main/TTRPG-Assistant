@@ -29,7 +29,7 @@ export type SiteOptionalCategory = (typeof SITE_OPTIONAL_CATEGORIES)[number];
  * `session.reminder` (нагадування перед сесією, не з подій) і запрошення/нагадування оцінити
  * (`rating.*`: з подій завершення сесії/гри та виходу; `rating.deadline` — за 2 дні до кінця
  * вікна, не з подій). Модерація (не з подій): `complaint.resolved` — скаржнику, без подробиць;
- * `moderation.digest` — персоналу щоденне зведення нових скарг (`count`); `sanction.imposed` /
+ * `moderation.digest` — персоналу щоденне зведення нових скарг (`count`) і апеляцій (`appeals`); `sanction.imposed` /
  * `sanction.lifted` — покараному: тип (`sanctionType`), кінець (`endsAt`), причина (`reason`,
  * лише для накладення — її бачить сам покараний); `appeal.decided` — автору апеляції: тип
  * санкції, `accepted` і примітка (`reason`, необов'язкова). Детектор «мертвих» ігор (не з
@@ -166,6 +166,11 @@ export interface NotificationParams {
   ratee?: NotificationActor;
   /** Кількість нових скарг, видимих отримувачу (`moderation.digest`). */
   count?: number;
+  /**
+   * Кількість нерозглянутих апеляцій, видимих отримувачу (`moderation.digest`); у старих
+   * зведеннях немає.
+   */
+  appeals?: number;
   /** Тип санкції (`sanction.imposed` / `sanction.lifted`). */
   sanctionType?: SanctionType;
   /** Рішення по апеляції (`appeal.decided`): прийнято — санкцію знято. */
@@ -329,7 +334,10 @@ export const NOTIFICATION_NEW_EVENT = 'notification.new';
 /** Маршрут фронтенду для сповіщення (без домену). */
 export function notificationLink(type: NotificationType, p: NotificationParams): string {
   // Модерація — без гри: черга скарг персоналу; «скаргу розглянуто» — без подробиць.
-  if (type === 'moderation.digest') return '/admin/complaints';
+  // Лише апеляції — одразу до них.
+  if (type === 'moderation.digest') {
+    return !p.count && p.appeals ? '/admin/appeals' : '/admin/complaints';
+  }
   if (type === 'complaint.resolved') return '/';
   if (type === 'tester.report') return '/admin/tester-reports';
   // Персонал без Telegram — до налаштувань акаунта (там прив'язується Telegram).

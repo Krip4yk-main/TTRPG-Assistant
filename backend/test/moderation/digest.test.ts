@@ -7,8 +7,11 @@ import {
   moderationDigestLog,
   notificationPrefs,
   notifications,
+  sanctionAppeals,
+  sanctions,
   telegramOutbox,
 } from '../../src/db/schema/index.js';
+import { listAppeals } from '../../src/moderation/appeals.service.js';
 import { registerJobs } from '../../src/jobs/index.js';
 import { getHandler, getRecurring, resetRegistry } from '../../src/jobs/registry.js';
 import {
@@ -166,6 +169,85 @@ describe('sendModerationDigest', () => {
     await seed(rep.id, s.mod.id);
     await sendModerationDigest(deps, SUMMER_9);
     expect(await counts()).toEqual({ [s.admin.id]: 1, [s.owner.id]: 1 });
+  });
+
+  describe('appeals', () => {
+    async function appeal(
+      userId: number,
+      type: 'warning' | 'global_ban' = 'warning',
+      status: 'pending' | 'rejected' = 'pending',
+    ) {
+      const [s] = await db
+        .insert(sanctions)
+        .values({ userId, type, reason: 'r', imposedBy: null, startsAt: new Date(), endsAt: null })
+        .$returningId();
+      await db
+        .insert(sanctionAppeals)
+        .values({ sanctionId: s!.id, userId, message: 'прошу переглянути', status });
+    }
+    const both = async () =>
+      Object.fromEntries(
+        (await db.select().from(notifications)).map((n) => [
+          n.userId,
+          [n.payload.count, n.payload.appeals],
+        ]),
+      );
+
+    it('pending appeals alone are enough; decided ones are not counted', async () => {
+      const s = await staff();
+      await appeal(s.plain.id);
+      await appeal(s.plain.id, 'warning', 'rejected');
+      expect(await sendModerationDigest(deps, WINTER_9)).toHaveLength(3);
+      expect(await both()).toEqual({
+        [s.mod.id]: [0, 1],
+        [s.admin.id]: [0, 1],
+        [s.owner.id]: [0, 1],
+      });
+    });
+
+    it('only decided appeals and no complaints → nothing', async () => {
+      const s = await staff();
+      await appeal(s.plain.id, 'warning', 'rejected');
+      expect(await sendModerationDigest(deps, WINTER_9)).toEqual([]);
+      expect(await db.select().from(moderationDigestLog)).toEqual([]);
+    });
+
+    it('each role counts exactly the appeals of its own queue (bans — admin+, lower ranks only)', async () => {
+      const s = await staff();
+      await appeal(s.plain.id, 'global_ban'); // адмін+
+      await appeal(s.mod.id); // адмін+
+      await appeal(s.admin.id); // лише власник
+      await sendModerationDigest(deps, WINTER_9);
+      // Модератор не бачить жодної — без зведення.
+      expect(await both()).toEqual({ [s.admin.id]: [0, 2], [s.owner.id]: [0, 3] });
+      for (const role of ['admin', 'owner'] as const) {
+        const list = await listAppeals(deps, { userId: s[role].id, role }, { status: 'pending' });
+        expect((await both())[s[role].id]![1]).toBe(list.items.length);
+      }
+    });
+
+    it('a moderator with complaints but without visible appeals gets only the complaints', async () => {
+      const s = await staff();
+      await seed(s.plain.id, s.plain.id);
+      await appeal(s.plain.id, 'global_ban');
+      await sendModerationDigest(deps, SUMMER_9);
+      expect(await both()).toEqual({
+        [s.mod.id]: [1, 0],
+        [s.admin.id]: [1, 1],
+        [s.owner.id]: [1, 1],
+      });
+    });
+
+    it('still one digest a day: an appeal after it waits for the next day', async () => {
+      const s = await staff();
+      await seed(s.plain.id, s.plain.id);
+      expect(await sendModerationDigest(deps, WINTER_9)).toHaveLength(3);
+      await appeal(s.plain.id);
+      expect(await sendModerationDigest(deps, WINTER_9)).toEqual([]);
+      const next = new Date(WINTER_9.getTime() + 86_400_000);
+      expect(await sendModerationDigest(deps, next)).toHaveLength(3);
+      expect(await db.select().from(moderationDigestLog)).toHaveLength(6);
+    });
   });
 
   it('rerun of the same slot (and any other slot of the same Kyiv day) → no duplicates', async () => {

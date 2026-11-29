@@ -151,6 +151,12 @@
                               ? (row.view.offset.key | translate: row.view.offset.params)
                               : '',
                             count: row.view.count,
+                            complaints: row.view.complaints
+                              ? (row.view.complaints.key | translate: row.view.complaints.params)
+                              : '',
+                            appeals: row.view.appeals
+                              ? (row.view.appeals.key | translate: row.view.appeals.params)
+                              : '',
                             sanction: row.view.sanction ? (row.view.sanction | translate) : '',
                             until: row.view.until ?? '',
                           }

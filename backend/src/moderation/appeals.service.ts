@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import {
   appealDecisionSchema,
@@ -277,6 +277,18 @@ export async function listAppeals(
     items: await toAppealDtos(deps.db, page),
     nextCursor: rows.length > limit ? page[page.length - 1]!.a.id : null,
   };
+}
+
+/** Скільки нерозглянутих апеляцій бачить роль у своїй черзі (щоденне зведення). */
+export async function countVisibleAppeals(db: DbLike, viewer: Role): Promise<number> {
+  if (!can(viewer, 'appeals.decide')) return 0;
+  const [r] = await db
+    .select({ n: count() })
+    .from(sanctionAppeals)
+    .innerJoin(sanctions, eq(sanctions.id, sanctionAppeals.sanctionId))
+    .innerJoin(appealUser, eq(appealUser.id, sanctionAppeals.userId))
+    .where(and(eq(sanctionAppeals.status, 'pending'), visibleWhere(viewer)));
+  return r?.n ?? 0;
 }
 
 /**

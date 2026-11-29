@@ -7,6 +7,7 @@ import {
   emitNotificationsNew,
   type NotificationRow,
 } from '../notifications/notifications.service.js';
+import { countVisibleAppeals } from './appeals.service.js';
 import { countVisibleComplaints } from './complaints.service.js';
 import type { Role } from './permissions.js';
 import { logger } from '../lib/logger.js';
@@ -53,9 +54,10 @@ export function isDigestSlot(runAt: Date): boolean {
 }
 
 /**
- * Щоденне зведення скарг для задачі, запланованої на `runAt` (поза слотом 09:00 за Києвом —
+ * Щоденне зведення скарг і апеляцій для задачі, запланованої на `runAt` (поза слотом 09:00 за Києвом —
  * нічого): кожному активному незабаненому модератору/адміну/власнику — одне `moderation.digest`
- * з кількістю нових скарг, які він бачить (`countVisibleComplaints`); 0 — без сповіщення.
+ * з кількістю нових скарг (`count`) і нерозглянутих апеляцій (`appeals`), які він бачить у своїх
+ * чергах (`countVisibleComplaints`, `countVisibleAppeals`); обидва 0 — без сповіщення.
  *
  * Дедуплікація — `moderation_digest_log` UNIQUE(user, київська дата): повторний чи паралельний
  * прогін того самого дня не дублює. Кожен отримувач — окрема транзакція; тимчасова помилка БД
@@ -74,15 +76,18 @@ export async function sendModerationDigest(deps: AppDeps, runAt: Date): Promise<
   if (staff.length === 0) return [];
 
   // Кількість залежить лише від ролі — рахуємо раз на роль.
-  const byRole = new Map<Role, number>();
+  const byRole = new Map<Role, { count: number; appeals: number }>();
   for (const role of new Set(staff.map((s) => s.role))) {
-    byRole.set(role, await countVisibleComplaints(deps.db, role));
+    byRole.set(role, {
+      count: await countVisibleComplaints(deps.db, role),
+      appeals: await countVisibleAppeals(deps.db, role),
+    });
   }
 
   const created: NotificationRow[] = [];
   for (const s of staff) {
-    const n = byRole.get(s.role) ?? 0;
-    if (n === 0) continue;
+    const params = byRole.get(s.role);
+    if (!params || params.count + params.appeals === 0) continue;
     try {
       const row = await deps.db.transaction(async (tx) => {
         try {
@@ -95,7 +100,7 @@ export async function sendModerationDigest(deps: AppDeps, runAt: Date): Promise<
           userId: s.id,
           type: 'moderation.digest',
           category: 'moderation',
-          params: { count: n },
+          params,
           entityType: null,
           entityId: null,
         });

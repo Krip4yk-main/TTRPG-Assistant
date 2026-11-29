@@ -129,6 +129,8 @@ export function renderNotification(
     offset: offsetPhrase(params.offsetMin, t),
     ratee: params.ratee?.nickname || t('notify.someone'),
     count: String(params.count ?? 0),
+    complaints: unitPhrase('complaints', params.count, t),
+    appeals: unitPhrase('appeals', params.appeals, t),
     sanction: params.sanctionType
       ? t(`notify.sanction.types.${params.sanctionType}`)
       : t('notify.sanction.types.unknown'),
@@ -172,6 +174,18 @@ export function renderNotification(
     // «Не буду» кількох учасників одним сповіщенням — «X та ще N».
     if (kind === 'session.rsvp_declined' && (params.count ?? 0) > 0) {
       key = 'notify.session.rsvp_declined_many';
+    }
+    // Зведення модерації: лише ненульові частини (у старих зведеннях `appeals` немає).
+    if (kind === 'moderation.digest') {
+      const part =
+        params.count && params.appeals
+          ? 'both'
+          : params.count
+            ? 'complaints'
+            : params.appeals
+              ? 'appeals'
+              : null;
+      if (part) key = `notify.moderation.digest_${part}`;
     }
     // Голосування за час: окремий текст для регулярного; закриття — за причиною й переможцем.
     if (kind === 'poll.created' && params.pollKind === 'regular')
@@ -247,6 +261,14 @@ export function renderNotification(
   }
   if (plain.length) rows.unshift(plain);
   return { text, keyboard: rows.length ? rows : undefined };
+}
+
+const plural = new Intl.PluralRules('uk-UA');
+
+/** «3 нові скарги» / «1 нова апеляція» — кількість із правильною формою множини. */
+function unitPhrase(kind: 'complaints' | 'appeals', n: number | undefined, t: Translate): string {
+  if (!n) return '';
+  return t(`notify.moderation.units.${kind}.${plural.select(n)}`, { n: String(n) });
 }
 
 function offsetPhrase(offsetMin: number | undefined, t: Translate): string {

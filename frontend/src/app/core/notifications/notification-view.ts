@@ -96,8 +96,12 @@ export interface NotificationView {
   ratee: string | null;
   /** Строк оцінювання (`rating.*` з `closesAt`) — рядок «Оцінити можна до …». */
   closes: string | null;
-  /** Кількість нових скарг (`moderation.digest`); інакше 0. */
+  /** Скільки ще відсутніх, крім першого (`session.rsvp_declined`); інакше 0. */
   count: number;
+  /** «3 нові скарги» (`moderation.digest`); немає — `null`. */
+  complaints: Translatable | null;
+  /** «1 нова апеляція» (`moderation.digest`); немає (зокрема у старих зведеннях) — `null`. */
+  appeals: Translatable | null;
   /** Ключ назви типу санкції (`sanction.*`, `notifications.sanction.types.<type>`); інакше null. */
   sanction: string | null;
   /** Кінець санкції (`sanction.imposed`); безстрокова — окремий текст `_permanent`. */
@@ -125,6 +129,14 @@ const LONG_PAUSE_ACTIONS: readonly NotificationActionView[] = [
   { labelKey: 'games.pause.panel.finish', action: 'finish' },
 ];
 
+const plural = new Intl.PluralRules('uk-UA');
+
+/** Кількість із правильною формою множини; 0 чи немає — `null`. */
+function digestUnit(kind: 'complaints' | 'appeals', n: number | undefined): Translatable | null {
+  if (!n) return null;
+  return { key: `notifications.moderation.units.${kind}.${plural.select(n)}`, params: { n } };
+}
+
 /** Текст сповіщення з типу й знімка параметрів; дати — у поясі `timeZone` глядача. */
 export function notificationView(n: NotificationDto, timeZone: string): NotificationView {
   const p = n.params ?? {};
@@ -142,6 +154,8 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     ratee: p.ratee?.nickname || null,
     closes: null,
     count: p.count ?? 0,
+    complaints: null,
+    appeals: null,
     sanction: null,
     until: null,
     excerpt: null,
@@ -189,6 +203,14 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   // «Не буду» кількох учасників одним сповіщенням — «X та ще N» (як у боті).
   if (n.type === 'session.rsvp_declined' && (p.count ?? 0) > 0) {
     view.key = 'notifications.session.rsvp_declined_many';
+  }
+  // Зведення модерації: лише ненульові частини (як у боті).
+  if (n.type === 'moderation.digest') {
+    view.complaints = digestUnit('complaints', p.count);
+    view.appeals = digestUnit('appeals', p.appeals);
+    if (view.complaints && view.appeals) view.key = 'notifications.moderation.digest_both';
+    else if (view.complaints) view.key = 'notifications.moderation.digest_complaints';
+    else if (view.appeals) view.key = 'notifications.moderation.digest_appeals';
   }
   // Розклад: календарні нагадування й «не буду» — власні значки замість загального.
   if (n.type === 'calendar.empty' || n.type === 'calendar.import_broken') {

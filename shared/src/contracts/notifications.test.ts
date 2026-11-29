@@ -150,6 +150,12 @@ describe('notification contracts', () => {
 describe('notificationLink', () => {
   it('moderation: digest → complaint queue; resolved complaint → home, ignoring params', () => {
     expect(notificationLink('moderation.digest', { count: 3 })).toBe('/admin/complaints');
+    expect(notificationLink('moderation.digest', { count: 3, appeals: 1 })).toBe(
+      '/admin/complaints',
+    );
+    // Лише апеляції — до апеляцій; старе зведення без `appeals` — як було.
+    expect(notificationLink('moderation.digest', { count: 0, appeals: 2 })).toBe('/admin/appeals');
+    expect(notificationLink('moderation.digest', {})).toBe('/admin/complaints');
     expect(notificationLink('complaint.resolved', {})).toBe('/');
     expect(notificationLink('tester.report', {})).toBe('/admin/tester-reports');
     expect(notificationLink('staff.telegram_required', {})).toBe('/account');
