@@ -441,7 +441,7 @@ function hasDetailFilters(f: SearchFilters): boolean {
  * вивідати місто, ціну, розклад тощо. Без детальних фільтрів вони лишаються у видачі
  * як `RestrictedGameDto`.
  */
-function hideRestricted(viewer: Viewer, now: Date): SQL | undefined {
+export function hideRestricted(viewer: Viewer, now: Date): SQL | undefined {
   const age = viewerAge(viewer, now);
   const failed = RESTRICTED_RATINGS.filter((r) => !meetsAgeRating(age, r));
   if (failed.length === 0) return undefined;

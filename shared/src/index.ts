@@ -20,6 +20,7 @@ export * from './contracts/games.js';
 export * from './contracts/applications.js';
 export * from './contracts/members.js';
 export * from './contracts/sessions.js';
+export * from './contracts/player-games.js';
 export * from './contracts/notes.js';
 export * from './contracts/events.js';
 export * from './contracts/appeals.js';
