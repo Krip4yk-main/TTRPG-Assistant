@@ -40,6 +40,22 @@ beforeEach(async () => {
   vi.spyOn(logger, 'info').mockImplementation(() => logger);
 });
 afterEach(() => vi.restoreAllMocks());
+
+/**
+ * Перший запис у хеш `key` падає, решта — справжні. Саме за ключем: записи результатів і статусів
+ * провайдерів ідуть паралельно, і «перший-ліпший `hset`» щоразу інший.
+ */
+function failFirstWrite(key: string) {
+  const real = redis.hset.bind(redis) as (...args: unknown[]) => Promise<number>;
+  let failed = false;
+  return vi.spyOn(redis, 'hset').mockImplementation((...args: unknown[]) => {
+    if (args[0] === key && !failed) {
+      failed = true;
+      return Promise.reject(new Error('redis down'));
+    }
+    return real(...args);
+  });
+}
 afterAll(async () => {
   await redis.flushdb();
   await closeDeps(base);
@@ -549,7 +565,7 @@ describe('poller hardening (Task 2)', () => {
 
   it('keeps rescheduling when a round rejects (e.g. Redis write fails)', async () => {
     const d = deps();
-    const hset = vi.spyOn(redis, 'hset').mockRejectedValueOnce(new Error('redis down'));
+    const hset = failFirstWrite(HEALTH_RESULTS_KEY);
     const err = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     const rounds: number[] = [];
     const poller = startHealthPoller(d, {
@@ -563,6 +579,21 @@ describe('poller hardening (Task 2)', () => {
     await poller.stop();
     expect(err).toHaveBeenCalledWith(expect.anything(), 'health poller error');
     expect(hset.mock.calls.length).toBeGreaterThan(POLLED.length);
+  });
+
+  it('a failed provider status write does not fail the round', async () => {
+    failFirstWrite(HEALTH_PROVIDERS_KEY);
+    const err = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    const onRound = vi.fn(async () => {});
+    const poller = startHealthPoller(deps(), { everyMs: 60_000, onRound });
+    await vi.waitFor(() => expect(onRound).toHaveBeenCalledTimes(1));
+    await poller.stop();
+    expect(err).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.anything(),
+      'health: provider status refresh failed',
+    );
+    expect(await redis.hlen(HEALTH_RESULTS_KEY)).toBe(POLLED.length);
   });
 
   it('a check that throws gives unknown / check failed', async () => {
