@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { NotificationParams } from './notifications.js';
 import { POLL_VOTE_VALUES, type PollVoteValue } from './polls.js';
+import type { ThemeId } from './theme.js';
 
 /**
  * Кнопка Telegram-сповіщення — структуровані дані; `callback_data` будує бот
@@ -30,6 +31,8 @@ export interface TelegramOutboxItem {
    * години одержувача.
    */
   silent: boolean;
+  /** Дизайн одержувача в мить видачі — голос тексту; немає (старий бекенд) — спільний. */
+  theme?: ThemeId;
 }
 
 export interface TelegramOutboxClaimResult {
@@ -97,4 +100,6 @@ export interface TelegramActionResult {
   result: 'approved' | 'rejected' | 'going' | 'not_going' | 'vote_yes' | 'vote_no' | 'vote_maybe';
   /** Лише після `approved`, коли активних гравців більше за максимум гри (межі немає — лише факт). */
   overMax?: { count: number; max: number };
+  /** Дизайн того, хто натиснув, — голос відповіді бота; немає — спільний. */
+  theme?: ThemeId;
 }

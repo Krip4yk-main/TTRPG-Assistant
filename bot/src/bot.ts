@@ -6,9 +6,10 @@ import type { BackendClient } from './api/backend-client.js';
 import { loadEnv } from './config/env.js';
 import { handleCallback } from './delivery/callbacks.js';
 import { startPoller } from './delivery/poller.js';
-import { renderNotification } from './delivery/render.js';
+import { renderItem } from './delivery/render.js';
 import { startHeartbeat } from './heartbeat.js';
 import { makeT, type Translate } from './i18n/t.js';
+import { voiceT } from './i18n/voices.js';
 import { configureLogger, logger } from './lib/logger.js';
 
 export { makeT, type Translate };
@@ -20,7 +21,10 @@ export type StartCtx = {
   reply(text: string): Promise<unknown>;
 };
 
-/** `/start` без токена — привітання; `/start <token>` — прив'язка Telegram до акаунта. */
+/**
+ * `/start` без токена — привітання; `/start <token>` — прив'язка Telegram до акаунта (успіх —
+ * голосом дизайну акаунта).
+ */
 export async function handleStart(
   ctx: StartCtx,
   client: Pick<BackendClient, 'linkTelegram'>,
@@ -37,7 +41,7 @@ export async function handleStart(
     ctx.from.username ?? ctx.from.first_name,
   );
   if (result.ok) {
-    await ctx.reply(t('link.success', { nickname: result.nickname }));
+    await ctx.reply(voiceT(result.theme)('link.success', { nickname: result.nickname }));
   } else {
     await ctx.reply(t(`link.${result.reason}`));
   }
@@ -68,12 +72,7 @@ export async function main(): Promise<void> {
   const poller = startPoller({
     client,
     api: bot.api,
-    render: (item) =>
-      renderNotification(item.kind, item.params, item.buttons, {
-        siteUrl: env.PUBLIC_BASE_URL,
-        t,
-        ...(item.timeZone ? { timeZone: item.timeZone } : {}),
-      }),
+    render: (item) => renderItem(item, env.PUBLIC_BASE_URL),
   });
   let heartbeat: { stop(): void } | undefined;
   const stop = (): void => {

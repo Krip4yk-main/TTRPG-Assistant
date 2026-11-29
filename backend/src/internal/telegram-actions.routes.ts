@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { and, count, eq, isNull } from 'drizzle-orm';
-import { telegramActionSchema, type TelegramActionResult } from '@nri/shared';
+import {
+  resolveTheme,
+  telegramActionSchema,
+  type TelegramActionResult,
+  type ThemeId,
+} from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { approveApplication, rejectApplication } from '../applications/applications.service.js';
 import { authIdentities, gameApplications, gameMembers, games, users } from '../db/schema/index.js';
@@ -12,13 +17,22 @@ import { setRsvp } from '../sessions/rsvp.js';
 type Decision = 'approved' | 'rejected';
 
 /**
- * Користувач за Telegram-ідентичністю: невідомий id → 404 `NOT_FOUND`
+ * Користувач (і його дизайн — голос відповіді бота) за Telegram-ідентичністю: невідомий id → 404 `NOT_FOUND`
  * (`details.reason = 'NOT_LINKED'`), заблокований → 403 `ACCOUNT_BANNED`, неактивний → 403
  * `PROFILE_INCOMPLETE` (як `requireActive` у вебі).
  */
-async function actorOf(deps: AppDeps, telegramId: string | number): Promise<number> {
+async function actorOf(
+  deps: AppDeps,
+  telegramId: string | number,
+): Promise<{ userId: number; theme: ThemeId }> {
   const [u] = await deps.db
-    .select({ id: users.id, status: users.status, isBanned: users.isBanned })
+    .select({
+      id: users.id,
+      status: users.status,
+      isBanned: users.isBanned,
+      uiTheme: users.uiTheme,
+      role: users.role,
+    })
     .from(authIdentities)
     .innerJoin(users, eq(users.id, authIdentities.userId))
     .where(
@@ -27,7 +41,7 @@ async function actorOf(deps: AppDeps, telegramId: string | number): Promise<numb
   if (!u || u.status === 'deleted') throw new AppError(404, 'NOT_FOUND', { reason: 'NOT_LINKED' });
   if (u.isBanned) throw new AppError(403, 'ACCOUNT_BANNED');
   if (u.status !== 'active') throw new AppError(403, 'PROFILE_INCOMPLETE');
-  return u.id;
+  return { userId: u.id, theme: resolveTheme(u.uiTheme, u.role) };
 }
 
 /**
@@ -90,7 +104,7 @@ export function telegramActionsRouter(deps: AppDeps): Router {
   const router = Router();
   router.post('/', async (req, res) => {
     const input = telegramActionSchema.parse(req.body);
-    const userId = await actorOf(deps, input.telegramId);
+    const { userId, theme } = await actorOf(deps, input.telegramId);
     let result: TelegramActionResult['result'];
     let overMax: TelegramActionResult['overMax'];
     if (input.action === 'rsvp') {
@@ -106,7 +120,8 @@ export function telegramActionsRouter(deps: AppDeps): Router {
       result = await decide(deps, userId, input.id, input.action);
       if (result === 'approved') overMax = await overMaxOf(deps, input.id);
     }
-    res.json({ ok: true, result, ...(overMax && { overMax }) } satisfies TelegramActionResult);
+    const body: TelegramActionResult = { ok: true, result, ...(overMax && { overMax }), theme };
+    res.json(body);
   });
   return router;
 }

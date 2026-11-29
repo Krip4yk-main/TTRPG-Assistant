@@ -7,6 +7,7 @@ import {
   notificationPrefs,
   notifications,
   telegramOutbox,
+  users,
 } from '../../src/db/schema/index.js';
 import { runDaily } from '../../src/jobs/daily.js';
 import { dispatchEvents } from '../../src/notifications/dispatcher.js';
@@ -271,12 +272,25 @@ describe('claim', () => {
       attempts: 1,
       timeZone: null,
       silent: false,
+      theme: 'quest-board',
     });
     expect((await row(id!)).lockedUntil!.getTime()).toBe(now.getTime() + 120 * SEC);
     expect((await row(id!)).attempts).toBe(1);
     expect(await claimOutbox(deps, {}, new Date(now.getTime() + 119 * SEC))).toEqual([]);
     const again = await claimOutbox(deps, {}, new Date(now.getTime() + 121 * SEC));
     expect(again.map((i) => i.id)).toEqual([id]);
+  });
+
+  it('the recipient design is read at the claim; unknown or empty → quest-board', async () => {
+    const [id] = await seed(1);
+    const { userId } = await row(id!);
+    const claimed: (string | undefined)[] = [];
+    for (const [n, uiTheme] of ['dungeon', 'solar-garden', 'classic', null].entries()) {
+      await db.update(users).set({ uiTheme }).where(eq(users.id, userId));
+      const items = await claimOutbox(deps, {}, new Date(Date.now() + n * 121 * SEC));
+      claimed.push(...items.map((i) => i.theme));
+    }
+    expect(claimed).toEqual(['dungeon', 'solar-garden', 'quest-board', 'quest-board']);
   });
 
   it('rows whose chat is no longer the user Telegram are failed "unlinked", not claimed', async () => {

@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { strings } from '../../test/voice-rules.js';
 import uk from './uk.json' with { type: 'json' };
-
-/** Усі рядки словника з шляхом ключа; `promoAlt` — опис картинки, доки її не перемальовано. */
-function strings(node: unknown, path = ''): [string, string][] {
-  if (typeof node === 'string') return [[path, node]];
-  if (node && typeof node === 'object') {
-    return Object.entries(node).flatMap(([k, v]) => strings(v, path ? `${path}.${k}` : k));
-  }
-  return [];
-}
+import { VOICES } from './voices.js';
 
 // Межі слів — Unicode-обхідні перевірки: `\b` для кирилиці не працює.
 const word = (alt: string) =>
@@ -47,7 +40,8 @@ const SINGULAR_VERBS = word(
 );
 
 describe('i18n бота: голос', () => {
-  const all = strings(uk).filter(([path]) => !path.endsWith('promoAlt'));
+  // Спільний словник і голоси дизайнів; `promoAlt` — опис картинки, доки її не перемальовано.
+  const all = [...strings(uk), ...strings(VOICES)].filter(([path]) => !path.endsWith('promoAlt'));
 
   it('не містить «кампейн» — лише «кампанія»', () => {
     expect(all.filter(([, v]) => /кампейн/iu.test(v)).map(([p]) => p)).toEqual([]);

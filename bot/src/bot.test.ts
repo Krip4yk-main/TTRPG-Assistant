@@ -3,6 +3,7 @@ import { createBackendClient } from './api/backend-client.js';
 import type { BackendClient, LinkResult } from './api/backend-client.js';
 import { handleStart, makeT } from './bot.js';
 import uk from './i18n/uk.json' with { type: 'json' };
+import { VOICES } from './i18n/voices.js';
 
 const t = makeT();
 const from = { id: 42, username: 'hero_tg', first_name: 'Hero' };
@@ -19,6 +20,12 @@ describe('handleStart', () => {
     await handleStart(ctx, client, t);
     expect(client.linkTelegram).toHaveBeenCalledWith('abc', 42, 'hero_tg');
     expect(reply).toHaveBeenCalledWith(uk.link.success.replace('{nickname}', 'Gandalf'));
+  });
+
+  it('speaks in the voice of the linked account design', async () => {
+    const { ctx, client, reply } = setup('abc', { ok: true, nickname: 'N', theme: 'dungeon' });
+    await handleStart(ctx, client, t);
+    expect(reply).toHaveBeenCalledWith(VOICES.dungeon.link.success.replace('{nickname}', 'N'));
   });
 
   it('falls back to first_name when there is no username', async () => {
@@ -72,6 +79,13 @@ describe('createBackendClient', () => {
       telegramId: 7,
       displayName: 'n',
     });
+  });
+
+  it('passes the account design; not a string (or an old backend) → no design', async () => {
+    const link = (theme: unknown) =>
+      make(json(200, { ok: true, nickname: 'Hero', theme })).client.linkTelegram('tok', 7, 'n');
+    expect(await link('dungeon')).toEqual({ ok: true, nickname: 'Hero', theme: 'dungeon' });
+    expect(await link(7)).toEqual({ ok: true, nickname: 'Hero' });
   });
 
   it.each([

@@ -4,9 +4,11 @@ import {
   type NotificationParams,
   type NotificationType,
   type TelegramButton,
+  type TelegramOutboxItem,
 } from '@nri/shared';
 import uk from '../i18n/uk.json' with { type: 'json' };
 import { lookup, makeT, type Translate } from '../i18n/t.js';
+import { voiceT } from '../i18n/voices.js';
 import { encodeCallback } from './callback-data.js';
 
 /** Ліміт Telegram на текст повідомлення, символи. */
@@ -261,6 +263,15 @@ export function renderNotification(
   }
   if (plain.length) rows.unshift(plain);
   return { text, keyboard: rows.length ? rows : undefined };
+}
+
+/** Видане боту повідомлення — голосом дизайну отримувача й у його поясі. */
+export function renderItem(item: TelegramOutboxItem, siteUrl: string): Rendered {
+  return renderNotification(item.kind, item.params, item.buttons, {
+    siteUrl,
+    t: voiceT(item.theme),
+    ...(item.timeZone ? { timeZone: item.timeZone } : {}),
+  });
 }
 
 const plural = new Intl.PluralRules('uk-UA');

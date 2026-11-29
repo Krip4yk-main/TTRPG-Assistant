@@ -4,11 +4,15 @@ export type Translate = (key: string, vars?: Record<string, string>) => string;
 
 /**
  * Перекладач за ключем `a.b.c`; `{name}` підставляється за один прохід (значення, що самі
- * містять `{…}`, повторно не розгортаються). Немає рядка — повертає ключ.
+ * містять `{…}`, повторно не розгортаються). Немає рядка — береться з `fallback`, немає й
+ * там — повертає ключ.
  */
-export function makeT(dict: Record<string, unknown> = uk): Translate {
+export function makeT(
+  dict: Record<string, unknown> = uk,
+  fallback: Record<string, unknown> = {},
+): Translate {
   return (key, vars = {}) => {
-    const node = lookup(dict, key);
+    const node = lookup(dict, key) ?? lookup(fallback, key);
     if (node === undefined) return key;
     return node.replace(/\{(\w+)\}/g, (m, name: string) => vars[name] ?? m);
   };

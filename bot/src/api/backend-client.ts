@@ -6,7 +6,8 @@ import type {
 } from '@nri/shared';
 
 export type LinkResult =
-  | { ok: true; nickname: string }
+  /** `theme` — дизайн акаунта (немає — старий бекенд, спільний голос). */
+  | { ok: true; nickname: string; theme?: string }
   | { ok: false; reason: 'taken' | 'expired' | 'banned' | 'already' | 'error' };
 
 /**
@@ -19,6 +20,8 @@ export type ActionOutcome =
       result: TelegramActionResult['result'];
       /** Після затвердження: активних гравців більше за максимум гри. */
       overMax?: { count: number; max: number };
+      /** Дизайн того, хто натиснув (немає — спільний голос). */
+      theme?: string;
     }
   | { ok: false; code: string };
 
@@ -55,6 +58,10 @@ const REASONS: Record<string, 'taken' | 'expired' | 'banned' | 'already'> = {
   PROVIDER_ALREADY_LINKED: 'already',
 };
 
+/** Дизайн із відповіді бекенду: лише рядок, інакше поля немає. */
+const themeOf = (data: { theme?: unknown }): { theme?: string } =>
+  typeof data.theme === 'string' ? { theme: data.theme } : {};
+
 export function createBackendClient(
   baseUrl: string,
   apiKey: string,
@@ -83,6 +90,7 @@ export function createBackendClient(
         });
         const data = (await res.json().catch(() => null)) as {
           result?: unknown;
+          theme?: unknown;
           overMax?: { count?: unknown; max?: unknown } | null;
           error?: { code?: unknown; details?: { reason?: unknown } };
         } | null;
@@ -94,6 +102,7 @@ export function createBackendClient(
             ...(typeof count === 'number' && typeof max === 'number'
               ? { overMax: { count, max } }
               : {}),
+            ...themeOf(data),
           };
         }
         if (data?.error?.details?.reason === 'NOT_LINKED') return { ok: false, code: 'NOT_LINKED' };
@@ -128,10 +137,11 @@ export function createBackendClient(
         });
         const data = (await res.json().catch(() => null)) as {
           nickname?: string;
+          theme?: unknown;
           error?: { code?: string };
         } | null;
         if (res.ok && typeof data?.nickname === 'string') {
-          return { ok: true, nickname: data.nickname };
+          return { ok: true, nickname: data.nickname, ...themeOf(data) };
         }
         return { ok: false, reason: REASONS[data?.error?.code ?? ''] ?? 'error' };
       } catch {

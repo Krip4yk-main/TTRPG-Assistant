@@ -1,14 +1,17 @@
 import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import {
+  DEFAULT_THEME,
   defaultNotificationPrefs,
   defaultQuietHours,
   POLL_VOTE_VALUES,
+  resolveTheme,
   SITE_ONLY_TYPES,
   telegramOutboxClaimSchema,
   telegramOutboxFailedSchema,
   type NotificationCategory,
   type TelegramButton,
   type TelegramOutboxItem,
+  type ThemeId,
 } from '@nri/shared';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
@@ -193,7 +196,7 @@ export async function enqueueTelegram(
   return values.length;
 }
 
-const toItem = (r: typeof telegramOutbox.$inferSelect): TelegramOutboxItem => ({
+const toItem = (r: typeof telegramOutbox.$inferSelect, theme: ThemeId): TelegramOutboxItem => ({
   id: r.id,
   chatId: r.chatId,
   kind: r.kind,
@@ -202,6 +205,7 @@ const toItem = (r: typeof telegramOutbox.$inferSelect): TelegramOutboxItem => ({
   attempts: r.attempts,
   timeZone: r.timeZone ?? null,
   silent: r.silent,
+  theme,
 });
 
 /**
@@ -266,8 +270,14 @@ export async function claimOutbox(
       // Чат має досі належати користувачу (Telegram відв'язано/перев'язано на інший акаунт —
       // повідомлення не для цього чату) → `failed 'unlinked'`, не видаємо.
       const idents = await tx
-        .select({ userId: authIdentities.userId, subject: authIdentities.subject })
+        .select({
+          userId: authIdentities.userId,
+          subject: authIdentities.subject,
+          uiTheme: users.uiTheme,
+          role: users.role,
+        })
         .from(authIdentities)
+        .innerJoin(users, eq(users.id, authIdentities.userId))
         .where(
           and(
             eq(authIdentities.provider, 'telegram'),
@@ -275,6 +285,8 @@ export async function claimOutbox(
           ),
         );
       const chatOf = new Map(idents.map((i) => [i.userId, i.subject]));
+      // Голос тексту — дизайн одержувача саме зараз (порожній чи невідомий — дефолт).
+      const themeOf = new Map(idents.map((i) => [i.userId, resolveTheme(i.uiTheme, i.role)]));
       const live = rows.filter((r) => chatOf.get(r.userId) === r.chatId);
       const orphaned = rows.filter((r) => chatOf.get(r.userId) !== r.chatId);
       if (orphaned.length > 0) {
@@ -298,7 +310,9 @@ export async function claimOutbox(
             live.map((r) => r.id),
           ),
         );
-      return live.map((r) => toItem({ ...r, attempts: r.attempts + 1 }));
+      return live.map((r) =>
+        toItem({ ...r, attempts: r.attempts + 1 }, themeOf.get(r.userId) ?? DEFAULT_THEME),
+      );
     },
     { isolationLevel: 'read committed' },
   );

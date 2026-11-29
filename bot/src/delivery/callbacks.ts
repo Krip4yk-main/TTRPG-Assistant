@@ -1,6 +1,7 @@
 import type { TelegramActionResult } from '@nri/shared';
 import type { BackendClient } from '../api/backend-client.js';
 import type { Translate } from '../i18n/t.js';
+import { allTexts, voiceT } from '../i18n/voices.js';
 import { parseCallback } from './callback-data.js';
 import type { InlineKeyboardMarkup } from 'grammy/types';
 import { TELEGRAM_TEXT_MAX } from './render.js';
@@ -32,20 +33,20 @@ function overMaxLine(t: Translate): RegExp {
   return new RegExp(`\\n${[before, middle, after].map((s) => escape(s ?? '')).join('\\d+')}$`);
 }
 
+/** Рядки-статуси всіма голосами (дизайн могли змінити між натисканнями). */
+const STATUSES = RESULTS.flatMap((r) => allTexts(`actions.done.${r}`));
+
 /** Повідомлення без попереднього рядка-статусу (RSVP можна змінювати — рядок замінюється). */
 function stripStatus(text: string, t: Translate): string {
-  for (const r of RESULTS) {
-    const suffix = `\n\n${t(`actions.done.${r}`)}`;
-    const base = text.replace(overMaxLine(t), '');
-    if (base.endsWith(suffix)) return base.slice(0, -suffix.length);
-  }
-  return text;
+  const base = text.replace(overMaxLine(t), '');
+  const status = STATUSES.find((s) => base.endsWith(`\n\n${s}`));
+  return status === undefined ? text : base.slice(0, -status.length - 2);
 }
 
 /**
  * Натискання кнопки сповіщення: розбирає `callback_data`, виконує дію на бекенді від імені
- * того, хто натиснув (права перевіряє бекенд), відповідає коротким текстом (затвердження понад
- * максимум — ще й лічильником гравців). Після успіху
+ * того, хто натиснув (права перевіряє бекенд), відповідає коротким текстом голосом його дизайну
+ * (затвердження понад максимум — ще й лічильником гравців; помилки — спільним текстом). Після успіху
  * дописує в повідомлення рядок-статус: для заявки клавіатура прибирається, для RSVP —
  * лишається (відповідь можна змінити). Помилка — лише відповідь з перекладеною причиною.
  * Чужі чи зіпсовані дані — тиха відповідь (щоб у клієнта зник «годинник»). Без `parse_mode`.
@@ -74,7 +75,7 @@ export async function handleCallback(
     await ctx.answerCallbackQuery({ text: msg === key ? t('actions.errors.default') : msg });
     return;
   }
-  const done = t(`actions.done.${outcome.result}`);
+  const done = voiceT(outcome.theme)(`actions.done.${outcome.result}`);
   const over = outcome.overMax;
   const status = over
     ? `${done}\n${t('actions.overMax', { count: String(over.count), max: String(over.max) })}`

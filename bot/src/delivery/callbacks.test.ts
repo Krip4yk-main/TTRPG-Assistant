@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ActionOutcome } from '../api/backend-client.js';
 import uk from '../i18n/uk.json' with { type: 'json' };
 import { makeT } from '../i18n/t.js';
+import { VOICES } from '../i18n/voices.js';
 import { handleCallback, VOTE_MARK, type CallbackCtx } from './callbacks.js';
 
 const t = makeT();
@@ -129,6 +130,22 @@ describe('handleCallback', () => {
       reply_markup: RSVP_KB,
       link_preview_options: { is_disabled: true },
     });
+  });
+
+  it('answers in the voice of the presser design; a status in any voice is replaced', async () => {
+    const notGoing = VOICES.dungeon.actions.done.not_going;
+    for (const before of [VOICES['solar-garden'].actions.done.going, uk.actions.done.going]) {
+      const { ctx, client } = setup(
+        'r:5:n',
+        { ok: true, result: 'not_going', theme: 'dungeon' },
+        { text: `Нагадування\n\n${before}`, reply_markup: RSVP_KB },
+      );
+      await handleCallback(ctx, client, t);
+      expect(ctx.answerCallbackQuery).toHaveBeenCalledWith({ text: notGoing });
+      expect((ctx.editMessageText.mock.calls[0] as unknown[])[0]).toBe(
+        `Нагадування\n\n${notGoing}`,
+      );
+    }
   });
 
   it('the same rsvp again: answers, does not edit (message would not change)', async () => {

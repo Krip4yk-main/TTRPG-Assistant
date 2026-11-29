@@ -573,7 +573,7 @@ describe('polls: Telegram buttons (RF 2)', () => {
     const optionId = poll.options[0]!.id;
     const ok = await action({ telegramId: '8001', action: 'vote', id: optionId, value: 'maybe' });
     expect(ok.status).toBe(200);
-    expect(ok.body).toEqual({ ok: true, result: 'vote_maybe' });
+    expect(ok.body).toEqual({ ok: true, result: 'vote_maybe', theme: 'quest-board' });
     const changed = await action({ telegramId: 8001, action: 'vote', id: optionId, value: 'yes' });
     expect(changed.body.result).toBe('vote_yes');
     const stored = await db.select().from(pollVotes).where(eq(pollVotes.userId, a.id));

@@ -65,7 +65,7 @@ export function internalRouter(deps: AppDeps): Router {
     });
     deps.realtime?.toUser(userId, 'identity.linked', { provider: 'telegram' });
     const me = await getMe(deps, userId);
-    res.json({ ok: true, nickname: me.nickname });
+    res.json({ ok: true, nickname: me.nickname, theme: me.uiTheme });
   });
 
   // Сигнал життя бота (План 25): бот шле кожні 30 с, поки працює long polling.

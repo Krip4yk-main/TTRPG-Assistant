@@ -73,11 +73,11 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     const { p, gameId, appId } = await withApplication();
     const res = await action({ telegramId: '9001', action: 'approve', id: appId });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true, result: 'approved' });
+    expect(res.body).toEqual({ ok: true, result: 'approved', theme: 'quest-board' });
     expect(await appStatus(appId)).toBe('approved');
     const again = await action({ telegramId: 9001, action: 'approve', id: appId });
     expect(again.status).toBe(200);
-    expect(again.body).toEqual({ ok: true, result: 'approved' });
+    expect(again.body).toEqual({ ok: true, result: 'approved', theme: 'quest-board' });
     const members = await db.select().from(gameMembers).where(eq(gameMembers.gameId, gameId));
     expect(members.map((m) => m.userId)).toEqual([p.id]);
   });
@@ -85,19 +85,29 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
   it('GM rejects (no reason needed); repeat press returns the current state', async () => {
     const { appId } = await withApplication();
     const res = await action({ telegramId: '9001', action: 'reject', id: appId });
-    expect(res.body).toEqual({ ok: true, result: 'rejected' });
+    expect(res.body).toEqual({ ok: true, result: 'rejected', theme: 'quest-board' });
     expect(await appStatus(appId)).toBe('rejected');
     // «Затвердити» на вже відхиленій заявці — не затверджує, повертає поточний стан.
     const late = await action({ telegramId: '9001', action: 'approve', id: appId });
-    expect(late.body).toEqual({ ok: true, result: 'rejected' });
+    expect(late.body).toEqual({ ok: true, result: 'rejected', theme: 'quest-board' });
     expect(await appStatus(appId)).toBe('rejected');
+  });
+
+  it('the answer carries the design of the presser (unknown → quest-board)', async () => {
+    const { gm, appId } = await withApplication();
+    const reject = async (uiTheme: string | null) => {
+      await db.update(users).set({ uiTheme }).where(eq(users.id, gm.id));
+      return (await action({ telegramId: '9001', action: 'reject', id: appId })).body.theme;
+    };
+    expect(await reject('painted-city')).toBe('painted-city');
+    expect(await reject('classic')).toBe('quest-board');
   });
 
   it('approving over the maximum tells the count; within it — nothing (PROD-8)', async () => {
     const { gm, gameId, appId } = await withApplication();
     await db.update(games).set({ minPlayers: 1, maxPlayers: 1 }).where(eq(games.id, gameId));
     const first = await action({ telegramId: '9001', action: 'approve', id: appId });
-    expect(first.body).toEqual({ ok: true, result: 'approved' });
+    expect(first.body).toEqual({ ok: true, result: 'approved', theme: 'quest-board' });
 
     // Хто вийшов, не рахується: знову рівно максимум.
     await db
@@ -111,15 +121,25 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
       ids.push(a.body.id as number);
     }
     const approve = (id: number) => action({ telegramId: '9001', action: 'approve', id });
-    expect((await approve(ids[0]!)).body).toEqual({ ok: true, result: 'approved' });
+    expect((await approve(ids[0]!)).body).toEqual({
+      ok: true,
+      result: 'approved',
+      theme: 'quest-board',
+    });
     // Межі немає: затверджено, але з лічильником.
-    const over = { ok: true, result: 'approved', overMax: { count: 2, max: 1 } };
+    const over = {
+      ok: true,
+      result: 'approved',
+      overMax: { count: 2, max: 1 },
+      theme: 'quest-board',
+    };
     expect((await approve(ids[1]!)).body).toEqual(over);
     // Повторне натискання — той самий стан.
     expect((await approve(ids[1]!)).body).toEqual(over);
     // Відхилення лічильника не показує.
     expect((await action({ telegramId: '9001', action: 'reject', id: ids[2]! })).body).toEqual({
       ok: true,
+      theme: 'quest-board',
       result: 'rejected',
     });
     // Сайт веде себе, як і раніше: відповідь — сама заявка.
@@ -140,7 +160,10 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     }) as never);
     try {
       const res = await action({ telegramId: '9001', action: 'approve', id: appId });
-      expect([res.status, res.body]).toEqual([200, { ok: true, result: 'approved' }]);
+      expect([res.status, res.body]).toEqual([
+        200,
+        { ok: true, result: 'approved', theme: 'quest-board' },
+      ]);
     } finally {
       spy.mockRestore();
     }
@@ -154,7 +177,7 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
       .set({ kind: 'oneshot', recurrence: 'none', startsAt: new Date(Date.now() - 60_000) })
       .where(eq(games.id, gameId));
     const res = await action({ telegramId: '9001', action: 'approve', id: appId });
-    expect(res.body).toEqual({ ok: true, result: 'approved' });
+    expect(res.body).toEqual({ ok: true, result: 'approved', theme: 'quest-board' });
   });
 
   it('approve on a held oneshot → 409 GAME_ALREADY_HELD, reject still works', async () => {
@@ -167,7 +190,7 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     expect([res.status, res.body.error?.code]).toEqual([409, 'GAME_ALREADY_HELD']);
     expect(await appStatus(appId)).toBe('pending');
     const no = await action({ telegramId: '9001', action: 'reject', id: appId });
-    expect(no.body).toEqual({ ok: true, result: 'rejected' });
+    expect(no.body).toEqual({ ok: true, result: 'rejected', theme: 'quest-board' });
   });
 
   it('foreign Telegram account (not the GM) → 403, application unchanged', async () => {
@@ -264,10 +287,11 @@ describe('POST /api/internal/telegram/action — rsvp', () => {
   it('member RSVPs from Telegram; repeat is idempotent; can change', async () => {
     const { p, sessionId } = await withSession();
     const body = { telegramId: '9102', action: 'rsvp', id: sessionId, value: 'going' };
-    expect((await action(body)).body).toEqual({ ok: true, result: 'going' });
-    expect((await action(body)).body).toEqual({ ok: true, result: 'going' });
+    expect((await action(body)).body).toEqual({ ok: true, result: 'going', theme: 'quest-board' });
+    expect((await action(body)).body).toEqual({ ok: true, result: 'going', theme: 'quest-board' });
     expect((await action({ ...body, value: 'not_going' })).body).toEqual({
       ok: true,
+      theme: 'quest-board',
       result: 'not_going',
     });
     const rows = await db.select().from(sessionRsvp);

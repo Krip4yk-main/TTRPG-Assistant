@@ -87,12 +87,12 @@ describe('POST /api/internal/telegram/link', () => {
     expect(await redis.get(`tglink:${token}`)).not.toBeNull();
   });
 
-  it('links the identity and the token is one-time', async () => {
-    const u = await createUser(db, { nickname: 'Hero' });
+  it('links the identity (with the account design) and the token is one-time', async () => {
+    const u = await createUser(db, { nickname: 'Hero', uiTheme: 'magicpunk' });
     const token = await issueToken(u.id);
     const res = await link(body(token));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true, nickname: 'Hero' });
+    expect(res.body).toEqual({ ok: true, nickname: 'Hero', theme: 'magicpunk' });
     const rows = await db.select().from(authIdentities).where(eq(authIdentities.userId, u.id));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ provider: 'telegram', subject: '777', displayName: 'tg_hero' });
