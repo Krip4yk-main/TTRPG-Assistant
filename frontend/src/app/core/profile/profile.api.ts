@@ -12,6 +12,12 @@ export class ProfileApi {
     return this.http.get<PublicProfileDto>(`/api/users/${encodeURIComponent(publicId)}`);
   }
 
+  /** Сховати (`true`) чи показати (`false`) гру в історії власного профілю. */
+  setHistoryHidden(gameId: number, hidden: boolean): Observable<void> {
+    const url = `/api/me/history/${gameId}/hidden`;
+    return hidden ? this.http.put<void>(url, null) : this.http.delete<void>(url);
+  }
+
   getMine(): Observable<ProfileDto> {
     return this.http.get<ProfileDto>('/api/me/profile');
   }

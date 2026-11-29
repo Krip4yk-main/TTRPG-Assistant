@@ -3,7 +3,14 @@ import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.js';
 import { createSession } from '../../src/auth/session.service.js';
-import { events, gameMembers, gameSystems, ratings } from '../../src/db/schema/index.js';
+import {
+  events,
+  gameMembers,
+  gameSystems,
+  games as games_,
+  hiddenProfileGames,
+  ratings,
+} from '../../src/db/schema/index.js';
 import { maybePublish } from '../../src/ratings/ratings.service.js';
 import { ratingFixtures } from '../ratings/fixtures.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
@@ -310,5 +317,113 @@ describe('profile ratings (Review Focus 5)', () => {
 
     const p = await request(app).get(`/api/users/${player.publicId}`);
     expect(p.body.ratings).toEqual({ gm: null, playerFromGm: null, playerFromPlayer: null });
+  });
+});
+
+describe('hidden profile games (План 30)', () => {
+  const games = harness(deps, app);
+  const hide = (cookie: string, gameId: number | string, method: 'put' | 'delete' = 'put') =>
+    request(app)
+      [method](`/api/me/history/${gameId}/hidden`)
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 't');
+  const profile = async (publicId: string, cookie?: string) => {
+    const r = request(app).get(`/api/users/${publicId}`);
+    return (await (cookie ? r.set('Cookie', cookie) : r)).body as ProfileGames;
+  };
+  type ProfileGames = {
+    gamesAsGm: { id: number }[];
+    gamesAsPlayer: { id: number }[];
+    hiddenGameIds?: number[];
+  };
+  const ids = (l: { id: number }[]) => l.map((g) => g.id);
+
+  async function setup() {
+    const gm = await games.userWithAge(30, 'Master');
+    const player = await games.userWithAge(25, 'Player');
+    const other = await games.userWithAge(25, 'Other');
+    const gameId = await games.createGame(gm.cookie, { title: 'Таємна' }, true);
+    await db.insert(gameMembers).values({ gameId, userId: player.id });
+    return { gm, player, other, gameId };
+  }
+
+  it('hiding is idempotent (204), per user, and stays out of other viewers/guest profiles', async () => {
+    const { gm, player, other, gameId } = await setup();
+    expect((await hide(player.cookie, gameId)).status).toBe(204);
+    expect((await hide(player.cookie, gameId)).status).toBe(204);
+    // Гість і сторонній: гра зникла з профілю гравця, але лишилась у профілі майстра (per user).
+    for (const cookie of [undefined, other.cookie]) {
+      const p = await profile(player.publicId, cookie);
+      expect(p.gamesAsPlayer).toEqual([]);
+      expect('hiddenGameIds' in p).toBe(false);
+      expect(JSON.stringify(p)).not.toContain('Таємна');
+      expect(ids((await profile(gm.publicId, cookie)).gamesAsGm)).toEqual([gameId]);
+    }
+    // Власник бачить гру й перелік схованих.
+    const own = await profile(player.publicId, player.cookie);
+    expect(ids(own.gamesAsPlayer)).toEqual([gameId]);
+    expect(own.hiddenGameIds).toEqual([gameId]);
+    // Майстер не зачеплений: його профіль без поля.
+    expect('hiddenGameIds' in (await profile(gm.publicId, gm.cookie))).toBe(true);
+    expect((await profile(gm.publicId, gm.cookie)).hiddenGameIds).toEqual([]);
+    // Сама гра не змінилась.
+    expect((await request(app).get(`/api/games/${gameId}`)).status).toBe(200);
+  });
+
+  it('gm can hide a game they run; DELETE shows it again (idempotent)', async () => {
+    const { gm, gameId } = await setup();
+    await hide(gm.cookie, gameId);
+    expect((await profile(gm.publicId)).gamesAsGm).toEqual([]);
+    expect((await hide(gm.cookie, gameId, 'delete')).status).toBe(204);
+    expect((await hide(gm.cookie, gameId, 'delete')).status).toBe(204);
+    expect(ids((await profile(gm.publicId)).gamesAsGm)).toEqual([gameId]);
+  });
+
+  it('staff (moderator/admin/owner) see hidden games and the list; plain users do not', async () => {
+    const { player, other, gameId } = await setup();
+    await hide(player.cookie, gameId);
+    for (const role of ['moderator', 'admin', 'owner'] as const) {
+      const staff = await createUser(db, { role, birthDate: '1990-01-01' });
+      const p = await profile(player.publicId, await login(staff.id));
+      expect(ids(p.gamesAsPlayer)).toEqual([gameId]);
+      expect(p.hiddenGameIds).toEqual([gameId]);
+    }
+    expect('hiddenGameIds' in (await profile(player.publicId, other.cookie))).toBe(false);
+  });
+
+  it('404 for a game not in the user history, drafts, unknown ids; 401 for guest', async () => {
+    const { gm, other, gameId } = await setup();
+    expect((await hide(other.cookie, gameId)).status).toBe(404);
+    const draft = await games.createGame(gm.cookie, { title: 'Чернетка' });
+    expect((await hide(gm.cookie, draft)).status).toBe(404);
+    expect((await hide(gm.cookie, 999999)).status).toBe(404);
+    expect((await hide(gm.cookie, 'abc')).status).toBe(404);
+    expect((await hide(other.cookie, gameId, 'delete')).status).toBe(404);
+    const guest = await request(app)
+      .put(`/api/me/history/${gameId}/hidden`)
+      .set('Cookie', 'nri_csrf=t')
+      .set('X-CSRF-Token', 't');
+    expect(guest.status).toBe(401);
+  });
+
+  it('a former member (left) can hide too; hidden rows vanish with the game', async () => {
+    const { player, gameId } = await setup();
+    await db
+      .update(gameMembers)
+      .set({ leftAt: new Date(), leftReason: 'left' })
+      .where(eq(gameMembers.userId, player.id));
+    expect((await hide(player.cookie, gameId)).status).toBe(204);
+    await db.delete(games_).where(eq(games_.id, gameId));
+    expect(await db.select().from(hiddenProfileGames)).toEqual([]);
+  });
+
+  it('ratings aggregates are unaffected and the SEO head leaks no games', async () => {
+    const { player, gameId } = await setup();
+    const before = (await profile(player.publicId)) as unknown as { ratings: unknown };
+    await hide(player.cookie, gameId);
+    const after = (await profile(player.publicId)) as unknown as { ratings: unknown };
+    expect(after.ratings).toEqual(before.ratings);
+    const og = await request(app).get(`/users/${player.publicId}`);
+    expect(og.text).not.toContain('Таємна');
   });
 });

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import {
   PROFILE_PRIVACY_KEYS,
   type ProfileDto,
@@ -8,10 +8,18 @@ import {
 } from '@nri/shared';
 import type { z } from 'zod';
 import type { AppDeps } from '../app.js';
-import { gameSystems, userProfiles, users } from '../db/schema/index.js';
+import type { Role } from '../auth/session.service.js';
+import {
+  gameMembers,
+  gameSystems,
+  games,
+  hiddenProfileGames,
+  userProfiles,
+  users,
+} from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
 import { AppError } from '../http/errors.js';
-import { listProfileGames } from '../games/games.service.js';
+import { PROFILE_GAME_STATUSES, listProfileGames } from '../games/games.service.js';
 import type { Viewer } from '../games/games.visibility.js';
 import { NO_RATINGS } from '../ratings/ratings.aggregate.js';
 import { userRatings } from '../ratings/ratings.service.js';
@@ -125,10 +133,79 @@ export async function getPublicProfile(
   if (visible.favoriteSystems) dto.favoriteSystemIds = row.favoriteSystemIds;
   if (visible.preferredFormats) dto.preferredFormats = row.preferredFormats;
   if (visible.experience && row.experience !== null) dto.experience = row.experience;
-  const { asGm, asPlayer } = await listProfileGames(deps, u.id, viewer);
+  // Сховані ігри бачать лише власник профілю й персонал; решті вони не потрапляють навіть у вибірку.
+  const showHidden = await canSeeHiddenGames(deps, u.id, viewer);
+  const { asGm, asPlayer } = await listProfileGames(deps, u.id, viewer, showHidden);
   dto.gamesAsGm = asGm;
   dto.gamesAsPlayer = asPlayer;
+  if (showHidden) {
+    const rows = await deps.db
+      .select({ gameId: hiddenProfileGames.gameId })
+      .from(hiddenProfileGames)
+      .where(eq(hiddenProfileGames.userId, u.id));
+    dto.hiddenGameIds = rows.map((r) => r.gameId);
+  }
   return dto;
+}
+
+const STAFF_ROLES: Role[] = ['moderator', 'admin', 'owner'];
+
+/** Власник профілю й персонал бачать сховані ігри (роль — свіжа з БД, не з кешу сесії). */
+async function canSeeHiddenGames(
+  deps: AppDeps,
+  profileUserId: number,
+  viewer: Viewer,
+): Promise<boolean> {
+  if (!viewer) return false;
+  if (viewer.userId === profileUserId) return true;
+  const [v] = await deps.db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, viewer.userId));
+  return !!v && STAFF_ROLES.includes(v.role);
+}
+
+/**
+ * Сховати/показати гру в історії власного профілю. Гра має бути в історії (опублікована, майстер
+ * чи будь-яке членство — як у `listProfileGames`), інакше 404. Ідемпотентно.
+ */
+export async function setProfileGameHidden(
+  deps: AppDeps,
+  userId: number,
+  gameId: number,
+  hidden: boolean,
+): Promise<void> {
+  const { db } = deps;
+  const [g] = await db
+    .select({ id: games.id })
+    .from(games)
+    .where(
+      and(
+        eq(games.id, gameId),
+        inArray(games.status, PROFILE_GAME_STATUSES),
+        isNotNull(games.publishedAt),
+        or(
+          eq(games.gmUserId, userId),
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(gameMembers)
+              .where(and(eq(gameMembers.gameId, games.id), eq(gameMembers.userId, userId))),
+          ),
+        ),
+      ),
+    );
+  if (!g) throw new AppError(404, 'NOT_FOUND');
+  if (hidden) {
+    await db
+      .insert(hiddenProfileGames)
+      .values({ userId, gameId })
+      .onDuplicateKeyUpdate({ set: { userId } });
+  } else {
+    await db
+      .delete(hiddenProfileGames)
+      .where(and(eq(hiddenProfileGames.userId, userId), eq(hiddenProfileGames.gameId, gameId)));
+  }
 }
 
 export type PublicProfileHead = {

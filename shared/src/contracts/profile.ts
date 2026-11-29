@@ -88,6 +88,12 @@ export interface PublicProfileDto {
   gamesAsGm?: (GameCardDto | RestrictedGameDto)[];
   /** Ігри, де користувач — учасник (`game_members`); ті самі правила. */
   gamesAsPlayer?: (GameCardDto | RestrictedGameDto)[];
+  /**
+   * id ігор зі списків вище, які власник сховав із профілю. Є лише у відповіді самому власникові
+   * й персоналу (`moderator`/`admin`/`owner`); решті глядачів і гостям такої гри немає в списках,
+   * а самого поля — у JSON.
+   */
+  hiddenGameIds?: number[];
   /** Опубліковані рейтинги (лише зрізи пачок); видалений користувач — усі `null`. */
   ratings: UserRatingsDto;
 }

@@ -256,4 +256,64 @@ describe('ProfilePage', () => {
     await open(null, 'nnnnnnnnnn', 404);
     expect(el().textContent).toContain('profile.page.notFound');
   });
+
+  describe('hidden games', () => {
+    const own = (hiddenGameIds?: number[]): PublicProfileDto => ({
+      publicId: me.publicId,
+      status: 'active',
+      nickname: 'Frodo',
+      avatarUrl: null,
+      gamesAsGm: [],
+      gamesAsPlayer: [game],
+      ...(hiddenGameIds ? { hiddenGameIds } : {}),
+      ratings: { gm: null, playerFromGm: null, playerFromPlayer: null },
+    });
+
+    it('owner sees «hide» button and the explanation; clicking hides via PUT and flips the button', async () => {
+      await open(me, me.publicId, own([]));
+      expect(el().querySelector('[data-hide-hint]')).not.toBeNull();
+      expect(el().querySelector('[data-hidden-badge]')).toBeNull();
+      const btn = el().querySelector<HTMLButtonElement>('button.hide-toggle')!;
+      expect(btn.textContent).toContain('profile.page.hidden.hide');
+      btn.click();
+      http.expectOne({ method: 'PUT', url: '/api/me/history/7/hidden' }).flush(null);
+      await settle();
+      expect(el().querySelector('[data-hidden-badge]')).not.toBeNull();
+      expect(el().querySelector('button.hide-toggle')!.textContent).toContain(
+        'profile.page.hidden.show',
+      );
+      el().querySelector<HTMLButtonElement>('button.hide-toggle')!.click();
+      http.expectOne({ method: 'DELETE', url: '/api/me/history/7/hidden' }).flush(null);
+      await settle();
+      expect(el().querySelector('[data-hidden-badge]')).toBeNull();
+    });
+
+    it('a failed request leaves the state and shows an error', async () => {
+      await open(me, me.publicId, own([]));
+      el().querySelector<HTMLButtonElement>('button.hide-toggle')!.click();
+      http
+        .expectOne('/api/me/history/7/hidden')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(el().querySelector('[data-hidden-badge]')).toBeNull();
+      expect(el().textContent).toContain('profile.page.hidden.error');
+    });
+
+    it('staff see the «Hidden» badge on another user’s profile but no toggle', async () => {
+      await open({ ...me, role: 'moderator' }, 'zzzzzzzzzz', {
+        ...other,
+        gamesAsPlayer: [game],
+        hiddenGameIds: [7],
+      });
+      expect(el().querySelector('[data-hidden-badge]')).not.toBeNull();
+      expect(el().querySelector('button.hide-toggle')).toBeNull();
+      expect(el().querySelector('[data-hide-hint]')).toBeNull();
+    });
+
+    it('other viewers get no badge and no toggle', async () => {
+      await open(me, 'zzzzzzzzzz', { ...other, gamesAsPlayer: [game] });
+      expect(el().querySelector('[data-hidden-badge]')).toBeNull();
+      expect(el().querySelector('button.hide-toggle')).toBeNull();
+    });
+  });
 });

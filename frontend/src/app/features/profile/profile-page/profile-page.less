@@ -131,6 +131,56 @@
   }
 }
 
+.hide-hint {
+  margin: 0;
+}
+
+// Картка гри має height: 100%; щоб рядок кнопок не виступав за клітинку сітки, li — колонка,
+// а картка забирає решту висоти.
+.games li:has(.hide-row) {
+  display: flex;
+  flex-direction: column;
+
+  > nri-game-card {
+    flex: 1 0 auto;
+    height: auto;
+  }
+}
+
+.hide-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-sm);
+  margin-top: var(--nri-space-sm);
+}
+
+.hidden-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  padding: 0 var(--nri-space-sm);
+  border: 1px solid var(--nri-border);
+  border-radius: 999px;
+  background: var(--nri-surface-sunken);
+  color: var(--nri-text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.6;
+
+  mat-icon {
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+  }
+}
+
+.is-hidden nri-game-card {
+  opacity: 0.7;
+}
+
 .games h2 {
   font-size: 1.4rem;
 }

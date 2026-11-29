@@ -1,4 +1,16 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notExists,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { ZodError } from 'zod';
 import {
   CAMPAIGN_PAUSED_REASON,
@@ -36,6 +48,7 @@ import {
   gameSafetyTopics,
   games,
   gmBlacklist,
+  hiddenProfileGames,
   gameSessions,
   gameSystems,
   genres,
@@ -1283,13 +1296,21 @@ export async function listMyGames(deps: AppDeps, userId: number): Promise<MyGame
  * Статуси, що показуються в історії ігор профілю. Скасовані — теж, але лише опубліковані
  * (умова `publishedAt` нижче): скасована чернетка лишається приватною (R9).
  */
-const PROFILE_STATUSES: GameStatus[] = ['recruiting', 'started', 'paused', 'finished', 'cancelled'];
+export const PROFILE_GAME_STATUSES: GameStatus[] = [
+  'recruiting',
+  'started',
+  'paused',
+  'finished',
+  'cancelled',
+];
 
 /** Ігри користувача для публічного профілю (опубліковані; без чернеток). */
 export async function listProfileGames(
   deps: AppDeps,
   userId: number,
   viewer: Viewer,
+  /** Показувати й ігри, які власник сховав зі свого профілю (сам власник і персонал). */
+  showHidden = false,
 ): Promise<{
   asGm: (GameCardDto | RestrictedGameDto)[];
   asPlayer: (GameCardDto | RestrictedGameDto)[];
@@ -1297,7 +1318,21 @@ export async function listProfileGames(
   const now = new Date();
   const order = [desc(games.startsAt), desc(games.id)];
   // Лише опубліковані: неопублікована гра (зокрема скасована чернетка) не показується.
-  const visible = and(inArray(games.status, PROFILE_STATUSES), isNotNull(games.publishedAt));
+  const published = and(inArray(games.status, PROFILE_GAME_STATUSES), isNotNull(games.publishedAt));
+  // Сховане власником профілю — лише йому й персоналу; чужим глядачам і гостям відсікається тут.
+  const visible = showHidden
+    ? published
+    : and(
+        published,
+        notExists(
+          deps.db
+            .select({ one: sql`1` })
+            .from(hiddenProfileGames)
+            .where(
+              and(eq(hiddenProfileGames.userId, userId), eq(hiddenProfileGames.gameId, games.id)),
+            ),
+        ),
+      );
   // Будь-яке членство — активне чи завершене виходом/виключенням/баном (історія гравця).
   const memberOf = deps.db
     .select({ id: gameMembers.gameId })

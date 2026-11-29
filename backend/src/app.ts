@@ -16,7 +16,11 @@ import { usersRouter } from './users/users.routes.js';
 import { catalogRouter } from './catalog/catalog.routes.js';
 import { adminCatalogRouter } from './catalog/catalog.admin.routes.js';
 import { adminSponsorsRouter, publicSponsorsRouter } from './sponsors/sponsors.routes.js';
-import { profileRouter, publicUsersRouter } from './profiles/profiles.routes.js';
+import {
+  profileHistoryRouter,
+  profileRouter,
+  publicUsersRouter,
+} from './profiles/profiles.routes.js';
 import { availabilityRouter } from './availability/availability.routes.js';
 import { calendarRouter } from './calendar/calendar.routes.js';
 import { calendarFeedPublicRouter, calendarFeedRouter } from './calendar/calendar-feed.routes.js';
@@ -136,6 +140,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/auth', authRouter(deps));
   app.use('/api/appeals', appealsRouter(deps));
   app.use('/api/me/profile', profileRouter(deps));
+  app.use('/api/me/history', profileHistoryRouter(deps));
   app.use('/api/me/availability', availabilityRouter(deps));
   app.use('/api/me/applications', myApplicationsRouter(deps));
   app.use('/api/me/blacklist', blacklistRouter(deps));

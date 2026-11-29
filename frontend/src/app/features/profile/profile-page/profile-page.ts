@@ -88,6 +88,11 @@ export class ProfilePage {
   });
   protected readonly gamesAsGm = computed(() => this.profile()?.gamesAsGm ?? []);
   protected readonly gamesAsPlayer = computed(() => this.profile()?.gamesAsPlayer ?? []);
+  /** id схованих ігор — бекенд надсилає їх лише власникові профілю й персоналу. */
+  protected readonly hiddenIds = signal<ReadonlySet<number>>(new Set());
+  /** Ігри, для яких триває запит «сховати/показати». */
+  protected readonly hidePending = signal<ReadonlySet<number>>(new Set());
+  protected readonly hideError = signal(false);
 
   constructor() {
     void this.catalog.load();
@@ -116,6 +121,35 @@ export class ProfilePage {
     if (await firstValueFrom(ref.afterClosed())) this.notice.set('moderation.complain.sent');
   }
 
+  protected isHidden(gameId: number): boolean {
+    return this.hiddenIds().has(gameId);
+  }
+
+  /** «Приховати з профілю» / «Показати в профілі» — лише на власному профілі. */
+  protected async toggleHidden(gameId: number): Promise<void> {
+    if (!this.isMe() || this.hidePending().has(gameId)) return;
+    const hide = !this.isHidden(gameId);
+    this.hideError.set(false);
+    this.hidePending.update((s) => new Set(s).add(gameId));
+    try {
+      await firstValueFrom(this.api.setHistoryHidden(gameId, hide));
+      this.hiddenIds.update((s) => {
+        const next = new Set(s);
+        if (hide) next.add(gameId);
+        else next.delete(gameId);
+        return next;
+      });
+    } catch {
+      this.hideError.set(true);
+    } finally {
+      this.hidePending.update((s) => {
+        const next = new Set(s);
+        next.delete(gameId);
+        return next;
+      });
+    }
+  }
+
   protected retry(): void {
     void this.load(this.publicId());
   }
@@ -129,6 +163,8 @@ export class ProfilePage {
       const p = await firstValueFrom(this.api.getPublic(publicId));
       if (seq !== this.seq) return;
       this.profile.set(p);
+      this.hiddenIds.set(new Set(p.hiddenGameIds ?? []));
+      this.hideError.set(false);
       this.state.set('ready');
       this.updateSeo(p);
     } catch (err) {

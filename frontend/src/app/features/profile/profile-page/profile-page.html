@@ -159,12 +159,51 @@
             </div>
           </section>
 
+          @if (isMe() && (gamesAsGm().length || gamesAsPlayer().length)) {
+            <p class="nri-muted hide-hint" data-hide-hint>
+              {{ 'profile.page.hidden.hint' | translate }}
+            </p>
+            @if (hideError()) {
+              <div class="nri-alert" role="alert">
+                <span>{{ 'profile.page.hidden.error' | translate }}</span>
+              </div>
+            }
+          }
+
           <section class="games" aria-labelledby="profile-gm">
             <h2 id="profile-gm">{{ 'profile.page.gamesAsGm' | translate }}</h2>
             @if (gamesAsGm().length) {
               <ul class="cards nri-card-grid">
                 @for (g of gamesAsGm(); track g.id) {
-                  <li><nri-game-card [game]="g" [guest]="!signedIn()" /></li>
+                  <li [class.is-hidden]="isHidden(g.id)">
+                    <nri-game-card [game]="g" [guest]="!signedIn()" />
+                    @if (isHidden(g.id) || isMe()) {
+                      <div class="hide-row">
+                        @if (isHidden(g.id)) {
+                          <span class="hidden-badge" data-hidden-badge>
+                            <mat-icon aria-hidden="true">visibility_off</mat-icon>
+                            {{ 'profile.page.hidden.badge' | translate }}
+                          </span>
+                        }
+                        @if (isMe()) {
+                          <button
+                            mat-stroked-button
+                            type="button"
+                            class="hide-toggle"
+                            [disabled]="hidePending().has(g.id)"
+                            (click)="toggleHidden(g.id)"
+                          >
+                            {{
+                              (isHidden(g.id)
+                                ? 'profile.page.hidden.show'
+                                : 'profile.page.hidden.hide'
+                              ) | translate
+                            }}
+                          </button>
+                        }
+                      </div>
+                    }
+                  </li>
                 }
               </ul>
             } @else {
@@ -177,7 +216,35 @@
             @if (gamesAsPlayer().length) {
               <ul class="cards nri-card-grid">
                 @for (g of gamesAsPlayer(); track g.id) {
-                  <li><nri-game-card [game]="g" [guest]="!signedIn()" /></li>
+                  <li [class.is-hidden]="isHidden(g.id)">
+                    <nri-game-card [game]="g" [guest]="!signedIn()" />
+                    @if (isHidden(g.id) || isMe()) {
+                      <div class="hide-row">
+                        @if (isHidden(g.id)) {
+                          <span class="hidden-badge" data-hidden-badge>
+                            <mat-icon aria-hidden="true">visibility_off</mat-icon>
+                            {{ 'profile.page.hidden.badge' | translate }}
+                          </span>
+                        }
+                        @if (isMe()) {
+                          <button
+                            mat-stroked-button
+                            type="button"
+                            class="hide-toggle"
+                            [disabled]="hidePending().has(g.id)"
+                            (click)="toggleHidden(g.id)"
+                          >
+                            {{
+                              (isHidden(g.id)
+                                ? 'profile.page.hidden.show'
+                                : 'profile.page.hidden.hide'
+                              ) | translate
+                            }}
+                          </button>
+                        }
+                      </div>
+                    }
+                  </li>
                 }
               </ul>
             } @else {
