@@ -90,7 +90,7 @@ export class AuthStore {
       .then(
         (me) => {
           if (this.loggingOut > 0 || !this.isAuthenticated()) return;
-          if (reason === 'auth-error') {
+          if (reason === 'auth-error' && me.publicId === this.state()?.publicId) {
             // Рукостискання відхилене, а /api/me каже «живий»: оновлюємо лише стан,
             // без перепідключення й без скидання лічильника (інакше цикл на швидкості мережі).
             this.state.set(me);
@@ -173,9 +173,12 @@ export class AuthStore {
   /**
    * `null` (гість: вихід, втрата сесії, видалення акаунта, вихід в іншій вкладці) також
    * видаляє локальні копії форм ігор і незбережених нотаток — на спільному пристрої вони
-   * не мають лишатися.
+   * не мають лишатися. Інший акаунт замість поточного (вхід чи відновлення без виходу): сокет
+   * перепідключається з новою сесією, решта вкладок перевіряє свою.
    */
   setMe(me: MeDto | null): void {
+    const previous = this.state();
+    const switched = !!me && !!previous && me.publicId !== previous.publicId;
     if (me === null) {
       clearAllGameDrafts();
       clearAllNoteDrafts();
@@ -184,8 +187,10 @@ export class AuthStore {
     this.known.set(true);
     this.failed.set(false);
     this.loading ??= Promise.resolve();
+    if (switched) this.socket.disconnect();
     if (me?.status === 'active') this.socket.connect();
-    else this.socket.disconnect();
+    else if (!switched) this.socket.disconnect();
+    if (switched) this.channel?.postMessage('switched');
   }
 
   /** Guard запам'ятовує сторінку, на яку не пустив через невідомий стан. */

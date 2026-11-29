@@ -118,6 +118,59 @@ describe('AuthStore', () => {
     });
   });
 
+  describe('інший акаунт замість поточного', () => {
+    const other = (over: Partial<MeDto> = {}) =>
+      me({ id: 2, publicId: 'zzzzzzzzzz', nickname: 'Saruman', ...over });
+    const order = () => [
+      ...socket.disconnect.mock.invocationCallOrder.map((n) => [n, 'disconnect'] as const),
+      ...socket.connect.mock.invocationCallOrder.map((n) => [n, 'connect'] as const),
+    ];
+    const calls = () =>
+      order()
+        .sort((a, b) => a[0] - b[0])
+        .map(([, name]) => name);
+
+    it('сокет: розрив і нове підключення; інші вкладки — сигнал', async () => {
+      store.setMe(me());
+      const peer = new BroadcastChannel('nri-auth');
+      const heard = new Promise((resolve) => (peer.onmessage = (e) => resolve(e.data)));
+      vi.clearAllMocks();
+      store.setMe(other());
+      expect(calls()).toEqual(['disconnect', 'connect']);
+      expect(store.me()?.nickname).toBe('Saruman');
+      expect(await heard).toBe('switched');
+      peer.close();
+    });
+
+    it('неактивний інший акаунт — лише розрив', () => {
+      store.setMe(me());
+      vi.clearAllMocks();
+      store.setMe(other({ status: 'pending' }));
+      expect(calls()).toEqual(['disconnect']);
+    });
+
+    it('той самий акаунт чи вхід гостя — без розриву й сигналу', async () => {
+      const peer = new BroadcastChannel('nri-auth');
+      const heard = vi.fn();
+      peer.onmessage = heard;
+      store.setMe(me());
+      store.setMe(me({ nickname: 'Gandalf2' }));
+      expect(calls()).toEqual(['connect', 'connect']);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(heard).not.toHaveBeenCalled();
+      peer.close();
+    });
+
+    it('auth-error, а сесія вже іншого акаунта → перепідключення', async () => {
+      store.setMe(me());
+      vi.clearAllMocks();
+      lost$.next('auth-error');
+      http.expectOne('/api/me').flush(other());
+      await vi.waitFor(() => expect(store.me()?.nickname).toBe('Saruman'));
+      expect(calls()).toEqual(['disconnect', 'connect']);
+    });
+  });
+
   it('load() з відповіддю 401 → гість', async () => {
     const done = store.load();
     http
