@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import type { AvatarOptionDto, AvatarProvider } from '@nri/shared';
 import type { Db } from '../db/client.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -66,6 +66,10 @@ export async function recomputeAvatar(db: Db | Tx, userId: number): Promise<void
     .where(eq(authIdentities.userId, userId))
     .orderBy(asc(authIdentities.id));
   const next = effectiveAvatar(u.source, u.customUrl, identities);
+  // Умова статусу — і в самому записі: видалення між читанням і записом не «поверне» аватар.
   if (next !== u.avatarUrl)
-    await db.update(users).set({ avatarUrl: next }).where(eq(users.id, userId));
+    await db
+      .update(users)
+      .set({ avatarUrl: next })
+      .where(and(eq(users.id, userId), ne(users.status, 'deleted')));
 }

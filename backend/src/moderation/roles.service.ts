@@ -92,8 +92,8 @@ export async function searchUsers(
       role: r.role,
       status: r.status as AdminUserListItemDto['status'],
       isBanned: r.isBanned,
-      // MySQL віддає EXISTS числом 0/1.
-      hasTelegram: Boolean(Number(r.hasTelegram)),
+      // MySQL віддає EXISTS числом 0/1. Способи входу видаленого приховані, як у стертого.
+      hasTelegram: r.status !== 'deleted' && Boolean(Number(r.hasTelegram)),
     })),
     nextCursor: rows.length > limit ? page[page.length - 1]!.id : null,
   };
@@ -132,7 +132,7 @@ export async function adminUserCard(
     role: u.role,
     status: u.status,
     isBanned: u.isBanned,
-    hasTelegram: await hasTelegram(deps.db, u.id),
+    hasTelegram: u.status !== 'deleted' && (await hasTelegram(deps.db, u.id)),
     createdAt: u.createdAt.toISOString(),
     sanctions: list,
     complaints: await complaintsAboutUser(deps.db, viewer, u.id),

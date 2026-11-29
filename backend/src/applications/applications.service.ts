@@ -640,6 +640,7 @@ export async function listGameApplications(
       avatarUrl: users.avatarUrl,
       birthDate: users.birthDate,
       timezone: users.timezone,
+      status: users.status,
     })
     .from(gameApplications)
     .innerJoin(users, eq(users.id, gameApplications.userId))
@@ -667,7 +668,15 @@ export async function listGameApplications(
     ...toDto(r.app, responses.get(r.app.id), memberships.get(r.app.id)),
     applicant: { publicId: r.publicId, nickname: r.nickname, avatarUrl: r.avatarUrl },
     meetsAgeRating: meetsAgeRating(
-      viewerAge({ userId: r.app.userId, birthDate: r.birthDate, timezone: r.timezone }, now),
+      viewerAge(
+        {
+          userId: r.app.userId,
+          // Дата народження видаленого лишається в БД, але назовні — як у стертого.
+          birthDate: r.status === 'deleted' ? null : r.birthDate,
+          timezone: r.timezone,
+        },
+        now,
+      ),
       g.ageRating,
     ),
   }));

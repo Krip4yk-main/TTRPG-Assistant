@@ -292,7 +292,8 @@ async function claimAndSync(
  * посилання за цей час не змінили й не відключили (рядок блокується `FOR UPDATE` і
  * порівнюється `url_enc`). Невдача — `failures + 1` і код причини; на
  * `CALENDAR_IMPORT_MAX_FAILURES`-й поспіль — «зламано»: дані видаляються, власнику одне
- * сповіщення `calendar.import_broken`. Повертає код невдачі або `null`.
+ * сповіщення `calendar.import_broken`. Повертає код невдачі або `null`. Акаунт, видалений після
+ * вибірки, не завантажується; видалений під час завантаження — результат відкидається.
  */
 async function syncOne(
   deps: Deps,
@@ -300,6 +301,11 @@ async function syncOne(
   row: ImportRow,
   now: Date,
 ): Promise<CalendarImportErrorCode | null> {
+  const [owner] = await deps.db
+    .select({ status: users.status, tz: users.timezone })
+    .from(users)
+    .where(eq(users.id, row.userId));
+  if (!owner || owner.status === 'deleted') return null;
   let result: IcsParseResult | undefined;
   let reason: CalendarImportErrorCode | null = null;
   let plain: string | undefined;
@@ -313,7 +319,7 @@ async function syncOne(
   if (plain !== undefined) {
     try {
       const url = normalizeIcsUrl(plain);
-      result = await download(deps, url, await userTimezone(deps.db, row.userId), now);
+      result = await download(deps, url, owner.tz, now);
     } catch (err) {
       if (!(err instanceof CalendarImportError)) throw err;
       reason = err.reason;
@@ -321,6 +327,13 @@ async function syncOne(
   }
   const created: NotificationRow[] = [];
   await deps.db.transaction(async (tx) => {
+    // Порядок як у видаленні акаунта: користувач → імпорт.
+    const [u] = await tx
+      .select({ status: users.status })
+      .from(users)
+      .where(eq(users.id, row.userId))
+      .for('share');
+    if (!u || u.status === 'deleted') return;
     const [cur] = await tx
       .select()
       .from(calendarImports)

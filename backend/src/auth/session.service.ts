@@ -4,6 +4,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
 import type { Env } from '../config/env.js';
 import { sessions, users } from '../db/schema/index.js';
+import { AppError } from '../http/errors.js';
 
 export type Role = typeof users.$inferSelect.role;
 export type UserStatus = typeof users.$inferSelect.status;
@@ -43,12 +44,22 @@ export async function createSession(
   const token = randomBytes(32).toString('base64url');
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + env.SESSION_TTL_DAYS * DAY_MS);
-  await db.insert(sessions).values({
-    userId,
-    tokenHash,
-    expiresAt,
-    userAgent: meta.userAgent?.slice(0, 255),
-    ip: meta.ip?.slice(0, 45),
+  // Під S-блокуванням користувача: сесія, що створюється паралельно з видаленням акаунта, не
+  // переживе його (інакше «ожила» б після відновлення).
+  await db.transaction(async (tx) => {
+    const [u] = await tx
+      .select({ status: users.status })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('share');
+    if (u?.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
+    await tx.insert(sessions).values({
+      userId,
+      tokenHash,
+      expiresAt,
+      userAgent: meta.userAgent?.slice(0, 255),
+      ip: meta.ip?.slice(0, 45),
+    });
   });
   // Щойно створена сесія не потребує одразу «ковзання».
   await redis.set(slideKey(tokenHash), '1', 'EX', SLIDE_INTERVAL_SEC);

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import {
   commonTimesQuerySchema,
   commonTimesWindow,
@@ -50,6 +50,7 @@ export interface ParticipantBusy {
 /**
  * Майстер і активні учасники (`left_at IS NULL`) гри разом із тижневими слотами й зайнятими
  * датами — 3 запити незалежно від розміру групи. Майстер — першим, далі за часом вступу.
+ * Видалених акаунтів (лишаються у складі завершених ігор) немає: їхній календар прихований.
  */
 export async function loadParticipants(
   deps: AppDeps,
@@ -66,7 +67,7 @@ export async function loadParticipants(
     db
       .select({ id: users.id, nickname: users.nickname, timezone: users.timezone })
       .from(users)
-      .where(inArray(users.id, ids)),
+      .where(and(inArray(users.id, ids), ne(users.status, 'deleted'))),
     db
       .select()
       .from(availabilitySlots)

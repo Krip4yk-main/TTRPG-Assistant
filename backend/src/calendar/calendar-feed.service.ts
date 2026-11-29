@@ -10,6 +10,7 @@ import {
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { calendarFeeds, gameMembers, gameSessions, games, users } from '../db/schema/index.js';
+import { AppError } from '../http/errors.js';
 import { renderIcsCalendar, type IcsEvent } from './ics.js';
 
 const DAY = 86_400_000;
@@ -46,10 +47,19 @@ export async function issueCalendarFeed(
 ): Promise<CalendarFeedCreatedDto> {
   const token = randomBytes(TOKEN_BYTES).toString('base64url');
   const tokenHash = hashToken(token);
-  await deps.db
-    .insert(calendarFeeds)
-    .values({ userId, tokenHash, createdAt: now, lastAccessAt: null })
-    .onDuplicateKeyUpdate({ set: { tokenHash, createdAt: now, lastAccessAt: null } });
+  await deps.db.transaction(async (tx) => {
+    // Запит, що розминувся з видаленням акаунта, не лишає посилання, яке «ожило» б із відновленням.
+    const [u] = await tx
+      .select({ status: users.status })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('share');
+    if (u?.status === 'deleted') throw new AppError(401, 'UNAUTHENTICATED');
+    await tx
+      .insert(calendarFeeds)
+      .values({ userId, tokenHash, createdAt: now, lastAccessAt: null })
+      .onDuplicateKeyUpdate({ set: { tokenHash, createdAt: now, lastAccessAt: null } });
+  });
   return { url: `${baseUrl(deps)}/api/cal/${token}.ics`, createdAt: now.toISOString() };
 }
 
