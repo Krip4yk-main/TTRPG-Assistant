@@ -244,9 +244,10 @@ describe('SessionsList', () => {
     await create(true, false, [...all, approxStarted], false, true);
     expect(buttons(2)).toEqual(['finish']);
     expect(row(2)!.querySelector('.status')!.textContent).toContain('sessions.status.awaiting');
-    // Майбутня, скасована, з приблизним часом — без дій.
-    expect([3, 4, 9].map((id) => buttons(id))).toEqual([[], [], []]);
-    expect(row(9)!.querySelector('.status')!.textContent).toContain('sessions.status.unfinished');
+    // Майбутня й скасована — без дій; з приблизним часом — спершу уточнити.
+    expect([3, 4].map((id) => buttons(id))).toEqual([[], []]);
+    expect(buttons(9)).toEqual(['pin', 'finish']);
+    expect(row(9)!.querySelector('.status')!.textContent).toContain('sessions.status.awaiting');
     // Підсумок проведеної — як завжди.
     expect(row(1)!.querySelector('[data-summary-action="edit"]')).not.toBeNull();
 
@@ -259,8 +260,30 @@ describe('SessionsList', () => {
     expect(row(2)!.querySelector('.status')!.getAttribute('data-status')).toBe('done');
   });
 
+  it('paused campaign: «pin time» offers only past starts', async () => {
+    const approxStarted: SessionDto = { ...started, id: 9, startWindowMinutes: 120 };
+    await create(true, false, [approxStarted], false, true);
+    dialogOpen.mockReturnValueOnce({
+      afterClosed: () => of({ ...approxStarted, startWindowMinutes: null }),
+    });
+    row(9)!.querySelector<HTMLButtonElement>('button[data-action="pin"]')!.click();
+    await vi.waitFor(() => expect(dialogOpen).toHaveBeenCalled());
+    expect(dialogOpen).toHaveBeenCalledWith(
+      PinTimeDialog,
+      expect.objectContaining({
+        data: { sessionId: 9, viewerTimezone: 'Europe/Warsaw', pastOnly: true },
+      }),
+    );
+    await settle();
+    http.expectOne('/api/games/3/sessions').flush([{ ...approxStarted, startWindowMinutes: null }]);
+    await settle();
+    await settle();
+    expect(buttons(9)).toEqual(['finish']);
+  });
+
   it('paused campaign: a member gets no session actions', async () => {
-    await create(false, false, all, false, true);
+    const approxStarted: SessionDto = { ...started, id: 9, startWindowMinutes: 120 };
+    await create(false, false, [...all, approxStarted], false, true);
     expect(el.querySelector('button[data-action]')).toBeNull();
   });
 

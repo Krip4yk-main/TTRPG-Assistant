@@ -131,7 +131,7 @@ export class SessionsList {
   readonly isGm = input(false);
   /** Гра `recruiting`/`started`: сесіями можна керувати. */
   readonly manageable = input(false);
-  /** Кампейн на паузі: лишається тільки «Завершити» для сесій, що вже почались (точний час). */
+  /** Кампейн на паузі: лише «Завершити» (і «Уточнити час») для сесій, що вже почались. */
   readonly paused = input(false);
   /** Кампанія: після проведеної сесії її учасників можна оцінити (ваншот — лише підсумково). */
   readonly rateable = input(false);
@@ -452,13 +452,15 @@ export class SessionsList {
    */
   protected actions(s: SessionDto): { id: SessionAction; rank: ActionRank }[] {
     if (!this.isGm() || s.status !== 'scheduled') return [];
-    if (this.finishableOnPause(s)) return [{ id: 'finish', rank: 'primary' }];
-    if (!this.manageable()) return [];
+    const onPause = this.startedOnPause(s);
+    if (!onPause && !this.manageable()) return [];
     const started = Date.parse(s.startsAt) <= this.now();
     // «Інший час» — підбір альтернатив у ±3 доби (лише для майбутньої сесії).
-    const list: SessionAction[] = started
-      ? ['reschedule', 'cancel', 'finish']
-      : ['alternatives', 'reschedule', 'cancel'];
+    const list: SessionAction[] = onPause
+      ? ['finish']
+      : started
+        ? ['reschedule', 'cancel', 'finish']
+        : ['alternatives', 'reschedule', 'cancel'];
     const ids = s.startWindowMinutes !== null ? ['pin' as const, ...list] : list;
     const primary = ids.includes('pin') ? 'pin' : ids.includes('finish') ? 'finish' : null;
     return byRank(
@@ -472,11 +474,11 @@ export class SessionsList {
   /**
    * Стан для підпису: заплановану, що вже почалась, показуємо як «очікує завершення», а якщо
    * гра вже не йде (завершити сесію не можна) — нейтрально «не завершена».
-   * На паузі завершити можна зіграну сесію з точним часом.
+   * На паузі завершити можна сесію, що почалась до неї.
    */
   protected statusKey(s: SessionDto): string {
     if (s.status === 'scheduled' && Date.parse(s.startsAt) <= this.now()) {
-      return this.manageable() || this.finishableOnPause(s)
+      return this.manageable() || this.startedOnPause(s)
         ? 'sessions.status.awaiting'
         : 'sessions.status.unfinished';
     }
@@ -484,16 +486,11 @@ export class SessionsList {
   }
 
   /**
-   * Сесію, що почалась до паузи кампейну, можна завершити. З приблизним часом — ні: спершу
-   * його треба уточнити, а перенесення на паузі недоступне.
+   * Сесію, що почалась до паузи кампейну, можна завершити, а приблизний час — спершу уточнити
+   * (лише на момент, що вже минув).
    */
-  private finishableOnPause(s: SessionDto): boolean {
-    return (
-      this.paused() &&
-      s.status === 'scheduled' &&
-      s.startWindowMinutes === null &&
-      Date.parse(s.startsAt) <= this.now()
-    );
+  private startedOnPause(s: SessionDto): boolean {
+    return this.paused() && s.status === 'scheduled' && Date.parse(s.startsAt) <= this.now();
   }
 
   /** Системна причина скасування (код) — ключ перекладу; причина майстра — як є. */
@@ -540,7 +537,11 @@ export class SessionsList {
   }
 
   private pin(sessionId: number): Promise<SessionDto | null> {
-    return openPinTime(this.dialog, { sessionId, viewerTimezone: this.viewerZone() });
+    return openPinTime(this.dialog, {
+      sessionId,
+      viewerTimezone: this.viewerZone(),
+      ...(this.paused() ? { pastOnly: true } : {}),
+    });
   }
 
   private openDialog(s: SessionDto, action: Exclude<SessionAction, 'alternatives' | 'pin'>) {

@@ -201,6 +201,22 @@ describe('game-members room (Review Focus 4)', () => {
     expect(st.pings).toEqual([{ gameId, scope: 'details' }]);
   });
 
+  it('a oneshot reschedule (moves the game date) pings details to non-member watchers, once', async () => {
+    const gm = await h.userWithAge(30);
+    const stranger = await h.userWithAge(25);
+    const gameId = await h.createGame(
+      gm.cookie,
+      { kind: 'oneshot', recurrence: 'none', weekdays: [] },
+      true,
+    );
+    const st = await socketOf(stranger.id);
+    expect(await watch(st.s, gameId)).toEqual({ ok: true, members: false });
+    const s = await firstSession(gameId);
+    await reschedule(gm, s.id, s.startsAt);
+    await settle({ s: st.s, id: stranger.id });
+    expect(st.pings).toEqual([{ gameId, scope: 'details' }]);
+  });
+
   it("kicked member's sockets leave game-members at once; re-watch does not rejoin", async () => {
     const gm = await h.userWithAge(30, 'Майстер');
     const p = await h.userWithAge(25, 'Гравець');

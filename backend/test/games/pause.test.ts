@@ -11,6 +11,7 @@ import {
   notes,
   notifications,
   sessionAttendance,
+  sessionRsvp,
 } from '../../src/db/schema/index.js';
 import { listProfileGames } from '../../src/games/games.service.js';
 import { gameBusyIntervals } from '../../src/calendar/game-busy.service.js';
@@ -279,15 +280,90 @@ describe('sessions played before the pause (CODE-04)', () => {
     }
   });
 
-  it('an approximate time is still refused; a done session — 409', async () => {
-    const { gm, sessionId } = await pausedWithPast({ startWindowMinutes: 60 });
-    const r = await act(sessionId, 'finish', gm.cookie, { attendance: [] });
-    expect(r.status).toBe(409);
-    expect(r.body.error.code).toBe('SESSION_TIME_APPROXIMATE');
-    await db.update(gameSessions).set({ status: 'done' }).where(eq(gameSessions.id, sessionId));
+  const MIN = 60_000;
+  /** Початок вікна — ціла хвилина `agoMin` хв тому. */
+  const startedAt = (agoMin: number) => new Date(Math.floor(Date.now() / MIN) * MIN - agoMin * MIN);
+  const pin = (sessionId: number, cookie: string, at: Date) =>
+    act(sessionId, 'reschedule', cookie, {
+      startsAt: at.toISOString(),
+      startWindowMinutes: null,
+    });
+
+  it('approximate time: pin to a past time inside the window, then finish; answers stay', async () => {
+    const start = startedAt(60);
+    const { gm, member, id, sessionId } = await pausedWithPast({
+      startsAt: start,
+      startWindowMinutes: 120,
+    });
+    await db.insert(sessionRsvp).values({ sessionId, userId: member.id, status: 'going' });
+    const early = await act(sessionId, 'finish', gm.cookie, { attendance: [] });
+    expect(early.status).toBe(409);
+    expect(early.body.error.code).toBe('SESSION_TIME_APPROXIMATE');
+
+    const before = await sessionsOf(id);
+    const at = new Date(start.getTime() + 30 * MIN);
+    const pinned = await pin(sessionId, gm.cookie, at);
+    expect(pinned.status).toBe(200);
+    expect(pinned.body).toMatchObject({
+      startsAt: at.toISOString(),
+      startWindowMinutes: null,
+      status: 'scheduled',
+    });
+    expect(await db.select().from(sessionRsvp)).toHaveLength(1);
+    const [ev] = await db.select().from(events).where(eq(events.type, 'session.rescheduled'));
+    expect(ev!.payload).toMatchObject({ pastPin: true });
+
+    const res = await act(sessionId, 'finish', gm.cookie, {
+      attendance: [{ publicId: member.publicId, present: true }],
+      summary: null,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('done');
+    expect((await sessionsOf(id)).map((x) => x.id).sort()).toEqual(before.map((x) => x.id).sort());
+    const [g] = await db.select().from(games).where(eq(games.id, id));
+    expect(g!.status).toBe('paused');
+
     const again = await act(sessionId, 'finish', gm.cookie, { attendance: [] });
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('SESSION_INVALID_STATE');
+  });
+
+  it('pause allows only that pin: no future pin, plain reschedule, time outside or a window', async () => {
+    const start = startedAt(60);
+    const { gm, member, sessionId } = await pausedWithPast({
+      startsAt: start,
+      startWindowMinutes: 120,
+    });
+    const inWindow = new Date(start.getTime() + 30 * MIN);
+    const refused = [
+      // Точний час у вікні, але ще попереду.
+      await pin(sessionId, gm.cookie, new Date(start.getTime() + 90 * MIN)),
+      // Точний час поза вікном (раніше й пізніше).
+      await pin(sessionId, gm.cookie, new Date(start.getTime() - 30 * MIN)),
+      await pin(sessionId, gm.cookie, new Date(Date.parse(mondayKyiv(1)))),
+      // Звичайне перенесення: у майбутнє, у минуле без уточнення, з новим вікном.
+      await act(sessionId, 'reschedule', gm.cookie, { startsAt: mondayKyiv(1) }),
+      await act(sessionId, 'reschedule', gm.cookie, { startsAt: inWindow.toISOString() }),
+      await act(sessionId, 'reschedule', gm.cookie, {
+        startsAt: inWindow.toISOString(),
+        startWindowMinutes: 60,
+      }),
+    ];
+    // Вікно ще не почалось (у нормі пауза скасовує таку сесію).
+    const soon = startedAt(-30);
+    await db.update(gameSessions).set({ startsAt: soon }).where(eq(gameSessions.id, sessionId));
+    refused.push(await pin(sessionId, gm.cookie, soon));
+    for (const r of refused) {
+      expect(r.status).toBe(409);
+      expect(r.body.error.code).toBe('GAME_INVALID_TRANSITION');
+    }
+    const [s] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId));
+    expect(s).toMatchObject({ startsAt: soon, startWindowMinutes: 120, rescheduled: false });
+    // Учасник і завершена гра — ні.
+    await db.update(gameSessions).set({ startsAt: start }).where(eq(gameSessions.id, sessionId));
+    expect((await pin(sessionId, member.cookie, inWindow)).status).toBe(403);
+    await db.update(games).set({ status: 'finished' });
+    expect((await pin(sessionId, gm.cookie, inWindow)).status).toBe(409);
   });
 
   it('a finished game stays closed for finishing sessions', async () => {

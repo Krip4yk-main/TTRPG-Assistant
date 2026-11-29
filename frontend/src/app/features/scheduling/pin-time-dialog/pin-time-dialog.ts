@@ -23,6 +23,8 @@ export interface PinTimeDialogData {
   viewerTimezone: string;
   /** Уже завантажені варіанти (щоб не просити їх удруге); немає — діалог завантажить сам. */
   slots?: SessionWindowSlotsDto;
+  /** Лише старти, що вже минули (кампейн на паузі: майбутній час сервер не прийме). */
+  pastOnly?: boolean;
 }
 
 /** Варіант точного старту у вікні. */
@@ -73,7 +75,9 @@ export class PinTimeDialog {
     const list: PinOption[] = [];
     for (let t = start.getTime(); t <= last; t += STEP_MS) {
       const slot = bySlot.get(t) ?? null;
-      list.push({ startsAt: new Date(t).toISOString(), past: !slot && t <= now, slot });
+      const past = !slot && t <= now;
+      if (this.data.pastOnly && !past) continue;
+      list.push({ startsAt: new Date(t).toISOString(), past, slot });
     }
     return list;
   });

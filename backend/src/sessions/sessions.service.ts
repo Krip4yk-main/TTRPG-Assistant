@@ -143,7 +143,8 @@ async function loadForGm(deps: AppDeps, userId: number, sessionId: number): Prom
  * Блокування в порядку гра (FOR SHARE) → сесія (FOR UPDATE). Гра має набирати чи йти,
  * сесія — бути `scheduled`. `gameLock: 'update'` — для дій, що змінюють і рядок гри (одразу X:
  * підвищення S → X у двох паралельних транзакціях — взаємоблокування). `startedOnPause` —
- * кампейн може бути й на паузі, якщо сесія почалась не пізніше цього моменту (завершення).
+ * кампейн може бути й на паузі, якщо сесія (її вікно) почалась не пізніше цього моменту
+ * (завершення й уточнення часу в минуле).
  */
 async function lockScheduled(
   tx: Tx,
@@ -215,6 +216,9 @@ async function afterGmSessionChange(
  * минуле учасників не сповіщає (подія з `pastPin`). Нагадування майстру уточнити час
  * (`session.time_unpinned`) після перенесення — знову за новим часом.
  *
+ * На паузі кампейну — лише уточнення в минуле (сесію зіграли до паузи; без точного часу її не
+ * завершити); усе інше — 409 `GAME_INVALID_TRANSITION`.
+ *
  * Ваншот має одну сесію, тож дата гри — це дата цієї сесії: під блокуванням гри (FOR UPDATE)
  * перенесення змінює і `games.starts_at` (тривалість, вікно), і слот сесії `rule_starts_at`.
  * Інакше пошук бачив би стару дату, а зміна тривалості повертала б на неї сесію.
@@ -233,6 +237,7 @@ export async function rescheduleSession(
     // `kind` змінюється лише з ваншота на кампейн, тож для кампейну X не знадобиться.
     const { game, session } = await lockScheduled(tx, g.id, sessionId, {
       gameLock: g.kind === 'oneshot' ? 'update' : 'share',
+      startedOnPause: now,
     });
     const oneshot = game.kind === 'oneshot';
     // Уточнення часу (вікно → точний) — будь-який момент усередині вікна, навіть якщо вікно
@@ -242,8 +247,9 @@ export async function rescheduleSession(
       session.startWindowMinutes !== null &&
       startsAt >= session.startsAt &&
       startsAt <= windowEnd(session.startsAt, session.startWindowMinutes);
+    const pastPin = pinInWindow && startsAt <= now;
+    if (game.status === 'paused' && !pastPin) throw new AppError(409, 'GAME_INVALID_TRANSITION');
     if (startsAt <= now && !pinInWindow) throw new AppError(422, 'GAME_IN_PAST');
-    const pastPin = startsAt <= now;
     const next = {
       startsAt,
       durationMinutes: input.durationMinutes ?? session.durationMinutes,

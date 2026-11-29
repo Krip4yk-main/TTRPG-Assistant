@@ -99,6 +99,22 @@ describe('PinTimeDialog', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it('pastOnly (paused campaign): future starts are not offered', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2030-03-07T17:40:00.000Z'));
+    const slots = windowSlots();
+    await create({
+      sessionId: 41,
+      viewerTimezone: 'Europe/Kyiv',
+      slots: { ...slots, slots: slots.slots.slice(2) },
+      pastOnly: true,
+    });
+    expect(items().map((li) => li.dataset['key'])).toEqual([
+      '2030-03-07T17:00:00.000Z',
+      '2030-03-07T17:30:00.000Z',
+    ]);
+  });
+
   it('an exact session explains there is nothing to pin; a done one — stale', async () => {
     await create();
     http
