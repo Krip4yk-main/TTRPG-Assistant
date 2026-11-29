@@ -1011,6 +1011,54 @@ describe('GameDetails', () => {
       expect(el().querySelector('.notice-area')!.textContent).toContain('games.my.done.cancel');
     });
 
+    it('oneshot, GM: «Скасувати гру» in the sessions list asks for the game cancel confirmation and POSTs cancel', async () => {
+      const oneshot = { ...own, kind: 'oneshot', recurrence: 'none', weekdays: [] } as const;
+      await open(me, (r) => r.flush(oneshot));
+      http.expectOne('/api/games/7/members').flush([]);
+      http.expectOne('/api/games/7/sessions').flush([
+        {
+          id: 71,
+          gameId: 7,
+          startsAt: '2099-11-19T17:00:00.000Z',
+          durationMinutes: 180,
+          startWindowMinutes: null,
+          status: 'scheduled',
+          origin: 'rule',
+          rescheduled: false,
+          cancelReason: null,
+          summary: null,
+          summarySentAt: null,
+          doneAt: null,
+          myRsvp: null,
+          rsvpSummary: null,
+          seen: 'seen',
+          xCard: false,
+        },
+      ]);
+      flushNotesAndCalendar(true);
+      await settle();
+      const actions = [...el().querySelectorAll('[data-session-id="71"] button[data-action]')].map(
+        (b) => b.getAttribute('data-action'),
+      );
+      expect(actions).toEqual(['alternatives', 'reschedule', 'cancelGame']);
+      nextDialog(true);
+      el()
+        .querySelector<HTMLButtonElement>(
+          '[data-session-id="71"] button[data-action="cancelGame"]',
+        )!
+        .click();
+      await settle();
+      expect(dialogOpen).toHaveBeenLastCalledWith(
+        ConfirmDialog,
+        expect.objectContaining({
+          data: expect.objectContaining({ title: 'games.confirm.cancel.title', danger: true }),
+        }),
+      );
+      http.expectOne('/api/games/7/cancel').flush({ ...oneshot, status: 'cancelled' });
+      await afterChange({ ...oneshot, status: 'cancelled' });
+      expect(el().querySelector('.notice-area')!.textContent).toContain('games.my.done.cancel');
+    });
+
     it('paused, outsider: panel without the private reason, no apply button, a clear hint', async () => {
       const pub = { ...paused, pauseReason: undefined, pauseNote: undefined };
       await open(me, (r) => r.flush({ ...pub, gm: game.gm }));

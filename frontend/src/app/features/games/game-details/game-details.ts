@@ -637,7 +637,7 @@ export class GameDetails {
 
   /** Дія з панелі паузи: «Відновити», «Оголосити донабір», «Завершити кампейн» чи «Скасувати гру». */
   protected async runPauseAction(action: PauseAction): Promise<void> {
-    if (action === 'finish' || action === 'cancel') await this.closePaused(action);
+    if (action === 'finish' || action === 'cancel') await this.closeGame(action);
     else await this.resume(action === 'recruit');
   }
 
@@ -662,10 +662,21 @@ export class GameDetails {
     }
   }
 
-  /** «Завершити кампейн» / «Скасувати гру» з паузи — після того самого підтвердження, що й деінде. */
-  private async closePaused(action: 'finish' | 'cancel'): Promise<void> {
+  /** «Скасувати гру» зі списку сесій ваншота — те саме підтвердження, що й деінде. */
+  protected async cancelGame(): Promise<void> {
     const g = this.game();
-    if (!g || this.busy() || !this.isGm() || g.status !== 'paused') return;
+    if (g?.kind !== 'oneshot' || !this.manageable()) return;
+    await this.closeGame('cancel');
+  }
+
+  /**
+   * «Завершити кампейн» / «Скасувати гру» з паузи (чи «Скасувати гру» ваншота, що набирає чи
+   * йде) — після того самого підтвердження, що й деінде.
+   */
+  private async closeGame(action: 'finish' | 'cancel'): Promise<void> {
+    const g = this.game();
+    if (!g || this.busy() || !this.isGm()) return;
+    if (g.status !== 'paused' && !(action === 'cancel' && this.manageable())) return;
     this.busy.set(true);
     this.notice.set(null);
     try {

@@ -100,6 +100,7 @@ describe('SessionsList', () => {
     rateable = false,
     paused = false,
     headers: Record<string, string> = {},
+    oneshot = false,
   ) {
     dialogOpen = vi.fn();
     changed = vi.fn<() => void>();
@@ -131,6 +132,7 @@ describe('SessionsList', () => {
     fixture.componentRef.setInput('manageable', manageable);
     fixture.componentRef.setInput('rateable', rateable);
     fixture.componentRef.setInput('paused', paused);
+    fixture.componentRef.setInput('oneshot', oneshot);
     fixture.componentInstance.changed.subscribe(() => changed());
     el = fixture.nativeElement as HTMLElement;
     await settle();
@@ -725,6 +727,44 @@ describe('SessionsList', () => {
     await settle();
     expect(el.textContent).toContain('sessions.done.cancel');
   });
+  describe('oneshot', () => {
+    const cancelledOne: SessionDto = {
+      ...upcoming,
+      id: 31,
+      status: 'cancelled',
+      cancelReason: 'game_cancelled',
+    };
+
+    it('«Скасувати гру» replaces «Скасувати сесію» and asks the page, not the session dialog', async () => {
+      await create(true, true, all, false, false, {}, true);
+      expect(buttons(2)).toEqual(['finish', 'reschedule', 'cancelGame']);
+      expect(buttons(3)).toEqual(['alternatives', 'reschedule', 'cancelGame']);
+      const asked = vi.fn();
+      fixture.componentInstance.cancelGame.subscribe(asked);
+      row(3)!.querySelector<HTMLButtonElement>('button[data-action="cancelGame"]')!.click();
+      await settle();
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(dialogOpen).not.toHaveBeenCalled();
+      http.expectNone('/api/games/3/sessions');
+    });
+
+    it('a cancelled session of a running game offers «Перенести» and «Скасувати гру» to the GM', async () => {
+      await create(true, true, [cancelledOne], false, false, {}, true);
+      expect(buttons(31)).toEqual(['reschedule', 'cancelGame']);
+    });
+
+    it('a cancelled oneshot session offers nothing to non-GM or in a closed game; a campaign one neither', async () => {
+      await create(false, true, [cancelledOne], false, false, {}, true);
+      expect(buttons(31)).toEqual([]);
+      TestBed.resetTestingModule();
+      await create(true, false, [cancelledOne], false, false, {}, true);
+      expect(buttons(31)).toEqual([]);
+      TestBed.resetTestingModule();
+      await create(true, true, [cancelledOne]);
+      expect(buttons(31)).toEqual([]);
+    });
+  });
+
   describe('approximate start time', () => {
     const approxUpcoming: SessionDto = { ...upcoming, id: 8, startWindowMinutes: 180 };
     const approxStarted: SessionDto = { ...started, id: 9, startWindowMinutes: 120 };

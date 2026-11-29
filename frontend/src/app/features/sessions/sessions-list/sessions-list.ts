@@ -65,7 +65,8 @@ import { formatHours } from '../../../core/i18n/duration';
 import { RANK_APPEARANCE, byRank, type ActionRank } from '../../../shared/action-rank';
 
 /** Дія майстра над сесією; `pin` — «Уточнити час» сесії з приблизним часом. */
-export type SessionAction = 'pin' | 'alternatives' | 'reschedule' | 'cancel' | 'finish';
+export type SessionAction =
+  'pin' | 'alternatives' | 'reschedule' | 'cancel' | 'cancelGame' | 'finish';
 
 /** Дія майстра над підсумком проведеної сесії. */
 export type SummaryAction = 'edit' | 'send';
@@ -157,8 +158,12 @@ export class SessionsList {
   readonly paused = input(false);
   /** Кампанія: після проведеної сесії її учасників можна оцінити (ваншот — лише підсумково). */
   readonly rateable = input(false);
+  /** Ваншот: окрему сесію не скасовують — «Скасувати гру» (її підтвердження веде сторінка гри). */
+  readonly oneshot = input(false);
   /** Сесії змінились — сторінці варто оновити «найближчу сесію». */
   readonly changed = output<void>();
+  /** Майстер ваншота обрав «Скасувати гру»: підтвердження й запит — на сторінці гри. */
+  readonly cancelGame = output<void>();
   /** Глядач сам змінив дані (RSVP) — власний пінг не має піднімати банер. */
   readonly mutated = output<void>();
 
@@ -505,6 +510,13 @@ export class SessionsList {
    * небезпечна; решта — другорядні. Рядок упорядкований головна → другорядні → небезпечні.
    */
   protected actions(s: SessionDto): { id: SessionAction; rank: ActionRank }[] {
+    if (this.isGm() && this.oneshot() && s.status === 'cancelled' && this.manageable()) {
+      // Сесія ваншота скасована (скасована до цієї зміни чи вручну): її можна перенести або скасувати гру.
+      return byRank([
+        { id: 'reschedule', rank: 'primary' },
+        { id: 'cancelGame', rank: 'danger' },
+      ]);
+    }
     if (!this.isGm() || s.status !== 'scheduled') return [];
     const onPause = this.startedOnPause(s);
     if (!onPause && !this.manageable()) return [];
@@ -515,12 +527,19 @@ export class SessionsList {
       : started
         ? ['reschedule', 'cancel', 'finish']
         : ['alternatives', 'reschedule', 'cancel'];
-    const ids = s.startWindowMinutes !== null ? ['pin' as const, ...list] : list;
+    const withPin = s.startWindowMinutes !== null ? ['pin' as const, ...list] : list;
+    // Ваншот: замість скасування сесії — скасування всієї гри.
+    const ids = withPin.map((id) => (id === 'cancel' && this.oneshot() ? 'cancelGame' : id));
     const primary = ids.includes('pin') ? 'pin' : ids.includes('finish') ? 'finish' : null;
     return byRank(
       ids.map((id) => ({
         id,
-        rank: id === primary ? 'primary' : id === 'cancel' ? 'danger' : 'secondary',
+        rank:
+          id === primary
+            ? 'primary'
+            : id === 'cancel' || id === 'cancelGame'
+              ? 'danger'
+              : 'secondary',
       })),
     );
   }
@@ -556,6 +575,10 @@ export class SessionsList {
 
   protected async run(s: SessionDto, action: SessionAction): Promise<void> {
     if (this.busy()) return;
+    if (action === 'cancelGame') {
+      this.cancelGame.emit();
+      return;
+    }
     this.busy.set(true);
     this.message.set(null);
     try {
@@ -599,7 +622,10 @@ export class SessionsList {
     });
   }
 
-  private openDialog(s: SessionDto, action: Exclude<SessionAction, 'alternatives' | 'pin'>) {
+  private openDialog(
+    s: SessionDto,
+    action: Exclude<SessionAction, 'alternatives' | 'pin' | 'cancelGame'>,
+  ) {
     const when = this.when(s);
     switch (action) {
       case 'reschedule':

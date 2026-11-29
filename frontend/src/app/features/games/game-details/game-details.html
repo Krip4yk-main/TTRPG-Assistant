@@ -398,6 +398,8 @@
               [manageable]="manageable()"
               [paused]="paused()"
               [rateable]="g.kind === 'campaign'"
+              [oneshot]="g.kind === 'oneshot'"
+              (cancelGame)="cancelGame()"
               (changed)="membersChanged()"
               (mutated)="quiet(['sessions'])"
             />
