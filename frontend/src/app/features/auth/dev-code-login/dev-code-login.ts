@@ -9,9 +9,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { BannedLoginDetails, DevCodeLoginInput, ErrorCode, MeDto } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
-import { safeReturnTo } from '../../../core/api/auth.interceptor';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { bannedDetails } from '../../../core/auth/banned';
+import { completeProfileUrl, safeReturnTo } from '../../../core/auth/return-to';
 import { nicknameValidator } from '../../../shared/forms/profile-validators';
 import { BannedNotice } from '../banned-notice/banned-notice';
 
@@ -105,7 +105,9 @@ export class DevCodeLogin {
       );
       this.auth.setMe(user);
       await this.router.navigateByUrl(
-        user.status === 'pending' ? '/complete-profile' : (safeReturnTo(this.returnTo()) ?? '/'),
+        user.status === 'pending'
+          ? completeProfileUrl(this.returnTo())
+          : (safeReturnTo(this.returnTo()) ?? '/'),
       );
     } catch (err) {
       const { code: errCode, details, status } = toApiError(err);

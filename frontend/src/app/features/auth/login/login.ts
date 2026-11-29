@@ -25,10 +25,10 @@ import type { BannedLoginDetails, ErrorCode, MeDto } from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { devLoginMode, type DevLoginMode } from '../../../../environments/runtime-config';
 import { isErrorCode, toApiError } from '../../../core/api/api-error';
-import { safeReturnTo } from '../../../core/api/auth.interceptor';
 import { AuthApi, type TelegramAuthData } from '../../../core/auth/auth.api';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { appealStatusOf, bannedDetails } from '../../../core/auth/banned';
+import { completeProfileUrl, safeReturnTo } from '../../../core/auth/return-to';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { BannedNotice } from '../banned-notice/banned-notice';
 
@@ -210,7 +210,7 @@ export class Login implements OnInit {
       const { user } = await firstValueFrom(request);
       this.auth.setMe(user);
       await this.router.navigateByUrl(
-        user.status === 'pending' ? '/complete-profile' : this.target(),
+        user.status === 'pending' ? completeProfileUrl(this.returnTo()) : this.target(),
       );
     } catch (err) {
       const { code, details } = toApiError(err);

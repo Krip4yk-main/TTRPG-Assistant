@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Router, type CanActivateFn } from '@angular/router';
 import { AuthStore } from './auth.store';
+import { returnToParams, safeReturnTo } from './return-to';
 
 /**
  * Якщо стан сесії невідомий (сервер недоступний) — не пускаємо на сторінку, що залежить
@@ -36,22 +37,28 @@ export const activeGuard: CanActivateFn = async (_route, state) => {
   return true;
 };
 
-/** Лише гості; pending → /complete-profile, активний → /. */
-export const guestGuard: CanActivateFn = async (_route, state) => {
+/** Лише гості; pending → /complete-profile (з `returnTo` входу), активний → /. */
+export const guestGuard: CanActivateFn = async (route, state) => {
   const router = inject(Router);
   const auth = await loaded(state.url);
   if (!auth) return false;
   if (!auth.isAuthenticated()) return true;
-  return router.createUrlTree([auth.isPending() ? '/complete-profile' : '/']);
+  if (!auth.isPending()) return router.createUrlTree(['/']);
+  return router.createUrlTree(['/complete-profile'], {
+    queryParams: returnToParams(route.queryParamMap.get('returnTo')),
+  });
 };
 
-/** Сторінка завершення профілю: лише pending. */
-export const pendingGuard: CanActivateFn = async (_route, state) => {
+/** Сторінка завершення профілю: лише pending; решта — далі за `returnTo`, з яким почали вхід. */
+export const pendingGuard: CanActivateFn = async (route, state) => {
   const router = inject(Router);
   const auth = await loaded(state.url);
   if (!auth) return false;
-  if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
-  return auth.isPending() ? true : router.createUrlTree(['/']);
+  const returnTo = route.queryParamMap.get('returnTo');
+  if (!auth.isAuthenticated()) {
+    return router.createUrlTree(['/login'], { queryParams: returnToParams(returnTo) });
+  }
+  return auth.isPending() ? true : router.parseUrl(safeReturnTo(returnTo) ?? '/');
 };
 
 /** Публічні сторінки: гостям і активним можна, pending спершу завершує профіль. */

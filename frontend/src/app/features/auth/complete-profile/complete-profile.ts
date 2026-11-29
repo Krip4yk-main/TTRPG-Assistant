@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -19,6 +19,7 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthApi } from '../../../core/auth/auth.api';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { safeReturnTo } from '../../../core/auth/return-to';
 import { provideUkDates, toIsoDate } from '../../../core/i18n/dates';
 import {
   eagerErrorState,
@@ -64,6 +65,9 @@ export class CompleteProfile {
   private readonly api = inject(AuthApi);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+
+  /** `?returnTo=/path` — звідки почали вхід (у адресі, тож переживає перезавантаження). */
+  readonly returnTo = input<string>();
 
   private readonly timezoneControl = new FormControl(defaultTimezone(), {
     nonNullable: true,
@@ -117,7 +121,7 @@ export class CompleteProfile {
     try {
       const me = await firstValueFrom(this.api.completeProfile(parsed.data));
       this.auth.setMe(me);
-      await this.router.navigateByUrl('/');
+      await this.router.navigateByUrl(safeReturnTo(this.returnTo()) ?? '/');
     } catch (err) {
       const { code } = toApiError(err);
       if (code === 'NICKNAME_TAKEN') {

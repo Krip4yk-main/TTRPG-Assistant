@@ -167,6 +167,18 @@ describe('DevCodeLogin', () => {
     expect(nav).toHaveBeenCalledWith('/');
   });
 
+  it('a new (pending) user completes the profile first and keeps returnTo', async () => {
+    await render();
+    fixture.componentRef.setInput('returnTo', '/games/7');
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    type('code', 'x');
+    type('nickname', 'Tester_1');
+    await submit();
+    http.expectOne('/api/auth/dev-login/code').flush({ user: { id: 1, status: 'pending' } });
+    await fixture.whenStable();
+    expect(nav).toHaveBeenCalledWith('/complete-profile?returnTo=%2Fgames%2F7');
+  });
+
   it.each([
     [403, 'FORBIDDEN', 'login.devCode.errors.FORBIDDEN'],
     [429, 'RATE_LIMITED', 'login.devCode.errors.RATE_LIMITED'],

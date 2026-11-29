@@ -89,6 +89,54 @@ describe('Login — banned account', () => {
     expect(el().querySelector('.state-title')!.textContent).toContain('banned.sent.title');
   });
 
+  describe('returnTo after an OAuth error (PROD-11)', () => {
+    /** Помилка Google, далі — вхід віджетом Telegram. */
+    async function telegramAfterGoogleError(
+      returnTo: string,
+      status: 'active' | 'pending',
+    ): Promise<string> {
+      const login = await open(
+        `/login?error=OAUTH_CANCELLED&returnTo=${encodeURIComponent(returnTo)}`,
+      );
+      expect(el().querySelector('[role="alert"]')!.textContent).toContain('errors.OAUTH_CANCELLED');
+      const done = (
+        login as unknown as { onTelegramAuth(u: unknown): Promise<void> }
+      ).onTelegramAuth({
+        id: 1,
+      });
+      http.expectOne('/api/auth/telegram').flush({ user: { id: 1, status } });
+      await done;
+      return TestBed.inject(Router).url;
+    }
+
+    it('switching to Telegram: an active user goes to returnTo', async () => {
+      expect(await telegramAfterGoogleError('/games/7?a=1', 'active')).toBe('/games/7?a=1');
+    });
+
+    it('switching to Telegram: a new user keeps returnTo through complete-profile', async () => {
+      expect(await telegramAfterGoogleError('/games/7', 'pending')).toBe(
+        '/complete-profile?returnTo=%2Fgames%2F7',
+      );
+    });
+
+    it.each(['//evil.com', '/\\evil.com', '/%5Cevil.com', 'https://evil.com'])(
+      'unsafe returnTo %s leads home',
+      async (rt) => {
+        expect(await telegramAfterGoogleError(rt, 'active')).toBe('/');
+        (harness.fixture.nativeElement as HTMLElement).remove();
+        TestBed.resetTestingModule();
+        expect(await telegramAfterGoogleError(rt, 'pending')).toBe('/complete-profile');
+      },
+    );
+
+    it('a retry with Google or Discord starts with the same returnTo', async () => {
+      const login = await open('/login?error=OAUTH_CANCELLED&returnTo=%2Fgames%2F7');
+      const c = login as unknown as { googleUrl(): string; discordUrl(): string };
+      expect(c.googleUrl()).toBe('/api/auth/google/start?mode=login&returnTo=%2Fgames%2F7');
+      expect(c.discordUrl()).toBe('/api/auth/discord/start?mode=login&returnTo=%2Fgames%2F7');
+    });
+  });
+
   it('a stray appeal param is removed even without the banned error', async () => {
     await open('/login?appeal=tok-xyz');
     expect(TestBed.inject(Router).url).toBe('/login');

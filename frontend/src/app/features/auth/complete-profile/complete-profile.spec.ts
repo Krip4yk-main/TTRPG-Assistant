@@ -83,6 +83,27 @@ describe('CompleteProfile', () => {
     expect(el.textContent).not.toContain('profile.errors.AGE_TOO_LOW');
   });
 
+  it.each([
+    ['/games/7?action=apply', '/games/7?action=apply'],
+    [undefined, '/'],
+    ['//evil.com', '/'],
+    ['/\\evil.com', '/'],
+    ['/%2Fevil.com', '/'],
+    ['https://evil.com', '/'],
+  ])('профіль завершено: returnTo %s → %s', async (returnTo, target) => {
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    fixture.componentRef.setInput('returnTo', returnTo);
+    const form = fixture.componentInstance.form;
+    form.controls.nickname.setValue('Gandalf');
+    form.controls.birthDate.setValue(yearsAgo(30));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    submitButton().click();
+    http.expectOne('/api/me/complete-profile').flush({ id: 1, status: 'active' });
+    await fixture.whenStable();
+    expect(nav).toHaveBeenCalledWith(target);
+  });
+
   it('відповідь 422 AGE_TOO_LOW → стан очищено й перехід на /login?error=AGE_TOO_LOW', async () => {
     const auth = TestBed.inject(AuthStore);
     auth.setMe({
