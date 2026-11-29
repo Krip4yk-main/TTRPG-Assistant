@@ -59,6 +59,11 @@ import {
   adminTesterReportsRouter,
   testerReportsRouter,
 } from './tester-reports/tester-reports.routes.js';
+import {
+  adminTextAlertsRouter,
+  myTextAlertsRouter,
+  textCheckRouter,
+} from './text-guard/text-alerts.routes.js';
 import type { RealtimeHub } from './realtime/socket.js';
 import { healthRouter } from './http/health.js';
 import { publicConfigRouter } from './http/public-config.js';
@@ -135,6 +140,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.post('/api/admin/sponsors', limits.imageCheck);
   app.patch('/api/admin/sponsors/:id', limits.imageCheck);
   if (!devFeedback) app.post('/api/tester-reports', limits.feedback);
+  app.post('/api/text-check', limits.textCheck);
 
   const auth = requireAuth(deps);
   app.use('/api/auth', authRouter(deps));
@@ -151,6 +157,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/me/sanctions', mySanctionsRouter(deps));
   app.use('/api/me/sanctions', mySanctionAppealsRouter(deps));
   app.use('/api/me/dead-games', myDeadGamesRouter(deps));
+  app.use('/api/me/text-alerts', myTextAlertsRouter(deps));
   app.use('/api/me/calendar-import', calendarImportRouter(deps));
   app.use('/api/me/calendar-feed', calendarFeedRouter(deps));
   app.use('/api/me', calendarRouter(deps));
@@ -172,6 +179,8 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/complaints', complaintsRouter(deps));
   app.use('/api/admin/complaints', adminComplaintsRouter(deps));
   app.use('/api/admin/log', adminLogRouter(deps));
+  app.use('/api/admin/text-alerts', adminTextAlertsRouter(deps));
+  app.use('/api/text-check', textCheckRouter(deps));
   app.use('/api/admin/dead-games', adminDeadGamesRouter(deps));
   app.use('/api/admin/catalog', adminCatalogRouter(deps));
   app.use('/api/admin/sponsors', adminSponsorsRouter(deps));

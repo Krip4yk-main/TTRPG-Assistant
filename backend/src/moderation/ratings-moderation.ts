@@ -12,6 +12,7 @@ import type { Db } from '../db/client.js';
 import { games, ratings, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { lockPublished, republish } from '../ratings/ratings.service.js';
+import { supersedeTextAlerts } from '../text-guard/alerts.js';
 import { writeLog } from './log.js';
 import { assertCan, assertCanActOn, ROLE_RANK, type Role } from './permissions.js';
 import { actorRole } from './sanctions.service.js';
@@ -151,6 +152,7 @@ async function moderateRating(
         moderatedAt: new Date(),
       })
       .where(eq(ratings.id, ratingId));
+    await supersedeTextAlerts(tx, 'rating', ratingId);
     await writeLog(tx, {
       actorId,
       action: action === 'cancel' ? 'rating.cancel' : 'rating.hide_text',

@@ -20,6 +20,7 @@ const ROLES: Role[] = ['user', 'moderator', 'admin', 'owner'];
 const MATRIX: Record<StaffAction, [boolean, boolean, boolean, boolean]> = {
   'complaints.review': [false, true, true, true],
   'ratings.moderate': [false, true, true, true],
+  'texts.review': [false, true, true, true],
   'sanctions.impose': [false, true, true, true],
   'appeals.decide': [false, true, true, true],
   'games.moderate': [false, true, true, true],

@@ -10,7 +10,7 @@ export const ROLE_RANK: Record<Role, number> = { user: 0, moderator: 1, admin: 2
 /**
  * Дії персоналу (матриця дизайну Плану 6):
  * - `complaints.review`, `ratings.moderate`, `sanctions.impose` (крім глобального бану),
- *   `appeals.decide` (апеляції на ці санкції), `games.moderate` («Мертві ігри»: закрити гру чи
+ *   `appeals.decide` (апеляції на ці санкції), `texts.review` (тривоги про тексти, План 37), `games.moderate` («Мертві ігри»: закрити гру чи
  *   зняти позначку, План 7) — модератор+;
  * - `sanctions.ban` (глобальний бан/розбан), `appeals.decide_ban`, `roles.moderator`
  *   (призначити/зняти модератора), `log.view`, `catalog.edit` (каталог систем, План 7),
@@ -20,6 +20,7 @@ export const ROLE_RANK: Record<Role, number> = { user: 0, moderator: 1, admin: 2
 export type StaffAction =
   | 'complaints.review'
   | 'ratings.moderate'
+  | 'texts.review'
   | 'sanctions.impose'
   | 'sanctions.ban'
   | 'appeals.decide'
@@ -36,6 +37,7 @@ export type StaffAction =
 export const ACTION_MIN_ROLE: Record<StaffAction, Role> = {
   'complaints.review': 'moderator',
   'ratings.moderate': 'moderator',
+  'texts.review': 'moderator',
   'sanctions.impose': 'moderator',
   'appeals.decide': 'moderator',
   'games.moderate': 'moderator',

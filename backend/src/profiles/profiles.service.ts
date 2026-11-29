@@ -18,6 +18,8 @@ import {
   users,
 } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
+import { publicBio, syncTextAlerts } from '../text-guard/alerts.js';
+import { assertPublicText } from '../text-guard/texts.js';
 import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 import { PROFILE_GAME_STATUSES, listProfileGames } from '../games/games.service.js';
@@ -93,6 +95,10 @@ export async function updateProfile(
     experience: patch.experience !== undefined ? patch.experience : current.experience,
     privacy,
   };
+  // Текст, який бачать інші: схований опис перевіряється, коли його відкривають.
+  const bioBefore = publicBio(current);
+  const bio = publicBio(next);
+  assertPublicText('bio', bio, bioBefore);
   await db.transaction(async (tx) => {
     await assertLiveUser(tx, userId);
     await tx
@@ -109,6 +115,9 @@ export async function updateProfile(
       fields: Object.keys(patch).filter((k) => patch[k as keyof ProfilePatch] !== undefined),
     },
   });
+  if (bio !== bioBefore) {
+    await syncTextAlerts(deps, { userId, source: 'profile', entityId: userId, fields: ['bio'] });
+  }
   return toDto(next);
 }
 

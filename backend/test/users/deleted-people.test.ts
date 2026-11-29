@@ -25,6 +25,7 @@ import {
   notifications,
   sessions,
   telegramOutbox,
+  textAlerts,
   userProfiles,
   userSettings,
   users,
@@ -323,12 +324,27 @@ describe('stored copies of a deleted person in notifications', () => {
     await addToBlacklist(deps, who.id, p.publicId);
     // Сповіщення, створені до й після перейменування.
     await mentions(viewer.id, who, other);
+    await db.insert(textAlerts).values({
+      userId: who.id,
+      source: 'nickname',
+      entityId: who.id,
+      field: 'nickname',
+      text: 'Zzunique',
+      textHash: 'x',
+      reasons: [{ category: 'russian', match: 'Zzunique' }],
+    });
     await changeNickname(deps, who.id, 'Zzunique2');
     await mentions(viewer.id, await userRow(who.id), other);
     await markViewedByUser(deps, who.id, { entityType: 'game', ids: [g] });
     // Перевірка не порожня: до стирання нік справді лежить у кількох місцях.
     expect(await columnsWith('Zzunique')).toEqual(
-      expect.arrayContaining(['users.nickname', 'notifications.payload', 'telegram_outbox.params']),
+      expect.arrayContaining([
+        'users.nickname',
+        'notifications.payload',
+        'telegram_outbox.params',
+        'text_alerts.text',
+        'text_alerts.reasons',
+      ]),
     );
     await eraseAccount(deps, who.id);
     expect(await columnsWith('Zzunique')).toEqual([]);

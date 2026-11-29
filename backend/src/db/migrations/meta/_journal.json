@@ -414,6 +414,13 @@
       "when": 1795953570384,
       "tag": "0058_plan36_report_version",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "5",
+      "when": 1795958318484,
+      "tag": "0059_plan37_text_alerts",
+      "breakpoints": true
     }
   ]
 }

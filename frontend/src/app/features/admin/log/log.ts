@@ -32,6 +32,9 @@ const KNOWN_ACTIONS = new Set([
   'sponsors.unpublish',
   'sponsors.move',
   'sponsors.delete',
+  'text_alert.false_alarm',
+  'text_alert.handled',
+  'text_alert.reopen',
 ]);
 
 /** Типи об'єктів журналу з перекладеною назвою; інші показуються як є. */
@@ -43,6 +46,7 @@ const KNOWN_TARGET_TYPES = new Set([
   'appeal',
   'rating',
   'sponsor',
+  'text_alert',
 ]);
 
 /**

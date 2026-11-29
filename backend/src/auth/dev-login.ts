@@ -11,6 +11,8 @@ import { isErased } from '../users/restorable.js';
 import { assertNicknameNotReserved } from '../users/nickname.js';
 import { getMe } from '../users/users.service.js';
 import { isDeadlock, isDuplicateKey, retryDeadlock } from '../db/errors.js';
+import { nicknameTarget, syncTextAlerts } from '../text-guard/alerts.js';
+import { assertNickname } from '../text-guard/texts.js';
 import { resolveLogin } from './identity.service.js';
 import { bannedError } from '../appeals/appeals.service.js';
 import { logger } from '../lib/logger.js';
@@ -159,6 +161,8 @@ async function devSignIn(
     return { userId, created: false, deleted: u.status === 'deleted' ? u : null };
   }
 
+  // Лише новий акаунт: у наявний із таким ніком входять, як і раніше.
+  assertNickname(nickname);
   const created = await resolveLogin(deps, {
     provider: 'dev',
     subject: nickname,
@@ -183,6 +187,7 @@ async function devSignIn(
     if (isDuplicateKey(err) || isDeadlock(err)) throw new AppError(409, 'NICKNAME_TAKEN');
     throw err;
   }
+  await syncTextAlerts(deps, nicknameTarget(created.userId));
   return { userId: created.userId, created: created.isNew, deleted: null };
 }
 

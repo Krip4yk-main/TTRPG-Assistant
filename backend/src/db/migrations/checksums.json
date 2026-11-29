@@ -57,5 +57,6 @@
   "0055_plan30_application_questions.sql": "8434d2a979f9ebb82900e6c9a4d6eee4a06da868705ce26ccba96ea7a31736c7",
   "0056_plan30_hidden_profile_games.sql": "0f1ab76282c70ca69d2d2129fac3448aec690334f53b62fbf2607b92bcce8eb3",
   "0057_plan31_deleted_nickname.sql": "e955b6ad6c78064ee5d6be3681b3e876f7bc14b671c8d1d3808db0bf96104420",
-  "0058_plan36_report_version.sql": "26200a5e62020a97c57ac64256af5e12cf9513a9a9badf2a8b0d017d91898cbf"
+  "0058_plan36_report_version.sql": "26200a5e62020a97c57ac64256af5e12cf9513a9a9badf2a8b0d017d91898cbf",
+  "0059_plan37_text_alerts.sql": "ee3af0e2422bfea8ded2e83beedbb52cbc2c83a2619715014c829164b27a9730"
 }

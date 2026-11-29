@@ -10,6 +10,7 @@ import {
 import { countVisibleAppeals } from './appeals.service.js';
 import { countVisibleComplaints } from './complaints.service.js';
 import type { Role } from './permissions.js';
+import { countOpenTextAlerts } from '../text-guard/text-alerts.service.js';
 import { logger } from '../lib/logger.js';
 
 export const DIGEST_JOB = 'moderation.digest';
@@ -54,10 +55,11 @@ export function isDigestSlot(runAt: Date): boolean {
 }
 
 /**
- * Щоденне зведення скарг і апеляцій для задачі, запланованої на `runAt` (поза слотом 09:00 за Києвом —
+ * Щоденне зведення скарг, апеляцій і тривог про тексти для задачі, запланованої на `runAt` (поза слотом 09:00 за Києвом —
  * нічого): кожному активному незабаненому модератору/адміну/власнику — одне `moderation.digest`
- * з кількістю нових скарг (`count`) і нерозглянутих апеляцій (`appeals`), які він бачить у своїх
- * чергах (`countVisibleComplaints`, `countVisibleAppeals`); обидва 0 — без сповіщення.
+ * з кількістю нових скарг (`count`), нерозглянутих апеляцій (`appeals`) і відкритих тривог про
+ * тексти (`texts`), які він бачить у своїх чергах (`countVisibleComplaints`,
+ * `countVisibleAppeals`, `countOpenTextAlerts`); усі 0 — без сповіщення.
  *
  * Дедуплікація — `moderation_digest_log` UNIQUE(user, київська дата): повторний чи паралельний
  * прогін того самого дня не дублює. Кожен отримувач — окрема транзакція; тимчасова помилка БД
@@ -75,7 +77,8 @@ export async function sendModerationDigest(deps: AppDeps, runAt: Date): Promise<
     .orderBy(users.id);
   if (staff.length === 0) return [];
 
-  // Кількість залежить лише від ролі — рахуємо раз на роль.
+  // Скарги й апеляції залежать лише від ролі — рахуємо раз на роль; тривоги — ще й від самої
+  // людини (своїх і відгуків на себе вона не розглядає).
   const byRole = new Map<Role, { count: number; appeals: number }>();
   for (const role of new Set(staff.map((s) => s.role))) {
     byRole.set(role, {
@@ -86,9 +89,12 @@ export async function sendModerationDigest(deps: AppDeps, runAt: Date): Promise<
 
   const created: NotificationRow[] = [];
   for (const s of staff) {
-    const params = byRole.get(s.role);
-    if (!params || params.count + params.appeals === 0) continue;
+    const queues = byRole.get(s.role);
+    if (!queues) continue;
     try {
+      const texts = await countOpenTextAlerts(deps.db, { userId: s.id, role: s.role });
+      const params = { ...queues, texts };
+      if (params.count + params.appeals + params.texts === 0) continue;
       const row = await deps.db.transaction(async (tx) => {
         try {
           await tx.insert(moderationDigestLog).values({ userId: s.id, digestDate: date });

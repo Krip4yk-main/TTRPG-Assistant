@@ -67,6 +67,24 @@ docker compose -f docker-compose.prod.yml up -d
 
 Локально: `npm run fix:oneshot-dates -w backend [-- --apply]`.
 
+## Перевірка наявних ніків (План 37)
+
+Після оновлення (і щоразу, коли змінюється словник `shared/src/text-guard/rules.ts`) перевірте ніки активних користувачів. Ніки не змінюються: на кожен заборонений чи підозрілий створюється тривога — її бачать автор і адміністрація («Тексти» в адмінці). У звіті — id, посилання на профіль, вердикт і категорії, без самих ніків. Повторний запуск тих самих тривог не дублює й позначок не знімає; нік, який не вдалось обробити, — у звіті як `skipped`, код виходу 1.
+
+1. Спершу звіт (нічого не змінює):
+
+   ```sh
+   docker compose -f docker-compose.prod.yml run --rm backend node --import tsx src/cli/check-nicknames.ts
+   ```
+
+2. Створення тривог:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml run --rm backend node --import tsx src/cli/check-nicknames.ts --apply
+   ```
+
+Локально: `npm run check:nicknames -w backend [-- --apply]`.
+
 ## Якщо `migrate` впав
 
 `backend` не стартує. Дивіться причину:

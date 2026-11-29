@@ -85,6 +85,10 @@ function limiter(
 export const DEV_LOGIN_CODE_ATTEMPTS = 10;
 export const DEV_LOGIN_CODE_WINDOW_SEC = 15 * 60;
 
+/** Перевірки особистих текстів (`POST /api/text-check`): ≤ 60 за 5 хв на користувача. */
+export const TEXT_CHECK_LIMIT = 60;
+export const TEXT_CHECK_WINDOW_SEC = 300;
+
 export const IMAGE_CHECK_MAX = 20;
 export const IMAGE_CHECK_WINDOW_SEC = 3600;
 
@@ -131,6 +135,15 @@ export function rateLimiters(env: Env, redis: Redis) {
       IMAGE_CHECK_WINDOW_SEC,
       IMAGE_CHECK_MAX,
       (req) => !req.user || !hasImageUrl(req.body),
+      (req) => `u:${req.user!.userId}`,
+    ),
+    /** Монтується після сесії (без неї — пропуск: такий запит відхилить `requireAuth`). */
+    textCheck: limiter(
+      redis,
+      'textcheck',
+      TEXT_CHECK_WINDOW_SEC,
+      TEXT_CHECK_LIMIT,
+      (req) => !req.user,
       (req) => `u:${req.user!.userId}`,
     ),
     calFeedIp: limiter(redis, 'calip', CAL_FEED_WINDOW_SEC, CAL_FEED_IP_MAX),

@@ -92,10 +92,22 @@ describe('AdminLog', () => {
       'sponsors_unpublish',
       'sponsors_move',
       'sponsors_delete',
+      'text_alert_false_alarm',
+      'text_alert_handled',
+      'text_alert_reopen',
     ]) {
       expect(log.actions[a], a).toBeTruthy();
     }
-    for (const t of ['user', 'game', 'game_system', 'complaint', 'appeal', 'rating', 'sponsor']) {
+    for (const t of [
+      'user',
+      'game',
+      'game_system',
+      'complaint',
+      'appeal',
+      'rating',
+      'sponsor',
+      'text_alert',
+    ]) {
       expect(log.targetTypes[t], t).toBeTruthy();
     }
   });

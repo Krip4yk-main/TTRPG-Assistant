@@ -69,6 +69,8 @@ import {
 } from './restore.service.js';
 import { deleteCalendarImportTx } from '../scheduling/ical/calendar-import.service.js';
 import { evictSitemap } from '../seo/sitemap-cache.js';
+import { anonymiseTextAlerts, nicknameTarget, syncTextAlerts } from '../text-guard/alerts.js';
+import { assertNickname } from '../text-guard/texts.js';
 import { logger } from '../lib/logger.js';
 
 type Provider = typeof authIdentities.$inferSelect.provider;
@@ -209,6 +211,7 @@ export async function completeProfile(
     await revokeAllUserSessions(deps, userId);
     return { ok: false, rejected: 'AGE_TOO_LOW' };
   }
+  assertNickname(input.nickname);
   try {
     const res = await retryDeadlock(() =>
       db.transaction(async (tx) => {
@@ -232,6 +235,7 @@ export async function completeProfile(
   }
   await evictUserSessionCache(deps, userId);
   await logEvent(db, { type: 'user.activated', userId });
+  await syncTextAlerts(deps, nicknameTarget(userId));
   return { ok: true };
 }
 
@@ -247,11 +251,15 @@ export async function changeNickname(
   try {
     await retryDeadlock(() =>
       db.transaction(async (tx) => {
-        const [r] = await tx
-          .update(users)
-          .set({ nickname })
-          .where(and(eq(users.id, userId), eq(users.status, 'active')));
-        if (r.affectedRows === 0) throw new AppError(401, 'UNAUTHENTICATED');
+        const [u] = await tx
+          .select({ status: users.status, nickname: users.nickname })
+          .from(users)
+          .where(eq(users.id, userId))
+          .for('update');
+        if (u?.status !== 'active') throw new AppError(401, 'UNAUTHENTICATED');
+        // Наявний нік, що вже не за правилами, зберегти без змін можна.
+        if (u.nickname !== nickname) assertNickname(nickname);
+        await tx.update(users).set({ nickname }).where(eq(users.id, userId));
         await assertNicknameNotReserved(tx, nickname);
       }),
     );
@@ -260,6 +268,7 @@ export async function changeNickname(
     throw err;
   }
   await logEvent(db, { type: 'user.nickname_changed', userId });
+  await syncTextAlerts(deps, nicknameTarget(userId));
   return getMe(deps, userId);
 }
 
@@ -608,6 +617,7 @@ async function erasePersonalData(
     await tx.delete(t).where(eq(t.userId, userId));
   }
   await deleteCalendarImportTx(tx, userId);
+  await anonymiseTextAlerts(tx, userId);
   await tx.delete(gmBlacklist).where(eq(gmBlacklist.gmUserId, userId));
   // Приватні нотатки бачить лише автор; спільні нотатки гри — її історія.
   await tx.delete(notes).where(and(eq(notes.userId, userId), ne(notes.scope, 'game_shared')));

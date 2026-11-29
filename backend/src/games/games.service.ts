@@ -93,6 +93,8 @@ import {
   markViewed,
   seenFor,
 } from '../views/views.service.js';
+import { syncTextAlerts, wholeGameTarget } from '../text-guard/alerts.js';
+import { assertGameTexts, changedGameFields } from '../text-guard/texts.js';
 import { logger } from '../lib/logger.js';
 
 type GameRow = typeof games.$inferSelect;
@@ -554,6 +556,8 @@ export async function createGame(deps: AppDeps, userId: number, body: unknown): 
     return gameId;
   });
   await logEvent(db, { type: 'game.created', userId, entityType: 'game', entityId: id });
+  // Чернетка: заборони мови немає (повна перевірка — при публікації), лише тривога.
+  await syncTextAlerts(deps, wholeGameTarget(userId, id));
   await markOwnChange(deps, userId, 'game', [id]);
   return gmView(deps, id);
 }
@@ -608,6 +612,7 @@ export async function cloneGame(deps: AppDeps, userId: number, id: number): Prom
     entityId: copyId,
     payload: { clonedFrom: id },
   });
+  await syncTextAlerts(deps, wholeGameTarget(userId, copyId));
   await markOwnChange(deps, userId, 'game', [copyId]);
   return gmView(deps, copyId);
 }
@@ -670,6 +675,8 @@ export async function updateGame(
     if ((ruleChanged || startsMoved) && next.startsAt !== null && new Date(next.startsAt) <= now) {
       throw new AppError(422, 'GAME_IN_PAST');
     }
+    const changedTexts = changedGameFields(columns(next), row);
+    if (row.status !== 'draft') assertGameTexts(columns(next), row);
     await tx.update(games).set(columns(next)).where(eq(games.id, id));
     // Під X-блокуванням гри (затвердження бере FOR SHARE) кількість учасників не зміниться.
     if (next.maxPlayers < current.maxPlayers && next.maxPlayers < (await activeCount(tx, id))) {
@@ -688,9 +695,9 @@ export async function updateGame(
       row.status !== 'draft' && isRatingRaised(current.ageRating, next.ageRating)
         ? await applyAgeRatingRaise(tx, id, next.ageRating, now)
         : [];
-    return { cancelled, current, next, ruleChanged, ruleCancelled };
+    return { cancelled, current, next, ruleChanged, ruleCancelled, changedTexts };
   });
-  const { cancelled, current, next, ruleChanged, ruleCancelled } = result;
+  const { cancelled, current, next, ruleChanged, ruleCancelled, changedTexts } = result;
   await logCancelled(db, cancelled, 'application.cancelled_age');
   await logEvent(db, {
     type: 'game.updated',
@@ -701,6 +708,7 @@ export async function updateGame(
       fields: Object.keys(patch).filter((k) => patch[k as keyof typeof patch] !== undefined),
     },
   });
+  await syncTextAlerts(deps, { userId, source: 'game', entityId: id, fields: changedTexts });
   if (ruleChanged) await logRuleChanged(deps, userId, id, current, next);
   await logSessionsCancelled(db, userId, ruleCancelled, RULE_CHANGED_REASON);
   await markOwnChange(deps, userId, 'game', [id]);
@@ -1132,6 +1140,11 @@ export async function applyTransition(
           ),
         );
       if (res.affectedRows === 0) throw new AppError(409, 'GAME_INVALID_TRANSITION');
+      if (action === 'publish') {
+        // Чернетку не перевіряли: усі тексти — на свіжому рядку (він уже під X-блокуванням).
+        const [fresh] = await tx.select().from(games).where(eq(games.id, id)).for('update');
+        assertGameTexts(fresh!);
+      }
       // Публікація й старт зсувають вікно сесій (рядок гри вже під X-блокуванням).
       if (action === 'publish' || action === 'start') {
         await materializeForRow(tx, { ...row, status: t.to }, now);
@@ -1170,6 +1183,7 @@ export async function applyTransition(
       ...(action === 'cancel' ? cancelledGameTime(id, cancelledSessions) : {}),
     },
   });
+  if (action === 'publish') await syncTextAlerts(deps, wholeGameTarget(userId, id));
   await logCancelled(db, cancelled, 'application.cancelled_game');
   for (const sessionId of doneSessionIds) {
     await logEvent(db, {

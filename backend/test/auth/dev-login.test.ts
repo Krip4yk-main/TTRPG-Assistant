@@ -3,7 +3,7 @@ import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.js';
 import { isLocalRequest } from '../../src/auth/dev-login.js';
-import { authIdentities, users } from '../../src/db/schema/index.js';
+import { authIdentities, textAlerts, users } from '../../src/db/schema/index.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 
 const base = await testDeps();
@@ -46,6 +46,25 @@ describe('isLocalRequest', () => {
       } as never),
     ).toBe(false);
     expect(isLocalRequest({ socket: {}, headers: {} } as never)).toBe(false);
+  });
+});
+
+describe('dev-login nickname rules (Plan 37)', () => {
+  it('a new account: blocked 422 without a trace, suspect with an alert; an existing one signs in', async () => {
+    const app = await appWith(DEV);
+    const bad = await post(app, { nickname: 'Сейчас_Hero' });
+    expect([bad.status, bad.body]).toEqual([422, { error: { code: 'NICKNAME_NOT_ALLOWED' } }]);
+    expect(await db.select().from(users)).toEqual([]);
+    expect((await post(app, { nickname: 'Алёна_Hero' })).status).toBe(200);
+    expect(await db.select().from(textAlerts)).toHaveLength(1);
+    expect((await post(app, { nickname: 'Hero' })).status).toBe(200);
+    // Наявний dev-акаунт із забороненим ніком.
+    await db.update(users).set({ nickname: 'Сейчас_Hero' }).where(eq(users.nickname, 'Hero'));
+    await db
+      .update(authIdentities)
+      .set({ subject: 'Сейчас_Hero' })
+      .where(eq(authIdentities.subject, 'Hero'));
+    expect((await post(app, { nickname: 'Сейчас_Hero' })).status).toBe(200);
   });
 });
 

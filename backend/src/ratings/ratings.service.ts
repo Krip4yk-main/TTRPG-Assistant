@@ -15,6 +15,8 @@ import { isDuplicateKey } from '../db/errors.js';
 import { games, publishedRatings, ratings, users } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
 import { AppError } from '../http/errors.js';
+import { syncTextAlerts } from '../text-guard/alerts.js';
+import { assertPublicText } from '../text-guard/texts.js';
 import { computeRating, toPublishedDto } from './ratings.aggregate.js';
 import {
   accessRatingGame,
@@ -204,8 +206,9 @@ export async function submitRating(
   if (Object.keys(criteria).some((k) => !(allowed as readonly string[]).includes(k))) {
     throw new AppError(400, 'RATING_CRITERIA_INVALID');
   }
+  assertPublicText('comment', scored?.comment);
 
-  const { closesAt, published } = await db.transaction(async (tx) => {
+  const { closesAt, published, ratingId } = await db.transaction(async (tx) => {
     const [locked] = await tx
       .select({
         id: games.id,
@@ -227,25 +230,30 @@ export async function submitRating(
     const set = sets.find((s) => s.sessionId === sessionId);
     if (!set || !set.rateeIds.includes(ratee.id)) throw new AppError(403, 'RATING_NOT_ALLOWED');
     if (!isWindowOpen(set.closesAt, now)) throw new AppError(409, 'RATING_WINDOW_CLOSED');
+    let ratingId: number;
     try {
-      await tx.insert(ratings).values({
-        raterId,
-        rateeId: ratee.id,
-        gameId,
-        sessionId,
-        kind: sessionId === null ? 'final' : 'session',
-        role,
-        declined: !scored,
-        overall: scored?.overall ?? null,
-        criteria: scored && Object.keys(criteria).length ? criteria : null,
-        comment: scored?.comment ?? null,
-      });
+      const [res] = await tx
+        .insert(ratings)
+        .values({
+          raterId,
+          rateeId: ratee.id,
+          gameId,
+          sessionId,
+          kind: sessionId === null ? 'final' : 'session',
+          role,
+          declined: !scored,
+          overall: scored?.overall ?? null,
+          criteria: scored && Object.keys(criteria).length ? criteria : null,
+          comment: scored?.comment ?? null,
+        })
+        .$returningId();
+      ratingId = res!.id;
     } catch (err) {
       if (isDuplicateKey(err)) throw new AppError(409, 'RATING_EXISTS');
       throw err;
     }
     const published = await maybePublish(tx, ratee.id, role);
-    return { closesAt: set.closesAt, published };
+    return { closesAt: set.closesAt, published, ratingId };
   });
 
   // Без оцінювача: подія не повинна розкривати, хто кого оцінив.
@@ -261,6 +269,14 @@ export async function submitRating(
       entityType: 'user',
       entityId: ratee.id,
       payload: { userId: ratee.id, role },
+    });
+  }
+  if (scored?.comment) {
+    await syncTextAlerts(deps, {
+      userId: raterId,
+      source: 'rating',
+      entityId: ratingId,
+      fields: ['comment'],
     });
   }
   return {
