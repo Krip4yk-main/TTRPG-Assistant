@@ -156,6 +156,20 @@ describe('seed-demo', () => {
       .from(publishedRatings)
       .where(eq(publishedRatings.userId, owner.id));
     expect(ownerGm.some((r) => r.role === 'gm' && r.overall !== null)).toBe(true);
+    // Заявки — зі знімком питань гри, на кожне питання є відповідь.
+    const apps = await db
+      .select({
+        questions: gameApplications.questions,
+        answers: gameApplications.answers,
+        current: games.applicationQuestions,
+      })
+      .from(gameApplications)
+      .innerJoin(games, eq(games.id, gameApplications.gameId));
+    expect(apps.some((a) => a.current.length > 0)).toBe(true);
+    for (const a of apps) {
+      expect(a.questions).toEqual(a.current);
+      expect(a.answers).toHaveLength(a.current.length);
+    }
     // Медіа й канали: у більшості, але не в усіх; 16+ — у суміші вікових позначок.
     const demoGames = await db.select().from(games).where(inArray(games.id, first.ownerGameIds));
     const allGames = await db.select().from(games);

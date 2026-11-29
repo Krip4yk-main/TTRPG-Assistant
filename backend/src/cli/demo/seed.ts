@@ -237,6 +237,7 @@ interface DApp {
   decidedAt: Date | null;
   decidedBy: number | null;
   message: string | null;
+  questions: string[];
   answers: string[];
   constraints: { id: string; text: string }[];
   responses: {
@@ -1577,6 +1578,7 @@ class Seeder {
       decidedAt: null,
       decidedBy: null,
       message: r.chance(0.7) ? r.pick(T.APP_MESSAGES) : null,
+      questions: [...g.applicationQuestions],
       answers: g.applicationQuestions.map(() => r.pick(T.ANSWERS.default!)),
       constraints,
       responses: [],
@@ -1913,6 +1915,7 @@ class Seeder {
               userId: a.userId,
               status: a.status,
               message: a.message,
+              questions: a.questions,
               answers: a.answers,
               constraints: a.constraints,
               warningsAcceptedAt: a.createdAt,
