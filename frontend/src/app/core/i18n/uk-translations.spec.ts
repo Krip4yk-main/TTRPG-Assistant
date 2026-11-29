@@ -25,11 +25,19 @@ describe('uk.json', () => {
     expect(uk.user.deleted).toBe('Видалений користувач');
   });
 
-  it('має другий бейдж для кожного завершеного членства заявника', () => {
-    const texts: Record<string, string> = uk.games.applications.membership;
-    expect(Object.keys(texts).sort()).toEqual(
-      APPLICATION_MEMBERSHIPS.filter((m) => m !== 'active').sort(),
-    );
+  it('має другий бейдж завершеного членства: гравцеві — на «ви», майстру — нейтральний', () => {
+    const ended = APPLICATION_MEMBERSHIPS.filter((m) => m !== 'active');
+    const my: Record<string, string> = uk.games.applications.my.membership;
+    const gm: Record<string, string> = uk.games.applications.gm.membership;
+    for (const texts of [my, gm]) expect(Object.keys(texts).sort()).toEqual([...ended].sort());
+    expect(ended.filter((m) => !/(^|\s)(ви|вас)\s/i.test(my[m]!))).toEqual([]);
+    expect(ended.filter((m) => /(^|\s)(ви|вас)\s/i.test(gm[m]!))).toEqual([]);
+  });
+
+  it('підказки замість кнопки «Подати заявку» — завершені речення', () => {
+    const d: Record<string, unknown> = uk.games.details;
+    const keys = ['closedHint', 'heldHint', 'startedHint', 'pausedHint', 'bannedHint'];
+    expect(keys.filter((k) => !String(d[k] ?? '').endsWith('.'))).toEqual([]);
   });
 
   it('має підписи статусів заявок, причин скасування й відповідей на обмеження', () => {

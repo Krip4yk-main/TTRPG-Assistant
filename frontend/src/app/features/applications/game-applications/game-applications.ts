@@ -160,10 +160,13 @@ export class GameApplications {
     effect(() => {
       void this.load(Number(this.id()));
     });
-    // Пінги `applications` приходять в особисту кімнату майстра — лише цієї гри.
+    // Пінги `applications` приходять в особисту кімнату майстра, `members` (вихід, виключення) —
+    // у кімнату гри, тож потрібна підписка.
     effect((onCleanup) => {
       const gameId = Number(this.id());
-      const handle = untracked(() => this.watcher.open({ gameId, scopes: ['applications'] }));
+      const handle = untracked(() =>
+        this.watcher.open({ gameId, watch: true, scopes: ['applications', 'members'] }),
+      );
       this.watch.set(handle);
       onCleanup(() => handle.stop());
     });
@@ -327,13 +330,14 @@ export class GameApplications {
     const index = waiting.findIndex((x) => x.id === a.id);
     const rest = waiting.filter((x) => x.id !== a.id);
     const next = rest[Math.min(index, rest.length - 1)];
-    // Власна дія: її пінг не має піднімати банер (до й після відповіді — пінг може обігнати її).
-    this.watch()?.quiet(['applications']);
+    // Власна дія: її пінги не мають піднімати банер (до й після відповіді — пінг може обігнати її).
+    this.watch()?.quiet();
     try {
       const dto = await firstValueFrom(
         action === 'approve' ? this.api.approve(a.id) : this.api.reject(a.id),
       );
       this.replace(dto);
+      this.watch()?.quiet();
       if (action === 'approve') this.memberCount.update((n) => n + 1);
       this.message.set({
         kind: 'info',

@@ -268,6 +268,13 @@ describe('MyApplications', () => {
       expect(banner()).not.toBeNull();
     });
 
+    it('a membership change (kicked, banned) raises the banner', async () => {
+      await create();
+      pings.next({ gameId: 9, scope: 'members' });
+      await settle();
+      expect(el.parentElement!.querySelector('nri-update-banner button.refresh')).not.toBeNull();
+    });
+
     it('withdraw quiets only applications pings', async () => {
       await create();
       dialogOpen.mockReturnValueOnce({ afterClosed: () => of(true) });
@@ -309,9 +316,9 @@ describe('MyApplications', () => {
     const badge = (id: number) =>
       el.querySelector(`[data-application-id="${id}"] .membership`)?.textContent?.trim() ?? null;
     expect([41, 42, 43, 44, 45].map(badge)).toEqual([
-      'games.applications.membership.left',
-      'games.applications.membership.kicked',
-      'games.applications.membership.banned',
+      'games.applications.my.membership.left',
+      'games.applications.my.membership.kicked',
+      'games.applications.my.membership.banned',
       null,
       null,
     ]);

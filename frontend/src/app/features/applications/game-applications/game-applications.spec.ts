@@ -132,7 +132,7 @@ describe('GameApplications', () => {
             sessionLost$: new Subject(),
             connect: vi.fn(),
             disconnect: vi.fn(),
-            request: vi.fn(),
+            request: vi.fn(async () => ({ ok: true, members: true })),
             send: vi.fn(),
           },
         },
@@ -386,6 +386,33 @@ describe('GameApplications', () => {
     const banner = () => el.querySelector<HTMLElement>('nri-update-banner .banner');
     const card = (id: number) => el.querySelector<HTMLElement>(`[data-application-id="${id}"]`)!;
 
+    it('a membership change (left, kicked) raises the banner; own approval does not', async () => {
+      await create([member('m1')], [pending]);
+      const banner = () => el.parentElement!.querySelector('nri-update-banner button.refresh');
+      const socket = TestBed.inject(SocketService) as unknown as {
+        request: ReturnType<typeof vi.fn>;
+      };
+      // Вихід гравця майстер чує лише в кімнаті гри.
+      expect(socket.request).toHaveBeenCalledWith('game.watch', { gameId: 7 });
+      card(11).querySelector<HTMLButtonElement>('button.approve')!.click();
+      await settle();
+      pings.next({ gameId: 7, scope: 'members' });
+      http
+        .expectOne('/api/applications/11/approve')
+        .flush({ ...pending, status: 'approved', membership: 'active' });
+      pings.next({ gameId: 7, scope: 'members' });
+      await settle();
+      expect(banner()).toBeNull();
+
+      vi.setSystemTime(Date.now() + 10_000);
+      pings.next({ gameId: 8, scope: 'members' });
+      await settle();
+      expect(banner()).toBeNull();
+      pings.next({ gameId: 7, scope: 'members' });
+      await settle();
+      expect(banner()).not.toBeNull();
+    });
+
     it('only this game applications pings raise the banner; refresh highlights the changed card', async () => {
       await create();
       pings.next({ gameId: 8, scope: 'applications' });
@@ -478,7 +505,7 @@ describe('GameApplications', () => {
     for (const m of ['left', 'kicked', 'banned'] as const) {
       it(`${m}: a second badge, constraint answers are read-only`, async () => {
         await create([], [approved(m)]);
-        expect(badge()!.textContent).toContain(`games.applications.membership.${m}`);
+        expect(badge()!.textContent).toContain(`games.applications.gm.membership.${m}`);
         expect(card(11).querySelector('.status')!.textContent).toContain(
           'games.applications.status.approved',
         );

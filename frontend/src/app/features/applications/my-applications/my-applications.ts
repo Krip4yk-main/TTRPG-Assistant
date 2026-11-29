@@ -71,8 +71,11 @@ export class MyApplications {
   protected readonly flash = new Highlighter<number>();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  /** Пінги `applications` в особисту кімнату автора — будь-якої гри. */
-  private readonly watch = inject(ChangeWatcher).open({ scopes: ['applications'] });
+  /**
+   * Пінги в особисту кімнату автора — будь-якої гри: `applications` і `members` (виключення чи
+   * вихід змінюють другий бейдж).
+   */
+  private readonly watch = inject(ChangeWatcher).open({ scopes: ['applications', 'members'] });
   protected readonly hasUpdates = computed(() => this.watch.pending().size > 0);
   protected readonly refreshing = signal(false);
 
