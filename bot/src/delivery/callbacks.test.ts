@@ -70,6 +70,32 @@ describe('handleCallback', () => {
     });
   });
 
+  it('a previous status with the over-max line is replaced, not repeated', async () => {
+    const { ctx, client } = setup(
+      'a:9:ok',
+      { ok: true, result: 'approved', overMax: { count: 7, max: 4 } },
+      {
+        text: `${TEXT}\n\n✅ Затверджено\nГравців: 6 з 4 — понад максимум`,
+        reply_markup: APP_KB,
+      },
+    );
+    await handleCallback(ctx, client, t);
+    expect((ctx.editMessageText.mock.calls[0] as unknown[])[0]).toBe(
+      `${TEXT}\n\n✅ Затверджено\nГравців: 7 з 4 — понад максимум`,
+    );
+  });
+
+  it('text after a status-looking line is not a status: nothing is cut', async () => {
+    const text = `${TEXT}\n\n✅ Затверджено\nГравців: багато`;
+    const { ctx, client } = setup(
+      'a:9:ok',
+      { ok: true, result: 'approved' },
+      { text, reply_markup: APP_KB },
+    );
+    await handleCallback(ctx, client, t);
+    expect((ctx.editMessageText.mock.calls[0] as unknown[])[0]).toBe(`${text}\n\n✅ Затверджено`);
+  });
+
   it('reject: «❌ Відхилено», keyboard removed', async () => {
     const { ctx, client } = setup('a:9:no', { ok: true, result: 'rejected' });
     await handleCallback(ctx, client, t);

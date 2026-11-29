@@ -25,11 +25,19 @@ export type CallbackCtx = {
 
 const RESULTS: TelegramActionResult['result'][] = ['approved', 'rejected', 'going', 'not_going'];
 
+/** Рядок лічильника в кінці повідомлення (будь-які числа) — частина рядка-статусу. */
+function overMaxLine(t: Translate): RegExp {
+  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const [before, middle, after] = t('actions.overMax', { count: '\0', max: '\0' }).split('\0');
+  return new RegExp(`\\n${[before, middle, after].map((s) => escape(s ?? '')).join('\\d+')}$`);
+}
+
 /** Повідомлення без попереднього рядка-статусу (RSVP можна змінювати — рядок замінюється). */
 function stripStatus(text: string, t: Translate): string {
   for (const r of RESULTS) {
     const suffix = `\n\n${t(`actions.done.${r}`)}`;
-    if (text.endsWith(suffix)) return text.slice(0, -suffix.length);
+    const base = text.replace(overMaxLine(t), '');
+    if (base.endsWith(suffix)) return base.slice(0, -suffix.length);
   }
   return text;
 }

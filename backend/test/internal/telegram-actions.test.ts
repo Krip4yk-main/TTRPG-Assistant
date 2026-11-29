@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { asc, eq } from 'drizzle-orm';
 import { toZoned, zonedToUtc } from '@nri/shared';
@@ -128,6 +128,33 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     const res = await call('post', `/api/applications/${web.body.id}/approve`, gm.cookie);
     expect(res.status).toBe(200);
     expect(res.body).not.toHaveProperty('overMax');
+  });
+
+  it('a failed count does not fail an approval that is already committed', async () => {
+    const { gameId, appId } = await withApplication();
+    await db.update(games).set({ minPlayers: 1, maxPlayers: 1 }).where(eq(games.id, gameId));
+    const select = db.select.bind(db) as (f?: object) => unknown;
+    const spy = vi.spyOn(db, 'select').mockImplementation(((fields?: object) => {
+      if (fields && 'max' in fields) throw new Error('count failed');
+      return select(fields);
+    }) as never);
+    try {
+      const res = await action({ telegramId: '9001', action: 'approve', id: appId });
+      expect([res.status, res.body]).toEqual([200, { ok: true, result: 'approved' }]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await appStatus(appId)).toBe('approved');
+  });
+
+  it('approve from the bot works between the start and the end of a oneshot', async () => {
+    const { gameId, appId } = await withApplication();
+    await db
+      .update(games)
+      .set({ kind: 'oneshot', recurrence: 'none', startsAt: new Date(Date.now() - 60_000) })
+      .where(eq(games.id, gameId));
+    const res = await action({ telegramId: '9001', action: 'approve', id: appId });
+    expect(res.body).toEqual({ ok: true, result: 'approved' });
   });
 
   it('approve on a held oneshot → 409 GAME_ALREADY_HELD, reject still works', async () => {

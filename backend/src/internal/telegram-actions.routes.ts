@@ -5,6 +5,7 @@ import type { AppDeps } from '../app.js';
 import { approveApplication, rejectApplication } from '../applications/applications.service.js';
 import { authIdentities, gameApplications, gameMembers, games, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
+import { logger } from '../lib/logger.js';
 import { pollIdOfOption, vote } from '../scheduling/polls.service.js';
 import { setRsvp } from '../sessions/rsvp.js';
 
@@ -59,20 +60,26 @@ async function decide(
 
 /**
  * Склад гри цієї заявки понад максимум — для відповіді бота (сайт питає наперед, бот затверджує
- * одним натиском). Саму межу сервіс свідомо не перевіряє; у межах максимуму — `undefined`.
+ * одним натиском). Саму межу сервіс свідомо не перевіряє; у межах максимуму — `undefined`. Рішення
+ * вже закомічено, тож збій підрахунку його не ламає: журнал і відповідь без лічильника.
  */
 async function overMaxOf(deps: AppDeps, id: number): Promise<TelegramActionResult['overMax']> {
-  const [row] = await deps.db
-    .select({ max: games.maxPlayers, count: count(gameMembers.id) })
-    .from(gameApplications)
-    .innerJoin(games, eq(games.id, gameApplications.gameId))
-    .innerJoin(
-      gameMembers,
-      and(eq(gameMembers.gameId, gameApplications.gameId), isNull(gameMembers.leftAt)),
-    )
-    .where(eq(gameApplications.id, id))
-    .groupBy(games.id);
-  return row && row.count > row.max ? { count: row.count, max: row.max } : undefined;
+  try {
+    const [row] = await deps.db
+      .select({ max: games.maxPlayers, count: count(gameMembers.id) })
+      .from(gameApplications)
+      .innerJoin(games, eq(games.id, gameApplications.gameId))
+      .innerJoin(
+        gameMembers,
+        and(eq(gameMembers.gameId, gameApplications.gameId), isNull(gameMembers.leftAt)),
+      )
+      .where(eq(gameApplications.id, id))
+      .groupBy(games.id);
+    return row && row.count > row.max ? { count: row.count, max: row.max } : undefined;
+  } catch (err) {
+    logger.error({ err }, '[telegram] over-max count failed');
+    return undefined;
+  }
 }
 
 /**
