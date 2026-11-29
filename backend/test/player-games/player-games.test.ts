@@ -21,7 +21,9 @@ const { userWithAge, call, catalogIds } = harness(deps, app);
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const inMs = (ms: number) => new Date(Math.floor(Date.now() / 1000) * 1000 + ms);
+// Одна точка відліку: тестовий годинник іде.
+const BASE = Math.floor(Date.now() / 1000) * 1000;
+const inMs = (ms: number) => new Date(BASE + ms);
 const URL = '/api/me/player-games';
 
 type User = Awaited<ReturnType<typeof userWithAge>>;
