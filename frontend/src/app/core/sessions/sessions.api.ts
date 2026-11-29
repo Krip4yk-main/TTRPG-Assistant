@@ -1,19 +1,17 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, type Observable } from 'rxjs';
-import type {
-  CancelSessionInput,
-  EarlierSessionsDto,
-  FinishSessionInput,
-  RescheduleSessionInput,
-  RsvpStatus,
-  SessionDto,
-  SessionSummaryInput,
-  SessionWindowSlotsDto,
+import {
+  SESSIONS_EARLIER_HEADER,
+  type CancelSessionInput,
+  type EarlierSessionsDto,
+  type FinishSessionInput,
+  type RescheduleSessionInput,
+  type RsvpStatus,
+  type SessionDto,
+  type SessionSummaryInput,
+  type SessionWindowSlotsDto,
 } from '@nri/shared';
-
-/** Дзеркало `SESSIONS_EARLIER_HEADER` з @nri/shared. */
-const EARLIER_HEADER = 'X-Sessions-Earlier';
 
 /** Список сесій; `hasEarlier` — є ще раніші (`earlier`). */
 export interface SessionsPage {
@@ -36,7 +34,7 @@ export class SessionsApi {
       .pipe(
         map((res) => ({
           items: res.body ?? [],
-          hasEarlier: res.headers.get(EARLIER_HEADER) === '1',
+          hasEarlier: res.headers.get(SESSIONS_EARLIER_HEADER) === '1',
         })),
       );
   }
