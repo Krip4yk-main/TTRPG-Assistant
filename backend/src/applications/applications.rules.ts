@@ -1,7 +1,12 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { meetsAgeRating, type AgeRating, type ApplicationCancelReason } from '@nri/shared';
+import { and, count, eq, inArray, isNull } from 'drizzle-orm';
+import {
+  BLOCKLIST_MAX,
+  meetsAgeRating,
+  type AgeRating,
+  type ApplicationCancelReason,
+} from '@nri/shared';
 import type { Db } from '../db/client.js';
-import { gameApplications, gameMembers, users } from '../db/schema/index.js';
+import { gameApplications, gameMembers, gmBlacklist, users } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
 import { AppError } from '../http/errors.js';
 import { viewerAge } from '../games/games.visibility.js';
@@ -58,6 +63,21 @@ export async function lockUser(
 ): Promise<typeof users.$inferSelect | null> {
   const [u] = await tx.select().from(users).where(eq(users.id, userId)).for(mode);
   return u ?? null;
+}
+
+/**
+ * Додає до списку блокувань; `false` — запис уже був. Повний список — 409 `BLOCKLIST_FULL`
+ * (одночасні додавання можуть перейти межу на одиниці — межа лише від зловживань).
+ */
+export async function insertBlock(tx: Tx, gmUserId: number, userId: number): Promise<boolean> {
+  const [ins] = await tx.insert(gmBlacklist).ignore().values({ gmUserId, userId });
+  if (ins.affectedRows === 0) return false;
+  const [c] = await tx
+    .select({ n: count() })
+    .from(gmBlacklist)
+    .where(eq(gmBlacklist.gmUserId, gmUserId));
+  if ((c?.n ?? 0) > BLOCKLIST_MAX) throw new AppError(409, 'BLOCKLIST_FULL');
+  return true;
 }
 
 /** Скасовує `pending`-заявку користувача на гру (бан у грі). Викликати в транзакції. */

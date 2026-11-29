@@ -291,17 +291,16 @@ describe('GET /api/games/:id — blockedGm and blockedPlayer', () => {
     expect(fieldsOf(await view(id, p.cookie))).toEqual(['blockedPlayer']);
   });
 
-  it('a game the blocked person hid from the profile does not warn', async () => {
+  it('a game the blocked person hid from the profile still warns, without a name', async () => {
     const gm = await userWithAge(30);
     const [p, bad] = [await userWithAge(25), await userWithAge(25)];
     const id = await createGame(gm.cookie, {}, true);
     await db.insert(gameMembers).values({ gameId: id, userId: bad.id });
     await block(p, bad);
     await db.insert(hiddenProfileGames).values({ userId: bad.id, gameId: id });
-    expect(fieldsOf(await view(id, p.cookie))).toEqual([]);
-    // Схована кимось іншим — не рахується.
-    await db.update(hiddenProfileGames).set({ userId: gm.id });
-    expect(fieldsOf(await view(id, p.cookie))).toEqual(['blockedPlayer']);
+    const v = await view(id, p.cookie);
+    expect(fieldsOf(v)).toEqual(['blockedPlayer']);
+    expect(JSON.stringify(v)).not.toContain(bad.publicId);
   });
 
   it('an age-restricted view keeps exactly its keys', async () => {

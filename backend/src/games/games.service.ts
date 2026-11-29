@@ -1279,8 +1279,8 @@ const PLAYED_STATUSES: GameStatus[] = ['recruiting', 'started', 'paused'];
 /**
  * Позначки для того, хто сам когось заблокував: майстра цієї гри (`blockedGm`) чи когось із
  * `pending`-заявників або активних учасників (`blockedPlayer`, без імені). Майстру гри — нічого.
- * Блокування не має ставати способом стежити за людиною, тож гра, що не триває, і гра, яку людина
- * сховала зі свого профілю, попередження не дають. Один запит від власного списку глядача.
+ * Блокування не має ставати способом стежити за людиною, тож гра, що вже не триває, попередження
+ * не дає (схована з профілю — дає, теж без імені). Один запит від власного списку глядача.
  */
 async function blockMarks(
   deps: AppDeps,
@@ -1290,41 +1290,28 @@ async function blockMarks(
   if (g.gmUserId === userId) return {};
   const { db } = deps;
   const one = { one: sql`1` };
-  const plays = and(
-    or(
-      exists(
-        db
-          .select(one)
-          .from(gameMembers)
-          .where(
-            and(
-              eq(gameMembers.gameId, g.id),
-              eq(gameMembers.userId, gmBlacklist.userId),
-              isNull(gameMembers.leftAt),
-            ),
-          ),
-      ),
-      exists(
-        db
-          .select(one)
-          .from(gameApplications)
-          .where(
-            and(
-              eq(gameApplications.gameId, g.id),
-              eq(gameApplications.userId, gmBlacklist.userId),
-              eq(gameApplications.status, 'pending'),
-            ),
-          ),
-      ),
-    ),
-    notExists(
+  const plays = or(
+    exists(
       db
         .select(one)
-        .from(hiddenProfileGames)
+        .from(gameMembers)
         .where(
           and(
-            eq(hiddenProfileGames.userId, gmBlacklist.userId),
-            eq(hiddenProfileGames.gameId, g.id),
+            eq(gameMembers.gameId, g.id),
+            eq(gameMembers.userId, gmBlacklist.userId),
+            isNull(gameMembers.leftAt),
+          ),
+        ),
+    ),
+    exists(
+      db
+        .select(one)
+        .from(gameApplications)
+        .where(
+          and(
+            eq(gameApplications.gameId, g.id),
+            eq(gameApplications.userId, gmBlacklist.userId),
+            eq(gameApplications.status, 'pending'),
           ),
         ),
     ),

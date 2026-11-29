@@ -61,6 +61,9 @@ export interface LeftMemberDto {
   returned: boolean;
 }
 
+/** Найбільше людей у власному списку блокувань; далі — 409 `BLOCKLIST_FULL`. */
+export const BLOCKLIST_MAX = 1000;
+
 /** Запис власного списку блокувань (`GET /api/me/blacklist`; у видаленого ні ніка, ні аватара). */
 export interface BlacklistEntryDto {
   publicId: string;

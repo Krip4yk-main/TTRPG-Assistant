@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, like } from 'drizzle-orm';
+import { BLOCKLIST_MAX } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
   events,
@@ -155,6 +156,21 @@ describe('POST /api/applications/:id/ban', () => {
     const b = await applied(second, p);
     const first = await ban(b, gm.cookie, 'all');
     expect((await ban(b, gm.cookie, 'all')).body).toEqual(first.body);
+    expect(await eventsOf('gm.blacklisted')).toHaveLength(1);
+    expect(await eventsOf('application.rejected')).toHaveLength(2);
+  });
+
+  it('scope all for an already blocked person rejects the rest of the pending applications', async () => {
+    const { gm, p, gameId } = await setup();
+    const second = await createGame(gm.cookie, {}, true);
+    const a = await applied(gameId, p);
+    const b = await applied(second, p);
+    // Відхилено, потім заблоковано з профілю: друга заявка лишається `pending`.
+    await call('post', `/api/applications/${a}/reject`, gm.cookie);
+    await call('post', `/api/me/blacklist/${p.publicId}`, gm.cookie);
+    expect((await row(b)).status).toBe('pending');
+    expect((await ban(a, gm.cookie, 'all')).status).toBe(200);
+    expect(await row(b)).toMatchObject({ status: 'rejected', decidedBy: gm.id });
     expect(await eventsOf('gm.blacklisted')).toHaveLength(1);
     expect(await eventsOf('application.rejected')).toHaveLength(2);
   });
@@ -344,6 +360,41 @@ describe('/api/games/:id/bans', () => {
 });
 
 describe('/api/me/blacklist — загальний список', () => {
+  it('a full list: 409 BLOCKLIST_FULL, nothing changes; repeats and unblocking still work', async () => {
+    const { gm, p, gameId } = await setup();
+    const a = await applied(gameId, p);
+    await db.insert(users).values(
+      Array.from({ length: BLOCKLIST_MAX }, (_, i) => ({
+        publicId: `f${String(i).padStart(9, '0')}`,
+        nickname: `filler${i}`,
+        status: 'active' as const,
+      })),
+    );
+    const fillers = await db
+      .select({ id: users.id, publicId: users.publicId })
+      .from(users)
+      .where(like(users.publicId, 'f000%'));
+    expect(fillers).toHaveLength(BLOCKLIST_MAX);
+    await db
+      .insert(gmBlacklist)
+      .values(fillers.slice(1).map((f) => ({ gmUserId: gm.id, userId: f.id })));
+    const add = (publicId: string) => call('post', `/api/me/blacklist/${publicId}`, gm.cookie);
+    // Останнє вільне місце — ще можна.
+    expect((await add(fillers[0]!.publicId)).status).toBe(201);
+    for (const r of [await add(p.publicId), await ban(a, gm.cookie, 'all')]) {
+      expect(r.status).toBe(409);
+      expect(r.body.error.code).toBe('BLOCKLIST_FULL');
+    }
+    expect((await row(a)).status).toBe('pending');
+    expect(await db.select().from(gmBlacklist)).toHaveLength(BLOCKLIST_MAX);
+    // Повтор — без помилки; бан лише в грі межі не має; чужий список — окремо.
+    expect((await add(fillers[0]!.publicId)).status).toBe(201);
+    expect((await ban(a, gm.cookie, 'game')).status).toBe(200);
+    expect((await call('post', `/api/me/blacklist/${gm.publicId}`, p.cookie)).status).toBe(201);
+    await call('delete', `/api/me/blacklist/${fillers[0]!.publicId}`, gm.cookie);
+    expect((await add(p.publicId)).status).toBe(201);
+  }, 30_000);
+
   it('a player blocks a GM and staff; nobody is notified, the GM is not limited', async () => {
     const { gm, p, gameId } = await setup();
     const staff = await userWithAge(30);

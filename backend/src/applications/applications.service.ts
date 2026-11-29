@@ -36,7 +36,7 @@ import { emitNotificationsNew } from '../notifications/notifications.service.js'
 import { loadGames, toCardDto, viewerById } from '../games/games.service.js';
 import { isHiddenFromNonGm, toCardView, viewerAge } from '../games/games.visibility.js';
 import { AppError } from '../http/errors.js';
-import { lockUser, type Tx } from './applications.rules.js';
+import { insertBlock, lockUser, type Tx } from './applications.rules.js';
 import {
   activeSanctionEnds,
   isPaid,
@@ -565,8 +565,8 @@ export async function rejectApplication(
  * бачить бан. Гра, заявку на яку подано вже після читання кандидатів, не блокується: для
  * відхилення це не потрібно.
  *
- * Повтор після успіху повертає поточний стан; закрита інакше заявка — 409 `APPLICATION_CLOSED`
- * без блокування.
+ * Повтор після успіху повертає поточний стан (для `all` ще й відхиляє решту `pending`); закрита
+ * інакше заявка — 409 `APPLICATION_CLOSED` без блокування.
  */
 export async function banApplicant(
   deps: AppDeps,
@@ -617,6 +617,7 @@ export async function banApplicant(
         .orderBy(asc(gameApplications.id))
         .for('update');
       const locked = apps.find((a) => a.id === id);
+      let already = false;
       if (locked?.status === 'rejected') {
         const [done] =
           scope === 'game'
@@ -630,16 +631,20 @@ export async function banApplicant(
                 .from(gmBlacklist)
                 .where(and(eq(gmBlacklist.gmUserId, gmUserId), eq(gmBlacklist.userId, userId)))
                 .for('share');
-        if (done) return { rejected: [], blocked: false };
+        already = Boolean(done);
       }
-      if (locked?.status !== 'pending' || !u || u.status === 'deleted') {
+      if (!already && (locked?.status !== 'pending' || !u || u.status === 'deleted')) {
         throw new AppError(409, 'APPLICATION_CLOSED');
       }
-      const [ins] =
-        scope === 'game'
-          ? await tx.insert(gameBans).ignore().values({ gameId: app.gameId, userId })
-          : await tx.insert(gmBlacklist).ignore().values({ gmUserId, userId });
+      let blocked = false;
+      if (!already && scope === 'all') blocked = await insertBlock(tx, gmUserId, userId);
+      else if (!already) {
+        const [ins] = await tx.insert(gameBans).ignore().values({ gameId: app.gameId, userId });
+        blocked = ins.affectedRows > 0;
+      }
+      // Уже заблокований (`all`): решта `pending`, подана до блокування з профілю, теж відхиляється.
       const pending = apps.filter((a) => a.status === 'pending');
+      if (pending.length === 0) return { rejected: [], blocked };
       await tx
         .update(gameApplications)
         .set({ status: 'rejected', decidedAt: now, decidedBy: gmUserId })
@@ -649,7 +654,7 @@ export async function banApplicant(
             pending.map((a) => a.id),
           ),
         );
-      return { rejected: pending, blocked: ins.affectedRows > 0 };
+      return { rejected: pending, blocked };
     });
   });
   for (const a of rejected) {

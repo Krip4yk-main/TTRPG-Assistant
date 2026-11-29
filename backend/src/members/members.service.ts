@@ -9,7 +9,12 @@ import {
   type MemberDto,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
-import { cancelPendingOfUser, lockUser, type Tx } from '../applications/applications.rules.js';
+import {
+  cancelPendingOfUser,
+  insertBlock,
+  lockUser,
+  type Tx,
+} from '../applications/applications.rules.js';
 import {
   calendarPinnedGames,
   gameBans,
@@ -372,14 +377,14 @@ export async function addToBlacklist(
 ): Promise<BlacklistEntryDto> {
   const target = await userByPublicId(deps, publicId);
   if (target.id === gmUserId) throw new AppError(400, 'VALIDATION');
-  const [res] = await deps.db.transaction(async (tx) => {
+  const added = await deps.db.transaction(async (tx) => {
     await assertLiveUser(tx, gmUserId);
     // Видалення, що летіло поруч: заблокувати можна лише живого.
     const u = await lockUser(tx, target.id);
     if (!u || u.status === 'deleted') throw new AppError(404, 'NOT_FOUND');
-    return tx.insert(gmBlacklist).ignore().values({ gmUserId, userId: target.id });
+    return insertBlock(tx, gmUserId, target.id);
   });
-  if (res.affectedRows > 0) {
+  if (added) {
     await logEvent(deps.db, {
       type: 'gm.blacklisted',
       userId: gmUserId,

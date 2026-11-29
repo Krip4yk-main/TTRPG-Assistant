@@ -6,9 +6,11 @@ import { createApp } from '../../src/app.js';
 import {
   authIdentities,
   gameApplications,
+  gameBans,
   gameMembers,
   games,
   gameSessions,
+  gmBlacklist,
   sessionRsvp,
   users,
 } from '../../src/db/schema/index.js';
@@ -106,6 +108,30 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     const members = await db.select().from(gameMembers).where(eq(gameMembers.gameId, gameId));
     expect(members).toEqual([]);
   });
+
+  it('«approve» in the bot and a ban on the site at once → never both', async () => {
+    for (let i = 0; i < 6; i++) {
+      await resetDb(db);
+      const { gm, p, gameId, appId } = await withApplication();
+      const scope = i % 2 ? 'all' : 'game';
+      const [bot, ban] = await Promise.all([
+        action({ telegramId: '9001', action: 'approve', id: appId }),
+        call('post', `/api/applications/${appId}/ban`, gm.cookie, { scope }),
+      ]);
+      // Бот завжди відповідає кінцевим станом, бан програє лише затвердженню.
+      expect(bot.status).toBe(200);
+      const approved = bot.body.result === 'approved';
+      expect(ban.status).toBe(approved ? 409 : 200);
+      expect(await appStatus(appId)).toBe(approved ? 'approved' : 'rejected');
+      const members = await db.select().from(gameMembers).where(eq(gameMembers.gameId, gameId));
+      expect(members.map((m) => m.userId)).toEqual(approved ? [p.id] : []);
+      const blocks = [
+        ...(await db.select().from(gameBans)),
+        ...(await db.select().from(gmBlacklist)),
+      ];
+      expect(blocks).toHaveLength(approved ? 0 : 1);
+    }
+  }, 60_000);
 
   it('the answer carries the design of the presser (unknown → quest-board)', async () => {
     const { gm, appId } = await withApplication();
