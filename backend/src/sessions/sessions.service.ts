@@ -217,7 +217,7 @@ async function afterGmSessionChange(
  * (`session.time_unpinned`) після перенесення — знову за новим часом.
  *
  * На паузі кампейну — лише уточнення в минуле (сесію зіграли до паузи; без точного часу її не
- * завершити); усе інше — 409 `GAME_INVALID_TRANSITION`.
+ * завершити), без зміни тривалості; усе інше — 409 `GAME_INVALID_TRANSITION`.
  *
  * Ваншот має одну сесію, тож дата гри — це дата цієї сесії: під блокуванням гри (FOR UPDATE)
  * перенесення змінює і `games.starts_at` (тривалість, вікно), і слот сесії `rule_starts_at`.
@@ -248,11 +248,14 @@ export async function rescheduleSession(
       startsAt >= session.startsAt &&
       startsAt <= windowEnd(session.startsAt, session.startWindowMinutes);
     const pastPin = pinInWindow && startsAt <= now;
-    if (game.status === 'paused' && !pastPin) throw new AppError(409, 'GAME_INVALID_TRANSITION');
+    const newDuration = input.durationMinutes ?? session.durationMinutes;
+    if (game.status === 'paused' && !(pastPin && newDuration === session.durationMinutes)) {
+      throw new AppError(409, 'GAME_INVALID_TRANSITION');
+    }
     if (startsAt <= now && !pinInWindow) throw new AppError(422, 'GAME_IN_PAST');
     const next = {
       startsAt,
-      durationMinutes: input.durationMinutes ?? session.durationMinutes,
+      durationMinutes: newDuration,
       startWindowMinutes:
         input.startWindowMinutes !== undefined
           ? input.startWindowMinutes

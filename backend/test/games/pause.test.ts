@@ -335,6 +335,7 @@ describe('sessions played before the pause (CODE-04)', () => {
       startWindowMinutes: 120,
     });
     const inWindow = new Date(start.getTime() + 30 * MIN);
+    const [before] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId));
     const refused = [
       // Точний час у вікні, але ще попереду.
       await pin(sessionId, gm.cookie, new Date(start.getTime() + 90 * MIN)),
@@ -348,6 +349,12 @@ describe('sessions played before the pause (CODE-04)', () => {
         startsAt: inWindow.toISOString(),
         startWindowMinutes: 60,
       }),
+      // Уточнення в минуле, але з іншою тривалістю.
+      await act(sessionId, 'reschedule', gm.cookie, {
+        startsAt: inWindow.toISOString(),
+        startWindowMinutes: null,
+        durationMinutes: before!.durationMinutes + 30,
+      }),
     ];
     // Вікно ще не почалось (у нормі пауза скасовує таку сесію).
     const soon = startedAt(-30);
@@ -358,12 +365,26 @@ describe('sessions played before the pause (CODE-04)', () => {
       expect(r.body.error.code).toBe('GAME_INVALID_TRANSITION');
     }
     const [s] = await db.select().from(gameSessions).where(eq(gameSessions.id, sessionId));
-    expect(s).toMatchObject({ startsAt: soon, startWindowMinutes: 120, rescheduled: false });
+    expect(s).toMatchObject({
+      startsAt: soon,
+      startWindowMinutes: 120,
+      rescheduled: false,
+      durationMinutes: before!.durationMinutes,
+    });
     // Учасник і завершена гра — ні.
     await db.update(gameSessions).set({ startsAt: start }).where(eq(gameSessions.id, sessionId));
     expect((await pin(sessionId, member.cookie, inWindow)).status).toBe(403);
     await db.update(games).set({ status: 'finished' });
     expect((await pin(sessionId, gm.cookie, inWindow)).status).toBe(409);
+    // Та сама тривалість у запиті уточненню не заважає.
+    await db.update(games).set({ status: 'paused' });
+    const same = await act(sessionId, 'reschedule', gm.cookie, {
+      startsAt: inWindow.toISOString(),
+      startWindowMinutes: null,
+      durationMinutes: before!.durationMinutes,
+    });
+    expect(same.status).toBe(200);
+    expect(same.body.durationMinutes).toBe(before!.durationMinutes);
   });
 
   it('a finished game stays closed for finishing sessions', async () => {
