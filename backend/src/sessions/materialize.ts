@@ -319,7 +319,8 @@ export type AutoCancelReason = 'game_finished' | 'game_cancelled' | typeof CAMPA
 /**
  * Завершення, скасування чи пауза гри (викликати в транзакції, що тримає X-блокування гри):
  * майбутні `scheduled` сесії → `cancelled` з причиною `game_finished`/`game_cancelled`/
- * `campaign_paused`. Минулі `scheduled` лишаються як є (на паузі їх ще можна завершити; після завершення чи скасування гри — ні).
+ * `campaign_paused`. Минулі `scheduled` лишаються як є (на паузі їх ще можна завершити; після
+ * завершення чи скасування гри — ні).
  */
 export async function cancelFutureSessions(
   tx: Tx,

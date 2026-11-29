@@ -108,9 +108,10 @@ input[type='date'] {
   --nri-chip-height: 1.625rem;
   --nri-chip-inset: 0.5rem;
 
-  // Дотик: зони натискання чипів (40px, warning-chip.less) не налазять на сусідні рядки.
+  // Дотик: зони натискання чипів (40px, warning-chip.less) не налазять на сусідні рядки й чипи
+  // (зона ⓘ виступає на 7px за свій чип).
   @media (pointer: coarse) {
-    gap: 14px var(--nri-space-xs);
+    gap: 14px var(--nri-space-sm);
   }
 }
 
