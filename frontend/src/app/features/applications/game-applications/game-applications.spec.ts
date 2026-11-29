@@ -6,7 +6,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import type { GameApplicationDto, GameDto, MemberDto } from '@nri/shared';
-import { GameApplications } from './game-applications';
+import uk from '../../../../assets/i18n/uk.json';
+import { GM_ERRORS, GameApplications } from './game-applications';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { SocketService } from '../../../core/realtime/socket.service';
 
@@ -421,6 +422,47 @@ describe('GameApplications', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('errors of approve / reject are written for the GM (PROD-6)', () => {
+    const alert = () => el.querySelector('.message-area [role="alert"]')!.textContent;
+    const failWith = async (action: 'approve' | 'reject', code: string) => {
+      if (action === 'reject') nextDialog(true);
+      card(11).querySelector<HTMLButtonElement>(`button.${action}`)!.click();
+      await settle();
+      http
+        .expectOne(`/api/applications/11/${action}`)
+        .flush({ error: { code } }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      http.expectOne('/api/games/7').flush(game);
+      http.expectOne('/api/games/7/applications').flush([rejected, pending]);
+      http.expectOne('/api/games/7/members').flush([member('m1')]);
+      await settle();
+    };
+
+    for (const code of GM_ERRORS) {
+      it(`${code}: the GM's own text`, async () => {
+        await create();
+        await failWith('approve', code);
+        expect(alert()).toContain(`games.applications.gm.errors.${code}`);
+      });
+    }
+
+    it('reject too', async () => {
+      await create();
+      await failWith('reject', 'APPLICATION_CLOSED');
+      expect(alert()).toContain('games.applications.gm.errors.APPLICATION_CLOSED');
+    });
+
+    it('other codes fall back to the common texts', async () => {
+      await create();
+      await failWith('approve', 'RATE_LIMITED');
+      expect(alert()!.trim()).toBe('errors.RATE_LIMITED');
+    });
+
+    it('every own code has a text in uk.json, and no extra texts', () => {
+      expect(Object.keys(uk.games.applications.gm.errors).sort()).toEqual([...GM_ERRORS].sort());
     });
   });
 });

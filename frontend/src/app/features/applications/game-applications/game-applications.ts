@@ -29,6 +29,7 @@ import {
   type ApplicationDto,
   type ApplicationStatus,
   type ConstraintResponse,
+  type ErrorCode,
   type GameApplicationDto,
   type PublicGameDto,
 } from '@nri/shared';
@@ -68,6 +69,16 @@ interface Draft {
 
 /** Обмеження можна відповідати до й після затвердження (як на бекенді). */
 const EDITABLE = new Set<ApplicationStatus>(['pending', 'approved']);
+
+/** Коди, чий загальний текст звернений до гравця: майстру — свій (`games.applications.gm.errors`). */
+export const GM_ERRORS: readonly ErrorCode[] = [
+  'APPLICATION_CLOSED',
+  'APPLICATION_EXISTS',
+  'BANNED_FROM_GAME',
+  'AGE_RESTRICTED_APPLY',
+  'GAME_PAUSED',
+  'GAME_ALREADY_HELD',
+];
 
 const draftKey = (appId: number, cid: string) => `${appId}:${cid}`;
 
@@ -350,7 +361,8 @@ export class GameApplications {
     const { code } = toApiError(err);
     // 401 уже обробив authInterceptor.
     if (code === 'UNAUTHENTICATED') return;
-    this.message.set({ kind: 'error', key: `errors.${code}` });
+    const base = GM_ERRORS.includes(code) ? 'games.applications.gm.errors' : 'errors';
+    this.message.set({ kind: 'error', key: `${base}.${code}` });
     void this.load(Number(this.id()), true);
   }
 
