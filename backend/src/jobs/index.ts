@@ -67,6 +67,11 @@ import {
   SEARCH_DIGEST_EVERY_MS,
   SEARCH_DIGEST_JOB,
 } from '../saved-searches/search-digest.js';
+import {
+  CHANNEL_RECONCILE_EVERY_MS,
+  CHANNEL_RECONCILE_JOB,
+  reconcileChannelPosts,
+} from '../telegram-channel/channel.service.js';
 import { DAILY_AT_UTC, DAILY_JOB, runDaily } from './daily.js';
 import { registerHandler, registerRecurring } from './registry.js';
 
@@ -130,6 +135,12 @@ export function registerJobs(): void {
     await runSearchDigests(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
   });
   registerRecurring(SEARCH_DIGEST_JOB, { everyMs: SEARCH_DIGEST_EVERY_MS });
+
+  // Telegram-канал: звірення дописів із поточними іграми; ідемпотентно (порівняння хешів).
+  registerHandler(CHANNEL_RECONCILE_JOB, async (deps) => {
+    await reconcileChannelPosts(deps);
+  });
+  registerRecurring(CHANNEL_RECONCILE_JOB, { everyMs: CHANNEL_RECONCILE_EVERY_MS });
 
   // Голосування за час: закриття за дедлайном / «всі проголосували»; ідемпотентно (умовний UPDATE).
   registerHandler(POLLS_CLOSE_JOB, async (deps, _payload, job) => {

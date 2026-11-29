@@ -11,6 +11,7 @@ import { getMe } from '../users/users.service.js';
 import { recordBotHeartbeat } from '../health/snapshot.js';
 import { getService } from '../health/registry.js';
 import { telegramActionsRouter } from './telegram-actions.routes.js';
+import { telegramChannelRouter } from './telegram-channel.routes.js';
 import { telegramOutboxRouter } from './telegram-outbox.routes.js';
 
 export const TG_LINK_PREFIX = 'tglink:';
@@ -84,6 +85,7 @@ export function internalRouter(deps: AppDeps): Router {
   });
 
   router.use('/telegram/outbox', telegramOutboxRouter(deps));
+  router.use('/telegram/channel', telegramChannelRouter(deps));
   router.use('/telegram/action', telegramActionsRouter(deps));
 
   return router;

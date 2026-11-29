@@ -2,11 +2,14 @@ import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import type { PublicConfigDto } from '@nri/shared';
 import type { Env } from '../config/env.js';
+import { channelUrl } from '../telegram-channel/channel-url.js';
 
 type ConfigEnv = Pick<
   Env,
   | 'TELEGRAM_BOT_USERNAME'
   | 'TELEGRAM_BOT_TOKEN'
+  | 'TELEGRAM_GAMES_CHANNEL_ID'
+  | 'TELEGRAM_GAMES_CHANNEL_URL'
   | 'GOOGLE_CLIENT_ID'
   | 'GOOGLE_CLIENT_SECRET'
   | 'DISCORD_CLIENT_ID'
@@ -15,7 +18,7 @@ type ConfigEnv = Pick<
 
 /**
  * Публічні налаштування для фронтенду, виведені з `.env` бекенду. Лише те, що й так видно на
- * сторінці входу: ім'я бота й які способи входу ввімкнено. Жодних секретів, прапорців dev-входу,
+ * сторінці входу: ім'я бота, які способи входу ввімкнено, і публічний канал ігор. Жодних секретів, прапорців dev-входу,
  * версій чи адрес.
  */
 export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
@@ -28,6 +31,8 @@ export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
       google: !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET,
       discord: !!env.DISCORD_CLIENT_ID && !!env.DISCORD_CLIENT_SECRET,
     },
+    gamesChannelEnabled: !!env.TELEGRAM_GAMES_CHANNEL_ID,
+    gamesChannelUrl: channelUrl(env),
   };
 }
 

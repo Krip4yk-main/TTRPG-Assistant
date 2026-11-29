@@ -222,6 +222,8 @@ const shape = {
   lines: safetyListSchema,
   /** Завіси (veils): теми лише «за кадром». */
   veils: safetyListSchema,
+  /** Згода майстра показати гру в публічному Telegram-каналі (План 34). */
+  showInChannel: z.boolean(),
 };
 
 const gameObject = z.object(shape).strict();
@@ -251,10 +253,16 @@ const GAME_DEFAULTS = {
   safetyTools: [],
   lines: emptySafetyList(),
   veils: emptySafetyList(),
+  showInChannel: false,
 } as const satisfies Partial<z.output<typeof gameObject>>;
 
-/** Нормалізовані поля гри (вихід `gameInputSchema`). */
-export type GameInput = z.output<typeof gameObject>;
+/**
+ * Нормалізовані поля гри (вихід `gameInputSchema`). `showInChannel` необов'язкове: клієнт шле його
+ * лише бекенду, що його знає (`PublicConfigDto.gamesChannelEnabled`).
+ */
+export type GameInput = Omit<z.output<typeof gameObject>, 'showInChannel'> & {
+  showInChannel?: boolean;
+};
 
 /**
  * Повна валідація гри. `timezone` — пояс гри (майстра на момент створення), потрібен для
@@ -450,6 +458,13 @@ export interface GameViewerDto {
   wasMember?: true;
 }
 
+/** Стан допису гри в Telegram-каналі; `removing` — прибирається. */
+export interface GameChannelPostDto {
+  state: 'pending' | 'posted' | 'removing' | 'failed';
+  /** Посилання на допис; `null` — його ще немає або канал без публічної назви. */
+  url: string | null;
+}
+
 /** Повна гра — для майстра й учасників (`game_members`). */
 export interface GameDto extends Omit<GameInput, 'systemId'> {
   id: number;
@@ -492,7 +507,12 @@ export interface GameDto extends Omit<GameInput, 'systemId'> {
    * запит позначає гру переглянутою).
    */
   seen?: SeenState;
+  /** Лише майстру (як і `showInChannel`): допис у Telegram-каналі; `null` — немає. */
+  channelPost?: GameChannelPostDto | null;
 }
+
+/** Поля гри лише для майстра. */
+export const GAME_GM_FIELDS = ['showInChannel', 'channelPost'] as const;
 
 /** Приватні поля гри: лише майстру й учасникам. */
 export const GAME_PRIVATE_FIELDS = ['address', 'channelLinks', 'pauseReason', 'pauseNote'] as const;

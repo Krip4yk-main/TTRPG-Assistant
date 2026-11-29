@@ -96,6 +96,7 @@ import {
   seenFor,
 } from '../views/views.service.js';
 import { recordTermChanges } from './term-changes.js';
+import { channelPostDto, syncChannelPost } from '../telegram-channel/channel.service.js';
 import { syncTextAlerts, wholeGameTarget } from '../text-guard/alerts.js';
 import { assertGameTexts, changedGameFields } from '../text-guard/texts.js';
 import { logger } from '../lib/logger.js';
@@ -134,7 +135,7 @@ const NEXT_SESSION_HORIZON_MS = 70 * DAY_MS;
 
 /** Ігри з майстром, назвою системи й кількістю учасників (одним пакетним запитом). */
 export async function loadGames(
-  deps: AppDeps,
+  deps: Pick<AppDeps, 'db'>,
   where: SQL | undefined,
   order: SQL[] = [desc(games.createdAt), desc(games.id)],
   limit?: number,
@@ -198,7 +199,7 @@ export async function loadGames(
 
 /** Зведення сесій для набору ігор — одним запитом (без N+1). */
 async function sessionStats(
-  deps: AppDeps,
+  deps: Pick<AppDeps, 'db'>,
   gameIds: number[],
   now: Date,
 ): Promise<Map<number, SessionStats>> {
@@ -388,6 +389,7 @@ export function toInput(row: GameRow, refs: CatalogRefs): GameInput {
     safetyTools: row.safetyTools,
     lines: { warningIds: refs.lineWarningIds, custom: row.linesCustom },
     veils: { warningIds: refs.veilWarningIds, custom: row.veilsCustom },
+    showInChannel: row.showInChannel,
   };
 }
 
@@ -399,7 +401,7 @@ function systemRef(l: Loaded): GameDto['system'] {
 
 const freeSlots = (l: Loaded) => Math.max(0, l.row.maxPlayers - l.memberCount);
 
-function toGameDto(l: Loaded, refs: CatalogRefs, now: Date): GameDto {
+export function toGameDto(l: Loaded, refs: CatalogRefs, now: Date): GameDto {
   return {
     id: l.row.id,
     ...omit(toInput(l.row, refs), 'systemId'),
@@ -453,7 +455,10 @@ export function toCardDto(l: Loaded, now: Date = new Date()): GameCardDto {
 async function gmView(deps: AppDeps, id: number): Promise<GameDto> {
   const l = await loadOne(deps, id);
   if (!l) throw new AppError(404, 'NOT_FOUND');
-  return toGameDto(l, await catalogRefsOf(deps.db, id), new Date());
+  return {
+    ...toGameDto(l, await catalogRefsOf(deps.db, id), new Date()),
+    channelPost: await channelPostDto(deps, id),
+  };
 }
 
 // ---------- перевірки ----------
@@ -482,6 +487,12 @@ function assertGmAge(gm: Viewer, g: GameInput, now: Date): void {
   if (!meetsAgeRating(viewerAge(gm, now), g.ageRating)) {
     throw new AppError(403, 'AGE_RESTRICTED_CREATE');
   }
+}
+
+/** Згоду на показ у Telegram-каналі можна дати, лише якщо канал налаштовано. */
+function assertChannelEnabled(deps: AppDeps, after: GameInput, before?: GameInput): void {
+  if (!after.showInChannel || before?.showInChannel) return;
+  if (!deps.env.TELEGRAM_GAMES_CHANNEL_ID) throw new AppError(409, 'CHANNEL_DISABLED');
 }
 
 async function assertCatalogRefs(deps: AppDeps, g: GameInput, prev?: GameInput): Promise<void> {
@@ -544,6 +555,7 @@ export async function createGame(deps: AppDeps, userId: number, body: unknown): 
   const input = gameInputSchema(gm.timezone).parse(body);
   const now = new Date();
   assertGmAge(gm, input, now);
+  assertChannelEnabled(deps, input);
   await assertCatalogRefs(deps, input);
   // `no_paid_create`: нову платну гру не створити (безплатну — можна).
   if (isPaid(input.priceUah)) await assertNoSanction(db, userId, 'no_paid_create', now);
@@ -592,6 +604,7 @@ export async function cloneGame(deps: AppDeps, userId: number, id: number): Prom
     ...prev,
     title: copyTitle(source.title),
     startsAt: null,
+    showInChannel: false,
   });
   assertGmAge(gm, input, now);
   await assertCatalogRefs(deps, input, prev);
@@ -661,6 +674,7 @@ export async function updateGame(
       throw new AppError(422, 'GAME_START_REQUIRED');
     }
     assertGmAge(gm, next, now);
+    assertChannelEnabled(deps, next, current);
     // `no_paid_create`: безплатну гру не зробити платною (наявна платна лишається як є).
     if (isPaid(next.priceUah) && !isPaid(row.priceUah)) {
       await assertNoSanction(tx, userId, 'no_paid_create', now);
@@ -721,6 +735,7 @@ export async function updateGame(
     emitGameChanged(deps, id, 'sessions', 'members');
   }
   pingCancelledApplications(deps, id, userId, cancelled);
+  await syncChannelPost(deps, id);
   return gmView(deps, id);
 }
 
@@ -837,6 +852,7 @@ export async function changeScheduleRule(
   await markOwnChange(deps, userId, 'game', [id]);
   await markGameSessionsViewed(deps, userId, id);
   sessionsChanged(deps, id);
+  await syncChannelPost(deps, id);
   return gmView(deps, id);
 }
 
@@ -998,6 +1014,7 @@ async function pauseGame(
   await markOwnChange(deps, userId, 'game', [id]);
   await markGameSessionsViewed(deps, userId, id);
   sessionsChanged(deps, id);
+  await syncChannelPost(deps, id);
   return gmView(deps, id);
 }
 
@@ -1058,6 +1075,7 @@ async function resumeGame(
   await markOwnChange(deps, userId, 'game', [id]);
   await markGameSessionsViewed(deps, userId, id);
   sessionsChanged(deps, id);
+  await syncChannelPost(deps, id);
   const view = await gmView(deps, id);
   return belowMin ? { ...view, warning: 'BELOW_MIN_PLAYERS' } : view;
 }
@@ -1207,6 +1225,7 @@ export async function applyTransition(
   else sessionsChanged(deps, id);
   pingCancelledApplications(deps, id, row.gmUserId, cancelled);
   if (action === 'cancel') closeMembersRoom(deps, id);
+  await syncChannelPost(deps, id);
   const view = await gmView(deps, id);
   return belowMin ? { ...view, warning: 'BELOW_MIN_PLAYERS' } : view;
 }
@@ -1235,7 +1254,13 @@ export async function getGameView(deps: AppDeps, viewer: Viewer, id: number): Pr
     // Перегляд — побічний ефект: його збій не ламає показ гри.
     logger.error({ err }, '[views] mark game viewed failed');
   }
-  return { ...view, viewer: rel, ...blocks, seen: seen.get(id) ?? 'new' };
+  return {
+    ...view,
+    ...(rel.relation === 'gm' ? { channelPost: await channelPostDto(deps, id) } : {}),
+    viewer: rel,
+    ...blocks,
+    seen: seen.get(id) ?? 'new',
+  };
 }
 
 /** Стосунок автентифікованого глядача до гри (див. `GameViewerDto`). */

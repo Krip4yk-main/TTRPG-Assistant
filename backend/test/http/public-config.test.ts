@@ -27,6 +27,8 @@ describe('GET /api/public-config', () => {
     expect(publicConfigSchema.parse(res.body)).toEqual({
       telegramBotUsername: null,
       providers: { telegram: false, google: false, discord: false },
+      gamesChannelEnabled: false,
+      gamesChannelUrl: null,
     });
   });
 
@@ -43,6 +45,8 @@ describe('GET /api/public-config', () => {
     expect(res.body).toEqual({
       telegramBotUsername: 'nri_test_bot',
       providers: { telegram: true, google: true, discord: true },
+      gamesChannelEnabled: false,
+      gamesChannelUrl: null,
     });
   });
 
@@ -56,6 +60,8 @@ describe('GET /api/public-config', () => {
     expect(res.body).toEqual({
       telegramBotUsername: null,
       providers: { telegram: false, google: false, discord: false },
+      gamesChannelEnabled: false,
+      gamesChannelUrl: null,
     });
   });
 

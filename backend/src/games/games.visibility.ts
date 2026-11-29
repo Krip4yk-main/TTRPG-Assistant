@@ -1,5 +1,6 @@
 import {
   ageOn,
+  GAME_GM_FIELDS,
   GAME_PRIVATE_FIELDS,
   localDate,
   meetsAgeRating,
@@ -66,7 +67,8 @@ function isRestrictedFor(
  *   `{ id, title, gm, ageRating, restricted: true }`;
  * - активний учасник (`game_members.left_at IS NULL`) — повний вид; колишній (вийшов,
  *   виключений, забанений) — як сторонній;
- * - інші — повний вид без `address` і `channelLinks`.
+ * - інші — повний вид без `address` і `channelLinks`;
+ * - `GAME_GM_FIELDS` — лише майстру.
  */
 export function toGameView(
   game: GameDto,
@@ -79,8 +81,9 @@ export function toGameView(
   if (isHiddenFromNonGm(game) && !isGm) return null;
   if (isGm) return game;
   if (isRestrictedFor(game, gmUserId, viewer, now)) return restrictedView(game);
-  if (isMember) return game;
   const pub: Partial<GameDto> = { ...game };
+  for (const f of GAME_GM_FIELDS) delete pub[f];
+  if (isMember) return pub as GameDto;
   for (const f of GAME_PRIVATE_FIELDS) delete pub[f];
   return pub as PublicGameDto;
 }

@@ -125,6 +125,8 @@ export const games = mysqlTable(
       .default(sql`(json_array())`),
     status: mysqlEnum('status', GAME_STATUSES).notNull().default('draft'),
     showWhenFull: boolean('show_when_full').notNull().default(false),
+    /** Згода майстра показати гру в публічному Telegram-каналі (План 34). */
+    showInChannel: boolean('show_in_channel').notNull().default(false),
     publishedAt: datetime('published_at'),
     startedAt: datetime('started_at'),
     finishedAt: datetime('finished_at'),
@@ -167,6 +169,7 @@ export const games = mysqlTable(
     index('games_gm_user_id_idx').on(t.gmUserId),
     index('games_dead_at_idx').on(t.deadAt),
     index('games_suspicious_at_idx').on(t.suspiciousAt),
+    index('games_show_in_channel_status_idx').on(t.showInChannel, t.status),
   ],
 );
 

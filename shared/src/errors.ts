@@ -87,6 +87,8 @@ export const ERROR_CODES = [
   /** Стан тривоги про текст уже інший (її змінив хтось інший). */
   'TEXT_ALERT_RESOLVED',
   'SAVED_SEARCH_LIMIT',
+  /** Telegram-канал нових ігор не налаштовано. */
+  'CHANNEL_DISABLED',
   'INTERNAL',
 ] as const;
 

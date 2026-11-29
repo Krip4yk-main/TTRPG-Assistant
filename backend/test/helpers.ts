@@ -119,6 +119,7 @@ const TABLES = [
   'game_safety_topics',
   'game_staleness_log',
   'game_term_changes',
+  'channel_posts',
   'games',
   'availability_busy_dates',
   'availability_slots',

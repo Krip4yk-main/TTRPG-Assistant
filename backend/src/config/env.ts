@@ -117,6 +117,16 @@ const schema = z
       .string()
       .regex(/^[1-9]\d{0,19}$/)
       .optional(),
+    /** Публічний Telegram-канал нових ігор (План 34): `-100…` чи `@name`; не задано — вимкнено. */
+    TELEGRAM_GAMES_CHANNEL_ID: z
+      .string()
+      .regex(/^(-100\d{5,16}|@[A-Za-z][A-Za-z0-9_]{3,31})$/)
+      .optional(),
+    /** Посилання на канал для сайту; не задано — з `@name`. */
+    TELEGRAM_GAMES_CHANNEL_URL: z
+      .string()
+      .regex(/^https:\/\/t\.me\/[A-Za-z0-9_+/-]{1,64}$/)
+      .optional(),
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
     DISCORD_CLIENT_ID: optional,

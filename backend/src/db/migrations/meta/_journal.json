@@ -435,6 +435,13 @@
       "when": 1795972353650,
       "tag": "0061_plan33_saved_searches",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "5",
+      "when": 1795979053805,
+      "tag": "0062_plan34_telegram_channel",
+      "breakpoints": true
     }
   ]
 }

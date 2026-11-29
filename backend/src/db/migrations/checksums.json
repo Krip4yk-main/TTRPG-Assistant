@@ -60,5 +60,6 @@
   "0058_plan36_report_version.sql": "26200a5e62020a97c57ac64256af5e12cf9513a9a9badf2a8b0d017d91898cbf",
   "0059_plan37_text_alerts.sql": "ee3af0e2422bfea8ded2e83beedbb52cbc2c83a2619715014c829164b27a9730",
   "0060_plan33_term_changes.sql": "9c402cfce6e64a2df8d0566921245e9883748be19eed310926d3f903bfb606f0",
-  "0061_plan33_saved_searches.sql": "56889c4013694e3d48af92db5af867d0e77bafcbfaab6c229985200e16794178"
+  "0061_plan33_saved_searches.sql": "56889c4013694e3d48af92db5af867d0e77bafcbfaab6c229985200e16794178",
+  "0062_plan34_telegram_channel.sql": "e1e0268d6ab7a0df5e27d1d0de909476653a3049118ca414f2f1b4bdca7aa074"
 }

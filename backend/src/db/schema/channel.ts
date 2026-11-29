@@ -1,0 +1,63 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  char,
+  datetime,
+  index,
+  int,
+  mysqlEnum,
+  mysqlTable,
+  varchar,
+} from 'drizzle-orm/mysql-core';
+import type { ChannelPostAction } from '@nri/shared';
+import { games } from './games.js';
+
+// drizzle-kit не вміє вантажити ESM-пакет @nri/shared: значення — тут, збіг — через `satisfies`.
+const ACTIONS = ['send', 'edit', 'delete'] as const satisfies ChannelPostAction[];
+export const CHANNEL_POST_STATES = ['pending', 'posted', 'removing', 'removed', 'failed'] as const;
+
+const id = (name: string) => bigint(name, { mode: 'number', unsigned: true });
+
+/**
+ * Допис гри в Telegram-каналі (План 34): `pending` — чекає публікації, `posted` — у каналі (з
+ * `dirty` — чекає правки), `removing` — чекає прибирання, `removed` — у каналі немає, `failed` —
+ * спроби вичерпано (звірення повертає до роботи з `next_try_at`). Хеші — тексту, який має Telegram
+ * (чи щойно отримав бот); `base_hash` — без рядка про місця.
+ */
+export const channelPosts = mysqlTable(
+  'channel_posts',
+  {
+    gameId: id('game_id')
+      .primaryKey()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    /** Чат, де є допис (канал у налаштуваннях могли змінити). */
+    chatId: varchar('chat_id', { length: 64 }),
+    messageId: bigint('message_id', { mode: 'number' }),
+    state: mysqlEnum('state', CHANNEL_POST_STATES).notNull().default('removed'),
+    /** Є що зробити боту. */
+    dirty: boolean('dirty').notNull().default(false),
+    contentHash: char('content_hash', { length: 64 }),
+    baseHash: char('base_hash', { length: 64 }),
+    /** Остання видана боту дія. */
+    lastAction: mysqlEnum('last_action', ACTIONS),
+    attempts: int('attempts').notNull().default(0),
+    nextTryAt: datetime('next_try_at', { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`),
+    lockedUntil: datetime('locked_until', { fsp: 3 }),
+    lastError: varchar('last_error', { length: 255 }),
+    postedAt: datetime('posted_at', { fsp: 3 }),
+    editedAt: datetime('edited_at', { fsp: 3 }),
+    /** Останнє звірення: черга обходу. */
+    checkedAt: datetime('checked_at', { fsp: 3 }),
+    updatedAt: datetime('updated_at', { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index('channel_posts_dirty_next_try_at_idx').on(t.dirty, t.nextTryAt),
+    index('channel_posts_checked_at_idx').on(t.checkedAt),
+  ],
+);

@@ -27,6 +27,7 @@ export * from './contracts/appeals.js';
 export * from './contracts/notifications.js';
 export * from './contracts/saved-searches.js';
 export * from './contracts/telegram.js';
+export * from './contracts/telegram-channel.js';
 export * from './contracts/views.js';
 export * from './contracts/ratings.js';
 export * from './contracts/moderation.js';

@@ -12,5 +12,9 @@ export const publicConfigSchema = z.object({
     google: z.boolean(),
     discord: z.boolean(),
   }),
+  /** Telegram-канал нових ігор налаштовано (немає — старий бекенд, вимкнено). */
+  gamesChannelEnabled: z.boolean().optional(),
+  /** Посилання на канал; `null` — вимкнено або посилання не задано. */
+  gamesChannelUrl: z.string().min(1).nullable().optional(),
 });
 export type PublicConfigDto = z.infer<typeof publicConfigSchema>;
