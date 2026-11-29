@@ -1,10 +1,28 @@
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, notExists, or } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  notExists,
+  or,
+  type SQL,
+} from 'drizzle-orm';
 import {
   cancelSessionInputSchema,
+  earlierSessionsQuerySchema,
   finishSessionInputSchema,
   rescheduleSessionInputSchema,
   sessionSummaryInputSchema,
   summaryExcerpt,
+  SESSIONS_UNFINISHED_MAX,
+  type EarlierSessionsDto,
   type SeenState,
   type SessionDto,
   windowEnd,
@@ -30,7 +48,12 @@ import {
   emitNotificationsNew,
   type NotificationRow,
 } from '../notifications/notifications.service.js';
-import { materializeSessions, sessionsWindow } from './materialize.js';
+import {
+  materializeSessions,
+  oldUnfinished,
+  sessionsCutoff,
+  sessionsWindow,
+} from './materialize.js';
 import { sessionsChanged } from '../realtime/game-rooms.js';
 import { markGameSessionsViewed, markOwnChange, seenFor } from '../views/views.service.js';
 import { rsvpOf, rsvpViews, type RsvpView } from './rsvp.js';
@@ -86,29 +109,24 @@ async function isActiveMember(deps: AppDeps, gameId: number, userId: number): Pr
   return Boolean(m);
 }
 
-/**
- * Сесії гри — майстру й активним учасникам (минулі 30 діб і всі майбутні); перед читанням
- * вікно матеріалізації зсувається до «зараз». Прихована гра для не-майстра → 404,
- * сторонній чи колишній учасник → 403 `NOT_A_MEMBER`.
- */
-export async function listGameSessions(
-  deps: AppDeps,
-  userId: number,
-  gameId: number,
-): Promise<SessionDto[]> {
+/** Хто бачить сесії гри: майстер і активні учасники (див. `listGameSessions`). */
+async function loadForViewer(deps: AppDeps, userId: number, gameId: number): Promise<GameRow> {
   const [g] = await deps.db.select().from(games).where(eq(games.id, gameId));
   if (!g) throw new AppError(404, 'NOT_FOUND');
   if (g.gmUserId !== userId) {
     if (isHiddenFromNonGm(g)) throw new AppError(404, 'NOT_FOUND');
     if (!(await isActiveMember(deps, gameId, userId))) throw new AppError(403, 'NOT_A_MEMBER');
   }
-  const now = new Date();
-  if ((await materializeSessions(deps, gameId, now)) > 0) sessionsChanged(deps, gameId);
-  const rows = await deps.db
-    .select()
-    .from(gameSessions)
-    .where(sessionsWindow(gameId, now))
-    .orderBy(asc(gameSessions.startsAt), asc(gameSessions.id));
+  return g;
+}
+
+/** DTO сесій для глядача, що вже пройшов `loadForViewer`. */
+async function viewerDtos(
+  deps: AppDeps,
+  userId: number,
+  g: GameRow,
+  rows: SessionRow[],
+): Promise<SessionDto[]> {
   const [views, seen] = await Promise.all([
     rsvpViews(
       deps,
@@ -120,6 +138,96 @@ export async function listGameSessions(
   ]);
   const xCard = xCardFor(g, userId);
   return rows.map((r) => toSessionDto(r, seen.get(r.id) ?? 'new', rsvpOf(views, r.id), xCard));
+}
+
+/** Рядок «раніше» за позицію (порядок `starts_at`, `id` за спаданням — стійкий за рівного часу). */
+const before = (pos: { startsAt: Date; id: number }): SQL =>
+  or(
+    lt(gameSessions.startsAt, pos.startsAt),
+    and(eq(gameSessions.startsAt, pos.startsAt), lt(gameSessions.id, pos.id)),
+  )!;
+
+const NEWEST_FIRST = [desc(gameSessions.startsAt), desc(gameSessions.id)] as const;
+
+/**
+ * Раніші сесії — усе, чого немає в `listGameSessions`: проведені й скасовані, старші за вікно
+ * списку, та незавершені понад `SESSIONS_UNFINISHED_MAX` найновіших.
+ */
+async function earlierWhere(deps: AppDeps, gameId: number, now: Date): Promise<SQL> {
+  const [lastListed] = await deps.db
+    .select({ startsAt: gameSessions.startsAt, id: gameSessions.id })
+    .from(gameSessions)
+    .where(oldUnfinished(gameId, now))
+    .orderBy(...NEWEST_FIRST)
+    .limit(1)
+    .offset(SESSIONS_UNFINISHED_MAX - 1);
+  const closed = ne(gameSessions.status, 'scheduled');
+  return and(
+    eq(gameSessions.gameId, gameId),
+    lt(gameSessions.startsAt, sessionsCutoff(now)),
+    lastListed ? or(closed, before(lastListed)) : closed,
+  )!;
+}
+
+/**
+ * Сесії гри — майстру й активним учасникам: минулі 30 діб, усі майбутні й незавершені
+ * (`scheduled`) без межі часу (не більше `SESSIONS_UNFINISHED_MAX` найновіших); решта — у
+ * `listEarlierSessions`, чи вона є — `hasEarlier`. Перед читанням вікно матеріалізації
+ * зсувається до «зараз». Прихована гра для не-майстра → 404, сторонній чи колишній
+ * учасник → 403 `NOT_A_MEMBER`.
+ */
+export async function listGameSessions(
+  deps: AppDeps,
+  userId: number,
+  gameId: number,
+): Promise<{ items: SessionDto[]; hasEarlier: boolean }> {
+  const g = await loadForViewer(deps, userId, gameId);
+  const now = new Date();
+  if ((await materializeSessions(deps, gameId, now)) > 0) sessionsChanged(deps, gameId);
+  const [unfinished, recent, earlier] = await Promise.all([
+    deps.db
+      .select()
+      .from(gameSessions)
+      .where(oldUnfinished(gameId, now))
+      .orderBy(...NEWEST_FIRST)
+      .limit(SESSIONS_UNFINISHED_MAX),
+    deps.db
+      .select()
+      .from(gameSessions)
+      .where(sessionsWindow(gameId, now))
+      .orderBy(asc(gameSessions.startsAt), asc(gameSessions.id)),
+    earlierWhere(deps, gameId, now).then((where) =>
+      deps.db.select({ id: gameSessions.id }).from(gameSessions).where(where).limit(1),
+    ),
+  ]);
+  const rows = [...unfinished.reverse(), ...recent];
+  return { items: await viewerDtos(deps, userId, g, rows), hasEarlier: earlier.length > 0 };
+}
+
+/** Раніші сесії сторінками, новіші першими; доступ — той самий, що в `listGameSessions`. */
+export async function listEarlierSessions(
+  deps: AppDeps,
+  userId: number,
+  gameId: number,
+  query: unknown,
+): Promise<EarlierSessionsDto> {
+  const { cursor, limit } = earlierSessionsQuerySchema.parse(query);
+  const g = await loadForViewer(deps, userId, gameId);
+  const where = await earlierWhere(deps, gameId, new Date());
+  const rows = await deps.db
+    .select()
+    .from(gameSessions)
+    .where(
+      cursor ? and(where, before({ startsAt: new Date(cursor.startsAtMs), id: cursor.id })) : where,
+    )
+    .orderBy(...NEWEST_FIRST)
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    items: await viewerDtos(deps, userId, g, page),
+    nextCursor: rows.length > limit && last ? `${last.startsAt.getTime()}_${last.id}` : null,
+  };
 }
 
 // ---------- дії майстра над сесією ----------

@@ -1,10 +1,12 @@
 import { Router } from 'express';
+import { SESSIONS_EARLIER_HEADER } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import {
   cancelSession,
   finishSession,
+  listEarlierSessions,
   listGameSessions,
   reload,
   rescheduleSession,
@@ -16,13 +18,20 @@ import { raiseXCard } from './x-card.js';
 import { getSessionAlternatives } from '../scheduling/reschedule.service.js';
 import { getSessionWindowSlots } from './start-window.js';
 
-/** Монтується на `/api/games/:id`: список сесій гри. */
+/** Монтується на `/api/games/:id`: список сесій гри й раніші сторінками. */
 export function gameSessionsRouter(deps: AppDeps): Router {
   const router = Router({ mergeParams: true });
   const auth = requireAuth(deps);
   router.get('/sessions', auth, requireActive, async (req, res) => {
     const id = numericId((req.params as { id?: string }).id);
-    res.json(await listGameSessions(deps, req.user!.userId, id));
+    const { items, hasEarlier } = await listGameSessions(deps, req.user!.userId, id);
+    // Тіло — масив, як і раніше (закешований старий сайт); «є раніші» — у заголовку. Завжди явно:
+    // за незмінного ETag (304) браузер лишив би заголовок попередньої відповіді.
+    res.set(SESSIONS_EARLIER_HEADER, hasEarlier ? '1' : '0').json(items);
+  });
+  router.get('/sessions/earlier', auth, requireActive, async (req, res) => {
+    const id = numericId((req.params as { id?: string }).id);
+    res.json(await listEarlierSessions(deps, req.user!.userId, id, req.query));
   });
   return router;
 }

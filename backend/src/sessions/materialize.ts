@@ -1,5 +1,10 @@
-import { and, eq, gt, gte, inArray, or } from 'drizzle-orm';
-import { CAMPAIGN_PAUSED_REASON, expandOccurrences, SESSION_WINDOW_DAYS } from '@nri/shared';
+import { and, eq, gt, gte, inArray, lt, or } from 'drizzle-orm';
+import {
+  CAMPAIGN_PAUSED_REASON,
+  expandOccurrences,
+  SESSION_WINDOW_DAYS,
+  SESSIONS_PAST_DAYS,
+} from '@nri/shared';
 import type { Db } from '../db/client.js';
 import { games, gameSessions, notes } from '../db/schema/index.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -376,10 +381,20 @@ export async function logSessionsCancelled(
   }
 }
 
-/** Сесії гри для списку: минулі `pastDays` діб і всі майбутні (з перенесеними). */
-export function sessionsWindow(gameId: number, now: Date, pastDays = 30) {
+/** Початок вікна списку сесій: раніші — лише незавершені або сторінками. */
+export const sessionsCutoff = (now: Date): Date =>
+  new Date(now.getTime() - SESSIONS_PAST_DAYS * DAY_MS);
+
+/** Сесії гри для списку: минулі `SESSIONS_PAST_DAYS` діб і всі майбутні (з перенесеними). */
+export function sessionsWindow(gameId: number, now: Date) {
+  return and(eq(gameSessions.gameId, gameId), gte(gameSessions.startsAt, sessionsCutoff(now)));
+}
+
+/** Старші за вікно списку, але не завершені (`scheduled`) — список показує найновіші з них. */
+export function oldUnfinished(gameId: number, now: Date) {
   return and(
     eq(gameSessions.gameId, gameId),
-    gte(gameSessions.startsAt, new Date(now.getTime() - pastDays * DAY_MS)),
+    lt(gameSessions.startsAt, sessionsCutoff(now)),
+    eq(gameSessions.status, 'scheduled'),
   );
 }

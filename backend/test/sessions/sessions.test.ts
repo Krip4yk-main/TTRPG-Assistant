@@ -161,6 +161,164 @@ describe('GET /api/games/:id/sessions', () => {
   });
 });
 
+describe('old sessions (PROD-4)', () => {
+  /** Сесія `daysAgo` діб тому (ціла секунда) напряму в БД. */
+  async function old(
+    gameId: number,
+    daysAgo: number,
+    patch: Partial<typeof gameSessions.$inferInsert> = {},
+  ): Promise<number> {
+    const [r] = await db
+      .insert(gameSessions)
+      .values({
+        gameId,
+        startsAt: new Date(Math.floor(Date.now() / 1000) * 1000 - daysAgo * DAY),
+        durationMinutes: 240,
+        status: 'done',
+        origin: 'manual',
+        ...patch,
+      })
+      .$returningId();
+    return r!.id;
+  }
+  const list = async (gameId: number, cookie: string) => {
+    const r = await call('get', `/api/games/${gameId}/sessions`, cookie);
+    expect(r.status).toBe(200);
+    return {
+      ids: (r.body as SessionDto[]).map((s) => s.id),
+      items: r.body as SessionDto[],
+      more: r.headers['x-sessions-earlier'],
+    };
+  };
+  const earlier = (gameId: number, cookie?: string, q = '') =>
+    call('get', `/api/games/${gameId}/sessions/earlier${q}`, cookie);
+
+  it('unfinished past sessions are listed without the 30-day limit; done and cancelled are earlier', async () => {
+    const { gm, gameId } = await weekly();
+    expect((await list(gameId, gm.cookie)).more).toBe('0');
+    const forgotten = await old(gameId, 200, { status: 'scheduled' });
+    const done = await old(gameId, 40, { summary: 'Знайшли карту' });
+    const cancelled = await old(gameId, 60, { status: 'cancelled', cancelReason: 'Хвороба' });
+    const recent = await old(gameId, 29);
+    const l = await list(gameId, gm.cookie);
+    expect(l.ids.slice(0, 2)).toEqual([forgotten, recent]);
+    expect(l.ids).not.toContain(done);
+    expect(l.ids).not.toContain(cancelled);
+    expect(l.more).toBe('1');
+    const e = await earlier(gameId, gm.cookie);
+    expect(e.status).toBe(200);
+    expect(e.body.items.map((s: SessionDto) => s.id)).toEqual([done, cancelled]);
+    expect(e.body.items[0].summary).toBe('Знайшли карту');
+    expect(e.body.nextCursor).toBeNull();
+    // Забуту сесію можна завершити — і вона переходить до раніших.
+    const fin = await call('post', `/api/sessions/${forgotten}/finish`, gm.cookie, {
+      attendance: [],
+      summary: 'Нарешті',
+    });
+    expect(fin.status).toBe(200);
+    expect((await list(gameId, gm.cookie)).ids).not.toContain(forgotten);
+    expect((await earlier(gameId, gm.cookie)).body.items.at(-1)).toMatchObject({
+      id: forgotten,
+      status: 'done',
+      summary: 'Нарешті',
+    });
+  });
+
+  it('20 per page by default; equal start times neither repeat nor get lost between pages', async () => {
+    const { gm, gameId } = await weekly();
+    const at = new Date(Math.floor(Date.now() / 1000) * 1000 - 50 * DAY);
+    const ids: number[] = [];
+    for (let i = 0; i < 45; i++) ids.push(await old(gameId, 0, { startsAt: at }));
+    const got: number[] = [];
+    const sizes: number[] = [];
+    let q = '';
+    for (let guard = 0; guard < 5; guard++) {
+      const r = await earlier(gameId, gm.cookie, q);
+      sizes.push(r.body.items.length);
+      got.push(...r.body.items.map((s: SessionDto) => s.id));
+      if (!r.body.nextCursor) break;
+      q = `?cursor=${encodeURIComponent(r.body.nextCursor)}`;
+    }
+    expect(sizes).toEqual([20, 20, 5]);
+    expect(got).toEqual([...ids].reverse());
+    // Рівно повна остання сторінка — без зайвої порожньої.
+    const exact = await earlier(gameId, gm.cookie, '?limit=45');
+    expect(exact.body.items).toHaveLength(45);
+    expect(exact.body.nextCursor).toBeNull();
+  });
+
+  it('the list keeps the 50 newest unfinished; the rest is reachable page by page', async () => {
+    const { gm, gameId } = await weekly();
+    const at = new Date(Math.floor(Date.now() / 1000) * 1000 - 90 * DAY);
+    const ids: number[] = [];
+    // Однаковий час — межа «50 найновіших» проходить по id.
+    for (let i = 0; i < 53; i++) {
+      ids.push(await old(gameId, 0, { status: 'scheduled', startsAt: at }));
+    }
+    const done = await old(gameId, 45);
+    const l = await list(gameId, gm.cookie);
+    expect(l.ids.slice(0, 50)).toEqual(ids.slice(3));
+    expect(l.ids).not.toContain(ids[2]);
+    expect(l.more).toBe('1');
+    const e = await earlier(gameId, gm.cookie);
+    expect(e.body.items.map((s: SessionDto) => s.id)).toEqual([done, ids[2], ids[1], ids[0]]);
+  });
+
+  it('earlier sessions: the same access as the list, per-viewer RSVP and summaries', async () => {
+    const { gm, gameId } = await weekly();
+    const p = await userWithAge(25);
+    const other = await userWithAge(25);
+    const stranger = await userWithAge(25);
+    await join(gm, gameId, p);
+    await join(gm, gameId, other);
+    const id = await old(gameId, 40, { summary: 'Таємниця' });
+    await db.insert(sessionRsvp).values([
+      { sessionId: id, userId: p.id, status: 'going' },
+      { sessionId: id, userId: other.id, status: 'not_going' },
+    ]);
+    const mine = (await earlier(gameId, p.cookie)).body.items[0];
+    expect(mine).toMatchObject({ summary: 'Таємниця', myRsvp: 'going', rsvpSummary: null });
+    expect((await earlier(gameId, gm.cookie)).body.items[0]).toMatchObject({
+      myRsvp: null,
+      rsvpSummary: { going: 1, notGoing: 1 },
+    });
+    expect((await earlier(gameId)).status).toBe(401);
+    const s = await earlier(gameId, stranger.cookie);
+    expect([s.status, s.body.error.code]).toEqual([403, 'NOT_A_MEMBER']);
+    await call('post', `/api/games/${gameId}/leave`, p.cookie, {
+      noteForGm: 'Не встигаю за розкладом',
+    });
+    const left = await earlier(gameId, p.cookie);
+    expect([left.status, left.body.error.code]).toEqual([403, 'NOT_A_MEMBER']);
+    // Відповідь того, хто вийшов, майстру більше не показується.
+    expect((await earlier(gameId, gm.cookie)).body.items[0].rsvpSummary).toMatchObject({
+      going: 0,
+      notGoing: 1,
+    });
+    const draftGm = await userWithAge(30);
+    const draft = await createGame(draftGm.cookie);
+    expect((await earlier(draft, p.cookie)).status).toBe(404);
+    expect((await earlier(999_999, p.cookie)).status).toBe(404);
+  });
+
+  it('bad cursor and limit → 400', async () => {
+    const { gm, gameId } = await weekly();
+    for (const q of [
+      'cursor=abc',
+      'cursor=1_2_3',
+      'cursor=-1_2',
+      'cursor=999999999999999_1',
+      'cursor=1_1&cursor=2_2',
+      'limit=0',
+      'limit=101',
+      'limit=x',
+    ]) {
+      expect((await earlier(gameId, gm.cookie, `?${q}`)).status, q).toBe(400);
+    }
+    expect((await earlier(gameId, gm.cookie, '?cursor=')).status).toBe(200);
+  });
+});
+
 describe('POST /api/sessions/:id/reschedule', () => {
   it('GM moves a session; it stays moved after re-materialization; event', async () => {
     const { gm, gameId } = await weekly();

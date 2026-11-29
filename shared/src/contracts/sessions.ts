@@ -13,6 +13,44 @@ export type SessionOrigin = (typeof SESSION_ORIGINS)[number];
 /** Сесії матеріалізуються на 4 тижні вперед (рішення власника). */
 export const SESSION_WINDOW_DAYS = 28;
 
+/** Список сесій гри: минулі — за стільки діб (незавершені — без межі часу). */
+export const SESSIONS_PAST_DAYS = 30;
+/** Скільки незавершених, старших за `SESSIONS_PAST_DAYS`, список віддає одразу (найновіші). */
+export const SESSIONS_UNFINISHED_MAX = 50;
+/**
+ * Заголовок відповіді `GET /api/games/:id/sessions`: `1` — є раніші сесії
+ * (`GET /api/games/:id/sessions/earlier`); без заголовка — немає.
+ */
+export const SESSIONS_EARLIER_HEADER = 'X-Sessions-Earlier';
+export const EARLIER_SESSIONS_PAGE = 20;
+export const EARLIER_SESSIONS_PAGE_MAX = 100;
+
+/** Найбільший момент, який приймає `DATETIME` MySQL (кінець 9999 року), мс. */
+const MAX_DATETIME_MS = 253_402_300_799_000;
+
+/** `GET /api/games/:id/sessions/earlier?cursor=&limit=`; `cursor` — `nextCursor` попередньої. */
+export const earlierSessionsQuerySchema = z.object({
+  // Порожній `cursor=` — як відсутній.
+  cursor: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string()
+      .regex(/^\d{1,15}_\d{1,15}$/)
+      .transform((s) => {
+        const [ms, id] = s.split('_').map(Number) as [number, number];
+        return { startsAtMs: ms, id };
+      })
+      .refine((c) => c.startsAtMs <= MAX_DATETIME_MS)
+      .optional(),
+  ),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(EARLIER_SESSIONS_PAGE_MAX)
+    .default(EARLIER_SESSIONS_PAGE),
+});
+
 /** RSVP на майбутню сесію: «буду» / «не зможу». */
 export const RSVP_STATUSES = ['going', 'not_going'] as const;
 export type RsvpStatus = (typeof RSVP_STATUSES)[number];
@@ -132,6 +170,12 @@ export interface SessionDto {
    * перевіряє клієнт за годинником.
    */
   xCard: boolean;
+}
+
+/** Раніші сесії гри: новіші першими; `nextCursor` — для `?cursor=`, `null` — кінець. */
+export interface EarlierSessionsDto {
+  items: SessionDto[];
+  nextCursor: string | null;
 }
 
 /** X-Card можна підняти за стільки хвилин до початку сесії і стільки ж після її кінця. */
