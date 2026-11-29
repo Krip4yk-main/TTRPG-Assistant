@@ -9,14 +9,18 @@
 #   main    prod-<commit>    NG_APP_DEPLOY_ENV=prod, NG_APP_DEV_LOGIN=false   deploy/images-prod.yaml
 #
 # What it does, on every push to beta or main (or started by hand from the Actions tab, on one of those two):
-#   1. builds the four images from the repository's own Dockerfiles (backend, bot, frontend, backup)
+#   1. works out the version once (scripts/version.mjs: the file VERSION and the number of commits; full git
+#      history) and builds the four images from the repository's own Dockerfiles (backend, bot, frontend, backup)
+#      with it as the build argument APP_VERSION; the version is also in the run's summary
+#      (docs/ops/version.md)
 #   2. pushes them to ghcr.io, tagged with the environment and the commit ID (the tags are for people)
 #   3. reads each pushed image's digest (the fingerprint of its exact content) and writes the four digests into
 #      the digest file of this branch, on the branch deploy
 # The cluster's Argo CD reads the digest file from the branch deploy about every 30 s and rolls the services to
 # those digests (lab/cluster/pods/ttrpg/). Nothing reaches into the lab; the workflow needs no secret besides
 # GitHub's own token. Everything else (bot name, login providers, secrets, backup settings) is in .env on the
-# server: the only build-time settings are the frontend's environment and dev login, and they come from the branch.
+# server: the only build-time settings are the version and the frontend's environment and dev login, and they come
+# from the commit and the branch.
 #
 # Why digests: a tag on ghcr.io can be overwritten with other content; a digest names one exact image, so the
 # cluster runs what this run built and nothing else.
@@ -69,8 +73,42 @@ env:
   DIGEST_FILE: ${{ github.ref_name == 'main' && 'deploy/images-prod.yaml' || 'deploy/images.yaml' }}
 
 jobs:
+  version:
+    name: Work out the version
+    # a manual run from any other branch builds nothing
+    if: github.ref_name == 'beta' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # the whole history: the last number of the version is a count of commits
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Version of this commit
+        id: version
+        env:
+          VERSION_CHANNEL: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=$(node scripts/version.mjs)
+          # nothing but a version goes into the outputs, the build arguments and the summary; here a number is
+          # required (x means the history is incomplete)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|dev))?$ ]]; then
+            echo "not a version: ${version@Q}" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Version \`${version}\` from commit \`${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build ${{ matrix.part }}
+    needs: version
     # a manual run from any other branch builds nothing
     if: github.ref_name == 'beta' || github.ref_name == 'main'
     runs-on: ubuntu-latest
@@ -108,8 +146,10 @@ jobs:
         with:
           context: .
           file: ${{ matrix.file }}
-          # only the frontend takes build arguments
-          build-args: ${{ matrix.args }}
+          # the version for all four; the rest is for the frontend only
+          build-args: |
+            APP_VERSION=${{ needs.version.outputs.version }}
+            ${{ matrix.args }}
           push: true
           # the owner's name in lower case: ghcr.io accepts no capitals
           tags: ghcr.io/krip4yk-main/ttrpg-${{ matrix.part }}:${{ env.TAG_PREFIX }}-${{ github.sha }}

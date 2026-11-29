@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { VERSION_PATTERN, currentVersion } from '../../scripts/version.mjs';
 
 const root = new URL('../', import.meta.url);
 const envFile = new URL('.env', root);
@@ -71,12 +72,25 @@ function themeStyleVersion() {
   return hash.digest('hex').slice(0, 12);
 }
 
+/**
+ * Версія сервісу: `NG_APP_VERSION` (CI) або, без неї, VERSION і git (`-local`). Чуже значення
+ * зупиняє збірку: довільний текст не має потрапити в код сайту.
+ */
+function appVersion() {
+  const version = get('NG_APP_VERSION') || currentVersion({ channel: '' });
+  if (!VERSION_PATTERN.test(version) || version.length > 32) {
+    throw new Error(`NG_APP_VERSION: не версія сервісу: ${JSON.stringify(version)}`);
+  }
+  return version;
+}
+
 const config = {
   devLogin: get('NG_APP_DEV_LOGIN') === 'true',
   deployEnv: ['dev', 'prod'].includes(get('NG_APP_DEPLOY_ENV'))
     ? get('NG_APP_DEPLOY_ENV')
     : 'local',
   themeStyleVersion: themeStyleVersion(),
+  version: appVersion(),
 };
 
 const deployEnv = config.deployEnv;
@@ -128,6 +142,8 @@ export interface RuntimeConfig {
   readonly deployEnv: string;
   /** Версія бандлів стилів дизайнів для \`?v=\` (хеш вихідних стилів і пакетів шрифтів). */
   readonly themeStyleVersion: string;
+  /** Версія сервісу (0.31.4-beta), див. docs/ops/version.md. */
+  readonly version: string;
 }
 
 export type DevLoginMode = 'local' | 'beta' | 'off';

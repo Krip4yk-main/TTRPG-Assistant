@@ -13,7 +13,14 @@ ARG NG_APP_DEV_LOGIN="false"
 ARG NG_APP_DEPLOY_ENV="prod"
 ENV NG_APP_DEV_LOGIN=${NG_APP_DEV_LOGIN} \
     NG_APP_DEPLOY_ENV=${NG_APP_DEPLOY_ENV}
-RUN npm run build -w shared && npm run build -w frontend
+RUN npm run build -w shared
+# Версія збірки (docs/ops/version.md) — якнайнижче, щоб її зміна не скидала кеш шарів вище;
+# без APP_VERSION сайт бере запасну з VERSION.
+COPY VERSION ./
+COPY scripts/version.mjs scripts/
+ARG APP_VERSION=""
+ENV NG_APP_VERSION=${APP_VERSION}
+RUN npm run build -w frontend
 
 # Статика за nginx; /api і /socket.io проксіює зовнішній reverse proxy на бекенд.
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
@@ -25,3 +32,5 @@ ENV DEPLOY_ENV=${NG_APP_DEPLOY_ENV}
 COPY frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/frontend/dist/frontend/browser /usr/share/nginx/html
 EXPOSE 8080
+ARG APP_VERSION=""
+ENV APP_VERSION=${APP_VERSION}

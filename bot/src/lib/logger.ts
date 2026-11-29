@@ -7,6 +7,7 @@ import {
   scrubLogText,
   serializeErrorForLog,
 } from '@nri/shared';
+import { appVersion } from './version.js';
 
 /**
  * Єдиний логер бота (План 23) — як у бекенді: pino, JSON у stdout, рівень з `LOG_LEVEL`
@@ -38,14 +39,6 @@ const REDACT_PATHS = [
 ];
 
 const require = createRequire(import.meta.url);
-
-function packageVersion(): string {
-  try {
-    return (require('../../package.json') as { version?: string }).version ?? 'unknown';
-  } catch {
-    return 'unknown';
-  }
-}
 
 function prettyAvailable(): boolean {
   try {
@@ -80,7 +73,7 @@ export const logger: Logger = pino(
     base: {
       service: 'bot',
       env: process.env.DEPLOY_ENV ?? 'local',
-      version: process.env.APP_VERSION ?? packageVersion(),
+      version: appVersion(),
     },
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: { paths: REDACT_PATHS, censor: REDACTED },

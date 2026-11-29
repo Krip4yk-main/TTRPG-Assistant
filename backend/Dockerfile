@@ -24,7 +24,13 @@ COPY --from=build /app/shared/dist shared/dist
 COPY --from=build /app/backend/src backend/src
 COPY backend/tsconfig.json backend/
 COPY tsconfig.base.json ./
+# Запасна версія (збірка без APP_VERSION): scripts/version.mjs читає VERSION.
+COPY VERSION ./
+COPY scripts/version.mjs scripts/
 USER node
 WORKDIR /app/backend
 EXPOSE 3000
 CMD ["node", "--import", "tsx", "src/server.ts"]
+# Версія збірки (docs/ops/version.md); у кінці, щоб її зміна не скидала кеш шарів вище.
+ARG APP_VERSION=""
+ENV APP_VERSION=${APP_VERSION}

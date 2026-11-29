@@ -28,6 +28,10 @@ x-backend-env: &backend-env
   # Одне джерело правди про середовище — кореневий env-файл (перекриває backend/.env)
   DEPLOY_ENV: ${DEPLOY_ENV:-prod}
 
+# Версія збірки в усі чотири образи (docs/ops/version.md); порожня — запасна `MAJOR.MINOR.x-local`
+x-version-args: &version-args
+  APP_VERSION: ${APP_VERSION:-}
+
 services:
   mysql:
     <<: [*restart, *logging]
@@ -68,6 +72,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      args: *version-args
     restart: 'no'
     command: ['node', '--import', 'tsx', 'src/db/migrate.ts']
     env_file: backend/.env
@@ -84,6 +89,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      args: *version-args
     env_file: backend/.env
     environment:
       <<: *backend-env
@@ -111,6 +117,7 @@ services:
     build:
       context: .
       dockerfile: bot/Dockerfile
+      args: *version-args
     env_file: bot/.env
     environment:
       BACKEND_INTERNAL_URL: http://backend:3000/api/internal
@@ -128,6 +135,7 @@ services:
       dockerfile: frontend/Dockerfile
       # Налаштування фронтенду вшиваються на збірці (не секрети), див. frontend/.env.template
       args:
+        <<: *version-args
         NG_APP_DEPLOY_ENV: ${DEPLOY_ENV:-prod}
         NG_APP_DEV_LOGIN: ${NG_APP_DEV_LOGIN:-false}
     environment:
@@ -145,6 +153,7 @@ services:
     build:
       context: .
       dockerfile: scripts/ops/Dockerfile.backup
+      args: *version-args
     init: true
     # `docker compose stop`/оновлення: планувальник дочікується бекапу, що вже йде (дамп,
     # перевірка, вивантаження), а не обриває його через типові 10 с.

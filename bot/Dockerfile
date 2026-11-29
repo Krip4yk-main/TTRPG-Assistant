@@ -18,6 +18,12 @@ COPY bot/package.json bot/
 RUN npm ci --omit=dev --workspace shared --workspace bot --include-workspace-root=false --ignore-scripts
 COPY --from=build /app/shared/dist shared/dist
 COPY --from=build /app/bot/dist bot/dist
+# Запасна версія (збірка без APP_VERSION): scripts/version.mjs читає VERSION.
+COPY VERSION ./
+COPY scripts/version.mjs scripts/
 USER node
 WORKDIR /app/bot
 CMD ["node", "dist/bot.js"]
+# Версія збірки (docs/ops/version.md); у кінці, щоб її зміна не скидала кеш шарів вище.
+ARG APP_VERSION=""
+ENV APP_VERSION=${APP_VERSION}
