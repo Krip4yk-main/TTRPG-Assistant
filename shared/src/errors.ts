@@ -86,6 +86,7 @@ export const ERROR_CODES = [
   'TEXT_LANGUAGE',
   /** Стан тривоги про текст уже інший (її змінив хтось інший). */
   'TEXT_ALERT_RESOLVED',
+  'SAVED_SEARCH_LIMIT',
   'INTERNAL',
 ] as const;
 

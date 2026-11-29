@@ -220,6 +220,16 @@ export function renderNotification(
       const closes = formatWhen(params.closesAt, tz);
       if (closes) parts.push('', t('notify.poll.until', { closes }));
     }
+    // Зведення нових ігор: назва й посилання кожної.
+    if (kind === 'search.digest') {
+      for (const g of params.games ?? []) {
+        parts.push(
+          t('notify.search.game', { game: g.title }),
+          `${opts.siteUrl.replace(/\/+$/, '')}/games/${g.id}`,
+        );
+      }
+      if (params.more) parts.push(t('notify.search.more'));
+    }
     // Зміна умов гри: що саме змінилось (значення — лише на сторінці гри); невідомі поля пропускаються.
     const changed =
       kind === 'game.terms_changed'

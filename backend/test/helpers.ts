@@ -79,6 +79,7 @@ export function syncDbClock(pool: Pool): void {
 
 const TABLES = [
   'text_alerts',
+  'saved_searches',
   'sponsors',
   'tester_reports',
   'calendar_feeds',

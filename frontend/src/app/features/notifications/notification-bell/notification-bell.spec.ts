@@ -220,6 +220,33 @@ describe('NotificationBell', () => {
     expect(panel()!.textContent).not.toMatch(/notifications\.|\{\{/);
   });
 
+  it('new games digest: titles listed, «та інші» only when there are more', async () => {
+    const games = [
+      { id: 7, title: 'Морія' },
+      { id: 8, title: 'Рівендел' },
+    ];
+    await start(2);
+    await open([
+      notification(2, {
+        type: 'search.digest',
+        category: 'discovery',
+        params: { games, more: true },
+        link: '/?sort=newest',
+      }),
+      notification(1, {
+        type: 'search.digest',
+        category: 'discovery',
+        params: { games: games.slice(0, 1) },
+        link: '/games/7',
+      }),
+    ]);
+    const items = panel()!.querySelectorAll<HTMLAnchorElement>('a.item');
+    expect(items[0]!.textContent).toContain('«Морія», «Рівендел» та інші');
+    expect(items[0]!.getAttribute('href')).toBe('/?sort=newest');
+    expect(items[1]!.textContent).toContain('«Морія»');
+    expect(items[1]!.textContent).not.toContain('інші');
+  });
+
   it('changed game terms: what changed is listed by name', async () => {
     await start(1);
     await open([

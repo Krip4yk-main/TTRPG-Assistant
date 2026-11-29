@@ -13,16 +13,21 @@ export const NOTIFICATION_CATEGORIES = [
   'ratings',
   'moderation',
   'schedule',
+  'discovery',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
 /**
  * Категорії, які можна вимкнути й на сайті (не лише в Telegram): «Розклад» — голосування за
- * час, нагадування про календар, пропозиції перенесення (Plan 12). Вимкнена — сповіщення цієї
- * категорії не створюються взагалі (ні на сайті, ні в Telegram).
+ * час, нагадування про календар, пропозиції перенесення (Plan 12); «Нові ігри» — зведення за
+ * збереженими фільтрами (План 33). Вимкнена — сповіщення цієї категорії не створюються взагалі (ні
+ * на сайті, ні в Telegram).
  */
-export const SITE_OPTIONAL_CATEGORIES = ['schedule'] as const;
+export const SITE_OPTIONAL_CATEGORIES = ['schedule', 'discovery'] as const;
 export type SiteOptionalCategory = (typeof SITE_OPTIONAL_CATEGORIES)[number];
+
+/** Категорії, вимкнені за замовчуванням і на сайті, і в Telegram: лише за явним бажанням. */
+export const OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = ['discovery'];
 
 /**
  * Типи сповіщень (`notifications.type`): доменні події, що когось сповіщають,
@@ -62,7 +67,9 @@ export type SiteOptionalCategory = (typeof SITE_OPTIONAL_CATEGORIES)[number];
  * подій, `moderation`; на dev — звіти тестерів, на prod — відгуки користувачів): `tester.report` — власнику платформи на кожен новий звіт
  * (без параметрів); лише на сайті (`SITE_ONLY_TYPES`). Персонал без Telegram (не з подій,
  * `moderation`, План 20): `staff.telegram_required` — модератору/адміну/власнику без прив'язаного
- * Telegram, один раз назавжди: прив'язати Telegram (без параметрів, лише на сайті). Текст —
+ * Telegram, один раз назавжди: прив'язати Telegram (без параметрів, лише на сайті). Нові ігри (не
+ * з подій, `discovery`): `search.digest` — щоденне зведення за збереженими фільтрами (`games`,
+ * `more`). Текст —
  * `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
@@ -113,6 +120,7 @@ export const NOTIFICATION_TYPES = [
   'calendar.import_broken',
   'tester.report',
   'staff.telegram_required',
+  'search.digest',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -202,6 +210,10 @@ export interface NotificationParams {
   pollOptions?: NotificationPollOption[];
   /** Хто з учасників не зможе прийти (`session.rsvp_declined`), у порядку відповіді. */
   absentees?: NotificationActor[];
+  /** Нові ігри (`search.digest`), новіші першими, до `SEARCH_DIGEST_GAMES_MAX`. */
+  games?: { id: number; title: string }[];
+  /** Знайшлося більше, ніж у `games`. */
+  more?: boolean;
   /** Початок підсумку сесії з «…», якщо обрізано (`session.summary`). */
   excerpt?: string;
   /** Чому закрилось голосування (`poll.closed`). */
@@ -293,14 +305,23 @@ export const defaultQuietHours = (): QuietHours => ({
 });
 
 /**
- * Тіло `PUT /api/me/notification-prefs` — повна заміна налаштувань. `site`, `quietHours` (і ключ
- * `schedule` у `telegram`) можна не передавати — тоді лишається збережене значення (сумісність зі
+ * Тіло `PUT /api/me/notification-prefs` — повна заміна налаштувань. `site` (і ключ `discovery` у
+ * ньому), `quietHours` (і ключі `schedule`, `discovery` у `telegram`) можна не передавати — тоді лишається збережене значення (сумісність зі
  * старими клієнтами).
  */
 export const notificationPrefsInputSchema = z
   .object({
-    telegram: z.object({ ...telegramPrefsShape, schedule: z.boolean().optional() }).strict(),
-    site: z.object(sitePrefsShape).strict().optional(),
+    telegram: z
+      .object({
+        ...telegramPrefsShape,
+        schedule: z.boolean().optional(),
+        discovery: z.boolean().optional(),
+      })
+      .strict(),
+    site: z
+      .object({ ...sitePrefsShape, discovery: z.boolean().optional() })
+      .strict()
+      .optional(),
     quietHours: quietHoursSchema.optional(),
     /** Порожній список — нагадування вимкнено; дублікати прибираються. */
     reminderOffsets: z
@@ -322,12 +343,14 @@ export interface NotificationPrefsDto {
   quietHours: QuietHours;
 }
 
+const onByDefault = (c: NotificationCategory): boolean => !OFF_BY_DEFAULT_CATEGORIES.includes(c);
+
 export const defaultNotificationPrefs = (): NotificationPrefsDto => ({
-  telegram: Object.fromEntries(NOTIFICATION_CATEGORIES.map((c) => [c, true])) as Record<
+  telegram: Object.fromEntries(NOTIFICATION_CATEGORIES.map((c) => [c, onByDefault(c)])) as Record<
     NotificationCategory,
     boolean
   >,
-  site: Object.fromEntries(SITE_OPTIONAL_CATEGORIES.map((c) => [c, true])) as Record<
+  site: Object.fromEntries(SITE_OPTIONAL_CATEGORIES.map((c) => [c, onByDefault(c)])) as Record<
     SiteOptionalCategory,
     boolean
   >,
@@ -360,6 +383,11 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   }
   // Нагадування про календар — до редактора доступності.
   if (type === 'calendar.empty' || type === 'calendar.import_broken') return '/calendar';
+  // Одна нова гра — одразу до неї, кілька — до пошуку, новіші першими.
+  if (type === 'search.digest') {
+    const [first, ...rest] = p.games ?? [];
+    return first && rest.length === 0 && !p.more ? `/games/${first.id}` : '/?sort=newest';
+  }
   if (p.gameId === undefined) return '/';
   switch (type) {
     case 'poll.created':

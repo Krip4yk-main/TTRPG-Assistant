@@ -38,6 +38,7 @@ import {
   notes,
   notificationPrefs,
   notifications,
+  savedSearches,
   sessions,
   userProfiles,
   userSettings,
@@ -624,6 +625,7 @@ async function erasePersonalData(
     // Разом із рядками черги Telegram (FK CASCADE) — у них id чату.
     notifications,
     entityViews,
+    savedSearches,
   ] as const) {
     await tx.delete(t).where(eq(t.userId, userId));
   }

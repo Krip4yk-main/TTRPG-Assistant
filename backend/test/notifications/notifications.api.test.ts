@@ -193,8 +193,9 @@ describe('/api/me/notification-prefs', () => {
         ratings: true,
         moderation: true,
         schedule: true,
+        discovery: false,
       },
-      site: { schedule: true },
+      site: { schedule: true, discovery: false },
       reminderOffsets: [1440, 60],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
     });
@@ -205,8 +206,8 @@ describe('/api/me/notification-prefs', () => {
     expect(put.status).toBe(200);
     // Старий клієнт без `schedule`/`site`: вони лишаються збереженими (за замовчуванням — увімкнено).
     expect(put.body).toEqual({
-      telegram: { ...telegram, schedule: true },
-      site: { schedule: true },
+      telegram: { ...telegram, schedule: true, discovery: false },
+      site: { schedule: true, discovery: false },
       reminderOffsets: [2880, 15],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
     });
@@ -232,8 +233,8 @@ describe('/api/me/notification-prefs', () => {
       .values({ userId: u.id, telegram: legacy, reminderOffsets: [60] });
     const res = await call('get', '/api/me/notification-prefs', u.cookie);
     expect(res.body).toEqual({
-      telegram: { ...legacy, ratings: true, moderation: true, schedule: true },
-      site: { schedule: true },
+      telegram: { ...legacy, ratings: true, moderation: true, schedule: true, discovery: false },
+      site: { schedule: true, discovery: false },
       reminderOffsets: [60],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
     });
@@ -284,13 +285,13 @@ describe('/api/me/notification-prefs', () => {
     });
     expect(off.status).toBe(200);
     expect(off.body.telegram.schedule).toBe(false);
-    expect(off.body.site).toEqual({ schedule: false });
+    expect(off.body.site).toEqual({ schedule: false, discovery: false });
     const legacy = await call('put', '/api/me/notification-prefs', u.cookie, {
       telegram,
       reminderOffsets: [60],
     });
     expect(legacy.body.telegram.schedule).toBe(false);
-    expect(legacy.body.site).toEqual({ schedule: false });
+    expect(legacy.body.site).toEqual({ schedule: false, discovery: false });
     for (const site of [{ schedule: 'no' }, { games: false }, {}]) {
       const bad = await call('put', '/api/me/notification-prefs', u.cookie, {
         telegram,

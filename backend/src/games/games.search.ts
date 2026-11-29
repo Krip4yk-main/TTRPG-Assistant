@@ -32,6 +32,7 @@ import {
   searchFiltersSchema,
   type AgeRating,
   type AvailabilityDto,
+  type SavedFilters,
   type SearchFilters,
   type SearchGameCardDto,
   type SearchResultDto,
@@ -42,6 +43,8 @@ import type { SessionUser } from '../auth/session.service.js';
 import { getAvailability } from '../availability/availability.service.js';
 import { gameBusyIntervals, type GameBusy } from '../calendar/game-busy.service.js';
 import {
+  gameApplications,
+  gameBans,
   gameContentWarnings,
   gameMembers,
   gameSafetyTopics,
@@ -51,7 +54,7 @@ import {
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { importedBusyForUsers } from '../scheduling/ical/calendar-import.service.js';
-import { loadGames, resolveViewer, toCardDto, type Loaded } from './games.service.js';
+import { loadGames, toCardDto, viewerById, type Loaded } from './games.service.js';
 import { toCardView, viewerAge, type Viewer } from './games.visibility.js';
 
 const DAY_MS = 86_400_000;
@@ -371,7 +374,7 @@ function memoryFilter(
 async function calendarAvailability(
   deps: AppDeps,
   f: SearchFilters,
-  user: SessionUser | undefined,
+  userId: number | undefined,
 ): Promise<AvailabilityDto | null> {
   switch (f.calendar.mode) {
     case 'off':
@@ -379,8 +382,8 @@ async function calendarAvailability(
     case 'custom':
       return f.calendar.availability!;
     case 'mine':
-      if (!user) throw new AppError(401, 'UNAUTHENTICATED');
-      return getAvailability(deps, user.userId);
+      if (userId === undefined) throw new AppError(401, 'UNAUTHENTICATED');
+      return getAvailability(deps, userId);
   }
 }
 
@@ -478,27 +481,87 @@ export async function searchGames(
     const c = decodeCursor(deps, f.cursor, f.sort);
     after = { r: c.r, k: typeof c.k === 'string' ? new Date(c.k) : c.k, id: c.id };
   }
+  const { picked, next, viewer, now } = await runSearch(deps, user?.userId, f, after);
+  const items = picked.map(({ l, fit }) => {
+    const card = toCardView(toCardDto(l, now), l.row.gmUserId, viewer, now);
+    if (isRestrictedGame(card) || fit === undefined) return card;
+    return { ...card, fit } satisfies SearchGameCardDto;
+  });
+  return { items, nextCursor: next ? encodeCursor(deps, next, f.sort) : null };
+}
+
+/**
+ * Нові ігри за фільтром для зведення (План 33): ті самі умови, що в `searchGames` цього глядача,
+ * опубліковані в `(after, until]`; без недоступних за віком, власних і тих, де глядач учасник чи
+ * заявник (зокрема колишній) або забанений. Новіші першими.
+ */
+export async function searchNewGames(
+  deps: AppDeps,
+  userId: number,
+  filters: SavedFilters,
+  window: { after: Date; until: Date },
+  limit: number,
+): Promise<{ id: number; title: string; publishedAt: Date }[]> {
+  const f: SearchFilters = { ...filters, sort: 'newest', limit };
+  const own = (t: typeof gameMembers | typeof gameApplications | typeof gameBans) =>
+    notExists(
+      deps.db
+        .select({ one: sql`1` })
+        .from(t)
+        .where(and(eq(t.gameId, games.id), eq(t.userId, userId))),
+    );
+  const { picked } = await runSearch(deps, userId, f, null, [
+    gt(games.publishedAt, window.after),
+    lte(games.publishedAt, window.until),
+    ne(games.gmUserId, userId),
+    own(gameMembers),
+    own(gameApplications),
+    own(gameBans),
+  ]);
+  return picked.map(({ l }) => ({
+    id: l.row.id,
+    title: l.row.title,
+    publishedAt: l.row.publishedAt!,
+  }));
+}
+
+interface SearchRun {
+  picked: { l: Loaded; fit?: 'full' | 'partial' }[];
+  /** Рядок, від якого йде наступна сторінка; `null` — кінець. */
+  next: Loaded | null;
+  viewer: Viewer;
+  now: Date;
+}
+
+/** Спільне ядро пошуку. `extra` — додаткові умови зведення (тоді без недоступних за віком ігор). */
+async function runSearch(
+  deps: AppDeps,
+  userId: number | undefined,
+  f: SearchFilters,
+  after: After | null,
+  extra: SQL[] = [],
+): Promise<SearchRun> {
   const now = new Date();
   const [availability, viewer, busy] = await Promise.all([
-    calendarAvailability(deps, f, user),
-    resolveViewer(deps, user),
+    calendarAvailability(deps, f, userId),
+    userId === undefined ? null : viewerById(deps, userId),
     // Залогінений з увімкненим календарем (`mine`/`custom`): сесії його ігор і імпортовані
     // з iCal події — зайнятий час.
-    f.calendar.mode !== 'off' && user
-      ? viewerBusy(deps, user.userId, now, new Date(now.getTime() + FIT_HORIZON_DAYS * DAY_MS))
+    f.calendar.mode !== 'off' && userId !== undefined
+      ? viewerBusy(deps, userId, now, new Date(now.getTime() + FIT_HORIZON_DAYS * DAY_MS))
       : Promise.resolve([]),
   ]);
   const filter = memoryFilter(f, availability, busy, now);
   const { order, after: afterCond } = ordering(f.sort);
-  const base = sqlFilters(deps, f, now);
-  if (hasDetailFilters(f)) {
+  const base = [...sqlFilters(deps, f, now), ...extra];
+  if (extra.length || hasDetailFilters(f)) {
     const hide = hideRestricted(viewer, now);
     if (hide) base.push(hide);
   }
-  if (user) base.push(notBlockedGm(deps, user.userId));
+  if (userId !== undefined) base.push(notBlockedGm(deps, userId));
   const batch = filter ? BATCH : f.limit + 1;
 
-  const picked: { l: Loaded; fit?: 'full' | 'partial' }[] = [];
+  const picked: SearchRun['picked'] = [];
   let scanned = 0;
   let last: Loaded | null = null;
   let exhausted = false;
@@ -519,18 +582,10 @@ export async function searchGames(
     after = afterOf(last!, f.sort);
   }
 
-  let nextCursor: string | null = null;
+  let next: Loaded | null = null;
   if (picked.length > f.limit) {
     picked.length = f.limit;
-    nextCursor = encodeCursor(deps, picked.at(-1)!.l, f.sort);
-  } else if (!exhausted && last) {
-    nextCursor = encodeCursor(deps, last, f.sort);
-  }
-
-  const items = picked.map(({ l, fit }) => {
-    const card = toCardView(toCardDto(l, now), l.row.gmUserId, viewer, now);
-    if (isRestrictedGame(card) || fit === undefined) return card;
-    return { ...card, fit } satisfies SearchGameCardDto;
-  });
-  return { items, nextCursor };
+    next = picked.at(-1)!.l;
+  } else if (!exhausted) next = last;
+  return { picked, next, viewer, now };
 }

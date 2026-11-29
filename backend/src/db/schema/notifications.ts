@@ -32,6 +32,7 @@ const NOTIFICATION_CATEGORIES = [
   'ratings',
   'moderation',
   'schedule',
+  'discovery',
 ] as const satisfies NotificationCategory[];
 
 const id = (name: string) => bigint(name, { mode: 'number', unsigned: true });
@@ -84,7 +85,7 @@ export const notificationPrefs = mysqlTable('notification_prefs', {
   // зі значеннями за замовчуванням (`getPrefs`, `enqueueTelegram`).
   telegram: json('telegram').$type<Partial<Record<NotificationCategory, boolean>>>().notNull(),
   reminderOffsets: json('reminder_offsets').$type<number[]>().notNull(),
-  /** Сповіщення на сайті для категорій, що вимикаються (`SITE_OPTIONAL_CATEGORIES`); NULL — усі ввімкнено. */
+  /** Сповіщення на сайті для категорій, що вимикаються (`SITE_OPTIONAL_CATEGORIES`); NULL — за замовчуванням. */
   site: json('site').$type<Partial<Record<SiteOptionalCategory, boolean>>>(),
   /** Тихі години Telegram (`QuietHours` у `@nri/shared`): `HH:mm` у поясі `users.timezone`. */
   quietHoursEnabled: boolean('quiet_hours_enabled').notNull().default(true),

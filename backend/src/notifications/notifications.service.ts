@@ -48,7 +48,8 @@ const isSiteOptional = (c: NotificationCategory): boolean =>
   (SITE_OPTIONAL_CATEGORIES as readonly string[]).includes(c);
 
 /**
- * Прибирає сповіщення категорій, які одержувач вимкнув на сайті (`prefs.site`, напр. «Розклад»):
+ * Прибирає сповіщення категорій, які одержувач вимкнув на сайті (`prefs.site`, напр. «Розклад») чи
+ * не вмикав (вимкнені за замовчуванням «Нові ігри»):
  * такі не створюються взагалі — ні на сайті, ні в Telegram. Один запит, лише якщо є такі категорії.
  */
 export async function dropSiteMuted<T extends Pick<NewNotification, 'userId' | 'category'>>(
@@ -61,11 +62,12 @@ export async function dropSiteMuted<T extends Pick<NewNotification, 'userId' | '
     .select({ userId: notificationPrefs.userId, site: notificationPrefs.site })
     .from(notificationPrefs)
     .where(inArray(notificationPrefs.userId, [...new Set(optional.map((n) => n.userId))]));
-  const site = new Map(rows.map((r) => [r.userId, r.site ?? {}]));
+  const defaults: Record<string, boolean> = defaultNotificationPrefs().site;
+  const site = new Map<number, Record<string, boolean>>(
+    rows.map((r) => [r.userId, { ...defaults, ...r.site }]),
+  );
   return list.filter(
-    (n) =>
-      !isSiteOptional(n.category) ||
-      (site.get(n.userId) as Record<string, boolean> | undefined)?.[n.category] !== false,
+    (n) => !isSiteOptional(n.category) || (site.get(n.userId) ?? defaults)[n.category] !== false,
   );
 }
 
@@ -308,10 +310,11 @@ export async function putPrefs(
   body: unknown,
 ): Promise<NotificationPrefsDto> {
   const input = notificationPrefsInputSchema.parse(body);
-  // Не передані `site` / `quietHours` / `telegram.schedule` (старий клієнт) — лишаються збереженими.
+  // Не передані `site`, `quietHours`, `telegram.schedule`, `discovery` (старий клієнт) — лишаються
+  // збереженими.
   const current = await getPrefs(deps, userId);
   const telegram = { ...current.telegram, ...stripUndefined(input.telegram) };
-  const site = input.site ?? current.site;
+  const site = { ...current.site, ...stripUndefined(input.site ?? {}) };
   const quiet = input.quietHours ?? current.quietHours;
   const set = {
     telegram,

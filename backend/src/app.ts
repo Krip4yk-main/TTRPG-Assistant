@@ -67,6 +67,7 @@ import {
 import type { RealtimeHub } from './realtime/socket.js';
 import { healthRouter } from './http/health.js';
 import { publicConfigRouter } from './http/public-config.js';
+import { savedSearchesRouter } from './saved-searches/saved-searches.routes.js';
 import { csrfProtection, rateLimiters } from './http/security.js';
 import { requestLogger } from './http/request-log.js';
 
@@ -157,6 +158,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/me/sanctions', mySanctionsRouter(deps));
   app.use('/api/me/sanctions', mySanctionAppealsRouter(deps));
   app.use('/api/me/dead-games', myDeadGamesRouter(deps));
+  app.use('/api/me/saved-searches', savedSearchesRouter(deps));
   app.use('/api/me/text-alerts', myTextAlertsRouter(deps));
   app.use('/api/me/calendar-import', calendarImportRouter(deps));
   app.use('/api/me/calendar-feed', calendarFeedRouter(deps));

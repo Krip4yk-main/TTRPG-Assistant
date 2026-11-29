@@ -62,6 +62,11 @@ import {
   CALENDAR_IMPORT_JOB,
   runCalendarImportSync,
 } from '../scheduling/ical/calendar-import.service.js';
+import {
+  runSearchDigests,
+  SEARCH_DIGEST_EVERY_MS,
+  SEARCH_DIGEST_JOB,
+} from '../saved-searches/search-digest.js';
 import { DAILY_AT_UTC, DAILY_JOB, runDaily } from './daily.js';
 import { registerHandler, registerRecurring } from './registry.js';
 
@@ -119,6 +124,12 @@ export function registerJobs(): void {
     await runTermChangeNotices(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
   });
   registerRecurring(TERM_CHANGES_JOB, { everyMs: TERM_CHANGES_EVERY_MS });
+
+  // Зведення нових ігор за збереженими фільтрами: раз на локальну добу людини; ідемпотентно.
+  registerHandler(SEARCH_DIGEST_JOB, async (deps, _payload, job) => {
+    await runSearchDigests(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
+  });
+  registerRecurring(SEARCH_DIGEST_JOB, { everyMs: SEARCH_DIGEST_EVERY_MS });
 
   // Голосування за час: закриття за дедлайном / «всі проголосували»; ідемпотентно (умовний UPDATE).
   registerHandler(POLLS_CLOSE_JOB, async (deps, _payload, job) => {

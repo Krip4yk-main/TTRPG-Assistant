@@ -181,6 +181,14 @@
                             }
                     }}</span>
                   }
+                  @if (row.view.games.length) {
+                    <span class="extra"
+                      >{{ gameList(row.view.games)
+                      }}{{
+                        row.view.moreGames ? ' ' + ('notifications.search.more' | translate) : ''
+                      }}</span
+                    >
+                  }
                   @if (row.view.changed.length) {
                     <span class="extra">{{
                       'notifications.terms.list'

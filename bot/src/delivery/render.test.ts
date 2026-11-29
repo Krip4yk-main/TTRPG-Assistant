@@ -35,6 +35,8 @@ describe('renderNotification', () => {
     // Лише на сайті (у Telegram не ставиться), без гри.
     'tester.report',
     'staff.telegram_required',
+    // Без однієї гри: перелік нових.
+    'search.digest',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 
@@ -222,6 +224,26 @@ describe('renderNotification', () => {
         timeZone: 'Asia/Tokyo',
       }).text,
     ).toContain(`до ${formatWhen(closesAt, 'Asia/Tokyo')}`);
+  });
+
+  it('search.digest: every game with its link, titles as is; «more» only when there are', () => {
+    const games = [
+      { id: 7, title: 'Морія <b>' },
+      { id: 8, title: 'Рівендел' },
+    ];
+    expect(
+      render('search.digest', { games, more: true }).text.split(String.fromCharCode(10)),
+    ).toEqual([
+      '🔎 Нові ігри за вашими збереженими фільтрами:',
+      '• «Морія <b>»',
+      'https://nri.example/games/7',
+      '• «Рівендел»',
+      'https://nri.example/games/8',
+      'Є й інші — шукайте на сайті.',
+      '',
+      'Детальніше: https://nri.example/?sort=newest',
+    ]);
+    expect(render('search.digest', { games }).text).not.toContain('інші');
   });
 
   it('game.terms_changed: names of the changed fields only, unknown ones skipped', () => {

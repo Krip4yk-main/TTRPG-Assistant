@@ -22,7 +22,7 @@
             <li>
               <mat-slide-toggle
                 [attr.data-site-category]="category"
-                [checked]="site()?.[category] ?? true"
+                [checked]="site()?.[category] ?? false"
                 [disabled]="saving()"
                 [aria-describedby]="'site-hint-' + category"
                 (change)="setSite(category, $event.checked)"

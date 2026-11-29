@@ -236,6 +236,11 @@ export class NotificationBell {
     }
   }
 
+  /** «Назва», «Назва» — нові ігри зведення. */
+  protected gameList(titles: readonly string[]): string {
+    return titles.map((title) => `«${title}»`).join(', ');
+  }
+
   /** Назви змінених умов через кому. */
   protected termNames(keys: readonly string[]): string {
     return keys.map((key) => this.translate.instant(key) as string).join(', ');
