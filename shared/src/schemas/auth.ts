@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { acceptedLegalSchema } from '../legal.js';
 import { ianaTimezone, isoDate } from './common.js';
 
 export const completeProfileSchema = z.object({
@@ -9,6 +10,8 @@ export const completeProfileSchema = z.object({
     .regex(/^[\p{L}\p{N}_.-]+$/u),
   birthDate: isoDate,
   timezone: ianaTimezone.optional(),
+  /** Прийняті умови й політика (План 38). Немає — старий сайт: прийняття попросить плашка. */
+  acceptedLegal: acceptedLegalSchema.optional(),
 });
 export const changeNicknameSchema = completeProfileSchema.pick({ nickname: true });
 export type ChangeNicknameInput = z.infer<typeof changeNicknameSchema>;

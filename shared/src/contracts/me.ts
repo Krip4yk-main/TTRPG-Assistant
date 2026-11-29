@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { limitsConsentSchema, type AcceptedLegalDoc } from '../legal.js';
 import { ianaTimezone } from '../schemas/common.js';
 import { APPLICATION_CONSTRAINT_MAX, APPLICATION_CONSTRAINTS_MAX } from './applications.js';
 import type { ThemeId, UiPrefsDto } from './theme.js';
@@ -51,6 +52,13 @@ export interface MeDto {
   uiPrefs: UiPrefsDto;
   /** Мої межі — приватні нотатки для підстановки в заявку; лише тут, нікому більше не показуються. */
   myLimits: string[];
+  /**
+   * Чинна згода на «Мої межі» (План 38). Без неї збережені раніше межі лишаються, але в заявку не
+   * підставляються. Немає поля — старий бекенд.
+   */
+  limitsConsent?: boolean;
+  /** Чинні редакції, яких людина ще не прийняла (плашка); порожньо — усе прийнято. */
+  legalPending?: AcceptedLegalDoc[];
   /** «Вид за замовчуванням»: з яким видом відкривається нова вкладка. */
   defaultView: ViewMode;
 }
@@ -82,13 +90,18 @@ export const updateAvatarSchema = z
   });
 export type UpdateAvatarInput = z.infer<typeof updateAvatarSchema>;
 
-/** `PUT /api/me/limits` → `MeDto`. Приватні «Мої межі»: ті самі ліміти, що й `constraints` заявки; дублікати прибираються. */
+/**
+ * `PUT /api/me/limits` → `MeDto`. Приватні «Мої межі»: ті самі ліміти, що й `constraints` заявки;
+ * дублікати прибираються. `consent` — редакція щойно даної згоди (`LEGAL_DOCS.limits`); непорожні
+ * без чинної згоди → 422 `LIMITS_CONSENT_REQUIRED`. Порожні — відкликають її.
+ */
 export const updateMyLimitsSchema = z
   .object({
     limits: z
       .array(z.string().trim().min(1).max(APPLICATION_CONSTRAINT_MAX))
       .max(APPLICATION_CONSTRAINTS_MAX),
+    consent: limitsConsentSchema.optional(),
   })
   .strict()
-  .transform((v) => ({ limits: [...new Set(v.limits)] }));
+  .transform((v) => ({ ...v, limits: [...new Set(v.limits)] }));
 export type UpdateMyLimitsInput = z.output<typeof updateMyLimitsSchema>;

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  acceptLegalSchema,
   changeNicknameSchema,
   changeTimezoneSchema,
   completeProfileSchema,
@@ -17,6 +18,7 @@ import { clearSessionCookie } from '../auth/session.service.js';
 import { authIdentities } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { TG_LINK_PREFIX } from '../internal/internal.routes.js';
+import { acceptLegal } from './legal.service.js';
 import {
   changeAvatar,
   changeBirthDate,
@@ -79,9 +81,14 @@ export function usersRouter(deps: AppDeps): Router {
     res.json(await changeAvatar(deps, req.user!.userId, input));
   });
 
+  router.post('/legal', auth, requireActive, async (req, res) => {
+    await acceptLegal(deps, req.user!.userId, acceptLegalSchema.parse(req.body));
+    res.json(await getMe(deps, req.user!.userId));
+  });
+
   router.put('/limits', auth, requireActive, async (req, res) => {
-    const { limits } = updateMyLimitsSchema.parse(req.body);
-    res.json(await changeMyLimits(deps, req.user!.userId, limits));
+    const { limits, consent } = updateMyLimitsSchema.parse(req.body);
+    res.json(await changeMyLimits(deps, req.user!.userId, limits, consent));
   });
 
   router.patch('/theme', auth, requireActive, async (req, res) => {

@@ -16,5 +16,7 @@ export const publicConfigSchema = z.object({
   gamesChannelEnabled: z.boolean().optional(),
   /** Посилання на канал; `null` — вимкнено або посилання не задано. */
   gamesChannelUrl: z.string().min(1).nullable().optional(),
+  /** Публічний email для звернень (План 38); `null` — не задано, немає — старий бекенд. */
+  contactEmail: z.email().nullable().optional(),
 });
 export type PublicConfigDto = z.infer<typeof publicConfigSchema>;

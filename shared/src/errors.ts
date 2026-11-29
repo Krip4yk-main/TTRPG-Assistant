@@ -89,6 +89,8 @@ export const ERROR_CODES = [
   'SAVED_SEARCH_LIMIT',
   /** Telegram-канал нових ігор не налаштовано. */
   'CHANNEL_DISABLED',
+  /** «Мої межі» — лише з чинною згодою (`details.version` — редакція, яку слід показати). */
+  'LIMITS_CONSENT_REQUIRED',
   'INTERNAL',
 ] as const;
 

@@ -29,6 +29,7 @@ describe('GET /api/public-config', () => {
       providers: { telegram: false, google: false, discord: false },
       gamesChannelEnabled: false,
       gamesChannelUrl: null,
+      contactEmail: null,
     });
   });
 
@@ -47,7 +48,19 @@ describe('GET /api/public-config', () => {
       providers: { telegram: true, google: true, discord: true },
       gamesChannelEnabled: false,
       gamesChannelUrl: null,
+      contactEmail: null,
     });
+  });
+
+  it('shows the contact email from .env; a malformed one stops the start', async () => {
+    const email = ['legal', 'example.com'].join('@');
+    const res = await request(await appWith({ PUBLIC_CONTACT_EMAIL: email })).get(
+      '/api/public-config',
+    );
+    expect(publicConfigSchema.parse(res.body).contactEmail).toBe(email);
+    await expect(appWith({ PUBLIC_CONTACT_EMAIL: 'not an email' })).rejects.toThrow(
+      'PUBLIC_CONTACT_EMAIL',
+    );
   });
 
   it('needs both parts of a provider (id+secret, username+token)', async () => {
@@ -62,6 +75,7 @@ describe('GET /api/public-config', () => {
       providers: { telegram: false, google: false, discord: false },
       gamesChannelEnabled: false,
       gamesChannelUrl: null,
+      contactEmail: null,
     });
   });
 
@@ -85,6 +99,7 @@ describe('GET /api/public-config', () => {
     });
     const res = await request(app).get('/api/public-config');
     expect(Object.keys(res.body as object).sort()).toEqual([
+      'contactEmail',
       'gamesChannelEnabled',
       'gamesChannelUrl',
       'providers',

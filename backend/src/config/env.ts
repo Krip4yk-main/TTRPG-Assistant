@@ -127,6 +127,8 @@ const schema = z
       .string()
       .regex(/^https:\/\/t\.me\/[A-Za-z0-9_+/-]{1,64}$/)
       .optional(),
+    /** Публічний email для звернень (сторінки умов і політики); не задано — форма «Відгук». */
+    PUBLIC_CONTACT_EMAIL: z.email().max(254).optional(),
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
     DISCORD_CLIENT_ID: optional,

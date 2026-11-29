@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq, isNull } from 'drizzle-orm';
-import { LEFT_MEMBERS_LIMIT } from '@nri/shared';
+import { LEFT_MEMBERS_LIMIT, LEGAL_DOCS } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
   events,
@@ -101,7 +101,14 @@ describe('«Мої межі» — приватність', () => {
     const p = await userWithAge(25, 'Alpha');
     await join(gm, gameId, p);
     const marker = 'унікальний-маркер-меж-7731';
-    expect((await call('put', '/api/me/limits', p.cookie, { limits: [marker] })).status).toBe(200);
+    expect(
+      (
+        await call('put', '/api/me/limits', p.cookie, {
+          limits: [marker],
+          consent: LEGAL_DOCS.limits,
+        })
+      ).status,
+    ).toBe(200);
     const roster = await call('get', `/api/games/${gameId}/members`, gm.cookie);
     expect(roster.status).toBe(200);
     expect(JSON.stringify(roster.body)).not.toContain(marker);

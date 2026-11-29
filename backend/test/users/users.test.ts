@@ -25,7 +25,7 @@ import {
   deleteAccount,
   eraseAccount,
 } from '../../src/users/users.service.js';
-import { ageOn, localDate } from '@nri/shared';
+import { ageOn, LEGAL_DOCS, localDate } from '@nri/shared';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 
 const deps = await testDeps();
@@ -120,6 +120,8 @@ describe('GET /api/me', () => {
       ],
       uiPrefs: { tearAnimation: true, sendAnimation: true },
       myLimits: [],
+      limitsConsent: false,
+      legalPending: ['terms', 'privacy'],
       defaultView: 'player',
     });
     expect((await request(app).get('/api/me')).status).toBe(401);
@@ -674,6 +676,7 @@ describe('PUT /api/me/limits', () => {
     const cookie = await login(u.id);
     const res = await call('put', '/api/me/limits', cookie, {
       limits: ['  без павуків ', 'без павуків', 'без жорстокості до тварин'],
+      consent: LEGAL_DOCS.limits,
     });
     expect(res.status).toBe(200);
     expect(res.body.myLimits).toEqual(['без павуків', 'без жорстокості до тварин']);

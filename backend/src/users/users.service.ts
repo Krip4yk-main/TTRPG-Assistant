@@ -7,6 +7,7 @@ import {
   localDate,
   newTour,
   resolveTheme,
+  type AcceptedLegalDoc,
   type CompleteProfileInput,
   type MeChangeScope,
   type MeChangedPing,
@@ -36,6 +37,7 @@ import {
   gameTermChanges,
   gmBlacklist,
   hiddenProfileGames,
+  legalAcceptances,
   notes,
   notificationPrefs,
   notifications,
@@ -66,6 +68,7 @@ import {
 } from './leave-cascade.js';
 import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
+import { applyLimitsConsent, legalState, recordRegistration } from './legal.service.js';
 import { assertUpdated, liveUser } from './live-account.js';
 import { assertNicknameNotReserved } from './nickname.js';
 import {
@@ -133,6 +136,7 @@ export async function getMe(deps: Pick<AppDeps, 'db'>, userId: number): Promise<
     availableThemes: availableThemes(u.role),
     uiPrefs: { tearAnimation: u.qbTearAnimation, sendAnimation: u.uiSendAnimation },
     myLimits: u.myLimits,
+    ...(await legalState(db, userId)),
     defaultView: u.defaultView,
   };
 }
@@ -177,14 +181,24 @@ export async function changeAvatar(
   return getMe(deps, userId);
 }
 
-/** Збереження приватних «Моїх меж» (дублікати вже прибрані схемою). */
+/**
+ * Збереження приватних «Моїх меж» (дублікати вже прибрані схемою): непорожні — лише зі згодою,
+ * порожні її відкликають (`applyLimitsConsent`). Рядок під X: збереження й відкликання з двох
+ * вкладок не розійдуться.
+ */
 export async function changeMyLimits(
   deps: Pick<AppDeps, 'db'>,
   userId: number,
   limits: string[],
+  consent?: string,
 ): Promise<MeDto> {
-  const [res] = await deps.db.update(users).set({ myLimits: limits }).where(liveUser(userId));
-  assertUpdated(res);
+  await retryDeadlock(() =>
+    deps.db.transaction(async (tx) => {
+      const [res] = await tx.update(users).set({ myLimits: limits }).where(liveUser(userId));
+      assertUpdated(res);
+      await applyLimitsConsent(tx, userId, limits, consent);
+    }),
+  );
   return getMe(deps, userId);
 }
 
@@ -218,6 +232,7 @@ export async function completeProfile(
     return { ok: false, rejected: 'AGE_TOO_LOW' };
   }
   assertNickname(input.nickname);
+  let legalAccepted: AcceptedLegalDoc[] = [];
   try {
     const res = await retryDeadlock(() =>
       db.transaction(async (tx) => {
@@ -232,6 +247,8 @@ export async function completeProfile(
           })
           .where(and(eq(users.id, userId), eq(users.status, 'pending')));
         await assertNicknameNotReserved(tx, input.nickname);
+        if (r.affectedRows)
+          legalAccepted = await recordRegistration(tx, userId, input.acceptedLegal);
         return r;
       }),
     );
@@ -241,7 +258,7 @@ export async function completeProfile(
     throw err;
   }
   await evictUserSessionCache(deps, userId);
-  await logEvent(db, { type: 'user.activated', userId });
+  await logEvent(db, { type: 'user.activated', userId, payload: { legalAccepted } });
   await syncTextAlerts(deps, nicknameTarget(userId));
   return { ok: true };
 }
@@ -634,6 +651,7 @@ async function erasePersonalData(
     notifications,
     entityViews,
     savedSearches,
+    legalAcceptances,
   ] as const) {
     await tx.delete(t).where(eq(t.userId, userId));
   }

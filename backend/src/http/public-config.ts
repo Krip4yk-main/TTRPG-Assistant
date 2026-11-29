@@ -14,11 +14,12 @@ type ConfigEnv = Pick<
   | 'GOOGLE_CLIENT_SECRET'
   | 'DISCORD_CLIENT_ID'
   | 'DISCORD_CLIENT_SECRET'
+  | 'PUBLIC_CONTACT_EMAIL'
 >;
 
 /**
  * Публічні налаштування для фронтенду, виведені з `.env` бекенду. Лише те, що й так видно на
- * сторінці входу: ім'я бота, які способи входу ввімкнено, і публічний канал ігор. Жодних секретів, прапорців dev-входу,
+ * сторінці входу: ім'я бота, які способи входу ввімкнено, публічний канал ігор і публічний email. Жодних секретів, прапорців dev-входу,
  * версій чи адрес.
  */
 export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
@@ -33,6 +34,7 @@ export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
     },
     gamesChannelEnabled: !!env.TELEGRAM_GAMES_CHANNEL_ID,
     gamesChannelUrl: channelUrl(env),
+    contactEmail: env.PUBLIC_CONTACT_EMAIL ?? null,
   };
 }
 

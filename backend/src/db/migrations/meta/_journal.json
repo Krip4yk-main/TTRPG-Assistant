@@ -456,6 +456,13 @@
       "when": 1795986528919,
       "tag": "0064_plan35_tour",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "5",
+      "when": 1795993858533,
+      "tag": "0065_plan38_legal",
+      "breakpoints": true
     }
   ]
 }
