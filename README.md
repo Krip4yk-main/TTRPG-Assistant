@@ -46,6 +46,8 @@ npm run dev -w bot
 
 Логи: JSON у stdout із ротацією; необов'язковий збирач в Axiom і архів R2/B2 вмикається ключами в `.env` і `docker compose --profile logs up -d vector` — [`docs/ops/logging.md`](docs/ops/logging.md).
 
+Telegram-канал нових ігор (необов'язково, вмикається ключами в `backend/.env`): [`docs/ops/telegram-channel.md`](docs/ops/telegram-channel.md).
+
 Стан сервісів (внутрішніх і сторонніх): `GET /api/health/services` з токеном `HEALTH_TOKEN`, WebSocket `/health`, трекер `node scripts/health-watch.mjs` — [`docs/ops/health.md`](docs/ops/health.md).
 
 ### Збірка образів
