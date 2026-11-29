@@ -279,7 +279,7 @@ describe('NotificationBell', () => {
     expect(actions.map((a) => [a.textContent!.trim(), a.getAttribute('href')])).toEqual([
       ['Відновити', '/games/7?action=resume'],
       ['Оголосити донабір', '/games/7?action=recruit'],
-      ['Завершити кампейн', '/games/7?action=finish'],
+      ['Завершити кампанію', '/games/7?action=finish'],
     ]);
     // Дії — окремі посилання, не всередині рядка-посилання.
     expect(items[0]!.querySelector('a')).toBeNull();

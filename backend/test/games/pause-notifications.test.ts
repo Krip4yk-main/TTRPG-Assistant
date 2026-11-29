@@ -100,7 +100,7 @@ async function insertGame(
     .insert(games)
     .values({
       gmUserId,
-      title: 'Кампейн на паузі',
+      title: 'Кампанія на паузі',
       description: 'Опис',
       systemId: s!.id,
       genreId: g!.id,
@@ -304,7 +304,7 @@ describe('long-pause reminder (game.long_pause)', () => {
       eventId: null,
       entityType: 'game',
       entityId: id,
-      payload: { gameId: id, gameTitle: 'Кампейн на паузі' },
+      payload: { gameId: id, gameTitle: 'Кампанія на паузі' },
     });
     // Лише майстру.
     expect(await notesOf(member.id, 'game.long_pause')).toHaveLength(0);

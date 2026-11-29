@@ -55,7 +55,7 @@ describe('renderNotification', () => {
   it('moderation: resolved complaint without details; digest with the count and the queue link', () => {
     const resolved = render('complaint.resolved', {});
     expect(resolved.text.split('\n')).toEqual([
-      '🛡️ Твою скаргу розглянуто. Дякуємо, що допомагаєш зберігати спільноту безпечною!',
+      '🛡️ Вашу скаргу розглянуто. Дякуємо, що допомагаєте зберігати спільноту безпечною!',
       '',
       'Детальніше: https://nri.example/',
     ]);
@@ -94,7 +94,7 @@ describe('renderNotification', () => {
       reason: 'Неявка без попередження',
     });
     expect(imposed.text.split('\n')).toEqual([
-      '⚠️ На твій акаунт накладено обмеження «заборона подаватися на платні ігри» до ср, 2 грудня о 12:00.',
+      '⚠️ На ваш акаунт накладено обмеження «заборона подаватися на платні ігри» до ср, 2 грудня о 12:00.',
       'Причина: Неявка без попередження',
       '',
       'Детальніше: https://nri.example/my-sanctions',
@@ -107,13 +107,13 @@ describe('renderNotification', () => {
     expect(permanent.text).toContain('безстрокове обмеження «блокування акаунта»');
     expect(permanent.text).not.toContain('{');
     const lifted = render('sanction.lifted', { sanctionType: 'warning' });
-    expect(lifted.text.split('\n')[0]).toBe('✅ Обмеження «попередження» з твого акаунта знято.');
+    expect(lifted.text.split('\n')[0]).toBe('✅ Обмеження «попередження» з вашого акаунта знято.');
   });
 
   it('appeal.decided: accepted / rejected with the note; link to my sanctions', () => {
     const accepted = render('appeal.decided', { sanctionType: 'global_ban', accepted: true });
     expect(accepted.text.split('\n')).toEqual([
-      '✅ Твою апеляцію прийнято: обмеження «блокування акаунта» знято.',
+      '✅ Вашу апеляцію прийнято: обмеження «блокування акаунта» знято.',
       '',
       'Детальніше: https://nri.example/my-sanctions',
     ]);
@@ -123,11 +123,11 @@ describe('renderNotification', () => {
       reason: 'Порушення підтверджено',
     });
     expect(rejected.text.split('\n').slice(0, 2)).toEqual([
-      '❌ Твою апеляцію на обмеження «попередження» відхилено.',
+      '❌ Вашу апеляцію на обмеження «попередження» відхилено.',
       'Причина: Порушення підтверджено',
     ]);
     expect(render('appeal.decided', {}).text).toContain(
-      'Твою апеляцію на обмеження «обмеження» розглянуто.',
+      'Вашу апеляцію на обмеження «обмеження» розглянуто.',
     );
   });
 
@@ -149,7 +149,7 @@ describe('renderNotification', () => {
     });
     expect(session.text).toBe(
       [
-        '⭐ Сесію гри «Гра» завершено — оціни тих, з ким грав(-ла).',
+        '⭐ Сесію гри «Гра» завершено — оцініть тих, з ким грали.',
         `Оцінити можна до ${formatWhen(closesAt)}.`,
         '',
         'Детальніше: https://nri.example/games/12/rate?session=56',
@@ -168,7 +168,7 @@ describe('renderNotification', () => {
     });
     expect(left.text).toBe(
       [
-        '⭐ Арагорн більше не грає в «Гра» — можеш оцінити цього гравця.',
+        '⭐ Арагорн більше не грає в «Гра» — можете оцінити цього гравця.',
         '',
         'Детальніше: https://nri.example/games/12/rate',
       ].join('\n'),
@@ -181,7 +181,7 @@ describe('renderNotification', () => {
     expect(anon.text.split('\n')[0]).toContain(uk.notify.someone);
     const deadline = render('rating.deadline', { gameId: 12, gameTitle: 'Гра', closesAt }, null);
     expect(deadline.text.split('\n')[0]).toBe(
-      '⏳ Вікно оцінювання в грі «Гра» скоро закриється — ще встигнеш оцінити тих, з ким грав(-ла).',
+      '⏳ Вікно оцінювання в грі «Гра» скоро закриється — ще встигнете оцінити тих, з ким грали.',
     );
     expect(deadline.text).toContain(`Оцінити можна до ${formatWhen(closesAt)}.`);
     const startsAt = '2026-11-27T17:00:00.000Z';
@@ -193,7 +193,7 @@ describe('renderNotification', () => {
       closesAt,
     });
     expect(sessionDeadline.text.split('\n')[0]).toBe(
-      `⏳ Вікно оцінювання сесії ${formatWhen(startsAt)} у грі «Гра» скоро закриється — ще встигнеш оцінити тих, з ким грав(-ла).`,
+      `⏳ Вікно оцінювання сесії ${formatWhen(startsAt)} у грі «Гра» скоро закриється — ще встигнете оцінити тих, з ким грали.`,
     );
     expect(sessionDeadline.text).toContain('https://nri.example/games/12/rate?session=56');
     expect(
@@ -250,7 +250,7 @@ describe('renderNotification', () => {
     expect(pinned).toContain('було чт, 26 листопада, початок між 18:30 і 20:00');
     // Нагадування майстру уточнити час.
     expect(render('session.time_unpinned', w).text).toMatch(
-      /Сесія гри «Прокляття Страда» \(пт, 27 листопада, початок між 19:00 і 21:00\).*Уточни/,
+      /Сесія гри «Прокляття Страда» \(пт, 27 листопада, початок між 19:00 і 21:00\).*Уточніть/,
     );
     expect(render('session.time_unpinned', w).text).toContain(
       'https://nri.example/games/12?session=56',
@@ -304,7 +304,7 @@ describe('renderNotification', () => {
       timeZone: 'America/New_York',
     });
     expect(ny.text.split('\n')[0]).toBe(
-      '▶️ Кампейн «Прокляття Страда» продовжується! Перша сесія — пт, 27 листопада о 12:00.',
+      '▶️ Кампанія «Прокляття Страда» продовжується! Перша сесія — пт, 27 листопада о 12:00.',
     );
     expect(ny.text).toContain('Детальніше: https://nri.example/games/12');
     expect(render('game.resumed', { ...base, recruit: true }).text).toContain('донабір');
@@ -338,7 +338,7 @@ describe('renderNotification', () => {
   it('pending reminder (to the GM, with the applicant) and expired (to the player)', () => {
     const r = render('application.pending_reminder');
     expect(r.text.split('\n')[0]).toBe(
-      '⏳ Заявка від Ґендальф на гру «Прокляття Страда» чекає на твоє рішення вже 3 дні. Через 14 днів без рішення вона стане простроченою.',
+      '⏳ Заявка від Ґендальф на гру «Прокляття Страда» чекає на ваше рішення вже 3 дні. Через 14 днів без рішення вона стане простроченою.',
     );
     expect(r.text).toContain('Детальніше: https://nri.example/games/12/applications');
     expect(render('application.pending_reminder', { gameId: 1, gameTitle: 'Гра' }).text).toMatch(
@@ -622,7 +622,7 @@ describe('smart reschedule and calendar reminder', () => {
       startWindowMinutes: null,
     });
     expect(r.text.split('\n')[0]).toBe(
-      '✋ Хтось із гравців підняв X-Card на сесії гри «Гра». Зупини або зміни сцену — без питань і без пошуку, хто це був.',
+      '✋ Хтось із гравців підняв X-Card на сесії гри «Гра». Зупиніть або змініть сцену — без питань і без пошуку, хто це був.',
     );
     expect(r.text).toContain('Детальніше: https://nri.example/games/12?session=56');
     expect(r.keyboard).toBeUndefined();
@@ -631,7 +631,7 @@ describe('smart reschedule and calendar reminder', () => {
   it('calendar.empty: explains can/cannot/unknown, links to the calendar', () => {
     const r = render('calendar.empty', { gameId: 12, gameTitle: 'Гра' });
     expect(r.text).toContain('майстер гри «Гра»');
-    expect(r.text).toContain('можеш, не можеш, чи це невідомо');
+    expect(r.text).toContain('можете, не можете, чи це невідомо');
     expect(r.text).toContain('Детальніше: https://nri.example/calendar');
   });
 
