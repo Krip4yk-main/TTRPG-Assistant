@@ -354,6 +354,48 @@ describe('NotificationsStore', () => {
       expect(ids()).toEqual([5, 4, 3]);
     });
 
+    it.each([
+      ['succeeds', () => ({ items: [notification(5), notification(4)], nextCursor: null })],
+      ['fails', () => null],
+    ])('a late loadFirst that %s does not overwrite a newer merge', async (_, response) => {
+      await login(2);
+      await loadFirst([notification(5), notification(4)]);
+      store.setPanelOpen(true);
+      const p = store.loadFirst();
+      const old = http.expectOne('/api/me/notifications');
+      events.get(NOTIFICATION_NEW_EVENT)!.next({ id: 6 });
+      http.expectOne('/api/me/notifications/unread-count').flush({ count: 2 });
+      // Новіша відповідь: 6 з'явилось, 4 відкликано.
+      http
+        .expectOne('/api/me/notifications')
+        .flush({ items: [notification(6), notification(5)], nextCursor: null });
+      await flushAsync();
+      const body = response();
+      if (body) old.flush(body);
+      else old.flush(null, { status: 500, statusText: 'Server Error' });
+      await p;
+      expect(store.items().map((n) => n.id)).toEqual([6, 5]);
+      expect(store.error()).toBe(false);
+      expect(store.loading()).toBe(false);
+    });
+
+    it('a slow loadFirst still applies when the newer merge failed', async () => {
+      await login(2);
+      await loadFirst([notification(5), notification(4)]);
+      store.setPanelOpen(true);
+      const p = store.loadFirst();
+      const old = http.expectOne('/api/me/notifications');
+      events.get(NOTIFICATION_NEW_EVENT)!.next({ id: 6 });
+      http.expectOne('/api/me/notifications/unread-count').flush({ count: 2 });
+      http
+        .expectOne('/api/me/notifications')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      await flushAsync();
+      old.flush({ items: [notification(5)], nextCursor: null });
+      await p;
+      expect(store.items().map((n) => n.id)).toEqual([5]);
+    });
+
     it('markRead 404 → the item is removed and the count re-read', async () => {
       await login(2);
       await loadFirst([notification(2), notification(1)]);
