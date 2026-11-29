@@ -142,6 +142,59 @@ describe('ApplyDialog', () => {
     }
   });
 
+  describe('сервер старої версії (без `questions`)', () => {
+    const url = '/api/games/7/applications';
+    const unknownQuestions = {
+      error: { code: 'VALIDATION', details: [{ code: 'unrecognized_keys', keys: ['questions'] }] },
+    };
+    const bad = { status: 400, statusText: 'Bad Request' };
+    const send = async (d: ApplyDialogData) => {
+      await create({ ...d, warningSlugs: [], customWarnings: [], questions: [] });
+      await submit();
+    };
+
+    it('одна повторна спроба без `questions`; решта тіла — та сама', async () => {
+      await send(data);
+      const req = http.expectOne(url);
+      expect(req.request.body.questions).toEqual([]);
+      req.flush(unknownQuestions, bad);
+      await settle();
+      const retry = http.expectOne(url);
+      const body = { ...(req.request.body as Record<string, unknown>) };
+      delete body['questions'];
+      expect(retry.request.body).toEqual(body);
+      retry.flush(created, { status: 201, statusText: 'Created' });
+      await settle();
+      await vi.waitFor(() =>
+        expect(close).toHaveBeenCalledWith({ status: 'applied', application: created }),
+      );
+    });
+
+    it('повторна спроба лише одна: друга відмова — помилка', async () => {
+      await send(data);
+      http.expectOne(url).flush(unknownQuestions, bad);
+      await settle();
+      http.expectOne(url).flush(unknownQuestions, bad);
+      await settle();
+      http.expectNone(url);
+      expect(el.textContent).toContain('errors.VALIDATION');
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('інша помилка перевірки чи код — без повторної спроби', async () => {
+      await send(data);
+      http
+        .expectOne(url)
+        .flush(
+          { error: { code: 'VALIDATION', details: [{ code: 'too_big', path: ['message'] }] } },
+          bad,
+        );
+      await settle();
+      http.expectNone(url);
+      expect(el.textContent).toContain('errors.VALIDATION');
+    });
+  });
+
   it('QUESTIONS_CHANGED: нові питання, відповіді на незмінені лишаються, решта полів — теж', async () => {
     await create({ ...data, questions: ['Перше?', 'Друге?', 'Третє?'] });
     await accept();

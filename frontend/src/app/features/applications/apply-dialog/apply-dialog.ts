@@ -30,12 +30,13 @@ import {
   APPLICATION_MESSAGE_MAX,
   type ApplicationCooldownDetails,
   type ApplicationDto,
+  type ApplicationInput,
   type ErrorCode,
   type QuestionsChangedDetails,
   type SanctionActiveDetails,
   toZoned,
 } from '@nri/shared';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, throwError } from 'rxjs';
 import { toApiError, type ApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { formatDateTime, formatTime, viewerTimeZone } from '../../../core/i18n/dates';
@@ -75,6 +76,23 @@ function cooldownRetryAt(err: ApiError): string | null {
 function questionsFromDetails(err: ApiError): string[] | null {
   const q = (err.details as Partial<QuestionsChangedDetails> | null | undefined)?.questions;
   return Array.isArray(q) && q.every((x) => typeof x === 'string') ? q : null;
+}
+
+/**
+ * Сервер старої версії (фронт уже оновлено, бек — ще ні) не знає поля `questions` і відхиляє тіло:
+ * 400 `VALIDATION` з `unrecognized_keys`. Інші помилки перевірки повторна спроба не виправить.
+ */
+function questionsUnknown(err: ApiError): boolean {
+  return (
+    err.status === 400 &&
+    err.code === 'VALIDATION' &&
+    Array.isArray(err.details) &&
+    err.details.some((i: { code?: unknown; keys?: unknown } | null) => {
+      return (
+        i?.code === 'unrecognized_keys' && Array.isArray(i.keys) && i.keys.includes('questions')
+      );
+    })
+  );
 }
 
 /** Чи моменти `a` і `b` припадають на один календарний день у поясі `tz`. */
@@ -314,15 +332,13 @@ export class ApplyDialog {
     const message = v.message.trim();
     this.submitting.set(true);
     try {
-      const application = await firstValueFrom(
-        this.api.apply(this.data.gameId, {
-          warningsAccepted: v.accepted,
-          answers: v.answers.map((a) => a.trim()),
-          questions: this.questions(),
-          message: message || null,
-          constraints: v.constraints.map((c) => c.trim()),
-        }),
-      );
+      const application = await this.send({
+        warningsAccepted: v.accepted,
+        answers: v.answers.map((a) => a.trim()),
+        questions: this.questions(),
+        message: message || null,
+        constraints: v.constraints.map((c) => c.trim()),
+      });
       const announced = await this.playSent();
       this.ref.close({ status: 'applied', application, ...(announced && { announced }) });
     } catch (err) {
@@ -363,6 +379,20 @@ export class ApplyDialog {
       }
       this.submitting.set(false);
     }
+  }
+
+  /** Надсилання; сервер не знає `questions` — одна повторна спроба без них (як до оновлення). */
+  private send(input: ApplicationInput): Promise<ApplicationDto> {
+    return firstValueFrom(
+      this.api.apply(this.data.gameId, input).pipe(
+        catchError((err: unknown) => {
+          if (!questionsUnknown(toApiError(err))) return throwError(() => err);
+          const rest = { ...input };
+          delete rest.questions;
+          return this.api.apply(this.data.gameId, rest);
+        }),
+      ),
+    );
   }
 
   protected cancel(): void {
