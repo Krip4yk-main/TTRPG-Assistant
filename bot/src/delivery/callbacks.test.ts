@@ -55,6 +55,21 @@ describe('handleCallback', () => {
     expect(other).not.toHaveProperty('parse_mode');
   });
 
+  it('approve over the maximum: the answer and the message add the player count (PROD-8)', async () => {
+    const { ctx, client } = setup('a:9:ok', {
+      ok: true,
+      result: 'approved',
+      overMax: { count: 6, max: 4 },
+    });
+    await handleCallback(ctx, client, t);
+    const status = '✅ Затверджено\nГравців: 6 з 4 — понад максимум';
+    expect(ctx.answerCallbackQuery).toHaveBeenCalledWith({ text: status });
+    expect(ctx.editMessageText).toHaveBeenCalledWith(`${TEXT}\n\n${status}`, {
+      reply_markup: { inline_keyboard: [] },
+      link_preview_options: { is_disabled: true },
+    });
+  });
+
   it('reject: «❌ Відхилено», keyboard removed', async () => {
     const { ctx, client } = setup('a:9:no', { ok: true, result: 'rejected' });
     await handleCallback(ctx, client, t);

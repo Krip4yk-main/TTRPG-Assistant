@@ -14,7 +14,13 @@ export type LinkResult =
  * прив'язано; `ERROR` — мережа/невідома відповідь).
  */
 export type ActionOutcome =
-  { ok: true; result: TelegramActionResult['result'] } | { ok: false; code: string };
+  | {
+      ok: true;
+      result: TelegramActionResult['result'];
+      /** Після затвердження: активних гравців більше за максимум гри. */
+      overMax?: { count: number; max: number };
+    }
+  | { ok: false; code: string };
 
 export type BackendClient = {
   /** Дія з кнопки сповіщення від імені власника Telegram-акаунта. Не кидає. */
@@ -77,10 +83,18 @@ export function createBackendClient(
         });
         const data = (await res.json().catch(() => null)) as {
           result?: unknown;
+          overMax?: { count?: unknown; max?: unknown } | null;
           error?: { code?: unknown; details?: { reason?: unknown } };
         } | null;
         if (res.ok && typeof data?.result === 'string') {
-          return { ok: true, result: data.result as TelegramActionResult['result'] };
+          const { count, max } = data.overMax ?? {};
+          return {
+            ok: true,
+            result: data.result as TelegramActionResult['result'],
+            ...(typeof count === 'number' && typeof max === 'number'
+              ? { overMax: { count, max } }
+              : {}),
+          };
         }
         if (data?.error?.details?.reason === 'NOT_LINKED') return { ok: false, code: 'NOT_LINKED' };
         const code = data?.error?.code;

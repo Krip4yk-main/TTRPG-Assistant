@@ -36,7 +36,8 @@ function stripStatus(text: string, t: Translate): string {
 
 /**
  * Натискання кнопки сповіщення: розбирає `callback_data`, виконує дію на бекенді від імені
- * того, хто натиснув (права перевіряє бекенд), відповідає коротким текстом. Після успіху
+ * того, хто натиснув (права перевіряє бекенд), відповідає коротким текстом (затвердження понад
+ * максимум — ще й лічильником гравців). Після успіху
  * дописує в повідомлення рядок-статус: для заявки клавіатура прибирається, для RSVP —
  * лишається (відповідь можна змінити). Помилка — лише відповідь з перекладеною причиною.
  * Чужі чи зіпсовані дані — тиха відповідь (щоб у клієнта зник «годинник»). Без `parse_mode`.
@@ -65,7 +66,11 @@ export async function handleCallback(
     await ctx.answerCallbackQuery({ text: msg === key ? t('actions.errors.default') : msg });
     return;
   }
-  const status = t(`actions.done.${outcome.result}`);
+  const done = t(`actions.done.${outcome.result}`);
+  const over = outcome.overMax;
+  const status = over
+    ? `${done}\n${t('actions.overMax', { count: String(over.count), max: String(over.max) })}`
+    : done;
   await ctx.answerCallbackQuery({ text: status });
   if (parsed.action === 'vote') {
     await markVote(ctx, q.data!, log);

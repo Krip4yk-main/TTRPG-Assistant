@@ -95,4 +95,6 @@ export type TelegramActionInput = z.input<typeof telegramActionSchema>;
 export interface TelegramActionResult {
   ok: true;
   result: 'approved' | 'rejected' | 'going' | 'not_going' | 'vote_yes' | 'vote_no' | 'vote_maybe';
+  /** Лише після `approved`, коли активних гравців більше за максимум гри (межі немає — лише факт). */
+  overMax?: { count: number; max: number };
 }

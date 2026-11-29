@@ -93,6 +93,43 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     expect(await appStatus(appId)).toBe('rejected');
   });
 
+  it('approving over the maximum tells the count; within it — nothing (PROD-8)', async () => {
+    const { gm, gameId, appId } = await withApplication();
+    await db.update(games).set({ minPlayers: 1, maxPlayers: 1 }).where(eq(games.id, gameId));
+    const first = await action({ telegramId: '9001', action: 'approve', id: appId });
+    expect(first.body).toEqual({ ok: true, result: 'approved' });
+
+    // Хто вийшов, не рахується: знову рівно максимум.
+    await db
+      .update(gameMembers)
+      .set({ leftAt: new Date(), leftReason: 'left' })
+      .where(eq(gameMembers.gameId, gameId));
+    const ids: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const p = await userWithAge(25);
+      const a = await call('post', `/api/games/${gameId}/applications`, p.cookie, APPLY);
+      ids.push(a.body.id as number);
+    }
+    const approve = (id: number) => action({ telegramId: '9001', action: 'approve', id });
+    expect((await approve(ids[0]!)).body).toEqual({ ok: true, result: 'approved' });
+    // Межі немає: затверджено, але з лічильником.
+    const over = { ok: true, result: 'approved', overMax: { count: 2, max: 1 } };
+    expect((await approve(ids[1]!)).body).toEqual(over);
+    // Повторне натискання — той самий стан.
+    expect((await approve(ids[1]!)).body).toEqual(over);
+    // Відхилення лічильника не показує.
+    expect((await action({ telegramId: '9001', action: 'reject', id: ids[2]! })).body).toEqual({
+      ok: true,
+      result: 'rejected',
+    });
+    // Сайт веде себе, як і раніше: відповідь — сама заявка.
+    const p = await userWithAge(25);
+    const web = await call('post', `/api/games/${gameId}/applications`, p.cookie, APPLY);
+    const res = await call('post', `/api/applications/${web.body.id}/approve`, gm.cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty('overMax');
+  });
+
   it('approve on a held oneshot → 409 GAME_ALREADY_HELD, reject still works', async () => {
     const { gameId, appId } = await withApplication();
     await db

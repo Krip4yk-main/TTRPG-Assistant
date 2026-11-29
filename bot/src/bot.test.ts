@@ -179,6 +179,21 @@ describe('createBackendClient telegramAction', () => {
     expect(JSON.parse(init.body as string)).toEqual(body);
   });
 
+  it('passes overMax through; a malformed one is ignored', async () => {
+    const act = (overMax: unknown) =>
+      make(
+        new Response(JSON.stringify({ ok: true, result: 'approved', overMax }), { status: 200 }),
+      ).client.telegramAction(body);
+    expect(await act({ count: 6, max: 4 })).toEqual({
+      ok: true,
+      result: 'approved',
+      overMax: { count: 6, max: 4 },
+    });
+    for (const bad of [null, 'x', { count: '6', max: 4 }, { count: 6 }]) {
+      expect(await act(bad)).toEqual({ ok: true, result: 'approved' });
+    }
+  });
+
   it('maps error codes; NOT_LINKED from details; network → ERROR', async () => {
     const err = (status: number, error: unknown) =>
       make(new Response(JSON.stringify({ error }), { status })).client.telegramAction(body);

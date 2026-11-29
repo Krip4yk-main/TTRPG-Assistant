@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { and, eq } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { telegramActionSchema, type TelegramActionResult } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { approveApplication, rejectApplication } from '../applications/applications.service.js';
-import { authIdentities, gameApplications, users } from '../db/schema/index.js';
+import { authIdentities, gameApplications, gameMembers, games, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { pollIdOfOption, vote } from '../scheduling/polls.service.js';
 import { setRsvp } from '../sessions/rsvp.js';
@@ -58,6 +58,24 @@ async function decide(
 }
 
 /**
+ * Склад гри цієї заявки понад максимум — для відповіді бота (сайт питає наперед, бот затверджує
+ * одним натиском). Саму межу сервіс свідомо не перевіряє; у межах максимуму — `undefined`.
+ */
+async function overMaxOf(deps: AppDeps, id: number): Promise<TelegramActionResult['overMax']> {
+  const [row] = await deps.db
+    .select({ max: games.maxPlayers, count: count(gameMembers.id) })
+    .from(gameApplications)
+    .innerJoin(games, eq(games.id, gameApplications.gameId))
+    .innerJoin(
+      gameMembers,
+      and(eq(gameMembers.gameId, gameApplications.gameId), isNull(gameMembers.leftAt)),
+    )
+    .where(eq(gameApplications.id, id))
+    .groupBy(games.id);
+  return row && row.count > row.max ? { count: row.count, max: row.max } : undefined;
+}
+
+/**
  * `POST /api/internal/telegram/action` (бот, за `requireInternalKey`): дія з кнопки
  * сповіщення від імені користувача, чий Telegram натиснув кнопку.
  */
@@ -67,6 +85,7 @@ export function telegramActionsRouter(deps: AppDeps): Router {
     const input = telegramActionSchema.parse(req.body);
     const userId = await actorOf(deps, input.telegramId);
     let result: TelegramActionResult['result'];
+    let overMax: TelegramActionResult['overMax'];
     if (input.action === 'rsvp') {
       result = await setRsvp(deps, userId, input.id, { status: input.value });
     } else if (input.action === 'vote') {
@@ -78,8 +97,9 @@ export function telegramActionsRouter(deps: AppDeps): Router {
       result = `vote_${value}`;
     } else {
       result = await decide(deps, userId, input.id, input.action);
+      if (result === 'approved') overMax = await overMaxOf(deps, input.id);
     }
-    res.json({ ok: true, result } satisfies TelegramActionResult);
+    res.json({ ok: true, result, ...(overMax && { overMax }) } satisfies TelegramActionResult);
   });
   return router;
 }
