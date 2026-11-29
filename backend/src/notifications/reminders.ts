@@ -1,7 +1,7 @@
 import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte } from 'drizzle-orm';
 import { DEFAULT_REMINDER_OFFSETS, REMINDER_OFFSETS } from '@nri/shared';
 import type { AppDeps } from '../app.js';
-import { isDuplicateKey, isTransientDbError } from '../db/errors.js';
+import { isDuplicateKey, isTransientDbError, retryDeadlock } from '../db/errors.js';
 import {
   gameMembers,
   games,
@@ -151,7 +151,7 @@ export async function sendReminders(
     // Сталий порядок вставок у reminder_log: паралельні прогони не блокують одне одного по колу.
     planned.sort((a, b) => a.userId - b.userId || a.offsetMin - b.offsetMin);
     try {
-      const rows = await remindSession(deps, planned);
+      const rows = await retryDeadlock(() => remindSession(deps, planned));
       emitNotificationsNew(deps, rows);
       created.push(...rows);
     } catch (err) {

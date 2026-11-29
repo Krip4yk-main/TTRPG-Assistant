@@ -18,7 +18,7 @@ import { ensureRecurring, resetRegistry } from '../../src/jobs/registry.js';
 import { runDueJobs } from '../../src/jobs/worker.js';
 import { REMINDERS_JOB, sendReminders } from '../../src/notifications/reminders.js';
 import type { RealtimeHub } from '../../src/realtime/socket.js';
-import { closeDeps, resetDb, testDeps } from '../helpers.js';
+import { closeDeps, DEADLOCK, failingDb, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
 const deps = await testDeps();
@@ -204,6 +204,12 @@ describe('session reminders', () => {
     expect(results.flat()).toHaveLength(3);
     expect(await reminders()).toHaveLength(3);
     expect(await db.select().from(reminderLog)).toHaveLength(3);
+  });
+
+  it('a deadlock in one run is retried, nothing is lost or doubled', async () => {
+    const { gm, p1, p2 } = await party();
+    await sendReminders({ ...deps, db: failingDb(db, DEADLOCK, 1) }, runFor(T, 60));
+    expect(await recipients()).toEqual(ids(gm, p1, p2));
   });
 
   it('cancelled session: no reminders', async () => {
