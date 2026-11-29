@@ -278,7 +278,7 @@
               <p
                 [class.nri-alert]="n.kind === 'error'"
                 [class.nri-notice]="n.kind === 'info'"
-                [attr.role]="n.kind === 'error' ? 'alert' : null"
+                [attr.role]="n.kind === 'error' && !n.silent ? 'alert' : null"
               >
                 {{ n.key | translate: n.params }}
                 @if (n.link) {

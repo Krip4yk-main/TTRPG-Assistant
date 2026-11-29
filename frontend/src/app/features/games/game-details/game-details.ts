@@ -752,10 +752,12 @@ export class GameDetails {
 
   /** «Скопіювати посилання» з меню «Поділитися»: не вдалося — саме посилання в повідомленні. */
   protected shared({ copied, url }: GameShareResult): void {
-    this.notice.set(
-      copied
-        ? { kind: 'info', key: 'games.share.copied' }
-        : { kind: 'error', key: 'games.share.copyFailed', params: { url } },
+    const key = copied ? 'games.share.copied' : 'games.share.copyFailed';
+    this.notice.set({ kind: copied ? 'info' : 'error', key, params: { url }, silent: true });
+    // Окремо, а не живою областю: повторне копіювання дає той самий текст, і область мовчала б.
+    void this.announcer.announce(
+      this.translate.instant(key, { url }) as string,
+      copied ? 'polite' : 'assertive',
     );
   }
 

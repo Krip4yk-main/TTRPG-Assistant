@@ -3,7 +3,8 @@ import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { Subject, firstValueFrom } from 'rxjs';
 import type { MeDto } from '@nri/shared';
 import uk from '../../../assets/i18n/uk.json';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -151,6 +152,33 @@ describe('TesterReport', () => {
     floating.destroy();
     footer.destroy();
     expect(media.count()).toBe(0);
+  });
+
+  it('focus returns to the button of the current width, even if it moved meanwhile', async () => {
+    const media = mockNarrow(false);
+    const floating = await create('prod', me);
+    const footer = TestBed.createComponent(TesterReport);
+    footer.componentRef.setInput('deployEnv', 'prod');
+    footer.componentRef.setInput('placement', 'footer');
+    document.body.append(floating.nativeElement, footer.nativeElement);
+    const sync = async () => {
+      await settle(floating);
+      await settle(footer);
+    };
+    await sync();
+    (floating.nativeElement as HTMLElement).querySelector('button')!.click();
+    await sync();
+    media.set(true);
+    await sync();
+    const ref = TestBed.inject(MatDialog).getDialogById('nri-tester-report-dialog')!;
+    ref.close();
+    await firstValueFrom(ref.afterClosed(), { defaultValue: undefined });
+    await sync();
+    expect(document.activeElement).toBe(
+      (footer.nativeElement as HTMLElement).querySelector('button.tester-report'),
+    );
+    floating.destroy();
+    footer.destroy();
   });
 
   it('narrow: the footer button follows the same visibility rules (guest only on dev)', async () => {

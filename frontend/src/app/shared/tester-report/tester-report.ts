@@ -98,7 +98,8 @@ export class TesterReport {
       width: '480px',
       maxWidth: 'calc(100vw - 32px)',
       autoFocus: 'first-tabbable',
-      restoreFocus: true,
+      // Не елемент, а селектор: поки діалог відкритий, кнопка могла перейти в інше місце (ширина).
+      restoreFocus: 'button.tester-report',
     });
   }
 }

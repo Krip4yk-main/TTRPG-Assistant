@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -554,19 +555,34 @@ describe('GameDetails', () => {
       );
       share.result.emit({ copied: false, url: 'https://x/games/7' });
       await settle();
-      expect(el().querySelector('.notice-area [role="alert"]')!.textContent).toContain(
+      expect(el().querySelector('.notice-area .nri-alert')!.textContent).toContain(
         'games.share.copyFailed',
       );
+      // Той самий результат удруге озвучується знову (жива область не змінилася б).
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+      for (const copied of [false, true, true]) {
+        share.result.emit({ copied, url: 'https://x/games/7' });
+        await settle();
+      }
+      expect(announce.mock.calls).toEqual([
+        ['games.share.copyFailed', 'assertive'],
+        ['games.share.copied', 'polite'],
+        ['games.share.copied', 'polite'],
+      ]);
+      expect(el().querySelector('.notice-area')!.getAttribute('aria-live')).toBe('off');
     });
 
-    it('pending: «Поділитися» stands before the dangerous «withdraw»', async () => {
-      await open(me, (r) =>
-        r.flush({ ...game, viewer: { relation: 'pending', applicationId: 5 } }),
+    it.each([
+      ['pending', ['share', 'withdraw', 'complain']],
+      ['member', ['share', 'leave', 'complain']],
+    ] as const)('%s: secondary, then dangerous, «complain» last', async (relation, expected) => {
+      await open(me, (r) => r.flush({ ...game, viewer: { relation, applicationId: 5 } }));
+      const known = ['share', 'withdraw', 'leave', 'complain'];
+      const order = [...el().querySelectorAll('.actions button')].map((b) =>
+        known.find((k) => b.classList.contains(k)),
       );
-      const buttons = [...el().querySelectorAll('.actions button')].map((b) => b.className);
-      const at = (c: string) => buttons.findIndex((n) => n.split(' ').includes(c));
-      expect(at('share')).toBeGreaterThanOrEqual(0);
-      expect(at('withdraw')).toBeGreaterThan(at('share'));
+      expect(order).toEqual(expected);
+      http.match(() => true);
     });
 
     it.each([
