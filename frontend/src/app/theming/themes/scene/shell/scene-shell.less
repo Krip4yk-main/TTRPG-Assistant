@@ -169,21 +169,8 @@ nri-guest-theme-toggle {
   border-left: 3px solid var(--nri-danger);
 }
 
-// Вид гравця має два пункти й «Оцінити» — до 1023px вони не вміщаються, тож у меню раніше.
+// Середня ширина: навігація (два пункти й «Оцінити») не вміщається — у меню.
 @media (max-width: 1023.98px) {
-  .player-nav {
-    .nav {
-      display: none;
-    }
-
-    .nav-menu-button {
-      display: inline-flex;
-    }
-  }
-}
-
-// Середня ширина: навігація — у меню.
-@media (max-width: 959.98px) {
   .nav {
     display: none;
   }
