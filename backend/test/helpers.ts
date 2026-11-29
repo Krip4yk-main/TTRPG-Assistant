@@ -172,3 +172,24 @@ export async function createUser(
     .where(sql`${users.id} = ${res!.id}`);
   return row!;
 }
+
+/** БД, у якій `times` перших транзакцій падає з `err`. */
+export function failingDb(db: Db, err: unknown, times: number): Db {
+  let left = times;
+  return new Proxy(db, {
+    get(target, prop) {
+      if (prop === 'transaction' && left > 0) {
+        return () => {
+          left--;
+          return Promise.reject(err);
+        };
+      }
+      const v = Reflect.get(target, prop) as unknown;
+      return typeof v === 'function' ? (v as (...a: never[]) => unknown).bind(target) : v;
+    },
+  });
+}
+export const DEADLOCK = Object.assign(new Error('Deadlock found'), {
+  code: 'ER_LOCK_DEADLOCK',
+  errno: 1213,
+});

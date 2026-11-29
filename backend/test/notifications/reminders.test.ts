@@ -133,6 +133,18 @@ describe('session reminders', () => {
     expect(await db.select().from(reminderLog)).toHaveLength(3);
   });
 
+  it('a deleted account is skipped (even with an open membership); the rest are reminded', async () => {
+    const { gm, p1, p2 } = await party();
+    await db
+      .update(users)
+      .set({ status: 'deleted', nickname: null, deletedNickname: 'Перший' })
+      .where(eq(users.id, p1.id));
+    await sendReminders(deps, runFor(T, 60));
+    expect(await recipients()).toEqual(ids(gm, p2));
+    // Не позначено й надісланим: рядка журналу для нього немає.
+    expect((await db.select().from(reminderLog)).map((r) => r.userId)).not.toContain(p1.id);
+  });
+
   it('Telegram: members get RSVP buttons, the GM does not', async () => {
     const { gm, p1, sessionId } = await party();
     await db.insert(authIdentities).values([

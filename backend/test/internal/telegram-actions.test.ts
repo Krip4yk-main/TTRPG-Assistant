@@ -208,6 +208,20 @@ describe('POST /api/internal/telegram/action — applications (Review Focus 3)',
     expect(await appStatus(appId)).toBe('pending');
   });
 
+  it('a deleted account whose Telegram is still linked → 404 NOT_LINKED (Plan 31)', async () => {
+    const { gm, appId } = await withApplication();
+    await db
+      .update(users)
+      .set({ status: 'deleted', nickname: null, deletedNickname: 'Майстер' })
+      .where(eq(users.id, gm.id));
+    for (const act of ['approve', 'reject']) {
+      const res = await action({ telegramId: '9001', action: act, id: appId });
+      expect(res.status).toBe(404);
+      expect(res.body.error.details).toEqual({ reason: 'NOT_LINKED' });
+    }
+    expect(await appStatus(appId)).toBe('pending');
+  });
+
   it('unknown Telegram id → 404 NOT_LINKED, application unchanged', async () => {
     const { appId } = await withApplication();
     const res = await action({ telegramId: '123456', action: 'approve', id: appId });

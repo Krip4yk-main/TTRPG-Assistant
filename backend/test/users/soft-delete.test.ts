@@ -40,7 +40,7 @@ import {
   deleteAccount,
   eraseAccount,
 } from '../../src/users/users.service.js';
-import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
+import { closeDeps, createUser, DEADLOCK, failingDb, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
 const base = await testDeps();
@@ -323,6 +323,20 @@ describe('reserved nickname', () => {
     }
   }, 30_000);
 
+  it('a reserved nickname given away by an old pod does not block its new holder from deleting', async () => {
+    const a = await hero('Saruman');
+    await deleteAccount(deps, a.id);
+    const b = await createUser(db, { nickname: 'saruman', birthDate: '1990-01-01' });
+    await deleteAccount(deps, b.id);
+    expect(await userRow(b.id)).toMatchObject({
+      status: 'deleted',
+      nickname: null,
+      deletedNickname: null,
+      birthDate: '1990-01-01',
+    });
+    expect((await userRow(a.id)).deletedNickname).toBe('Saruman');
+  });
+
   it('erasing frees the nickname', async () => {
     const u = await hero('Saruman');
     await eraseAccount(deps, u.id);
@@ -551,5 +565,25 @@ describe('what others see', () => {
         .from(identityTombstones)
         .where(and(eq(identityTombstones.userId, u.id))),
     ).toHaveLength(1);
+  });
+});
+
+describe('nickname deadlock', () => {
+  it('is retried; when it persists — 409, not 500', async () => {
+    const u = await createUser(db, { nickname: 'Old' });
+    const once = { ...deps, db: failingDb(db, DEADLOCK, 1) };
+    expect((await changeNickname(once, u.id, 'New')).nickname).toBe('New');
+    const always = { ...deps, db: failingDb(db, DEADLOCK, 99) };
+    await expect(changeNickname(always, u.id, 'Newer')).rejects.toMatchObject({
+      status: 409,
+      code: 'NICKNAME_TAKEN',
+    });
+    const { userId } = await resolveLogin(deps, { provider: 'google', subject: 'p' });
+    const input = { nickname: 'Fresh', birthDate: '1990-01-01' };
+    await expect(
+      completeProfile({ ...deps, db: failingDb(db, DEADLOCK, 99) }, userId, input),
+    ).rejects.toMatchObject({ status: 409, code: 'NICKNAME_TAKEN' });
+    const retried = { ...deps, db: failingDb(db, DEADLOCK, 1) };
+    expect(await completeProfile(retried, userId, input)).toEqual({ ok: true });
   });
 });

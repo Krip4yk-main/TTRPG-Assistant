@@ -6,6 +6,7 @@ import {
   SESSIONS_PAST_DAYS,
 } from '@nri/shared';
 import type { Db } from '../db/client.js';
+import { isDeadlock } from '../db/errors.js';
 import { games, gameSessions, notes } from '../db/schema/index.js';
 import type { Tx } from '../applications/applications.rules.js';
 import { logEvent } from '../events/events.service.js';
@@ -19,14 +20,6 @@ const DAY_MS = 86_400_000;
 /** Сесії матеріалізуються лише для ігор, що набирають або йдуть. */
 const isRunning = (g: Pick<GameRow, 'status'>): boolean =>
   g.status === 'recruiting' || g.status === 'started';
-
-function isDeadlock(err: unknown): boolean {
-  for (let e: unknown = err; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
-    const o = e as { code?: string; errno?: number };
-    if (o.code === 'ER_LOCK_DEADLOCK' || o.errno === 1213) return true;
-  }
-  return false;
-}
 
 /**
  * Створює відсутні сесії правила (`origin='rule'`) для слотів у `[from, now + вікно)`.

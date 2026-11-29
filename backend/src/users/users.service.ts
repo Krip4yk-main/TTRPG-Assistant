@@ -21,7 +21,7 @@ import {
   revokeAllUserSessions,
   revokeTokenHashes,
 } from '../auth/session.service.js';
-import { isDuplicateKey } from '../db/errors.js';
+import { isDeadlock, isDuplicateKey, retryDeadlock } from '../db/errors.js';
 import { upsertTombstone } from '../auth/identity.service.js';
 import {
   authIdentities,
@@ -182,28 +182,33 @@ export async function completeProfile(
     return { ok: false, rejected: 'AGE_TOO_LOW' };
   }
   try {
-    const res = await db.transaction(async (tx) => {
-      const [r] = await tx
-        .update(users)
-        .set({
-          nickname: input.nickname,
-          birthDate: input.birthDate,
-          status: 'active',
-          ...(input.timezone ? { timezone: input.timezone } : {}),
-        })
-        .where(and(eq(users.id, userId), eq(users.status, 'pending')));
-      await assertNicknameNotReserved(tx, input.nickname);
-      return r;
-    });
+    const res = await retryDeadlock(() =>
+      db.transaction(async (tx) => {
+        const [r] = await tx
+          .update(users)
+          .set({
+            nickname: input.nickname,
+            birthDate: input.birthDate,
+            status: 'active',
+            ...(input.timezone ? { timezone: input.timezone } : {}),
+          })
+          .where(and(eq(users.id, userId), eq(users.status, 'pending')));
+        await assertNicknameNotReserved(tx, input.nickname);
+        return r;
+      }),
+    );
     if (res.affectedRows === 0) throw new AppError(400, 'VALIDATION', { reason: 'ALREADY_ACTIVE' });
   } catch (err) {
-    if (isDuplicateKey(err)) throw new AppError(409, 'NICKNAME_TAKEN');
+    if (nicknameContended(err)) throw new AppError(409, 'NICKNAME_TAKEN');
     throw err;
   }
   await evictUserSessionCache(deps, userId);
   await logEvent(db, { type: 'user.activated', userId });
   return { ok: true };
 }
+
+/** Нік узяв хтось інший чи за нього змагаються саме зараз (повтори взаємоблокування не зняли). */
+const nicknameContended = (err: unknown): boolean => isDuplicateKey(err) || isDeadlock(err);
 
 export async function changeNickname(
   deps: AppDeps,
@@ -212,16 +217,18 @@ export async function changeNickname(
 ): Promise<MeDto> {
   const { db } = deps;
   try {
-    await db.transaction(async (tx) => {
-      const [r] = await tx
-        .update(users)
-        .set({ nickname })
-        .where(and(eq(users.id, userId), eq(users.status, 'active')));
-      if (r.affectedRows === 0) throw new AppError(401, 'UNAUTHENTICATED');
-      await assertNicknameNotReserved(tx, nickname);
-    });
+    await retryDeadlock(() =>
+      db.transaction(async (tx) => {
+        const [r] = await tx
+          .update(users)
+          .set({ nickname })
+          .where(and(eq(users.id, userId), eq(users.status, 'active')));
+        if (r.affectedRows === 0) throw new AppError(401, 'UNAUTHENTICATED');
+        await assertNicknameNotReserved(tx, nickname);
+      }),
+    );
   } catch (err) {
-    if (isDuplicateKey(err)) throw new AppError(409, 'NICKNAME_TAKEN');
+    if (nicknameContended(err)) throw new AppError(409, 'NICKNAME_TAKEN');
     throw err;
   }
   await logEvent(db, { type: 'user.nickname_changed', userId });
@@ -443,26 +450,37 @@ async function removeAccount(deps: AppDeps, userId: number, mode: 'soft' | 'eras
       await deleteCalendarImportTx(tx, userId);
     }
     const cascade = await runLeaveCascade(tx, userId, active, now, 'account_deleted');
-    await tx
-      .update(users)
-      .set({
-        status: 'deleted',
-        role: 'user',
-        nickname: null,
-        avatarUrl: null,
-        deletedAt: now,
-        ...(soft
-          ? { deletedNickname: u.nickname }
-          : {
-              deletedNickname: null,
-              avatarSource: 'auto' as const,
-              customAvatarUrl: null,
-              myLimits: [],
-              birthDate: null,
-              birthDateChangedAt: null,
-            }),
-      })
-      .where(eq(users.id, userId));
+    const hide = (patch: Partial<typeof users.$inferInsert>) =>
+      tx
+        .update(users)
+        .set({
+          status: 'deleted',
+          role: 'user',
+          nickname: null,
+          avatarUrl: null,
+          deletedAt: now,
+          ...patch,
+        })
+        .where(eq(users.id, userId));
+    if (soft) {
+      try {
+        await hide({ deletedNickname: u.nickname });
+      } catch (err) {
+        // Цей нік уже зарезервовано за іншим видаленим акаунтом (попередній образ віддав його
+        // під час оновлення): видалення все одно відбувається, відновлення видасть інший нік.
+        if (!isDuplicateKey(err)) throw err;
+        await hide({ deletedNickname: null });
+      }
+    } else {
+      await hide({
+        deletedNickname: null,
+        avatarSource: 'auto',
+        customAvatarUrl: null,
+        myLimits: [],
+        birthDate: null,
+        birthDateChangedAt: null,
+      });
+    }
     return { tokenHashes: sess.map((r) => r.tokenHash), cascade };
   });
   await revokeTokenHashes(deps, result.tokenHashes);

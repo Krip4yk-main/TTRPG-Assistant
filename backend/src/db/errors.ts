@@ -14,6 +14,22 @@ export const isDuplicateKey = (err: unknown): boolean => hasMysqlError(err, 'ER_
 export const isMissingReference = (err: unknown): boolean =>
   hasMysqlError(err, 'ER_NO_REFERENCED_ROW_2', 1452);
 
+/** MySQL ER_LOCK_DEADLOCK (1213): транзакцію відкочено, її можна повторити. */
+export const isDeadlock = (err: unknown): boolean => hasMysqlError(err, 'ER_LOCK_DEADLOCK', 1213);
+
+const DEADLOCK_ATTEMPTS = 3;
+
+/** Повторює всю транзакцію після взаємоблокування (до `DEADLOCK_ATTEMPTS` спроб). */
+export async function retryDeadlock<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (err) {
+      if (!isDeadlock(err) || attempt >= DEADLOCK_ATTEMPTS) throw err;
+    }
+  }
+}
+
 const TRANSIENT_ERRNOS = new Set([1213, 1205, 1040, 1053, 1317]);
 const TRANSIENT_CODES = new Set([
   'PROTOCOL_CONNECTION_LOST',
