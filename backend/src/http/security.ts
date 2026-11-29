@@ -6,7 +6,7 @@ import type { Redis } from 'ioredis';
 import { TESTER_REPORTS_PER_DAY, TESTER_REPORTS_PER_HOUR } from '@nri/shared';
 import type { Env } from '../config/env.js';
 import { HEALTH_AUTH_FAIL_MAX, HEALTH_AUTH_FAIL_WINDOW_SEC } from '../health/auth.js';
-import { oauthNavErrorBase } from '../auth/oauth-nav.js';
+import { oauthNavErrorUrl } from '../auth/oauth-nav.js';
 import { AppError } from './errors.js';
 
 export const CSRF_COOKIE = 'nri_csrf';
@@ -67,9 +67,9 @@ function limiter(
     }),
     handler: (req, res, next) => {
       // OAuth start/callback — навігація браузера: редирект замість JSON.
-      const base = oauthNavErrorBase(req);
-      if (base) {
-        res.redirect(`${base}?error=RATE_LIMITED`);
+      const url = oauthNavErrorUrl(req, 'RATE_LIMITED');
+      if (url) {
+        res.redirect(url);
         return;
       }
       next(new AppError(429, 'RATE_LIMITED'));

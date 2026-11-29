@@ -9,6 +9,7 @@ import type { AppDeps } from '../app.js';
 import { authIdentities, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { devLoginMode, devLoginRouter, warnDevLoginMisconfig } from './dev-login.js';
+import { safeReturnTo, withReturnTo } from './return-to.js';
 import { linkIdentity, resolveLogin } from './identity.service.js';
 import { bootstrapOwner } from './owner-bootstrap.js';
 import { getMe } from '../users/users.service.js';
@@ -27,20 +28,6 @@ import { logger } from '../lib/logger.js';
 const OAUTH_TTL_SEC = 10 * 60;
 const OAUTH_COOKIE = 'nri_oauth';
 const OAUTH_COOKIE_PATH = '/api/auth';
-
-/** Лише відносний шлях усередині сайту: `/x`, але не `//host` і не `/\\host`. */
-const safeReturnTo = (v: unknown): string => {
-  if (typeof v !== 'string') return '/';
-  const ok = (x: string) => /^\/(?![/\\])/.test(x);
-  if (!ok(v)) return '/';
-  // Подвійне кодування (`/%5Cevil.com`): перевіряємо й декодований вигляд.
-  try {
-    if (!ok(decodeURIComponent(v))) return '/';
-  } catch {
-    return '/';
-  }
-  return v;
-};
 
 /** Query callback-запиту як є (code, state, iss, ...) — для перевірок у openid-client. */
 const callbackParamsOf = (req: Request): URLSearchParams =>
@@ -217,7 +204,7 @@ export function authRouter(deps: AppDeps): Router {
   };
 
   // start — top-level навігація: будь-яка AppError (401/403/404, невалідний mode)
-  // віддається редиректом `/login?error=CODE` (для `mode=link` — `/account?error=CODE`).
+  // віддається редиректом `/login?error=CODE&returnTo=…` (для `mode=link` — `/account?error=CODE`).
   router.get('/:provider/start', async (req, res) => {
     try {
       await oauthStart(req, res);
@@ -226,8 +213,11 @@ export function authRouter(deps: AppDeps): Router {
         err instanceof AppError ? err.code : err instanceof ZodError ? 'VALIDATION' : null;
       if (!code) throw err;
       // Без сесії на `/account` не потрапити — веде на логін.
-      const base = req.query.mode === 'link' && code !== 'UNAUTHENTICATED' ? '/account' : '/login';
-      res.redirect(`${base}?error=${code}`);
+      if (req.query.mode === 'link') {
+        const base = code !== 'UNAUTHENTICATED' ? '/account' : '/login';
+        return res.redirect(`${base}?error=${code}`);
+      }
+      res.redirect(withReturnTo(`/login?error=${code}`, req.query.returnTo));
     }
   });
 
@@ -235,32 +225,29 @@ export function authRouter(deps: AppDeps): Router {
     // Кука state очищається за будь-якого результату.
     res.clearCookie(OAUTH_COOKIE, { path: OAUTH_COOKIE_PATH });
     const { code, state, error } = req.query;
-    // Режим потоку: із запису state (якщо він ще є), інакше — login.
+    // Запис state (якщо він ще є): режим потоку (без запису — login) і куди повернутися.
     let st: OAuthState | null = null;
-    const modeOf = async (): Promise<OAuthState['mode']> => {
-      if (st) return st.mode;
-      if (typeof state !== 'string' || !state) return 'login';
+    const flowOf = async (): Promise<Partial<OAuthState>> => {
+      if (st) return st;
+      if (typeof state !== 'string' || !state) return {};
       const raw = await deps.redis.get(`oauth:${state}`);
-      if (!raw) return 'login';
+      if (!raw) return {};
       try {
-        return (JSON.parse(raw) as OAuthState).mode === 'link' ? 'link' : 'login';
+        return (JSON.parse(raw) ?? {}) as Partial<OAuthState>;
       } catch {
-        return 'login';
+        return {};
       }
     };
+    /** `/login?error=…` з `returnTo` свого потоку (чужого браузера — без нього) чи `/account?error=…`. */
+    const errorUrl = (flow: Partial<OAuthState>, errCode: string): string =>
+      flow.mode === 'link'
+        ? `/account?error=${errCode}`
+        : withReturnTo(`/login?error=${errCode}`, boundOk() ? flow.returnTo : undefined);
     const fail = async (errCode: ErrorCode): Promise<void> => {
-      const base = (await modeOf()) === 'link' ? '/account' : '/login';
-      res.redirect(`${base}?error=${errCode}`);
+      res.redirect(errorUrl(await flowOf(), errCode));
     };
     const invalid = () => fail('OAUTH_STATE_INVALID');
 
-    let provider;
-    try {
-      provider = providerOf(req);
-    } catch (err) {
-      if (err instanceof AppError) return fail(err.code);
-      throw err;
-    }
     // Звіряємо з кукою ДО GETDEL: чужий callback не спалює і не використовує state.
     // (Невідповідність кладе state недоступним лише для цього браузера; запис у Redis
     // залишається до TTL — ініціатор все ще може завершити потік у своєму браузері.)
@@ -271,13 +258,20 @@ export function authRouter(deps: AppDeps): Router {
       const b = Buffer.from(state);
       return a.length === b.length && timingSafeEqual(a, b);
     };
+    let provider;
+    try {
+      provider = providerOf(req);
+    } catch (err) {
+      if (err instanceof AppError) return fail(err.code);
+      throw err;
+    }
     // Провайдер повернув помилку (`?error=access_denied` — користувач скасував).
     if (typeof error === 'string' && error) {
-      const mode = await modeOf();
+      const flow = await flowOf();
       if (boundOk()) await deps.redis.del(`oauth:${state as string}`);
       const errCode: ErrorCode =
         error === 'access_denied' ? 'OAUTH_CANCELLED' : 'OAUTH_STATE_INVALID';
-      return res.redirect(`${mode === 'link' ? '/account' : '/login'}?error=${errCode}`);
+      return res.redirect(errorUrl(flow, errCode));
     }
     if (typeof code !== 'string' || typeof state !== 'string' || !code || !state) return invalid();
     if (!boundOk()) return invalid();
@@ -304,7 +298,6 @@ export function authRouter(deps: AppDeps): Router {
       void deps.healthMonitor?.trigger(oauthHealthId(provider.id));
       return invalid();
     }
-    const errBase = st.mode === 'link' ? '/account' : '/login';
     try {
       if (st.mode === 'link') {
         await linkIdentity(deps, st.userId!, identity);
@@ -312,17 +305,23 @@ export function authRouter(deps: AppDeps): Router {
       }
       const { userId } = await resolveLogin(deps, identity);
       const [u] = await db.select().from(users).where(eq(users.id, userId));
-      if (!u || u.status === 'deleted') return res.redirect('/login?error=UNAUTHENTICATED');
+      if (!u || u.status === 'deleted') return res.redirect(errorUrl(st, 'UNAUTHENTICATED'));
       if (u.isBanned) {
         const { appealToken, appealSent, appealStatus } = await issueAppealToken(deps, userId);
         const sent = appealSent ? `&sent=1&appealStatus=${appealStatus}` : '';
-        return res.redirect(`/login?error=ACCOUNT_BANNED&appeal=${appealToken}${sent}`);
+        return res.redirect(
+          withReturnTo(`/login?error=ACCOUNT_BANNED&appeal=${appealToken}${sent}`, st.returnTo),
+        );
       }
       await startSession(req, res, userId);
-      return res.redirect(u.status === 'pending' ? '/complete-profile' : safeReturnTo(st.returnTo));
+      return res.redirect(
+        u.status === 'pending'
+          ? withReturnTo('/complete-profile', st.returnTo)
+          : safeReturnTo(st.returnTo),
+      );
     } catch (err) {
       // Top-level навігація: будь-яка AppError віддається редиректом, не JSON.
-      if (err instanceof AppError) return res.redirect(`${errBase}?error=${err.code}`);
+      if (err instanceof AppError) return res.redirect(errorUrl(st, err.code));
       throw err;
     }
   });

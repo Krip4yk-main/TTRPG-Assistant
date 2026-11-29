@@ -225,6 +225,97 @@ describe('google oauth', () => {
     expect(other.headers.location).toBe('/login?error=OAUTH_STATE_INVALID');
   });
 
+  describe('returnTo survives login errors (PROD-11)', () => {
+    const RT = '/games/7?tab=a&x=1';
+    const qs = `?returnTo=${encodeURIComponent(RT)}`;
+    const withRt = (code: string) => `/login?error=${code}&returnTo=${encodeURIComponent(RT)}`;
+
+    it('cancelled, failed exchange and provider error keep returnTo', async () => {
+      const agent = request.agent(createApp(deps));
+      const s1 = await startFlow(agent, qs);
+      const r1 = await agent.get(`/api/auth/google/callback?error=access_denied&state=${s1.state}`);
+      expect(r1.headers.location).toBe(withRt('OAUTH_CANCELLED'));
+      const s2 = await startFlow(agent, qs);
+      const r2 = await agent.get(`/api/auth/google/callback?error=server_error&state=${s2.state}`);
+      expect(r2.headers.location).toBe(withRt('OAUTH_STATE_INVALID'));
+      const s3 = await startFlow(agent, qs);
+      const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      try {
+        const r3 = await agent.get(`/api/auth/google/callback?code=bad&state=${s3.state}`);
+        expect(r3.headers.location).toBe(withRt('OAUTH_STATE_INVALID'));
+      } finally {
+        log.mockRestore();
+      }
+    });
+
+    it('banned and deleted accounts keep returnTo', async () => {
+      const agent = request.agent(createApp(deps));
+      const s1 = await startFlow(agent);
+      await agent.get(`/api/auth/google/callback?code=c&state=${s1.state}`);
+      await db.update(users).set({ isBanned: true });
+      const a2 = request.agent(createApp(deps));
+      const s3 = await startFlow(a2, qs);
+      const r = await a2.get(`/api/auth/google/callback?code=c&state=${s3.state}`);
+      const loc = new URL(r.headers.location as string, 'http://x.invalid');
+      expect(loc.searchParams.get('error')).toBe('ACCOUNT_BANNED');
+      expect(loc.searchParams.get('returnTo')).toBe(RT);
+      await db.update(users).set({ isBanned: false, status: 'deleted' });
+      const s4 = await startFlow(a2, qs);
+      const r4 = await a2.get(`/api/auth/google/callback?code=c&state=${s4.state}`);
+      expect(r4.headers.location).toBe(withRt('UNAUTHENTICATED'));
+    });
+
+    it('start errors and the rate limit keep returnTo', async () => {
+      const app = createApp(deps);
+      const bad = await request(app).get(`/api/auth/nope/start${qs}`);
+      expect(bad.headers.location).toBe(withRt('NOT_FOUND'));
+      const mode = await request(app).get(`/api/auth/google/start${qs}&mode=bogus`);
+      expect(mode.headers.location).toBe(withRt('VALIDATION'));
+      const d2 = await testDeps({ RATE_LIMIT_AUTH_MAX: '1' });
+      try {
+        const agent = request.agent(createApp({ ...d2, oauthProviders: { google: fake } }));
+        await agent.get('/api/auth/google/start');
+        const r = await agent.get(`/api/auth/google/start${qs}`);
+        expect(r.headers.location).toBe(withRt('RATE_LIMITED'));
+      } finally {
+        await closeDeps(d2);
+      }
+    });
+
+    it('another browser’s callback does not get the returnTo of the flow', async () => {
+      const app = createApp(deps);
+      const s = await startFlow(request.agent(app), qs);
+      for (const q of [`error=access_denied&state=${s.state}`, `code=c&state=${s.state}`]) {
+        const r = await request(app).get(`/api/auth/google/callback?${q}`);
+        expect(r.headers.location).not.toContain('returnTo');
+      }
+    });
+
+    it.each([
+      '//evil.com',
+      '/\\evil.com',
+      '/%5Cevil.com',
+      '/%2Fevil.com',
+      '%2F%2Fevil.com',
+      'https://evil.com',
+      'javascript:alert(1)',
+      'evil.com',
+      '/%E0%A4%A',
+    ])('unsafe returnTo %s is dropped from errors and from complete-profile', async (rt) => {
+      const q = `?returnTo=${encodeURIComponent(rt)}`;
+      const agent = request.agent(createApp(deps));
+      expect((await agent.get(`/api/auth/nope/start${q}`)).headers.location).toBe(
+        '/login?error=NOT_FOUND',
+      );
+      const s1 = await startFlow(agent, q);
+      const r1 = await agent.get(`/api/auth/google/callback?error=access_denied&state=${s1.state}`);
+      expect(r1.headers.location).toBe('/login?error=OAUTH_CANCELLED');
+      const s2 = await startFlow(agent, q);
+      const r2 = await agent.get(`/api/auth/google/callback?code=c&state=${s2.state}`);
+      expect(r2.headers.location).toBe('/complete-profile');
+    });
+  });
+
   it('rate-limited start/callback redirect instead of JSON 429', async () => {
     const d2 = await testDeps({ RATE_LIMIT_AUTH_MAX: '1' });
     try {
@@ -262,7 +353,8 @@ describe('google oauth', () => {
     const { state } = await startFlow(agent, '?returnTo=/games');
     const res = await agent.get(`/api/auth/google/callback?code=c&state=${state}`);
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('/complete-profile');
+    // Новий користувач: після завершення профілю — туди, звідки почав вхід.
+    expect(res.headers.location).toBe('/complete-profile?returnTo=%2Fgames');
     expect(cookies(res)).toMatch(/nri_sid=/);
     expect(await redis.get(`oauth:${state}`)).toBeNull();
     const again = await agent.get(`/api/auth/google/callback?code=c&state=${state}`);
@@ -448,7 +540,8 @@ describe('google oauth', () => {
     it('provider ?error=access_denied in link mode -> /account?error=OAUTH_CANCELLED', async () => {
       const app = createApp(deps);
       const a = await loggedInTelegram(app, '1023');
-      const { state } = await startFlow(a.agent, '?mode=link');
+      // `returnTo` прив'язки до помилки не додається (і так ведемо на /account).
+      const { state } = await startFlow(a.agent, '?mode=link&returnTo=/games');
       const res = await a.agent.get(`/api/auth/google/callback?error=access_denied&state=${state}`);
       expect(res.headers.location).toBe('/account?error=OAUTH_CANCELLED');
       expect(await redis.get(`oauth:${state}`)).toBeNull();

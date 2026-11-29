@@ -217,7 +217,7 @@ describe('discord oauth routes', () => {
     const stored = JSON.parse((await redis.get(`oauth:${state}`))!);
     const res = await agent.get(`/api/auth/discord/callback?code=c&state=${state}`);
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('/complete-profile');
+    expect(res.headers.location).toBe('/complete-profile?returnTo=%2Fgames');
     expect(cookies(res)).toMatch(/nri_sid=/);
     expect(tokenRequests[0]!.body.get('code_verifier')).toBe(stored.codeVerifier);
     const ids = await db.select().from(authIdentities);
