@@ -71,7 +71,7 @@ describe('GET /api/public-config', () => {
     expect(res.headers['set-cookie']).toBeUndefined();
   });
 
-  it('exposes nothing but the two documented keys, even on a beta server with dev login', async () => {
+  it('exposes nothing but the documented keys, even on a beta server with dev login', async () => {
     const app = await appWith({
       DEPLOY_ENV: 'dev',
       NODE_ENV: 'production',
@@ -81,9 +81,15 @@ describe('GET /api/public-config', () => {
       DEV_LOGIN_CODES: 'alice:beta-test-code-alice-0123456789',
       TELEGRAM_BOT_TOKEN: '123:abc',
       TELEGRAM_BOT_USERNAME: 'nri_test_bot',
+      TELEGRAM_GAMES_CHANNEL_ID: '-1001234567890',
     });
     const res = await request(app).get('/api/public-config');
-    expect(Object.keys(res.body as object).sort()).toEqual(['providers', 'telegramBotUsername']);
+    expect(Object.keys(res.body as object).sort()).toEqual([
+      'gamesChannelEnabled',
+      'gamesChannelUrl',
+      'providers',
+      'telegramBotUsername',
+    ]);
     expect(Object.keys((res.body as { providers: object }).providers).sort()).toEqual([
       'discord',
       'google',
@@ -92,5 +98,6 @@ describe('GET /api/public-config', () => {
     const text = JSON.stringify(res.body);
     expect(text).not.toContain('alice');
     expect(text).not.toContain('123:abc');
+    expect(text).not.toContain('1234567890');
   });
 });
