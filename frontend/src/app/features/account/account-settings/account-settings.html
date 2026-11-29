@@ -10,7 +10,7 @@
   }
 
   <!-- Профіль і календар -->
-  <section class="nri-card" aria-labelledby="profile-links-title">
+  <section class="nri-card" data-tour="account-profile" aria-labelledby="profile-links-title">
     <h2 id="profile-links-title">{{ 'account.profile.title' | translate }}</h2>
     <p class="nri-muted">{{ 'account.profile.hint' | translate }}</p>
     <div class="link-actions">
@@ -67,6 +67,9 @@
       }
     </div>
   </section>
+
+  <!-- Навчання (лише коли сервер його знає) -->
+  <nri-tour-settings />
 
   <!-- Календар: автозайнятість від ігор -->
   <section class="nri-card auto-busy" aria-labelledby="auto-busy-title">

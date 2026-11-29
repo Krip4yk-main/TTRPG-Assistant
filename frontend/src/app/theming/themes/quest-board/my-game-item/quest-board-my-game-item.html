@@ -20,7 +20,7 @@
       <p class="flag-explain">{{ f.explainKey | translate }}</p>
     </div>
   }
-  <dl class="facts">
+  <dl class="facts" data-tour="gm-sessions">
     <dt>{{ 'questBoard.card.when' | translate }}</dt>
     @let next =
       game.nextSession
@@ -35,7 +35,7 @@
     </dd>
   </dl>
   @if (game.applications; as apps) {
-    <p class="applications">
+    <p class="applications" data-tour="gm-applications">
       <a class="applications-link nri-touch" [routerLink]="apps.link">{{
         'games.my.applications' | translate
       }}</a>

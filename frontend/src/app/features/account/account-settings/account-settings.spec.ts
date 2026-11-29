@@ -81,6 +81,9 @@ describe('AccountSettings nickname', () => {
 
   afterEach(() => {
     http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
+    http
+      .match('/api/me/tour')
+      .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
     http.verify();
     vi.restoreAllMocks();
   });
@@ -398,6 +401,9 @@ describe('AccountSettings Discord identity', () => {
 
   afterEach(() => {
     http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
+    http
+      .match('/api/me/tour')
+      .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
     http.verify();
   });
 
@@ -511,6 +517,9 @@ describe('AccountSettings staff Telegram', () => {
 
   afterEach(() => {
     http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
+    http
+      .match('/api/me/tour')
+      .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
     http.verify();
   });
 
@@ -583,6 +592,9 @@ describe('AccountSettings — removing the account', () => {
   beforeEach(() => (confirmed = true));
   afterEach(() => {
     http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
+    http
+      .match('/api/me/tour')
+      .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
     http.verify();
   });
 

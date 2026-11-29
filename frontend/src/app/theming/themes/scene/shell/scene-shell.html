@@ -12,6 +12,7 @@
       @if (viewMode.mode() === 'gm') {
         <a
           class="nav-link my-games-link"
+          data-tour="nav-gm-games"
           routerLink="/my-games"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
@@ -19,6 +20,7 @@
         >
         <a
           class="nav-link new-game-link"
+          data-tour="nav-new-game"
           routerLink="/games/new"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
@@ -29,6 +31,7 @@
       } @else {
         <a
           class="nav-link my-games-link"
+          data-tour="nav-games"
           routerLink="/my-games"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
@@ -36,6 +39,7 @@
         >
         <a
           class="nav-link my-applications-link"
+          data-tour="nav-games"
           routerLink="/my-applications"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
@@ -58,6 +62,7 @@
     <mat-button-toggle-group
       #viewToggle="matButtonToggleGroup"
       class="view-mode"
+      data-tour="view-switch"
       hideSingleSelectionIndicator
       [value]="viewMode.mode()"
       (change)="shell.setMode($event.value, viewToggle)"
@@ -75,7 +80,7 @@
 
     <!-- Окремий чанк (overlay, zod зі shared) — не в початковому бандлі; місце зарезервоване. -->
     @defer (on idle) {
-      <nri-notification-bell />
+      <nri-notification-bell data-tour="bell" />
     } @placeholder {
       <span class="bell-placeholder" aria-hidden="true"></span>
     }
@@ -88,6 +93,7 @@
       mat-icon-button
       type="button"
       class="nav-menu-button"
+      data-tour="nav-menu"
       [matMenuTriggerFor]="navMenu"
       [attr.aria-label]="'scene.shell.navMenu' | translate"
     >
@@ -96,20 +102,20 @@
     <mat-menu #navMenu="matMenu" xPosition="before">
       @if (auth.isActive()) {
         @if (viewMode.mode() === 'gm') {
-          <a mat-menu-item routerLink="/my-games">
+          <a mat-menu-item data-tour="nav-gm-games" routerLink="/my-games">
             <mat-icon aria-hidden="true">list_alt</mat-icon>
             <span>{{ 'shell.myGames' | translate }}</span>
           </a>
-          <a mat-menu-item routerLink="/games/new">
+          <a mat-menu-item data-tour="nav-new-game" routerLink="/games/new">
             <mat-icon aria-hidden="true">add</mat-icon>
             <span>{{ 'shell.newGame' | translate }}</span>
           </a>
         } @else {
-          <a mat-menu-item routerLink="/my-games">
+          <a mat-menu-item data-tour="nav-games" routerLink="/my-games">
             <mat-icon aria-hidden="true">list_alt</mat-icon>
             <span>{{ 'shell.myGames' | translate }}</span>
           </a>
-          <a mat-menu-item routerLink="/my-applications">
+          <a mat-menu-item data-tour="nav-games" routerLink="/my-applications">
             <mat-icon aria-hidden="true">assignment</mat-icon>
             <span>{{ 'shell.myApplications' | translate }}</span>
           </a>
@@ -187,6 +193,7 @@
   @defer (on idle) {
     <nri-sanctions-banner />
     <nri-text-alerts-banner />
+    <nri-tour-offer />
   }
 }
 

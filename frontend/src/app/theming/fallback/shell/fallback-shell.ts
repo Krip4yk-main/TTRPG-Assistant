@@ -6,6 +6,7 @@ import { NotificationBell } from '../../../features/notifications/notification-b
 import { RateLink } from '../../../features/ratings/rate-link/rate-link';
 import { SanctionsBanner } from '../../../features/moderation/sanctions-banner/sanctions-banner';
 import { TextAlertsBanner } from '../../../features/text-alerts/text-alerts-banner/text-alerts-banner';
+import { TourOffer } from '../../../features/tour/tour-offer/tour-offer';
 import { AppVersion } from '../../../shared/app-version/app-version';
 import { ReportMenu } from '../../../shared/tester-report/report-menu';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
@@ -27,6 +28,7 @@ import type { ShellSlot } from '../../slots';
     RateLink,
     SanctionsBanner,
     TextAlertsBanner,
+    TourOffer,
     AppVersion,
     TesterReport,
     BrandMark,

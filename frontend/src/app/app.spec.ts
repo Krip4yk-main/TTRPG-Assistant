@@ -14,7 +14,7 @@ class StubSlot {
 }
 
 describe('App', () => {
-  it('loads the env banner and the tester report in a deferred block (not on first paint)', async () => {
+  it('loads the env banner, the tester report and the tour in a deferred block (not on first paint)', async () => {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -33,10 +33,12 @@ describe('App', () => {
     expect(el.querySelector('nri-slot')).not.toBeNull();
     expect(el.querySelector('nri-env-banner')).toBeNull();
     expect(el.querySelector('nri-tester-report')).toBeNull();
+    expect(el.querySelector('nri-tour-host')).toBeNull();
 
     const [block] = await fixture.getDeferBlocks();
     await block!.render(DeferBlockState.Complete);
     expect(el.querySelector('nri-env-banner')).not.toBeNull();
     expect(el.querySelector('nri-tester-report')).not.toBeNull();
+    expect(el.querySelector('nri-tour-host')).not.toBeNull();
   });
 });

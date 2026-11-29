@@ -61,6 +61,7 @@ import { TextAlertsList } from '../../text-alerts/text-alerts-list/text-alerts-l
 import { UserName } from '../../../shared/user-name/user-name';
 import { confirmDeleteAccount, confirmEraseAccount } from '../account-dialogs';
 import { ThemePicker } from '../theme-picker/theme-picker';
+import { TourSettings } from '../../tour/tour-settings/tour-settings';
 
 /** Коди, для яких є специфічні для профілю тексти (`profile.errors.*`). */
 const PROFILE_ERROR_CODES = new Set<ErrorCode>([
@@ -105,6 +106,7 @@ interface Message {
     TranslatePipe,
     TextAlertsList,
     ThemePicker,
+    TourSettings,
     UserName,
   ],
   providers: [provideUkDates()],

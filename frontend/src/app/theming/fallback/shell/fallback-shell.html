@@ -11,16 +11,23 @@
     }
     @if (viewMode.mode() === 'gm') {
       <nav [attr.aria-label]="'shell.viewMode.gm' | translate">
-        <a routerLink="/my-games">{{ 'shell.myGames' | translate }}</a>
-        <a routerLink="/games/new">{{ 'shell.newGame' | translate }}</a>
+        <a data-tour="nav-gm-games" routerLink="/my-games">{{ 'shell.myGames' | translate }}</a>
+        <a data-tour="nav-new-game" routerLink="/games/new">{{ 'shell.newGame' | translate }}</a>
       </nav>
     } @else {
       <nav [attr.aria-label]="'shell.viewMode.player' | translate">
-        <a routerLink="/my-games">{{ 'shell.myGames' | translate }}</a>
-        <a routerLink="/my-applications">{{ 'shell.myApplications' | translate }}</a>
+        <a data-tour="nav-games" routerLink="/my-games">{{ 'shell.myGames' | translate }}</a>
+        <a data-tour="nav-games" routerLink="/my-applications">{{
+          'shell.myApplications' | translate
+        }}</a>
       </nav>
     }
-    <div class="view-mode" role="group" [attr.aria-label]="'shell.viewMode.label' | translate">
+    <div
+      class="view-mode"
+      data-tour="view-switch"
+      role="group"
+      [attr.aria-label]="'shell.viewMode.label' | translate"
+    >
       <button
         type="button"
         [attr.aria-pressed]="viewMode.mode() === 'player'"
@@ -37,7 +44,7 @@
       </button>
     </div>
     @defer (on idle) {
-      <nri-notification-bell />
+      <nri-notification-bell data-tour="bell" />
     }
   }
   @if (auth.me(); as me) {
@@ -81,6 +88,7 @@
   @defer (on idle) {
     <nri-sanctions-banner />
     <nri-text-alerts-banner />
+    <nri-tour-offer />
   }
 }
 

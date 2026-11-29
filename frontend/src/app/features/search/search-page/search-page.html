@@ -2,7 +2,11 @@
   <nri-slot name="page-header" [inputs]="{ titleKey: 'search.title', leadKey: 'search.lead' }" />
 
   <div class="layout">
-    <aside class="filters nri-panel" [attr.aria-label]="'search.filters.title' | translate">
+    <aside
+      class="filters nri-panel"
+      data-tour="search-filters"
+      [attr.aria-label]="'search.filters.title' | translate"
+    >
       <nri-search-filters
         [filters]="filters()"
         [signedIn]="signedIn()"
@@ -80,7 +84,7 @@
         @if (status() === 'loading') {
           <p class="nri-muted" role="status">{{ 'search.loading' | translate }}</p>
         } @else if (status() === 'idle' && items().length === 0 && !nextCursor()) {
-          <div class="nri-card empty">
+          <div class="nri-card empty" data-tour="search-empty">
             <p class="empty-title">{{ 'search.empty.title' | translate }}</p>
             <p class="nri-muted">
               {{
@@ -121,7 +125,7 @@
       @if (items().length > 0) {
         <ul class="cards nri-card-grid">
           @for (game of items(); track game.id) {
-            <li>
+            <li [attr.data-tour]="$first ? 'game-card' : null">
               <nri-game-card [game]="game" [guest]="!signedIn()" />
             </li>
           }
