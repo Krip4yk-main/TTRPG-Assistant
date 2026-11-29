@@ -1,0 +1,24 @@
+<div class="banner">
+  <!-- Живий регіон — лише повідомлення. -->
+  <p class="text" role="status">
+    @if (row(); as r) {
+      <mat-icon aria-hidden="true">school</mat-icon>
+      <span>{{ r.text }}</span>
+    }
+  </p>
+  @if (row(); as r) {
+    <div class="actions">
+      <button
+        mat-stroked-button
+        type="button"
+        class="show"
+        [disabled]="busy()"
+        disabledInteractive
+        (click)="show()"
+      >
+        {{ r.show }}
+      </button>
+      <button mat-button type="button" class="dismiss" (click)="dismiss()">{{ r.dismiss }}</button>
+    </div>
+  }
+</div>

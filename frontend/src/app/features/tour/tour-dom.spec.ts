@@ -1,0 +1,90 @@
+import { TestBed } from '@angular/core/testing';
+import { TourDom } from './tour-dom';
+
+/** Розмітка шапки: «Мої ігри» видно на широкому екрані, на вузькому — лише в меню. */
+function page(html: string): HTMLElement {
+  const root = document.createElement('div');
+  root.innerHTML = html;
+  document.body.append(root);
+  return root;
+}
+
+describe('TourDom', () => {
+  let dom: TourDom;
+  let root: HTMLElement | undefined;
+  const never = () => false;
+
+  beforeEach(() => {
+    // jsdom не має розкладки: елемент із data-hidden — невидимий.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const size = this.closest('[data-hidden]') ? 0 : 10;
+      return new DOMRect(0, 0, size, size);
+    });
+    dom = TestBed.inject(TourDom);
+  });
+
+  afterEach(() => {
+    root?.remove();
+    root = undefined;
+    vi.restoreAllMocks();
+  });
+
+  const menuStep = { anchors: [{ name: 'nav-x', all: true }], menu: true };
+
+  it('перший видимий із переліку; all — усі видимі; немає — порожньо', () => {
+    root = page(`
+      <i data-tour="a" data-hidden></i><i data-tour="b" id="b1"></i><i data-tour="b" id="b2"></i>`);
+    const ids = (all: boolean) =>
+      dom.find({ anchors: [{ name: 'a' }, { name: 'b', all }] }).map((e) => e.id);
+    expect(ids(false)).toEqual(['b1']);
+    expect(ids(true)).toEqual(['b1', 'b2']);
+    expect(dom.find({ anchors: [{ name: 'a' }] })).toEqual([]);
+  });
+
+  it('елемент у згорнутому меню — відкриває його, потім сама закриває', async () => {
+    root = page(`
+      <a data-tour="nav-x" data-hidden></a>
+      <button data-tour="nav-menu" aria-expanded="false"></button>`);
+    const button = root.querySelector('button')!;
+    let item: HTMLElement | null = null;
+    button.addEventListener('click', () => {
+      const open = button.getAttribute('aria-expanded') !== 'true';
+      button.setAttribute('aria-expanded', String(open));
+      if (open) {
+        item = document.createElement('a');
+        item.dataset['tour'] = 'nav-x';
+        root!.append(item);
+      } else item?.remove();
+    });
+    expect(dom.find(menuStep)).toEqual([button]);
+    await dom.reveal(menuStep, never);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(dom.find(menuStep)).toEqual([item]);
+    dom.closeMenu();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    dom.closeMenu();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('елемент на екрані — меню не чіпає', async () => {
+    root = page('<a data-tour="nav-x"></a><button data-tour="nav-menu" data-hidden></button>');
+    const click = vi.spyOn(root.querySelector('button')!, 'click');
+    await dom.reveal(menuStep, never);
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it('зайнято: відкрита накладка (не підказка) чи поле введення', () => {
+    expect(dom.overlayOpen()).toBe(false);
+    root = page(`
+      <div class="cdk-overlay-pane mat-mdc-tooltip-panel"><b></b></div>
+      <div class="cdk-overlay-pane" id="pane"></div><input />`);
+    expect(dom.overlayOpen()).toBe(false);
+    root.querySelector('#pane')!.append(document.createElement('b'));
+    expect(dom.overlayOpen()).toBe(true);
+    expect(dom.typing()).toBe(false);
+    root.querySelector('input')!.focus();
+    expect(dom.typing()).toBe(true);
+  });
+});

@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+// Порожня смуга не має вигляду, але лишається живим регіоном.
+:host(.empty) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--nri-space-md);
+  // Згори більше: шапки деяких дизайнів мають звисаючий край.
+  padding: var(--nri-space-sm) var(--nri-space-md) var(--nri-space-xs);
+  border-bottom: 1px solid var(--nri-border);
+  background: var(--nri-surface-raised);
+  color: var(--nri-text);
+}
+
+.text {
+  display: flex;
+  align-items: center;
+  gap: var(--nri-space-sm);
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+mat-icon {
+  flex: none;
+}
+
+.actions {
+  --mat-button-outlined-container-height: 36px;
+  --mat-button-text-container-height: 36px;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--nri-space-xs);
+}
+
+@media (max-width: 599px) {
+  .text,
+  .actions {
+    flex: 1 1 100%;
+  }
+}

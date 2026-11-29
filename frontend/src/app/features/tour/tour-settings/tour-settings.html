@@ -1,0 +1,48 @@
+@if (dto(); as d) {
+  <section class="nri-card" aria-labelledby="tour-settings-title">
+    <h2 id="tour-settings-title">{{ 'account.tour.title' | translate }}</h2>
+    <p class="nri-muted">{{ 'account.tour.hint' | translate }}</p>
+    <div class="buttons">
+      @if (d.hasNew) {
+        <button
+          mat-flat-button
+          type="button"
+          class="show-new"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="showNew()"
+        >
+          {{ 'account.tour.showNew' | translate }}
+        </button>
+      }
+      @for (role of d.roleTraining; track role) {
+        <button
+          mat-stroked-button
+          type="button"
+          class="role"
+          [attr.data-role]="role"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="showRole(role)"
+        >
+          {{ 'account.tour.role.' + role | translate }}
+        </button>
+      }
+      <button
+        mat-stroked-button
+        type="button"
+        class="reset"
+        [disabled]="busy()"
+        disabledInteractive
+        (click)="reset()"
+      >
+        {{ 'account.tour.reset' | translate }}
+      </button>
+    </div>
+    <div aria-live="polite">
+      @if (failed()) {
+        <p class="nri-alert" role="alert">{{ 'account.tour.error' | translate }}</p>
+      }
+    </div>
+  </section>
+}

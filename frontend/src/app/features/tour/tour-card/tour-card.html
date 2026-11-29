@@ -1,0 +1,101 @@
+<!-- Шар поверх сторінки (Popover API — і над відкритим меню); кліки повз картку йдуть на сторінку. -->
+<div #layer class="nri-tour-layer" popover="manual">
+  @if (hole(); as h) {
+    <div
+      class="nri-tour-ring"
+      aria-hidden="true"
+      [style.left.px]="h.left"
+      [style.top.px]="h.top"
+      [style.width.px]="h.width"
+      [style.height.px]="h.height"
+    ></div>
+  }
+  @if (view(); as v) {
+    <section
+      #card
+      class="nri-tour-card"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="nri-tour-title"
+      aria-describedby="nri-tour-text"
+      [class.sheet]="sheet()"
+      [attr.data-step]="v.key"
+      [style.left.px]="sheet() ? null : spot().left"
+      [style.top.px]="sheet() ? null : spot().top"
+    >
+      <div class="body">
+        <p class="nri-tour-guide">
+          <!-- Прикраса дизайну (провідник): малює бандл дизайну. -->
+          <span class="nri-tour-mark" aria-hidden="true"></span>
+          <span class="name">{{ v.guide }}</span>
+          @if (v.progress) {
+            <span class="progress">{{ v.progress }}</span>
+          }
+        </p>
+        <h2 #heading id="nri-tour-title" class="title" tabindex="-1">{{ v.title }}</h2>
+        <div id="nri-tour-text">
+          @if (v.lead) {
+            <p class="nri-tour-lead">{{ v.lead }}</p>
+          }
+          @for (p of v.paragraphs; track $index) {
+            <p>{{ p }}</p>
+          }
+        </div>
+        @if (v.roles; as roles) {
+          <div class="roles" role="group" aria-labelledby="nri-tour-title">
+            @for (r of roles; track r.id) {
+              <button
+                mat-flat-button
+                type="button"
+                class="role"
+                [attr.data-role]="r.id"
+                [disabled]="tour.busy()"
+                disabledInteractive
+                (click)="tour.chooseRole(r.id)"
+              >
+                {{ r.label }}
+              </button>
+            }
+          </div>
+          <p>{{ v.welcomeNote }}</p>
+        }
+      </div>
+      <div class="actions">
+        <div class="group">
+          <button mat-button type="button" class="decline" (click)="tour.decline()">
+            {{ v.ui.decline }}
+          </button>
+          <button mat-button type="button" class="postpone" (click)="tour.postpone()">
+            {{ v.ui.postpone }}
+          </button>
+        </div>
+        @if (v.nextLabel; as label) {
+          <div class="group main">
+            @if (v.back) {
+              <button
+                mat-stroked-button
+                type="button"
+                class="back"
+                [disabled]="tour.busy()"
+                disabledInteractive
+                (click)="tour.back()"
+              >
+                {{ v.ui.back }}
+              </button>
+            }
+            <button
+              mat-flat-button
+              type="button"
+              class="next"
+              [disabled]="tour.busy()"
+              disabledInteractive
+              (click)="tour.next()"
+            >
+              {{ label }}
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+  }
+</div>

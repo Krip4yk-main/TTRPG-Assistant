@@ -1,0 +1,146 @@
+// Картка навчання. Матеріал дизайну — токени `--nri-tour-*` (бандл дизайну ставить їх на
+// `:root[data-theme='<id>']`) і гачки `.nri-tour-card`, `.nri-tour-mark` (місце під знак
+// провідника, типово порожнє), `.nri-tour-lead` (репліка), `.nri-tour-ring` (підсвітка):
+//   --nri-tour-bg / -ink / -muted / -edge / -shape / -shadow — картка;
+//   --nri-tour-ring / -ring-outer — лінія підсвітки й контур довкола неї; --nri-tour-dim — затемнення решти.
+:host {
+  display: block;
+  pointer-events: none;
+}
+
+.nri-tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 990;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.nri-tour-ring {
+  position: fixed;
+  border: 3px solid var(--nri-tour-ring, var(--nri-focus-ring));
+  border-radius: var(--nri-radius-md);
+  box-shadow:
+    0 0 0 2px var(--nri-tour-ring-outer, var(--nri-surface-raised)),
+    0 0 0 200vmax var(--nri-tour-dim, rgb(0 0 0 / 30%));
+}
+
+.nri-tour-card {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  border: var(--nri-tour-edge, 1px solid var(--nri-overlay-border, var(--nri-border)));
+  border-radius: var(--nri-tour-shape, var(--nri-radius-md));
+  background: var(--nri-tour-bg, var(--nri-surface-raised));
+  color: var(--nri-tour-ink, var(--nri-text));
+  box-shadow: var(--nri-tour-shadow, var(--nri-shadow-lg));
+  pointer-events: auto;
+
+  // Вузький екран — смуга знизу: не вища за дві третини, решту видно.
+  &.sheet {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 66dvh;
+    border-radius: var(--nri-tour-sheet-shape, var(--nri-radius-lg) var(--nri-radius-lg) 0 0);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--nri-space-md) var(--nri-space-md) 0;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0 0 var(--nri-space-sm);
+    line-height: 1.5;
+  }
+}
+
+.nri-tour-guide {
+  display: flex;
+  align-items: center;
+  gap: var(--nri-space-sm);
+  color: var(--nri-tour-muted, var(--nri-text-muted));
+  font-size: 0.875rem;
+}
+
+.nri-tour-mark {
+  display: none;
+  flex: none;
+}
+
+.progress {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.title {
+  margin: 0 0 var(--nri-space-sm);
+  font-size: 1.35rem;
+
+  // Фокус сюди ставить програма — для зчитувача; кільце лише заважало б.
+  &:focus {
+    outline: none;
+  }
+}
+
+.nri-tour-lead {
+  font-style: italic;
+}
+
+.roles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  margin: var(--nri-space-sm) 0;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+  padding: var(--nri-space-sm) var(--nri-space-md) var(--nri-space-md);
+}
+
+.group {
+  --mat-button-text-horizontal-padding: 8px;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs);
+}
+
+.main {
+  gap: var(--nri-space-sm);
+  margin-left: auto;
+}
+
+@media (max-width: 599.98px) {
+  .actions {
+    padding-bottom: var(--nri-space-sm);
+  }
+}
+
+@media (max-width: 399px) {
+  .group {
+    --mat-button-text-horizontal-padding: 4px;
+  }
+}
