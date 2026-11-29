@@ -1,0 +1,10 @@
+<div role="status">
+  @if (shown()) {
+    <div class="warning">
+      <span>{{ 'textAlerts.check.' + scope() | translate }}</span>
+      <button mat-button type="button" class="close" (click)="close()">
+        {{ 'common.close' | translate }}
+      </button>
+    </div>
+  }
+</div>

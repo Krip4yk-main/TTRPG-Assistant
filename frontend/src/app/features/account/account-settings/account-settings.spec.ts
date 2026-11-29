@@ -7,6 +7,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Subject, of } from 'rxjs';
 import type { MeDto } from '@nri/shared';
 import { AccountSettings } from './account-settings';
+import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { browserZone } from '../../../core/i18n/dates';
 import { SocketService } from '../../../core/realtime/socket.service';
@@ -63,6 +64,7 @@ describe('AccountSettings nickname', () => {
             disconnect: vi.fn(),
             on: () => new Subject(),
             sessionLost$: new Subject(),
+            connected$: new Subject(),
           },
         },
       ],
@@ -78,6 +80,7 @@ describe('AccountSettings nickname', () => {
   });
 
   afterEach(() => {
+    http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
     http.verify();
     vi.restoreAllMocks();
   });
@@ -112,6 +115,33 @@ describe('AccountSettings nickname', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('profile.errors.NICKNAME_TAKEN');
     expect(auth.me()?.nickname).toBe('Gandalf');
+  });
+
+  it('422 NICKNAME_NOT_ALLOWED shows the refusal next to the field and keeps the input', async () => {
+    await type('Saruman');
+    form().dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/api/me/nickname')
+      .flush({ error: { code: 'NICKNAME_NOT_ALLOWED' } }, { status: 422, statusText: 'X' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('form.nickname mat-error')!.textContent).toContain(
+      'errors.NICKNAME_NOT_ALLOWED',
+    );
+    expect(input().value).toBe('Saruman');
+    // Зміна значення прибирає відмову.
+    await type('Radagast');
+    expect(el.querySelector('form.nickname mat-error')).toBeNull();
+  });
+
+  it('a saved nickname asks to re-read text alerts', async () => {
+    const saved = vi.fn();
+    TestBed.inject(TextAlertsBus).saved$.subscribe(saved);
+    await type('Saruman');
+    form().dispatchEvent(new Event('submit'));
+    http.expectOne('/api/me/nickname').flush({ ...me, nickname: 'Saruman' });
+    await fixture.whenStable();
+    expect(saved).toHaveBeenCalledOnce();
   });
 
   it('birth-date form submit PATCHes /api/me/birth-date with the ISO date', async () => {
@@ -339,6 +369,7 @@ describe('AccountSettings Discord identity', () => {
             disconnect: vi.fn(),
             on: () => new Subject(),
             sessionLost$: new Subject(),
+            connected$: new Subject(),
           },
         },
       ],
@@ -362,6 +393,7 @@ describe('AccountSettings Discord identity', () => {
   }
 
   afterEach(() => {
+    http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
     http.verify();
   });
 
@@ -380,6 +412,7 @@ describe('AccountSettings Discord identity', () => {
             disconnect: vi.fn(),
             on: () => new Subject(),
             sessionLost$: new Subject(),
+            connected$: new Subject(),
           },
         },
       ],
@@ -446,6 +479,7 @@ describe('AccountSettings staff Telegram', () => {
             disconnect: vi.fn(),
             on: () => new Subject(),
             sessionLost$: new Subject(),
+            connected$: new Subject(),
           },
         },
       ],
@@ -471,7 +505,10 @@ describe('AccountSettings staff Telegram', () => {
   const unlinkButtons = (el: HTMLElement) =>
     Array.from(el.querySelectorAll<HTMLButtonElement>('.identities li button'));
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
+    http.verify();
+  });
 
   it('staff cannot unlink Telegram: the button is disabled and described by the explanation', async () => {
     const el = await render('moderator');
@@ -522,6 +559,7 @@ describe('AccountSettings — removing the account', () => {
             disconnect: vi.fn(),
             on: () => new Subject(),
             sessionLost$: new Subject(),
+            connected$: new Subject(),
           },
         },
       ],
@@ -539,7 +577,10 @@ describe('AccountSettings — removing the account', () => {
   }
 
   beforeEach(() => (confirmed = true));
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
+    http.verify();
+  });
 
   it.each([
     ['delete-account', 'POST', '/api/me/delete', 'accountDeleted'],

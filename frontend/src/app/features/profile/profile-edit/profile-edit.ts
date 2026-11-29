@@ -1,6 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -25,6 +34,8 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { MyLimits } from '../my-limits/my-limits';
 import { AvatarPicker } from '../avatar-picker/avatar-picker';
+import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
+import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
 import { ProfileApi } from '../../../core/profile/profile.api';
 
 export const BIO_MAX = 1000;
@@ -61,6 +72,9 @@ export class ProfileEdit {
   private readonly api = inject(ProfileApi);
   private readonly catalogStore = inject(CatalogStore);
   private readonly auth = inject(AuthStore);
+  private readonly textAlerts = inject(TextAlertsBus);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly bioMax = BIO_MAX;
   protected readonly cityMax = CITY_MAX;
@@ -97,6 +111,13 @@ export class ProfileEdit {
   });
 
   constructor() {
+    focusFieldFromFragment(() => this.state() === 'ready', { bio: 'textarea[name="bio"]' });
+    // Прихований опис мовою не перевіряють: перемикач знімає відмову, інакше форма лишилась би
+    // хибною, доки не змінити текст.
+    const { bio, privacy } = this.form.controls;
+    privacy.controls.bio.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => bio.updateValueAndValidity());
     void this.catalogStore.load();
     void this.load();
   }
@@ -133,6 +154,13 @@ export class ProfileEdit {
     c.markAsDirty();
   }
 
+  private focusBio(): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('textarea[name="bio"]')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   protected async save(): Promise<void> {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.saving()) return;
@@ -152,6 +180,7 @@ export class ProfileEdit {
       );
       this.reset(saved);
       this.message.set({ kind: 'info', key: 'profileEdit.saved' });
+      this.textAlerts.notifySaved();
     } catch (err) {
       const e = toApiError(err);
       const reason = (e.details as { reason?: unknown } | undefined)?.reason;
@@ -160,6 +189,12 @@ export class ProfileEdit {
         const c = this.form.controls.favoriteSystemIds;
         c.setErrors({ ...c.errors, unknownSystem: true });
         c.markAsTouched();
+      } else if (e.code === 'TEXT_LANGUAGE') {
+        // Текст лишається в полі; помилка — біля нього (з публічних текстів тут лише опис).
+        const c = this.form.controls.bio;
+        c.setErrors({ ...c.errors, language: true });
+        c.markAsTouched();
+        this.focusBio();
       } else {
         this.message.set({ kind: 'error', key: 'profileEdit.saveError' });
       }

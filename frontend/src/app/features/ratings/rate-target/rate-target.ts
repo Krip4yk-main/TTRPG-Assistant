@@ -27,6 +27,7 @@ import {
 } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
+import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { viewerTimeZone } from '../../../core/i18n/dates';
 import { RatingsApi } from '../../../core/ratings/ratings.api';
@@ -69,6 +70,7 @@ let nextId = 0;
 export class RateTarget {
   private readonly api = inject(RatingsApi);
   private readonly auth = inject(AuthStore);
+  private readonly textAlerts = inject(TextAlertsBus);
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -88,6 +90,7 @@ export class RateTarget {
       name: `${p}-name`,
       overall: `${p}-overall`,
       overallError: `${p}-overall-error`,
+      commentError: `${p}-comment-error`,
       warning: `${p}-warning`,
     };
   })();
@@ -101,6 +104,8 @@ export class RateTarget {
   protected readonly busy = signal(false);
   protected readonly tried = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Текст відгуку відхилено (схожий на російську) — до зміни тексту. */
+  protected readonly commentError = signal(false);
 
   protected readonly criteria = computed(() => criteriaForRole(this.target().role));
   protected readonly missingOverall = computed(() => this.tried() && this.overall() === null);
@@ -130,6 +135,7 @@ export class RateTarget {
 
   protected onComment(event: Event): void {
     this.comment.set((event.target as HTMLTextAreaElement).value);
+    this.commentError.set(false);
   }
 
   protected async send(): Promise<void> {
@@ -179,14 +185,19 @@ export class RateTarget {
   private async post(input: RatingInput, returnFocus: string): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
+    this.commentError.set(false);
     try {
       const saved = await firstValueFrom(this.api.submit(this.gameId(), input));
       this.submitted.emit(saved);
+      this.textAlerts.notifySaved();
     } catch (err) {
       const { code } = toApiError(err);
       if (code === 'UNAUTHENTICATED') return;
       if (STALE_CODES.has(code)) this.stale.emit(code);
-      else {
+      else if (code === 'TEXT_LANGUAGE') {
+        this.commentError.set(true);
+        this.focus('.comment textarea');
+      } else {
         this.error.set(`errors.${code}`);
         this.focus(returnFocus);
       }

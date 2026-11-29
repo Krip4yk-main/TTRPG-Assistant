@@ -45,6 +45,7 @@ import { WarningChip } from '../../../shared/warning-chip/warning-chip';
 import { sanctionActiveDetails } from '../../../core/moderation/sanction-active';
 import { SanctionActiveNotice } from '../../moderation/sanction-active-notice/sanction-active-notice';
 import { ThemeService } from '../../../theming/theme.service';
+import { TextCheck } from '../../../shared/text-check/text-check';
 import { SafetySummary } from '../../games/safety/safety-summary';
 import type { SafetyView } from '../../games/safety/safety-view';
 
@@ -119,6 +120,7 @@ const FIELD_CODES = new Set<ErrorCode>(['WARNINGS_NOT_ACCEPTED', 'ANSWERS_REQUIR
     WarningChip,
     SanctionActiveNotice,
     SafetySummary,
+    TextCheck,
   ],
   templateUrl: './apply-dialog.html',
   styleUrl: './apply-dialog.less',

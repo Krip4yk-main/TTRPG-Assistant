@@ -98,6 +98,7 @@
             {{ 'common.add' | translate }}
           </button>
         </div>
+        <nri-text-check scope="public" [text]="l.custom.join('\n')" />
         @if (error(kind); as key) {
           <p class="field-error" role="alert">{{ key | translate: { max: maxLength } }}</p>
         }

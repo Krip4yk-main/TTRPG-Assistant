@@ -75,27 +75,31 @@
                 <mat-error>{{ key | translate: { max: limits.answer } }}</mat-error>
               }
             </mat-form-field>
+            <nri-text-check [text]="ctrl.value" />
           </div>
         }
       </fieldset>
     }
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'games.applications.apply.message' | translate }}</mat-label>
-      <textarea
-        matInput
-        class="message"
-        rows="3"
-        formControlName="message"
-        [attr.maxlength]="limits.message"
-      ></textarea>
-      <mat-hint>{{
-        'games.applications.apply.messageHint' | translate: { max: limits.message }
-      }}</mat-hint>
-      @if (errorKey(form.controls.message, 'games.applications.apply.tooLong'); as key) {
-        <mat-error>{{ key | translate: { max: limits.message } }}</mat-error>
-      }
-    </mat-form-field>
+    <div class="question-block">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'games.applications.apply.message' | translate }}</mat-label>
+        <textarea
+          matInput
+          class="message"
+          rows="3"
+          formControlName="message"
+          [attr.maxlength]="limits.message"
+        ></textarea>
+        <mat-hint>{{
+          'games.applications.apply.messageHint' | translate: { max: limits.message }
+        }}</mat-hint>
+        @if (errorKey(form.controls.message, 'games.applications.apply.tooLong'); as key) {
+          <mat-error>{{ key | translate: { max: limits.message } }}</mat-error>
+        }
+      </mat-form-field>
+      <nri-text-check [text]="form.controls.message.value" />
+    </div>
 
     <fieldset class="section" formArrayName="constraints">
       <legend>{{ 'games.applications.apply.constraintsTitle' | translate }}</legend>
@@ -140,6 +144,7 @@
           </button>
         </div>
       }
+      <nri-text-check [text]="constraints.value.join('\n')" />
       <button
         mat-stroked-button
         type="button"

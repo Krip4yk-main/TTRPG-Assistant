@@ -83,6 +83,21 @@ describe('CompleteProfile', () => {
     expect(el.textContent).not.toContain('profile.errors.AGE_TOO_LOW');
   });
 
+  it('відповідь 422 NICKNAME_NOT_ALLOWED → відмова біля поля, введене лишається', async () => {
+    const form = fixture.componentInstance.form;
+    form.controls.nickname.setValue('Gandalf');
+    form.controls.birthDate.setValue(yearsAgo(30));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    submitButton().click();
+    http
+      .expectOne('/api/me/complete-profile')
+      .flush({ error: { code: 'NICKNAME_NOT_ALLOWED' } }, { status: 422, statusText: 'X' });
+    await fixture.whenStable();
+    expect(el.querySelector('mat-error')!.textContent).toContain('errors.NICKNAME_NOT_ALLOWED');
+    expect(form.controls.nickname.value).toBe('Gandalf');
+  });
+
   it.each([
     ['/games/7?action=apply', '/games/7?action=apply'],
     [undefined, '/'],

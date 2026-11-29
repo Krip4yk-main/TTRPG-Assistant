@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+// Порожній живий регіон не займає місця (зокрема проміжку flex-контейнера).
+:host(.empty) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+  margin: var(--nri-space-xs) 0;
+  padding: var(--nri-space-xs) var(--nri-space-sm) var(--nri-space-xs) var(--nri-space-md);
+  border-left: 4px solid var(--nri-new-highlight-border);
+  border-radius: var(--nri-radius-sm);
+  background: var(--nri-new-highlight);
+  color: var(--nri-text);
+  font-size: 0.9rem;
+
+  span {
+    flex: 1 1 220px;
+  }
+}

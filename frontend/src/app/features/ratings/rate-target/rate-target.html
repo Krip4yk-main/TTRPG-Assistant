@@ -113,11 +113,18 @@
           [maxLength]="commentMax"
           [value]="comment()"
           [disabled]="busy()"
+          [attr.aria-invalid]="commentError() ? 'true' : null"
+          [attr.aria-errormessage]="commentError() ? ids.commentError : null"
           (input)="onComment($event)"
         ></textarea>
         <mat-hint>{{ 'ratings.form.commentHint' | translate }}</mat-hint>
         <mat-hint align="end">{{ comment().length }} / {{ commentMax }}</mat-hint>
       </mat-form-field>
+      @if (commentError()) {
+        <p class="field-error comment-error" role="alert" [id]="ids.commentError">
+          {{ 'errors.TEXT_LANGUAGE' | translate }}
+        </p>
+      }
 
       <p class="warning" [id]="ids.warning">
         <mat-icon aria-hidden="true">info</mat-icon>

@@ -124,9 +124,10 @@ export class CompleteProfile {
       await this.router.navigateByUrl(safeReturnTo(this.returnTo()) ?? '/');
     } catch (err) {
       const { code } = toApiError(err);
-      if (code === 'NICKNAME_TAKEN') {
+      if (code === 'NICKNAME_TAKEN' || code === 'NICKNAME_NOT_ALLOWED') {
         const nickname = this.form.controls.nickname;
-        nickname.setErrors({ ...nickname.errors, taken: true });
+        const error = code === 'NICKNAME_TAKEN' ? { taken: true } : { notAllowed: true };
+        nickname.setErrors({ ...nickname.errors, ...error });
         nickname.markAsTouched();
       } else if (code === 'AGE_TOO_LOW') {
         // Бекенд відхилив реєстрацію й знищив сесію.

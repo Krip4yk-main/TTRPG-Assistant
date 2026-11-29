@@ -21,6 +21,8 @@
         @let nickname = form.controls.nickname;
         @if (nickname.hasError('taken')) {
           <mat-error>{{ 'profile.errors.NICKNAME_TAKEN' | translate }}</mat-error>
+        } @else if (nickname.hasError('notAllowed')) {
+          <mat-error>{{ 'errors.NICKNAME_NOT_ALLOWED' | translate }}</mat-error>
         } @else if (nickname.hasError('required')) {
           <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
         } @else if (nickname.hasError('nicknameFormat')) {

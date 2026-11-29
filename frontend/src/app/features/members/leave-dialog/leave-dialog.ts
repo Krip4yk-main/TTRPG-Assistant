@@ -22,6 +22,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LEAVE_NOTE_MAX, LEAVE_NOTE_MIN } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
+import { TextCheck } from '../../../shared/text-check/text-check';
 import { MembersApi } from '../../../core/members/members.api';
 
 export interface LeaveDialogData {
@@ -53,6 +54,7 @@ function trimmedLength(min: number, max: number) {
     MatFormFieldModule,
     MatInputModule,
     TranslatePipe,
+    TextCheck,
   ],
   templateUrl: './leave-dialog.html',
   styleUrl: './leave-dialog.less',

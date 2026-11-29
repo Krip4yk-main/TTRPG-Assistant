@@ -41,6 +41,7 @@ import {
   GAME_EXPERIENCE,
   GAME_LANGUAGES,
   GAME_LOCKED_AFTER_PUBLISH,
+  GAME_TEXT_FIELDS,
   IMAGE_URL_INVALID_REASONS,
   type GameDto,
   type GameExperience,
@@ -72,6 +73,9 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { GamesApi } from '../../../core/games/games.api';
 import { fromIsoDate, provideUkDates } from '../../../core/i18n/dates';
+import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
+import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
+import { TextCheck } from '../../../shared/text-check/text-check';
 import { WarningChip } from '../../../shared/warning-chip/warning-chip';
 import { sanctionActiveDetails } from '../../../core/moderation/sanction-active';
 import { SanctionActiveNotice } from '../../moderation/sanction-active-notice/sanction-active-notice';
@@ -144,6 +148,20 @@ const CUSTOM_ERROR: Partial<Record<string, string>> = {
 
 /** Поля безпеки гри: контрол тримає ціле значення (помилки вкладених шляхів — на ньому). */
 const SAFETY_CONTROLS = new Set(['safetyTools', 'lines', 'veils']);
+
+/** Поля-списки: сервер називає поле, а не пункт (`TEXT_LANGUAGE`). */
+const TEXT_LISTS = new Set(['applicationQuestions', 'customWarnings', 'lines', 'veils']);
+
+/** Куди веде «До поля» з попередження про текст (`#fragment` — назва поля). */
+const TEXT_FIELD_SELECTORS: Readonly<Record<string, string>> = {
+  title: '[formcontrolname="title"]',
+  description: '[formcontrolname="description"]',
+  requirements: '[formcontrolname="requirements"]',
+  applicationQuestions: '[formarrayname="applicationQuestions"] textarea',
+  customWarnings: '.custom-warning-input',
+  lines: '[data-kind="lines"] .custom-input',
+  veils: '[data-kind="veils"] .custom-input',
+};
 
 /** Причини `VALIDATION { reason }` з бекенду → контрол. */
 const REASON_TO_CONTROL: Partial<Record<string, string>> = {
@@ -262,6 +280,7 @@ function dateFromStored(x: unknown): Date | null | undefined {
     DeadGamesNotice,
     StartTimeField,
     GameSafetyFields,
+    TextCheck,
   ],
   providers: [provideUkDates()],
   templateUrl: './game-form.html',
@@ -278,6 +297,7 @@ export class GameForm {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly dialog = inject(MatDialog);
+  private readonly textAlerts = inject(TextAlertsBus);
 
   /** Параметр маршруту `/games/:id/edit`; немає — нова гра. */
   readonly id = input<string>();
@@ -416,6 +436,8 @@ export class GameForm {
 
   constructor() {
     this.catalogStore.load().catch(() => this.loadError.set('errors.INTERNAL'));
+
+    focusFieldFromFragment(() => this.ready(), TEXT_FIELD_SELECTORS);
 
     // Система → типовий жанр, якщо користувач жанр ще не обирав сам.
     this.c.system.valueChanges.pipe(takeUntilDestroyed()).subscribe((choice) => {
@@ -638,6 +660,8 @@ export class GameForm {
       this.discardStored();
       this.baseline = this.snapshotValues();
       if (publish) await firstValueFrom(this.api.transition(dto.id, 'publish'));
+      // Підозрілий текст збережено з попередженням — смуга покаже його на наступній сторінці.
+      this.textAlerts.notifySaved();
       await this.router.navigateByUrl('/my-games');
     } catch (err) {
       this.showApiError(err);
@@ -693,6 +717,14 @@ export class GameForm {
       fieldErrors['startDate'] = 'games.form.errors.ruleInPast';
     } else if (code === 'GAME_IN_PAST' || code === 'GAME_START_REQUIRED') {
       fieldErrors['startDate'] = `errors.${code}`;
+    } else if (
+      code === 'TEXT_LANGUAGE' &&
+      (GAME_TEXT_FIELDS as readonly unknown[]).includes(d.field)
+    ) {
+      const field = d.field as string;
+      fieldErrors[field] = TEXT_LISTS.has(field)
+        ? 'games.form.errors.languageList'
+        : 'errors.TEXT_LANGUAGE';
     } else if (code === 'IMAGE_URL_INVALID') {
       // Посилання на обкладинку не пройшло перевірку сервера: причина — біля поля.
       const reason = (IMAGE_URL_INVALID_REASONS as readonly unknown[]).includes(d.reason)
@@ -1187,9 +1219,11 @@ export class GameForm {
         const el = this.host.nativeElement.querySelector<HTMLElement>(
           '[aria-invalid="true"], .field-error',
         );
+        const box = el?.closest('.field, fieldset');
         const target =
           el?.classList.contains('field-error') === true
-            ? el.closest('.field')?.querySelector<HTMLElement>('input, select, textarea, button')
+            ? (box?.querySelector<HTMLElement>('.custom-warning-input, .custom-input') ??
+              box?.querySelector<HTMLElement>('input, select, textarea, button'))
             : el;
         target?.focus();
       },

@@ -1,0 +1,53 @@
+@if (items().length > 0) {
+  <section class="nri-card" aria-labelledby="text-alerts-title">
+    <h2 id="text-alerts-title" tabindex="-1">{{ 'textAlerts.title' | translate }}</h2>
+    <p class="nri-muted">{{ 'textAlerts.hint' | translate }}</p>
+    <ul class="list">
+      @for (a of items(); track a.id) {
+        <li [attr.data-alert]="a.id">
+          <p class="what">
+            {{ messageKey(a) | translate: { field: ('textAlerts.fields.' + a.field | translate) } }}
+            @if (a.source !== 'nickname' && a.game) {
+              {{ 'textAlerts.game' | translate: { title: a.game.title } }}
+            }
+            <span class="nri-muted date">{{ date(a.createdAt) }}</span>
+          </p>
+          <p class="quote">{{ a.text }}</p>
+          <div class="actions">
+            @if (link(a); as l) {
+              <a
+                mat-stroked-button
+                class="to-field"
+                [routerLink]="l.path"
+                [fragment]="l.fragment"
+                >{{ linkKey(a) | translate }}</a
+              >
+            }
+            <button
+              mat-stroked-button
+              type="button"
+              class="false-alarm"
+              [attr.aria-disabled]="busy()"
+              (click)="falseAlarm(a.id)"
+            >
+              {{ 'textAlerts.falseAlarm' | translate }}
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+}
+<div aria-live="polite">
+  @if (message(); as m) {
+    <p
+      class="message"
+      tabindex="-1"
+      [class.nri-alert]="m.kind === 'error'"
+      [class.nri-notice]="m.kind === 'info'"
+      [attr.role]="m.kind === 'error' ? 'alert' : null"
+    >
+      {{ m.key | translate }}
+    </p>
+  }
+</div>

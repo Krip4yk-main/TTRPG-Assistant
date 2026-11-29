@@ -175,6 +175,22 @@ describe('MyGames', () => {
     expect(actions(4)).toEqual([]);
   });
 
+  it('публікацію відхилено через текст: назва поля й посилання до нього', async () => {
+    open.mockReturnValueOnce({ afterClosed: () => of(true) });
+    article(1).querySelector<HTMLButtonElement>('[data-action="publish"]')!.click();
+    await settle();
+    http
+      .expectOne('/api/games/1/publish')
+      .flush(
+        { error: { code: 'TEXT_LANGUAGE', details: { field: 'requirements' } } },
+        { status: 422, statusText: 'X' },
+      );
+    await settle();
+    const msg = el.querySelector('.nri-alert')!;
+    expect(msg.textContent).toContain('games.my.textLanguage');
+    expect(msg.querySelector('a')!.getAttribute('href')).toBe('/games/1/edit#requirements');
+  });
+
   it('cancel asks for confirmation and only then POSTs', async () => {
     open.mockReturnValueOnce({ afterClosed: () => of(false) });
     article(2).querySelector<HTMLButtonElement>('[data-action="cancel"]')!.click();

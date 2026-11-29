@@ -30,6 +30,9 @@
     </div>
   </section>
 
+  <!-- Попередження про нік і тексти (лише коли є) -->
+  <nri-text-alerts-list />
+
   <!-- Вигляд: вибір дизайну (коли доступно кілька) і власні налаштування чинного дизайну -->
   <nri-theme-picker />
 
@@ -226,6 +229,8 @@
         <mat-hint>{{ 'profile.hints.nickname' | translate }}</mat-hint>
         @if (nickname.hasError('taken')) {
           <mat-error>{{ 'profile.errors.NICKNAME_TAKEN' | translate }}</mat-error>
+        } @else if (nickname.hasError('notAllowed')) {
+          <mat-error>{{ 'errors.NICKNAME_NOT_ALLOWED' | translate }}</mat-error>
         } @else if (nickname.hasError('required')) {
           <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
         } @else if (nickname.hasError('nicknameFormat')) {

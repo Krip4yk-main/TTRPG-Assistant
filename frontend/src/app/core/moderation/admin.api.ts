@@ -12,6 +12,7 @@ import type {
   AdminSponsorCreateInput,
   AdminSponsorDto,
   AdminSponsorPatchInput,
+  AdminTextAlertDto,
   SponsorMoveDirection,
   AdminUserDto,
   AdminUserListItemDto,
@@ -26,6 +27,7 @@ import type {
   SanctionAppealStatus,
   SanctionDto,
   SanctionInput,
+  TextAlertAction,
 } from '@nri/shared';
 
 /** Query без порожніх значень. */
@@ -104,6 +106,19 @@ export class AdminApi {
 
   decideAppeal(id: number, input: AppealDecisionInput): Observable<AppealDto> {
     return this.http.post<AppealDto>(`/api/admin/appeals/${id}/decide`, input);
+  }
+
+  textAlerts(
+    state: 'open' | 'history',
+    cursor?: number | null,
+  ): Observable<AdminPageDto<AdminTextAlertDto>> {
+    return this.http.get<AdminPageDto<AdminTextAlertDto>>('/api/admin/text-alerts', {
+      params: params({ state, cursor }),
+    });
+  }
+
+  decideTextAlert(id: number, action: TextAlertAction): Observable<AdminTextAlertDto> {
+    return this.http.post<AdminTextAlertDto>(`/api/admin/text-alerts/${id}`, { action });
   }
 
   ratings(

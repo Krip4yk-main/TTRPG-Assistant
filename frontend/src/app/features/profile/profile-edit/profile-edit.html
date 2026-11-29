@@ -34,6 +34,8 @@
             <mat-hint align="end">{{ bioLength().length }} / {{ bioMax }}</mat-hint>
             @if (form.controls.bio.hasError('maxlength')) {
               <mat-error>{{ 'profileEdit.errors.tooLong' | translate: { max: bioMax } }}</mat-error>
+            } @else if (form.controls.bio.hasError('language')) {
+              <mat-error>{{ 'errors.TEXT_LANGUAGE' | translate }}</mat-error>
             }
           </mat-form-field>
           <ng-container

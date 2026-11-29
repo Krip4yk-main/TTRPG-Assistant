@@ -18,6 +18,7 @@ import { BrandMark } from '../../../../shared/brand-mark/brand-mark';
 import { NotificationBell } from '../../../../features/notifications/notification-bell/notification-bell';
 import { RateLink } from '../../../../features/ratings/rate-link/rate-link';
 import { SanctionsBanner } from '../../../../features/moderation/sanctions-banner/sanctions-banner';
+import { TextAlertsBanner } from '../../../../features/text-alerts/text-alerts-banner/text-alerts-banner';
 import { AppVersion } from '../../../../shared/app-version/app-version';
 import { ReportMenu } from '../../../../shared/tester-report/report-menu';
 import { TesterReport } from '../../../../shared/tester-report/tester-report';
@@ -44,6 +45,7 @@ import type { ShellSlot } from '../../../slots';
     NotificationBell,
     RateLink,
     SanctionsBanner,
+    TextAlertsBanner,
     AppVersion,
     TesterReport,
     TranslatePipe,

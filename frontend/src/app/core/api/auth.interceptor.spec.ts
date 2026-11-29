@@ -96,6 +96,13 @@ describe('authInterceptor', () => {
     expect(auth.me()).not.toBeNull();
   });
 
+  it('401 на тиху перевірку тексту не перенаправляє (набране не губиться)', async () => {
+    const p = firstValueFrom(http.post('/api/text-check', { text: 'x' })).catch(() => null);
+    ctrl.expectOne('/api/text-check').flush(null, { status: 401, statusText: 'X' });
+    await p;
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('403 ACCOUNT_BANNED (бан посеред сесії) → гість, pendingBan і /login без токена в адресі', async () => {
     const done = firstValueFrom(http.post('/api/games', {})).catch(() => undefined);
     ctrl

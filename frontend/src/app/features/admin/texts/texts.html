@@ -1,0 +1,118 @@
+<div class="toolbar">
+  <mat-button-toggle-group
+    class="filter nri-wrap-toggles"
+    hideSingleSelectionIndicator
+    [value]="filter()"
+    (change)="setFilter($event.value)"
+    [attr.aria-label]="'admin.filter' | translate"
+  >
+    @for (f of filters; track f) {
+      <mat-button-toggle [value]="f">{{ 'admin.texts.filter.' + f | translate }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+</div>
+
+<div class="notice-area" aria-live="polite" tabindex="-1">
+  @if (notice(); as key) {
+    <p class="nri-notice">{{ key | translate }}</p>
+  }
+</div>
+
+<ul class="list">
+  @for (a of list.items(); track a.id) {
+    <li class="nri-card item text-alert" [attr.data-alert]="a.id">
+      <div class="item-head">
+        <h2>{{ 'textAlerts.fields.' + a.field | translate }}</h2>
+        <span class="status" [attr.data-status]="status(a) === 'open' ? 'pending' : status(a)">{{
+          'admin.texts.state.' + status(a) | translate
+        }}</span>
+        <span class="nri-muted">{{ a.createdAt | adminDate }}</span>
+      </div>
+      <dl class="meta">
+        <div>
+          <dt>{{ 'admin.texts.author' | translate }}</dt>
+          <dd class="author">
+            <nri-admin-user-ref
+              [user]="a.author"
+              [emptyKey]="a.erased ? 'admin.texts.erasedAuthor' : 'user.deleted'"
+            />
+          </dd>
+        </div>
+        @if (contentLink(a); as l) {
+          <div>
+            <dt>{{ 'admin.texts.where.' + a.source | translate }}</dt>
+            <dd class="where">
+              <a [routerLink]="l.path">{{ l.label }}</a>
+            </dd>
+          </div>
+        }
+        @if (reasons(a); as groups) {
+          @if (groups.length > 0) {
+            <div>
+              <dt>{{ 'admin.texts.reasonsTitle' | translate }}</dt>
+              <dd class="reasons">
+                @for (r of groups; track r.category) {
+                  <span class="reason"
+                    >{{ 'admin.texts.reasons.' + r.category | translate }}: {{ r.words }}</span
+                  >
+                }
+              </dd>
+            </div>
+          }
+        }
+        <div>
+          <dt>{{ 'admin.texts.userMark' | translate }}</dt>
+          <dd class="user-mark">
+            @if (a.userFalseAt) {
+              {{ 'admin.texts.userFalse' | translate }}
+              <span class="nri-muted">{{ a.userFalseAt | adminDate }}</span>
+            } @else {
+              {{ 'admin.texts.userNone' | translate }}
+            }
+          </dd>
+        </div>
+        @if (a.state !== 'open') {
+          <div>
+            <dt>{{ 'admin.texts.decided' | translate }}</dt>
+            <dd class="decided">
+              <nri-admin-user-ref [user]="a.decidedBy" emptyKey="user.deleted" />
+              <span class="nri-muted">{{ a.decidedAt | adminDate }}</span>
+            </dd>
+          </div>
+        }
+        @if (a.supersededAt) {
+          <div>
+            <dt>{{ 'admin.texts.superseded' | translate }}</dt>
+            <dd class="superseded">{{ a.supersededAt | adminDate }}</dd>
+          </div>
+        }
+      </dl>
+      @if (a.text) {
+        <p class="text snapshot">{{ a.text }}</p>
+      } @else if (a.erased) {
+        <p class="nri-muted erased">{{ 'admin.texts.erased' | translate }}</p>
+      } @else {
+        <p class="nri-muted hidden-text">{{ 'admin.texts.hiddenText' | translate }}</p>
+      }
+      @if (a.own) {
+        <p class="nri-muted own">{{ 'admin.texts.own' | translate }}</p>
+      }
+      @if (actions(a).length > 0) {
+        <div class="actions">
+          @for (action of actions(a); track action) {
+            <button
+              [matButton]="action === 'false_alarm' ? 'filled' : 'outlined'"
+              type="button"
+              [attr.data-action]="action"
+              [attr.aria-disabled]="busyId() !== null"
+              (click)="decide(a, action)"
+            >
+              {{ 'admin.texts.actions.' + action | translate }}
+            </button>
+          }
+        </div>
+      }
+    </li>
+  }
+</ul>
+<nri-admin-pager [list]="list" emptyKey="admin.texts.empty" />

@@ -3,36 +3,42 @@
   <mat-dialog-content class="content">
     <p class="intro">{{ 'members.leave.intro' | translate }}</p>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'members.leave.noteForGm' | translate }}</mat-label>
-      <textarea
-        matInput
-        class="note-gm"
-        rows="3"
-        required
-        formControlName="noteForGm"
-        [attr.maxlength]="limits.max"
-      ></textarea>
-      <mat-hint>{{ 'members.leave.gmHint' | translate: limits }}</mat-hint>
-      @if (errorKey(form.controls.noteForGm); as key) {
-        <mat-error>{{ key | translate: limits }}</mat-error>
-      }
-    </mat-form-field>
+    <div class="note">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'members.leave.noteForGm' | translate }}</mat-label>
+        <textarea
+          matInput
+          class="note-gm"
+          rows="3"
+          required
+          formControlName="noteForGm"
+          [attr.maxlength]="limits.max"
+        ></textarea>
+        <mat-hint>{{ 'members.leave.gmHint' | translate: limits }}</mat-hint>
+        @if (errorKey(form.controls.noteForGm); as key) {
+          <mat-error>{{ key | translate: limits }}</mat-error>
+        }
+      </mat-form-field>
+      <nri-text-check [text]="form.controls.noteForGm.value" />
+    </div>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'members.leave.noteForAdmin' | translate }}</mat-label>
-      <textarea
-        matInput
-        class="note-admin"
-        rows="3"
-        formControlName="noteForAdmin"
-        [attr.maxlength]="limits.max"
-      ></textarea>
-      <mat-hint>{{ 'members.leave.adminHint' | translate }}</mat-hint>
-      @if (errorKey(form.controls.noteForAdmin); as key) {
-        <mat-error>{{ key | translate: limits }}</mat-error>
-      }
-    </mat-form-field>
+    <div class="note">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'members.leave.noteForAdmin' | translate }}</mat-label>
+        <textarea
+          matInput
+          class="note-admin"
+          rows="3"
+          formControlName="noteForAdmin"
+          [attr.maxlength]="limits.max"
+        ></textarea>
+        <mat-hint>{{ 'members.leave.adminHint' | translate }}</mat-hint>
+        @if (errorKey(form.controls.noteForAdmin); as key) {
+          <mat-error>{{ key | translate: limits }}</mat-error>
+        }
+      </mat-form-field>
+      <nri-text-check [text]="form.controls.noteForAdmin.value" />
+    </div>
 
     <div aria-live="assertive">
       @if (error(); as key) {

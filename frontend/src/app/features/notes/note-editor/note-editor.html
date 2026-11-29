@@ -34,6 +34,7 @@
     (input)="onInput($any($event.target).value)"
     (blur)="onBlur()"
   ></textarea>
+  <nri-text-check [text]="body()" />
   @if (st === 'gone') {
     <p class="nri-alert gone" role="alert">{{ 'notes.gone' | translate }}</p>
   }

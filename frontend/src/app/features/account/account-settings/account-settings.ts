@@ -55,6 +55,9 @@ import {
   nicknameValidator,
   timezoneValidator,
 } from '../../../shared/forms/profile-validators';
+import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
+import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
+import { TextAlertsList } from '../../text-alerts/text-alerts-list/text-alerts-list';
 import { UserName } from '../../../shared/user-name/user-name';
 import { confirmDeleteAccount, confirmEraseAccount } from '../account-dialogs';
 import { ThemePicker } from '../theme-picker/theme-picker';
@@ -100,6 +103,7 @@ interface Message {
     MatSlideToggleModule,
     MatTooltipModule,
     TranslatePipe,
+    TextAlertsList,
     ThemePicker,
     UserName,
   ],
@@ -116,6 +120,7 @@ export class AccountSettings {
   private readonly translate = inject(TranslateService);
   private readonly calendarApi = inject(CalendarApi);
   private readonly publicConfig = inject(PublicConfigStore);
+  private readonly textAlerts = inject(TextAlertsBus);
 
   /** `?error=CODE` після невдалої прив'язки Google чи Discord. */
   readonly error = input<string>();
@@ -228,6 +233,7 @@ export class AccountSettings {
   );
 
   constructor() {
+    focusFieldFromFragment(() => true, { nickname: 'input[formcontrolname="nickname"]' });
     void this.loadCalendarSettings();
     this.nickname.setValue(this.me()?.nickname ?? '');
     const current = this.me()?.birthDate;
@@ -305,10 +311,12 @@ export class AccountSettings {
       this.auth.setMe(me);
       this.nickname.setValue(me.nickname ?? '');
       this.nicknameSaved.set(true);
+      this.textAlerts.notifySaved();
     } catch (err) {
       const { code } = toApiError(err);
-      if (code === 'NICKNAME_TAKEN') {
-        this.nickname.setErrors({ ...this.nickname.errors, taken: true });
+      if (code === 'NICKNAME_TAKEN' || code === 'NICKNAME_NOT_ALLOWED') {
+        const error = code === 'NICKNAME_TAKEN' ? { taken: true } : { notAllowed: true };
+        this.nickname.setErrors({ ...this.nickname.errors, ...error });
         this.nickname.markAsTouched();
       } else if (code !== 'UNAUTHENTICATED') {
         this.nicknameError.set(`errors.${code}`);

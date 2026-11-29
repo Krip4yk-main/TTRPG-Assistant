@@ -6,6 +6,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import type { CatalogDto, MeDto, ProfileDto, ProfileInput } from '@nri/shared';
 import { ProfileEdit } from './profile-edit';
+import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 
@@ -121,6 +122,48 @@ describe('ProfileEdit', () => {
     req.flush({ ...profile, bio: body.bio!, privacy: { ...profile.privacy, city: false } });
     await settle();
     expect(el().textContent).toContain('profileEdit.saved');
+  });
+
+  describe('TEXT_LANGUAGE', () => {
+    const bio = () => el().querySelector<HTMLTextAreaElement>('textarea[name=bio]')!;
+    const submit = async () => {
+      el().querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+      await settle();
+    };
+    const patch = () => http.expectOne((r) => r.method === 'PATCH' && r.url === '/api/me/profile');
+    const refuse = async () => {
+      toggle('bio').click();
+      await settle();
+      await submit();
+      patch().flush(
+        { error: { code: 'TEXT_LANGUAGE', details: { field: 'bio' } } },
+        { status: 422, statusText: 'X' },
+      );
+      await settle();
+    };
+
+    it('біля опису; введене лишається, зміна тексту прибирає відмову', async () => {
+      await refuse();
+      expect(el().querySelector('mat-error')!.textContent).toContain('errors.TEXT_LANGUAGE');
+      expect(bio().value).toBe('Люблю хоррор');
+      bio().value = 'Інше';
+      bio().dispatchEvent(new Event('input'));
+      await settle();
+      expect(el().querySelector('mat-error')).toBeNull();
+    });
+
+    it('схований опис можна зберегти: відмова не блокує форму', async () => {
+      await refuse();
+      toggle('bio').click();
+      await settle();
+      const saved = vi.fn();
+      TestBed.inject(TextAlertsBus).saved$.subscribe(saved);
+      await submit();
+      patch().flush(profile);
+      await settle();
+      expect(el().textContent).toContain('profileEdit.saved');
+      expect(saved).toHaveBeenCalledOnce();
+    });
   });
 
   it('VALIDATION UNKNOWN_SYSTEM is shown next to the favorite systems field', async () => {

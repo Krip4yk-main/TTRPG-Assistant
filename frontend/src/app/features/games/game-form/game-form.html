@@ -50,6 +50,10 @@
               <mat-error>{{ key | translate: { max: 120 } }}</mat-error>
             }
           </mat-form-field>
+          @if (apiError('title'); as key) {
+            <p class="field-error" role="alert">{{ key | translate }}</p>
+          }
+          <nri-text-check scope="public" [text]="value().title" />
         </div>
 
         <div class="row">
@@ -126,6 +130,10 @@
               <mat-error>{{ key | translate: { max: 5000 } }}</mat-error>
             }
           </mat-form-field>
+          @if (apiError('description'); as key) {
+            <p class="field-error" role="alert">{{ key | translate }}</p>
+          }
+          <nri-text-check scope="public" [text]="value().description" />
         </div>
 
         <div class="field">
@@ -454,6 +462,10 @@
               <mat-error>{{ key | translate: { max: 2000 } }}</mat-error>
             }
           </mat-form-field>
+          @if (apiError('requirements'); as key) {
+            <p class="field-error" role="alert">{{ key | translate }}</p>
+          }
+          <nri-text-check scope="public" [text]="value().requirements" />
         </div>
 
         <mat-checkbox formControlName="showWhenFull">{{
@@ -520,6 +532,10 @@
             {{ 'games.form.addCustomWarning' | translate }}
           </button>
         </div>
+        @if (apiError('customWarnings'); as key) {
+          <p class="field-error" role="alert">{{ key | translate }}</p>
+        }
+        <nri-text-check scope="public" [text]="value().customWarnings.join('\n')" />
       </fieldset>
 
       <!-- Безпека гри (необов'язково, згорнуто) -->
@@ -587,6 +603,9 @@
       <fieldset class="nri-card section" formArrayName="applicationQuestions">
         <legend>{{ 'games.form.sections.questions' | translate }}</legend>
         <p class="nri-muted hint">{{ 'games.form.questionsHint' | translate }}</p>
+        @if (apiError('applicationQuestions'); as key) {
+          <p class="field-error" role="alert">{{ key | translate }}</p>
+        }
         @for (q of c.applicationQuestions.controls; track q; let i = $index) {
           <div class="row question">
             <div class="field grow">
@@ -603,6 +622,7 @@
                   <mat-error>{{ key | translate: { max: 300 } }}</mat-error>
                 }
               </mat-form-field>
+              <nri-text-check scope="public" [text]="q.value" />
             </div>
             <button
               mat-icon-button

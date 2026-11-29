@@ -21,6 +21,7 @@ import {
   removeNoteDraft,
   writeNoteDraft,
 } from '../../../core/notes/note-draft-storage';
+import { TextCheck } from '../../../shared/text-check/text-check';
 import type { NoteSource } from '../../../core/notes/notes.api';
 
 /** Пауза після введення до автозбереження, мс. */
@@ -52,7 +53,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'nri-note-editor',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [MatButtonModule, MatIconModule, TranslatePipe, TextCheck],
   templateUrl: './note-editor.html',
   styleUrl: './note-editor.less',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -59,12 +59,13 @@ describe('AdminShell', () => {
     return [...el.querySelectorAll('a[mat-tab-link]')].map((a) => a.getAttribute('data-tab')!);
   }
 
-  it('a moderator sees complaints, users, appeals, ratings and dead games — no roles, catalog, sponsors or log', async () => {
+  it('a moderator sees complaints, users, appeals, ratings, texts and dead games — no roles, catalog, sponsors or log', async () => {
     expect(await tabsFor('moderator')).toEqual([
       'complaints',
       'users',
       'appeals',
       'ratings',
+      'texts',
       'dead-games',
     ]);
   });
@@ -77,6 +78,7 @@ describe('AdminShell', () => {
         'users',
         'appeals',
         'ratings',
+        'texts',
         'dead-games',
         'roles',
         'catalog',

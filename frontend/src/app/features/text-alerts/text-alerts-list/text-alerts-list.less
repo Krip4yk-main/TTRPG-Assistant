@@ -1,0 +1,66 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+}
+
+// Немає попереджень — поза потоком, без проміжку в колонці розділів.
+:host(.empty) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    padding-top: var(--nri-space-md);
+    border-top: 1px solid var(--nri-border);
+  }
+}
+
+.what {
+  margin: 0 0 var(--nri-space-xs);
+  overflow-wrap: anywhere;
+}
+
+.date {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+// Довгий текст — перші рядки: повний — за посиланням.
+.quote {
+  display: -webkit-box;
+  margin: 0 0 var(--nri-space-sm);
+  padding: 0 var(--nri-space-md);
+  overflow: hidden;
+  border-left: 3px solid var(--nri-border);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-sm);
+}
+
+.message {
+  margin: 0;
+}
+
+h2:focus,
+.message:focus {
+  outline: none;
+}

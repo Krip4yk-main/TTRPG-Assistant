@@ -80,6 +80,7 @@ describe('QuestBoardShell (slot «shell»)', () => {
     http.match('/api/me/ratings/pending').forEach((r) => r.flush([]));
     // Банер санкцій (відкладений блок) тягне мої чинні санкції.
     http.match('/api/me/sanctions').forEach((r) => r.flush([]));
+    http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
     http.verify();
     localStorage.clear();
   });

@@ -8,6 +8,7 @@ import { of, Subject } from 'rxjs';
 import type { CatalogDto, GameDto, MeDto } from '@nri/shared';
 import { GameForm } from './game-form';
 import uk from '../../../../assets/i18n/uk.json';
+import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 import {
@@ -469,6 +470,73 @@ describe('GameForm', () => {
     }
     req.flush(game({ status: 'paused', kind: 'campaign', title: 'Нова назва' }));
     await settle();
+  });
+
+  describe('TEXT_LANGUAGE', () => {
+    const refuse = (field: string) => {
+      http
+        .expectOne((r) => r.method === 'PATCH')
+        .flush(
+          { error: { code: 'TEXT_LANGUAGE', details: { field } } },
+          { status: 422, statusText: 'X' },
+        );
+    };
+
+    it('біля поля, введене лишається; зміна поля прибирає відмову', async () => {
+      await setup(5, game({ status: 'recruiting' }));
+      await type('[formcontrolname="description"]', 'Опис');
+      await submit();
+      refuse('description');
+      await settle();
+      const field = q('[formcontrolname="description"]').closest('.field')!;
+      expect(field.querySelector('.field-error')!.textContent).toContain('errors.TEXT_LANGUAGE');
+      expect(q<HTMLTextAreaElement>('[formcontrolname="description"]').value).toBe('Опис');
+      await type('[formcontrolname="description"]', 'Інший');
+      expect(el.querySelector('.field-error')).toBeNull();
+    });
+
+    it.each([
+      ['applicationQuestions', '[formarrayname="applicationQuestions"]'],
+      ['customWarnings', 'fieldset:has(.custom-warning-input)'],
+      ['lines', '[data-kind="lines"]'],
+      ['veils', '[data-kind="veils"]'],
+    ])('список %s: помилка в його розділі', async (field, box) => {
+      await setup(
+        5,
+        game({
+          status: 'recruiting',
+          applicationQuestions: ['Питання?'],
+          customWarnings: ['Власне'],
+          lines: { warningIds: [], custom: ['Межа'] },
+          veils: { warningIds: [], custom: ['Завіса'] },
+        }),
+      );
+      await submit();
+      refuse(field);
+      await settle();
+      expect(q(box).querySelector('.field-error')!.textContent).toContain(
+        'games.form.errors.languageList',
+      );
+      expect(el.querySelectorAll('.field-error')).toHaveLength(1);
+    });
+
+    it('невідоме поле — загальна помилка', async () => {
+      await setup(5, game({ status: 'recruiting' }));
+      await submit();
+      refuse('toString');
+      await settle();
+      expect(q('.nri-alert').textContent).toContain('errors.TEXT_LANGUAGE');
+    });
+
+    it('збережена гра просить перечитати попередження', async () => {
+      await setup(5, game({ status: 'recruiting' }));
+      const saved = vi.fn();
+      TestBed.inject(TextAlertsBus).saved$.subscribe(saved);
+      await submit();
+      http.expectOne((r) => r.method === 'PATCH').flush(game({ status: 'recruiting' }));
+      await settle();
+      expect(saved).toHaveBeenCalledOnce();
+    });
   });
 
   it('409 GAME_FIELD_LOCKED shows the translation next to the field', async () => {

@@ -1,0 +1,17 @@
+.reason {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+// Знімок — до 4000 символів: довгий гортається у своїй рамці.
+.snapshot {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.decided,
+.user-mark {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--nri-space-sm);
+}

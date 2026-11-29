@@ -8,7 +8,14 @@
         [class.nri-notice]="msg.kind === 'info'"
         [attr.role]="msg.kind === 'error' ? 'alert' : null"
       >
-        {{ msg.key | translate }}
+        @if (msg.text; as t) {
+          {{ msg.key | translate: { field: ('textAlerts.fields.' + t.field | translate) } }}
+          <a class="to-field" [routerLink]="['/games', t.gameId, 'edit']" [fragment]="t.field">{{
+            'textAlerts.link.field' | translate
+          }}</a>
+        } @else {
+          {{ msg.key | translate }}
+        }
         @if (msg.pin; as pin) {
           <button mat-stroked-button type="button" class="pin-time" (click)="pinTime(pin)">
             {{ 'sessions.actions.pin' | translate }}

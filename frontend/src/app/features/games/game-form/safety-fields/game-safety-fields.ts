@@ -29,6 +29,7 @@ import {
   safetyTextKey,
 } from '@nri/shared';
 import { TapTooltip } from '../../../../shared/tap-tooltip/tap-tooltip';
+import { TextCheck } from '../../../../shared/text-check/text-check';
 import { WarningChip } from '../../../../shared/warning-chip/warning-chip';
 
 export type SafetyKind = 'lines' | 'veils';
@@ -61,6 +62,7 @@ const OTHER: Record<SafetyKind, SafetyKind> = { lines: 'veils', veils: 'lines' }
     TapTooltip,
     TranslatePipe,
     WarningChip,
+    TextCheck,
   ],
   templateUrl: './game-safety-fields.html',
   styleUrl: './game-safety-fields.less',

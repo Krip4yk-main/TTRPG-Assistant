@@ -1,0 +1,59 @@
+:host {
+  display: block;
+}
+
+// Порожня смуга не має вигляду (у «Дошки» — ще й пергаменту), але лишається живим регіоном.
+:host(.empty) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nri-space-sm);
+  padding: var(--nri-space-sm) var(--nri-space-md);
+  border-bottom: 1px solid var(--nri-new-highlight-border);
+  // Колір підсвітки може бути напівпрозорим — під ним непрозора поверхня.
+  background:
+    linear-gradient(var(--nri-new-highlight), var(--nri-new-highlight)), var(--nri-surface-raised);
+  color: var(--nri-text);
+}
+
+mat-icon {
+  flex: none;
+}
+
+.text {
+  min-width: 0;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  display: block;
+  color: var(--nri-danger-text);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+}
+
+@media (max-width: 599px) {
+  .text {
+    flex: 1 1 0;
+  }
+
+  .actions {
+    flex: 1 1 100%;
+  }
+}

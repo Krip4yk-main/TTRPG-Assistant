@@ -1,10 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
-import { isRestrictedGame, type GameAction, type MyGameCardDto } from '@nri/shared';
+import {
+  GAME_TEXT_FIELDS,
+  isRestrictedGame,
+  type GameAction,
+  type GameTextField,
+  type MyGameCardDto,
+} from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
+import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { GamesApi } from '../../../core/games/games.api';
 import { ViewModeStore } from '../../../core/view-mode/view-mode.store';
@@ -53,6 +61,8 @@ interface Message {
    * «Уточнити час» для цієї сесії.
    */
   pin?: { sessionId: number; action: GameAction };
+  /** Публікацію відхилено через текст поля (422 `TEXT_LANGUAGE`): його назва й посилання до нього. */
+  text?: { gameId: number; field: GameTextField };
 }
 
 /**
@@ -63,7 +73,7 @@ interface Message {
  */
 @Component({
   selector: 'nri-my-games',
-  imports: [MatButtonModule, TranslatePipe, Slot],
+  imports: [RouterLink, MatButtonModule, TranslatePipe, Slot],
   templateUrl: './my-games.html',
   styleUrl: './my-games.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,6 +81,7 @@ interface Message {
 export class MyGames {
   private readonly api = inject(GamesApi);
   private readonly auth = inject(AuthStore);
+  private readonly textAlerts = inject(TextAlertsBus);
   private readonly viewMode = inject(ViewModeStore);
   private readonly dialog = inject(MatDialog);
 
@@ -274,17 +285,28 @@ export class MyGames {
         ),
       );
       this.message.set({ kind: 'info', key: `games.my.done.${action}` });
+      if (action === 'publish') this.textAlerts.notifySaved();
       // Перехід змінює й лічильники (скасовані заявки, склад) — беремо їх із сервера.
       void this.refresh();
     } catch (err) {
       const { code, details } = toApiError(err);
       const sessionId = (details as { sessionId?: unknown } | undefined)?.sessionId;
+      const field = (details as { field?: unknown } | undefined)?.field;
       if (code === 'SESSION_TIME_APPROXIMATE' && typeof sessionId === 'number') {
         // Почати гру / завершити ваншот не можна, поки час найближчої сесії приблизний.
         this.message.set({
           kind: 'error',
           key: `games.my.timeApproximate.${action === 'start' ? 'start' : 'finish'}`,
           pin: { sessionId, action },
+        });
+      } else if (
+        code === 'TEXT_LANGUAGE' &&
+        (GAME_TEXT_FIELDS as readonly unknown[]).includes(field)
+      ) {
+        this.message.set({
+          kind: 'error',
+          key: 'games.my.textLanguage',
+          text: { gameId: game.id, field: field as GameTextField },
         });
       } else if (code !== 'UNAUTHENTICATED') {
         // 401 уже обробив authInterceptor.

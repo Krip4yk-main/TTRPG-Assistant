@@ -1,0 +1,40 @@
+<div role="status">
+  @if (alert(); as a) {
+    <div class="banner" [attr.data-alert]="a.id">
+      <mat-icon aria-hidden="true">rate_review</mat-icon>
+      <span class="text">
+        {{ messageKey(a) | translate: { field: ('textAlerts.fields.' + a.field | translate) } }}
+        @if (a.source !== 'nickname' && a.game) {
+          {{ 'textAlerts.game' | translate: { title: a.game.title } }}
+        }
+        @if (error(); as key) {
+          <span class="error" role="alert">{{ key | translate }}</span>
+        }
+      </span>
+      <span class="actions">
+        @if (link(a); as l) {
+          <a mat-stroked-button class="to-field" [routerLink]="l.path" [fragment]="l.fragment">{{
+            linkKey(a) | translate
+          }}</a>
+        }
+        <button
+          mat-stroked-button
+          type="button"
+          class="false-alarm"
+          [attr.aria-disabled]="busy()"
+          (click)="falseAlarm(a.id)"
+        >
+          {{ 'textAlerts.falseAlarm' | translate }}
+        </button>
+        @if (total() > 1) {
+          <a mat-button class="all" routerLink="/account" fragment="text-alerts">{{
+            'textAlerts.all' | translate: { n: total() }
+          }}</a>
+        }
+        <button mat-button type="button" class="close" (click)="close()">
+          {{ 'common.close' | translate }}
+        </button>
+      </span>
+    </div>
+  }
+</div>

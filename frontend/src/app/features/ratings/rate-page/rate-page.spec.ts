@@ -159,6 +159,32 @@ describe('RatePage', () => {
     expect(target(gm.publicId).querySelector('textarea')!.maxLength).toBe(2000);
   });
 
+  it('422 TEXT_LANGUAGE: біля тексту відгуку, введене лишається, зміна прибирає', async () => {
+    await openFinal([gm]);
+    flushPending();
+    const t = target(gm.publicId);
+    await click(t.querySelector<HTMLButtonElement>('.overall [data-score="4"]'));
+    const textarea = t.querySelector<HTMLTextAreaElement>('textarea')!;
+    const type = async (value: string) => {
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    await type('Текст');
+    await click(t.querySelector<HTMLButtonElement>('button.send'));
+    postReq().flush(
+      { error: { code: 'TEXT_LANGUAGE', details: { field: 'comment' } } },
+      { status: 422, statusText: 'X' },
+    );
+    await settle();
+    expect(t.querySelector('.comment-error')!.textContent).toContain('errors.TEXT_LANGUAGE');
+    expect(textarea.value).toBe('Текст');
+    expect(textarea.getAttribute('aria-invalid')).toBe('true');
+    expect(t.querySelector('.nri-alert')).toBeNull();
+    await type('Інший');
+    expect(t.querySelector('.comment-error')).toBeNull();
+  });
+
   it('overall is required: no request until chosen, then sends criteria and comment', async () => {
     await openFinal([gm, player]);
     flushPending();
