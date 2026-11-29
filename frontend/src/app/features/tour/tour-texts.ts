@@ -19,14 +19,25 @@ export interface TourTextSource {
 }
 
 /**
- * Голоси дизайнів. Новий голос: файл `i18n/voices/<дизайн>.uk.json` і рядок
- * `'<дизайн>': () => import('./i18n/voices/<дизайн>.uk.json').then((m) => m.default)`.
+ * Голоси дизайнів: у кожного свій провідник і репліки (`i18n/voices/<дизайн>.uk.json`), суть кроків
+ * спільна. Новий голос — файл і рядок тут; повноту й довжину перевіряє `tour-guard.spec.ts`.
  */
 export const TOUR_TEXT_SOURCE = new InjectionToken<TourTextSource>('TOUR_TEXT_SOURCE', {
   providedIn: 'root',
   factory: () => ({
     common: () => import('./i18n/tour.uk.json').then((m) => m.default),
-    voices: {},
+    voices: {
+      'quest-board': () => import('./i18n/voices/quest-board.uk.json').then((m) => m.default),
+      'neon-signs': () => import('./i18n/voices/neon-signs.uk.json').then((m) => m.default),
+      'holo-market': () => import('./i18n/voices/holo-market.uk.json').then((m) => m.default),
+      'night-city': () => import('./i18n/voices/night-city.uk.json').then((m) => m.default),
+      dungeon: () => import('./i18n/voices/dungeon.uk.json').then((m) => m.default),
+      'gothic-gloom': () => import('./i18n/voices/gothic-gloom.uk.json').then((m) => m.default),
+      magicpunk: () => import('./i18n/voices/magicpunk.uk.json').then((m) => m.default),
+      'brass-steam': () => import('./i18n/voices/brass-steam.uk.json').then((m) => m.default),
+      'solar-garden': () => import('./i18n/voices/solar-garden.uk.json').then((m) => m.default),
+      'painted-city': () => import('./i18n/voices/painted-city.uk.json').then((m) => m.default),
+    },
   }),
 });
 

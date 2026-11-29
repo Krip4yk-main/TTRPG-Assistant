@@ -157,11 +157,50 @@ describe('навчання: кроки не застарівають', () => {
       }
     });
 
+    it('кожен дизайн має свій голос зі своїм провідником', async () => {
+      expect(voices.map(([id]) => id).sort()).toEqual([...THEME_IDS].sort());
+      const names = await Promise.all(voices.map(async ([, load]) => (await load()).guide ?? ''));
+      expect(new Set(names).size).toBe(THEME_IDS.length);
+    });
+
+    it('голос повний (вітання, репліка кожного кроку, пропозиції), а суть кроків — спільна', async () => {
+      const full = [
+        'guide',
+        'welcome.title',
+        'welcome.lead',
+        'resume.lead',
+        'leave.lead',
+        'offer.gm',
+        'offer.player',
+        ...Object.keys(common.steps).map((k) => `steps.${k}.lead`),
+      ].sort();
+      for (const [id, load] of voices) {
+        const own = leaves(await load());
+        expect(own.map(([path]) => path).sort(), id).toEqual(full);
+        expect(
+          own.filter(([, t]) => t.trim() === ''),
+          id,
+        ).toEqual([]);
+      }
+    });
+
+    it('репліки короткі; пропозиція прямо каже, що це за навчання', async () => {
+      const max = (path: string) =>
+        path === 'guide' ? 24 : path.startsWith('offer.') ? 90 : path === 'welcome.title' ? 45 : 80;
+      for (const [id, load] of voices) {
+        for (const [path, text] of leaves(await load())) {
+          expect(text.length, `${id}: ${path}`).toBeLessThanOrEqual(max(path));
+          if (path === 'offer.gm') expect(text, id).toContain('навчання для майстра');
+          if (path === 'offer.player') expect(text, id).toContain('навчання для гравця');
+        }
+      }
+    });
+
     it('звертання на «ви», без роду', async () => {
       const all: Leaf[] = leaves(common);
       for (const [, load] of voices) all.push(...leaves(await load()));
       const bad =
-        /(?<![\p{L}’ʼ'])(ти|тебе|тобі|твій|твоя|твоє|твої|можеш|хочеш|натисни|відкрий|вибери)(?![\p{L}’ʼ'])|\(-?[а-яіїєґ]{1,5}\)/iu;
+        /(?<![\p{L}’ʼ'])(ти|тебе|тобі|твій|твоя|твоє|твої|можеш|хочеш|шукаєш|маєш|натисни|відкрий|вибери|глянь|сідай|лиши|скажи|познач)(?![\p{L}’ʼ'])|\(-?[а-яіїєґ]{1,5}\)/iu;
       expect(all.filter(([, t]) => bad.test(t))).toEqual([]);
     });
   });
