@@ -32,9 +32,10 @@ describe('notificationView', () => {
   it('every NOTIFICATION_TYPE has a translation (and every account_deleted variant)', () => {
     const missing: string[] = [];
     for (const type of NOTIFICATION_TYPES) {
-      // `endsAt` — строкова санкція (безстрокова має окремий текст `_permanent`).
+      // `endsAt` — строкова санкція (безстрокова має окремий текст `_permanent`); `startsAt` —
+      // переможець голосування (без нього — `poll.closed_nowinner`).
       const key = notificationView(
-        dto(type, { endsAt: '2026-12-02T10:00:00.000Z' }),
+        dto(type, { endsAt: '2026-12-02T10:00:00.000Z', startsAt: '2026-12-01T10:00:00.000Z' }),
         'Europe/Kyiv',
       ).key;
       expect(key).toBe(`notifications.${type}`);
@@ -205,6 +206,27 @@ describe('notificationView', () => {
     ] as const) {
       expect(typeof lookup('notifications.' + type)).toBe('string');
     }
+  });
+
+  it('poll.closed: the winner, the reason or «no option fits» — like in the bot (PROD-9)', () => {
+    const startsAt = '2026-12-05T16:00:00.000Z';
+    const key = (params: NotificationDto['params']) =>
+      notificationView(dto('poll.closed', params), 'UTC').key;
+    expect(key({ startsAt, closeReason: 'all_voted' })).toBe('notifications.poll.closed_all_voted');
+    expect(key({ startsAt, closeReason: 'deadline' })).toBe('notifications.poll.closed_deadline');
+    expect(key({ startsAt, closeReason: 'gm' })).toBe('notifications.poll.closed');
+    expect(key({ startsAt })).toBe('notifications.poll.closed');
+    expect(key({})).toBe('notifications.poll.closed_nowinner');
+    expect(key({ closeReason: 'all_voted' })).toBe('notifications.poll.closed_nowinner');
+    expect(notificationView(dto('poll.closed', { startsAt }), 'UTC').when).toContain('16:00');
+    for (const k of ['closed', 'closed_all_voted', 'closed_deadline']) {
+      expect(String(lookup(`notifications.poll.${k}`))).toContain(
+        'Найзручніший варіант — {{when}}',
+      );
+    }
+    const none = String(lookup('notifications.poll.closed_nowinner'));
+    expect(none).toContain('жоден варіант не підійшов');
+    expect(none).not.toMatch(/\{\{when\}\}|застосу/i);
   });
 
   it('tester report: own icon and text (link to the admin page comes from the server)', () => {

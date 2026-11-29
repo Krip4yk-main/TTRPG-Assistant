@@ -204,6 +204,13 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   if (n.type === 'session.rsvp_declined' && (p.count ?? 0) > 0) {
     view.key = 'notifications.session.rsvp_declined_many';
   }
+  // Закриття голосування — за переможцем і причиною (як у боті).
+  if (n.type === 'poll.closed') {
+    if (!p.startsAt) view.key = 'notifications.poll.closed_nowinner';
+    else if (p.closeReason === 'all_voted' || p.closeReason === 'deadline') {
+      view.key = `notifications.poll.closed_${p.closeReason}`;
+    }
+  }
   // Зведення модерації: лише ненульові частини (як у боті).
   if (n.type === 'moderation.digest') {
     view.complaints = digestUnit('complaints', p.count);
