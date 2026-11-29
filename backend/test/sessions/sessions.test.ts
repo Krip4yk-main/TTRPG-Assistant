@@ -4,6 +4,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { toZoned, zonedToUtc, type SessionDto } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import { patchHooks, ruleHooks } from '../../src/games/games.service.js';
+import { sendReminders } from '../../src/notifications/reminders.js';
 import { deleteAccount } from '../../src/users/users.service.js';
 import { gameBusyIntervals } from '../../src/calendar/game-busy.service.js';
 import {
@@ -1094,7 +1095,10 @@ describe('PATCH of the schedule on a published game (R4)', () => {
     const { gm, gameId } = await oneshot();
     const [s] = await rows(gameId);
     const original = s!.startsAt.toISOString();
-    await call('post', `/api/sessions/${s!.id}/cancel`, gm.cookie, { reason: 'хворію' });
+    await db
+      .update(gameSessions)
+      .set({ status: 'cancelled', cancelReason: 'хворію' })
+      .where(eq(gameSessions.id, s!.id));
     const away = await call('patch', `/api/games/${gameId}`, gm.cookie, {
       startsAt: kyivAt(6).startsAt,
     });
@@ -1244,5 +1248,100 @@ describe('rule change keeps sessions with notes', () => {
     expect((await call('get', `/api/sessions/${s!.id}/notes/private`, p.cookie)).body.body).toBe(
       'Нотатка ваншота',
     );
+  });
+});
+
+describe('oneshot: cancelled session can be moved; its session cannot be cancelled', () => {
+  const reschedule = (id: number, cookie: string, body: object) =>
+    call('post', `/api/sessions/${id}/reschedule`, cookie, body);
+  const cancelDirect = (id: number) =>
+    db
+      .update(gameSessions)
+      .set({ status: 'cancelled', cancelReason: 'хворію' })
+      .where(eq(gameSessions.id, id));
+
+  it('cancel on a oneshot session → 409 ONESHOT_SESSION_CANCEL; session and events untouched', async () => {
+    const { gm, gameId } = await oneshot();
+    const [s] = await rows(gameId);
+    const res = await call('post', `/api/sessions/${s!.id}/cancel`, gm.cookie, { reason: 'ні' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ONESHOT_SESSION_CANCEL');
+    expect((await rows(gameId))[0]).toMatchObject({ status: 'scheduled', cancelReason: null });
+    expect(await eventsOf('session.cancelled')).toHaveLength(0);
+  });
+
+  it('cancelled oneshot session → rescheduled: scheduled, no reason, game date follows, event', async () => {
+    const { gm, gameId } = await oneshot();
+    const p = await userWithAge(25);
+    await join(gm, gameId, p);
+    const [s] = await rows(gameId);
+    await cancelDirect(s!.id);
+    const to = kyivAt(9).startsAt;
+    const res = await reschedule(s!.id, gm.cookie, { startsAt: to });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'scheduled', cancelReason: null, startsAt: to });
+    const [row] = await rows(gameId);
+    expect(row).toMatchObject({ status: 'scheduled', rescheduled: true });
+    expect(row!.ruleStartsAt!.toISOString()).toBe(to);
+    const [g] = await db.select().from(games).where(eq(games.id, gameId));
+    expect(g!.startsAt!.toISOString()).toBe(to);
+    expect(await eventsOf('session.rescheduled')).toHaveLength(1);
+  });
+
+  it('reviving into the past → 422; the session stays cancelled', async () => {
+    const { gm, gameId } = await oneshot();
+    const [s] = await rows(gameId);
+    await cancelDirect(s!.id);
+    const res = await reschedule(s!.id, gm.cookie, {
+      startsAt: new Date(Math.floor((Date.now() - 3_600_000) / 60_000) * 60_000).toISOString(),
+    });
+    expect(res.status).toBe(422);
+    expect((await rows(gameId))[0]!.status).toBe('cancelled');
+  });
+
+  it('a cancelled campaign session still cannot be moved → 409 SESSION_INVALID_STATE', async () => {
+    const { gm, gameId } = await weekly();
+    const [s] = await rows(gameId);
+    await cancelDirect(s!.id);
+    const res = await reschedule(s!.id, gm.cookie, { startsAt: kyivAt(9).startsAt });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('SESSION_INVALID_STATE');
+  });
+
+  it('cancelled game: its cancelled session cannot be revived', async () => {
+    const { gm, gameId } = await oneshot();
+    const [s] = await rows(gameId);
+    expect((await call('post', `/api/games/${gameId}/cancel`, gm.cookie)).status).toBe(200);
+    const res = await reschedule(s!.id, gm.cookie, { startsAt: kyivAt(9).startsAt });
+    expect(res.status).toBe(409);
+    expect((await rows(gameId))[0]!.status).toBe('cancelled');
+  });
+
+  it('revive racing with cancelling the game never leaves a scheduled session in a cancelled game', async () => {
+    for (let i = 0; i < 3; i++) {
+      const { gm, gameId } = await oneshot();
+      const [s] = await rows(gameId);
+      await cancelDirect(s!.id);
+      const [a, b] = await Promise.all([
+        reschedule(s!.id, gm.cookie, { startsAt: kyivAt(9).startsAt }),
+        call('post', `/api/games/${gameId}/cancel`, gm.cookie),
+      ]);
+      expect([a.status, b.status]).toContain(200);
+      const [g] = await db.select().from(games).where(eq(games.id, gameId));
+      const [row] = await rows(gameId);
+      if (g!.status === 'cancelled') expect(row!.status).toBe('cancelled');
+    }
+  });
+
+  it('a revived session gets a reminder for the new time (none while cancelled)', async () => {
+    const { gm, gameId } = await oneshot();
+    const [s] = await rows(gameId);
+    await cancelDirect(s!.id);
+    const to = kyivAt(9).startsAt;
+    const runAt = new Date(new Date(to).getTime() - 60 * 60_000);
+    expect(await sendReminders(deps, runAt, runAt)).toHaveLength(0);
+    expect((await reschedule(s!.id, gm.cookie, { startsAt: to })).status).toBe(200);
+    const sent = await sendReminders(deps, runAt, runAt);
+    expect(sent.length).toBeGreaterThan(0);
   });
 });

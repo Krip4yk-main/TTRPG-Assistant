@@ -262,9 +262,9 @@ async function lockScheduled(
   tx: Tx,
   gameId: number,
   sessionId: number,
-  opts: { gameLock?: 'share' | 'update'; startedOnPause?: Date } = {},
+  opts: { gameLock?: 'share' | 'update'; startedOnPause?: Date; reviveOneshot?: boolean } = {},
 ): Promise<{ game: GameRow; session: SessionRow }> {
-  const { gameLock = 'share', startedOnPause } = opts;
+  const { gameLock = 'share', startedOnPause, reviveOneshot = false } = opts;
   const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for(gameLock);
   if (!game) throw new AppError(404, 'NOT_FOUND');
   const pausedOk = game.status === 'paused' && startedOnPause !== undefined;
@@ -278,7 +278,11 @@ async function lockScheduled(
   if (pausedOk && session.startsAt > startedOnPause) {
     throw new AppError(409, 'GAME_INVALID_TRANSITION');
   }
-  if (session.status !== 'scheduled') throw new AppError(409, 'SESSION_INVALID_STATE');
+  // Скасована сесія ваншота (гра ще набирає чи йде) — єдина, яку можна «оживити» перенесенням.
+  const revivable = reviveOneshot && game.kind === 'oneshot' && session.status === 'cancelled';
+  if (session.status !== 'scheduled' && !revivable) {
+    throw new AppError(409, 'SESSION_INVALID_STATE');
+  }
   return { game, session };
 }
 
@@ -331,6 +335,11 @@ async function afterGmSessionChange(
  * На паузі кампейну — лише уточнення в минуле (сесію зіграли до паузи; без точного часу її не
  * завершити), без зміни тривалості; усе інше — 409 `GAME_INVALID_TRANSITION`.
  *
+ * Скасовану сесію ваншота (гра `recruiting`/`started`) теж можна перенести на майбутній час: вона
+ * знову `scheduled` без причини скасування, відповіді учасників скидаються, а подія
+ * `session.rescheduled` повідомляє їх про новий час. Гра заблокована FOR UPDATE, тож паралельне
+ * «скасувати гру» не залишить `scheduled`-сесію в скасованій грі. Кампейн — як раніше, 409.
+ *
  * Ваншот має одну сесію, тож дата гри — це дата цієї сесії: під блокуванням гри (FOR UPDATE)
  * перенесення змінює і `games.starts_at` (тривалість, вікно), і слот сесії `rule_starts_at`.
  * Інакше пошук бачив би стару дату, а зміна тривалості повертала б на неї сесію.
@@ -350,11 +359,29 @@ export async function rescheduleSession(
     const { game, session } = await lockScheduled(tx, g.id, sessionId, {
       gameLock: g.kind === 'oneshot' ? 'update' : 'share',
       startedOnPause: now,
+      reviveOneshot: true,
     });
     const oneshot = game.kind === 'oneshot';
+    const reviving = session.status === 'cancelled';
+    if (reviving) {
+      // Ваншот має одну дійсну сесію: поруч не має бути іншої запланованої чи завершеної.
+      const [other] = await tx
+        .select({ id: gameSessions.id })
+        .from(gameSessions)
+        .where(
+          and(
+            eq(gameSessions.gameId, game.id),
+            ne(gameSessions.id, sessionId),
+            inArray(gameSessions.status, ['scheduled', 'done']),
+          ),
+        )
+        .limit(1);
+      if (other) throw new AppError(409, 'SESSION_INVALID_STATE');
+    }
     // Уточнення часу (вікно → точний) — будь-який момент усередині вікна, навіть якщо вікно
     // вже почалось чи минуло (сесію зіграли, а час уточнюють потім); інакше — лише майбутнє.
     const pinInWindow =
+      !reviving &&
       input.startWindowMinutes === null &&
       session.startWindowMinutes !== null &&
       startsAt >= session.startsAt &&
@@ -379,6 +406,7 @@ export async function rescheduleSession(
         ...next,
         rescheduled: true,
         unpinnedRemindedAt: null,
+        ...(reviving ? { status: 'scheduled' as const, cancelReason: null } : {}),
         ...(oneshot ? { ruleStartsAt: startsAt } : {}),
       })
       .where(eq(gameSessions.id, sessionId));
@@ -464,7 +492,7 @@ export async function createManualSession(
   return reload(deps, userId, sessionId);
 }
 
-/** Скасування окремої сесії з причиною. */
+/** Скасування окремої сесії з причиною (ваншот — 409 `ONESHOT_SESSION_CANCEL`: скасовують гру). */
 export async function cancelSession(
   deps: AppDeps,
   userId: number,
@@ -474,6 +502,12 @@ export async function cancelSession(
   const input = cancelSessionInputSchema.parse(body);
   const g = await loadForGm(deps, userId, sessionId);
   await deps.db.transaction(async (tx) => {
+    if (g.kind === 'oneshot') {
+      // Гра → сесія. `kind` змінюється лише з ваншота на кампейн: якщо під блокуванням гра
+      // ще ваншот — у нього скасовується вся гра, а не сесія (сесія й події не змінюються).
+      const [game] = await tx.select().from(games).where(eq(games.id, g.id)).for('share');
+      if (game?.kind === 'oneshot') throw new AppError(409, 'ONESHOT_SESSION_CANCEL');
+    }
     await lockScheduled(tx, g.id, sessionId);
     await tx
       .update(gameSessions)
