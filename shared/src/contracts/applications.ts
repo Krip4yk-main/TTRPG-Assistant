@@ -22,6 +22,13 @@ export const APPLICATION_CANCEL_REASONS = [
 ] as const;
 export type ApplicationCancelReason = (typeof APPLICATION_CANCEL_REASONS)[number];
 
+/**
+ * Стан членства, що з'явилось із заявки (`game_members.application_id`). Завершене адміністрацією
+ * (`banned_by_admin`) чи видаленням акаунта — `left`: причина іншим не розкривається.
+ */
+export const APPLICATION_MEMBERSHIPS = ['active', 'left', 'kicked', 'banned'] as const;
+export type ApplicationMembership = (typeof APPLICATION_MEMBERSHIPS)[number];
+
 /** Відповідь майстра на обмеження гравця. */
 export const CONSTRAINT_RESPONSES = ['accepted', 'partial', 'cannot_guarantee'] as const;
 export type ConstraintResponse = (typeof CONSTRAINT_RESPONSES)[number];
@@ -109,6 +116,8 @@ export interface ApplicationDto {
   cancelReason: ApplicationCancelReason | null;
   createdAt: string;
   decidedAt: string | null;
+  /** `null` — членства з цієї заявки немає (не затверджена). */
+  membership: ApplicationMembership | null;
 }
 
 /** `GET /api/me/applications`: картка гри — через ті самі вікові правила (`toCardView`). */

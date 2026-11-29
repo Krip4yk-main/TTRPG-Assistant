@@ -67,7 +67,10 @@ interface Draft {
   error: string | null;
 }
 
-/** Обмеження можна відповідати до й після затвердження (як на бекенді). */
+/**
+ * На обмеження можна відповідати до й після затвердження (як на бекенді); тому, хто вже не в грі,
+ * — лише перегляд (`canEdit`).
+ */
 const EDITABLE = new Set<ApplicationStatus>(['pending', 'approved']);
 
 /** Коди, чий загальний текст звернений до гравця: майстру — свій (`games.applications.gm.errors`). */
@@ -199,7 +202,7 @@ export class GameApplications {
   }
 
   protected canEdit(a: ApplicationDto): boolean {
-    return EDITABLE.has(a.status);
+    return EDITABLE.has(a.status) && (a.membership ?? 'active') === 'active';
   }
 
   /** Пари «питання — відповідь» (питання з гри; зайві відповіді — без питання). */

@@ -94,7 +94,17 @@
   overflow-wrap: anywhere;
 }
 
+// Стан членства — під статусом: поруч вони стискали б назву на вузькій картці.
+.statuses {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--nri-space-xs);
+}
+
 .status,
+.membership,
 .response {
   flex: none;
   padding: 2px var(--nri-space-sm);
@@ -119,6 +129,15 @@
 
 .response[data-response='cannot_guarantee'] {
   color: var(--nri-danger-text);
+}
+
+.membership {
+  color: var(--nri-text-muted);
+
+  &[data-membership='kicked'],
+  &[data-membership='banned'] {
+    color: var(--nri-danger-text);
+  }
 }
 
 .meta,

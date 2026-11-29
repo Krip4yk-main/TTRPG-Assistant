@@ -857,6 +857,11 @@
         "cancelled": "Скасовано",
         "expired": "Прострочена"
       },
+      "membership": {
+        "left": "Вихід із гри",
+        "kicked": "Виключення з гри",
+        "banned": "Блокування в грі"
+      },
       "statusGroup": {
         "pending": "На розгляді",
         "approved": "Прийняті",

@@ -1,5 +1,6 @@
 import {
   APPLICATION_CANCEL_REASONS,
+  APPLICATION_MEMBERSHIPS,
   APPLICATION_STATUSES,
   CONSTRAINT_RESPONSES,
   ERROR_CODES,
@@ -22,6 +23,13 @@ describe('uk.json', () => {
 
   it('має ключ «Видалений користувач»', () => {
     expect(uk.user.deleted).toBe('Видалений користувач');
+  });
+
+  it('має другий бейдж для кожного завершеного членства заявника', () => {
+    const texts: Record<string, string> = uk.games.applications.membership;
+    expect(Object.keys(texts).sort()).toEqual(
+      APPLICATION_MEMBERSHIPS.filter((m) => m !== 'active').sort(),
+    );
   });
 
   it('має підписи статусів заявок, причин скасування й відповідей на обмеження', () => {

@@ -10,6 +10,7 @@ import {
   isOneshotHeld,
   meetsAgeRating,
   type ApplicationDto,
+  type ApplicationMembership,
   type ConstraintResponse,
   type GameApplicationDto,
   type MyApplicationDto,
@@ -72,7 +73,46 @@ async function responsesOf(
   return out;
 }
 
-function toDto(row: ApplicationRow, responses: Map<string, Answer> | undefined): ApplicationDto {
+/**
+ * Членства, що з'явились із цих заявок (за id заявки). Бан адміністрацією й видалення акаунта —
+ * просто «вийшов»: причина іншим не розкривається (як у сповіщеннях).
+ */
+async function membershipsOf(
+  deps: AppDeps,
+  rows: Pick<ApplicationRow, 'id' | 'gameId' | 'status'>[],
+): Promise<Map<number, ApplicationMembership>> {
+  const out = new Map<number, ApplicationMembership>();
+  const approved = rows.filter((r) => r.status === 'approved');
+  if (approved.length === 0) return out;
+  const members = await deps.db
+    .select({
+      applicationId: gameMembers.applicationId,
+      leftAt: gameMembers.leftAt,
+      leftReason: gameMembers.leftReason,
+    })
+    .from(gameMembers)
+    .where(
+      and(
+        // `game_id` — для індексу: за `application_id` його немає.
+        inArray(gameMembers.gameId, [...new Set(approved.map((r) => r.gameId))]),
+        inArray(
+          gameMembers.applicationId,
+          approved.map((r) => r.id),
+        ),
+      ),
+    );
+  for (const m of members) {
+    const ended = m.leftReason === 'kicked' || m.leftReason === 'banned' ? m.leftReason : 'left';
+    out.set(m.applicationId!, m.leftAt === null ? 'active' : ended);
+  }
+  return out;
+}
+
+function toDto(
+  row: ApplicationRow,
+  responses: Map<string, Answer> | undefined,
+  membership: ApplicationMembership | undefined,
+): ApplicationDto {
   return {
     id: row.id,
     gameId: row.gameId,
@@ -91,13 +131,18 @@ function toDto(row: ApplicationRow, responses: Map<string, Answer> | undefined):
     cancelReason: row.cancelReason,
     createdAt: row.createdAt.toISOString(),
     decidedAt: iso(row.decidedAt),
+    membership: membership ?? null,
   };
 }
 
 async function dtoById(deps: AppDeps, id: number): Promise<ApplicationDto> {
   const [row] = await deps.db.select().from(gameApplications).where(eq(gameApplications.id, id));
   if (!row) throw new AppError(404, 'NOT_FOUND');
-  return toDto(row, (await responsesOf(deps, [id])).get(id));
+  const [responses, memberships] = await Promise.all([
+    responsesOf(deps, [id]),
+    membershipsOf(deps, [row]),
+  ]);
+  return toDto(row, responses.get(id), memberships.get(id));
 }
 
 // ---------- перевірки ----------
@@ -538,12 +583,13 @@ export async function listMyApplications(
     .orderBy(desc(gameApplications.createdAt), desc(gameApplications.id));
   if (rows.length === 0) return [];
   const gameIds = [...new Set(rows.map((r) => r.gameId))];
-  const [loaded, responses, viewer, seen] = await Promise.all([
+  const [loaded, responses, memberships, viewer, seen] = await Promise.all([
     loadGames(deps, inArray(games.id, gameIds)),
     responsesOf(
       deps,
       rows.map((r) => r.id),
     ),
+    membershipsOf(deps, rows),
     viewerById(deps, userId),
     seenFor(deps, userId, 'application', rows),
   ]);
@@ -553,7 +599,9 @@ export async function listMyApplications(
   );
   return rows.flatMap((r) => {
     const game = cards.get(r.gameId);
-    return game ? [{ ...toDto(r, responses.get(r.id)), game, seen: seen.get(r.id) ?? 'new' }] : [];
+    if (!game) return [];
+    const dto = toDto(r, responses.get(r.id), memberships.get(r.id));
+    return [{ ...dto, game, seen: seen.get(r.id) ?? ('new' as const) }];
   });
 }
 
@@ -582,10 +630,14 @@ export async function listGameApplications(
     .innerJoin(users, eq(users.id, gameApplications.userId))
     .where(eq(gameApplications.gameId, gameId))
     .orderBy(asc(gameApplications.createdAt), asc(gameApplications.id));
-  const [responses, seen] = await Promise.all([
+  const [responses, memberships, seen] = await Promise.all([
     responsesOf(
       deps,
       rows.map((r) => r.app.id),
+    ),
+    membershipsOf(
+      deps,
+      rows.map((r) => r.app),
     ),
     seenFor(
       deps,
@@ -597,7 +649,7 @@ export async function listGameApplications(
   const now = new Date();
   return rows.map((r) => ({
     seen: seen.get(r.app.id) ?? ('new' as const),
-    ...toDto(r.app, responses.get(r.app.id)),
+    ...toDto(r.app, responses.get(r.app.id), memberships.get(r.app.id)),
     applicant: { publicId: r.publicId, nickname: r.nickname, avatarUrl: r.avatarUrl },
     meetsAgeRating: meetsAgeRating(
       viewerAge({ userId: r.app.userId, birthDate: r.birthDate, timezone: r.timezone }, now),

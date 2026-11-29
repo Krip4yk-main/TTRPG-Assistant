@@ -32,6 +32,7 @@ const created: ApplicationDto = {
   cancelReason: null,
   createdAt: '2026-11-25T10:00:00.000Z',
   decidedAt: null,
+  membership: null,
 };
 
 describe('ApplyDialog', () => {

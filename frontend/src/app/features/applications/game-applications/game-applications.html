@@ -89,9 +89,16 @@
                         'live.badge.' + b | translate
                       }}</span>
                     }
-                    <span class="status" [attr.data-status]="a.status">{{
-                      'games.applications.status.' + a.status | translate
-                    }}</span>
+                    <span class="statuses">
+                      <span class="status" [attr.data-status]="a.status">{{
+                        'games.applications.status.' + a.status | translate
+                      }}</span>
+                      @if (a.membership && a.membership !== 'active') {
+                        <span class="membership" [attr.data-membership]="a.membership">{{
+                          'games.applications.membership.' + a.membership | translate
+                        }}</span>
+                      }
+                    </span>
                   </header>
                   <p class="nri-muted meta">
                     {{ 'games.applications.my.submitted' | translate: { date: when(a.createdAt) } }}

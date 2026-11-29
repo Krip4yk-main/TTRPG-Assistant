@@ -47,6 +47,7 @@ const base: MyApplicationDto = {
   cancelReason: null,
   createdAt: '2026-11-20T10:00:00.000Z',
   decidedAt: null,
+  membership: null,
   game: card,
   seen: 'seen',
 };
@@ -295,5 +296,24 @@ describe('MyApplications', () => {
         vi.useRealTimers();
       }
     });
+  });
+
+  it('a former member: the second badge next to «approved» (PROD-10)', async () => {
+    await create([
+      { ...base, id: 41, status: 'approved', membership: 'left' },
+      { ...base, id: 42, status: 'approved', membership: 'kicked' },
+      { ...base, id: 43, status: 'approved', membership: 'banned' },
+      { ...base, id: 44, status: 'approved', membership: 'active' },
+      { ...base, id: 45, status: 'approved', membership: null },
+    ]);
+    const badge = (id: number) =>
+      el.querySelector(`[data-application-id="${id}"] .membership`)?.textContent?.trim() ?? null;
+    expect([41, 42, 43, 44, 45].map(badge)).toEqual([
+      'games.applications.membership.left',
+      'games.applications.membership.kicked',
+      'games.applications.membership.banned',
+      null,
+      null,
+    ]);
   });
 });

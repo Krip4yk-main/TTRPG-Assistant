@@ -569,3 +569,77 @@ describe('a oneshot that has already been held (PROD-2)', () => {
     expect((await apply(single, p.cookie)).status).toBe(201);
   });
 });
+
+describe('membership behind an approved application (PROD-10)', () => {
+  type Row = { id: number; membership: string | null };
+  const mine = async (cookie: string): Promise<Row[]> =>
+    (await call('get', '/api/me/applications', cookie)).body as Row[];
+  const forGm = async (gameId: number, cookie: string): Promise<Row[]> =>
+    (await call('get', `/api/games/${gameId}/applications`, cookie)).body as Row[];
+  const of = (rows: Row[], id: number) => rows.find((r) => r.id === id)!.membership;
+  const NOTE = { noteForGm: 'Переїжджаю в інше місто' };
+
+  async function approved() {
+    const { gm, gameId } = await setup();
+    const p = await userWithAge(25, 'Player');
+    const a = await apply(gameId, p.cookie);
+    const id = a.body.id as number;
+    expect(a.body.membership).toBeNull();
+    const ok = await call('post', `/api/applications/${id}/approve`, gm.cookie);
+    expect(ok.body.membership).toBe('active');
+    return { gm, gameId, p, id };
+  }
+  async function expectBoth(
+    s: Awaited<ReturnType<typeof approved>>,
+    membership: string | null,
+  ): Promise<void> {
+    expect(of(await mine(s.p.cookie), s.id)).toBe(membership);
+    expect(of(await forGm(s.gameId, s.gm.cookie), s.id)).toBe(membership);
+  }
+
+  it('active, then left; coming back by a new application keeps both states apart', async () => {
+    const s = await approved();
+    await expectBoth(s, 'active');
+    const left = await call('post', `/api/games/${s.gameId}/leave`, s.p.cookie, NOTE);
+    expect(left.status).toBeLessThan(300);
+    await expectBoth(s, 'left');
+
+    const again = (await apply(s.gameId, s.p.cookie)).body.id as number;
+    await call('post', `/api/applications/${again}/approve`, s.gm.cookie);
+    await expectBoth(s, 'left');
+    expect(of(await mine(s.p.cookie), again)).toBe('active');
+    expect(of(await forGm(s.gameId, s.gm.cookie), again)).toBe('active');
+  });
+
+  for (const [action, membership] of [
+    ['kick', 'kicked'],
+    ['ban', 'banned'],
+  ] as const) {
+    it(`${membership} by the GM`, async () => {
+      const s = await approved();
+      const path = `/api/games/${s.gameId}/members/${s.p.publicId}/${action}`;
+      expect((await call('post', path, s.gm.cookie)).status).toBeLessThan(300);
+      await expectBoth(s, membership);
+    });
+  }
+
+  it('a ban by the administration or a deleted account is just «left»: the reason is not disclosed', async () => {
+    const s = await approved();
+    for (const leftReason of ['banned_by_admin', 'account_deleted'] as const) {
+      await db
+        .update(gameMembers)
+        .set({ leftAt: new Date(), leftReason })
+        .where(eq(gameMembers.applicationId, s.id));
+      await expectBoth(s, 'left');
+    }
+  });
+
+  it('not approved, or approved without a member row → null', async () => {
+    const s = await approved();
+    const other = await userWithAge(25);
+    const { body } = await apply(s.gameId, other.cookie);
+    expect(of(await mine(other.cookie), body.id as number)).toBeNull();
+    await db.delete(gameMembers).where(eq(gameMembers.applicationId, s.id));
+    await expectBoth(s, null);
+  });
+});

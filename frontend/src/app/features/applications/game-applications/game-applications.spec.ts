@@ -76,6 +76,7 @@ const pending: GameApplicationDto = {
   cancelReason: null,
   createdAt: '2026-11-20T10:00:00.000Z',
   decidedAt: null,
+  membership: null,
   applicant: { publicId: 'pppppppppp', nickname: 'Frodo', avatarUrl: null },
   meetsAgeRating: true,
   seen: 'seen',
@@ -464,5 +465,35 @@ describe('GameApplications', () => {
     it('every own code has a text in uk.json, and no extra texts', () => {
       expect(Object.keys(uk.games.applications.gm.errors).sort()).toEqual([...GM_ERRORS].sort());
     });
+  });
+
+  describe('membership of an approved applicant (PROD-10)', () => {
+    const approved = (membership: GameApplicationDto['membership']): GameApplicationDto => ({
+      ...pending,
+      status: 'approved',
+      membership,
+    });
+    const badge = () => card(11).querySelector('.membership');
+
+    for (const m of ['left', 'kicked', 'banned'] as const) {
+      it(`${m}: a second badge, constraint answers are read-only`, async () => {
+        await create([], [approved(m)]);
+        expect(badge()!.textContent).toContain(`games.applications.membership.${m}`);
+        expect(card(11).querySelector('.status')!.textContent).toContain(
+          'games.applications.status.approved',
+        );
+        expect(card(11).querySelector('fieldset')).toBeNull();
+        expect(card(11).textContent).toContain('Без павуків');
+        expect(card(11).textContent).toContain('games.applications.constraintResponse.accepted');
+      });
+    }
+
+    for (const m of ['active', null] as const) {
+      it(`${m}: no second badge, constraint answers stay editable`, async () => {
+        await create([], [approved(m)]);
+        expect(badge()).toBeNull();
+        expect(card(11).querySelectorAll('fieldset')).toHaveLength(2);
+      });
+    }
   });
 });
