@@ -1,0 +1,61 @@
+// «Нічне місто»: картка навчання (план 35) — скляна панель із рожевою трубкою на затискачах з
+// діодами; репліка диспетчера — моноширинна, як передача. Контраст на #1D2029: текст #EEF0F6 —
+// 14.3, підписи #A3A9BA — 6.9, репліка #8FECFF — 11.9.
+@{nc} {
+  --nri-tour-bg: linear-gradient(180deg, #1d2029, #12141b);
+  --nri-tour-edge: 1px solid #3a3e4c;
+  --nri-tour-shape: 8px;
+  --nri-tour-sheet-shape: 8px 8px 0 0;
+  --nri-tour-shadow: 0 20px 40px rgba(0, 0, 0, 0.65);
+  --nri-tour-head: 8px;
+  --nri-tour-lead: #8fecff;
+  --nri-tour-lead-style: normal;
+  --nri-tour-ring: #3fe3ff;
+  --nri-tour-ring-outer: #0c0d12;
+  --nri-tour-ring-glow: 0 0 22px 5px rgba(63, 227, 255, 0.5);
+  --nri-tour-dim: rgba(3, 3, 6, 0.45);
+  --nri-tour-offer-bg: linear-gradient(180deg, #1d2029, #161821);
+  --nri-tour-offer-edge: 2px solid #ff3d8b;
+
+  .nri-tour-lead {
+    font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .nri-tour-mark {
+    display: block;
+    top: -3px;
+    right: 34px;
+    left: 34px;
+    height: 5px;
+    border-radius: 3px;
+    background: linear-gradient(#ffd3e5, #fff 45%, #ffd3e5);
+    box-shadow:
+      0 0 5px #ff3d8b,
+      0 0 14px rgba(255, 61, 139, 0.75);
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      top: -5px;
+      left: -18px;
+      width: 24px;
+      height: 15px;
+      border-radius: 3px;
+      background:
+        radial-gradient(circle, #d3f8ff 0 1.5px, #3fe3ff 2.5px, transparent 3.5px) 50% 50% / 8px 8px
+          no-repeat,
+        linear-gradient(#5a5f6c, #2a2d35);
+      box-shadow:
+        0 3px 5px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    &::after {
+      right: -18px;
+      left: auto;
+    }
+  }
+}

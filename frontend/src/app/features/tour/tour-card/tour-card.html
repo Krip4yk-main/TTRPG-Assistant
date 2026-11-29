@@ -23,10 +23,10 @@
       [style.left.px]="sheet() ? null : spot().left"
       [style.top.px]="sheet() ? null : spot().top"
     >
+      <!-- Прикраса дизайну (шпилька, печатка, паросток…): малює бандл дизайну. -->
+      <span class="nri-tour-mark" aria-hidden="true"></span>
       <div #body class="body" [class.more]="more()">
         <p class="nri-tour-guide">
-          <!-- Прикраса дизайну (провідник): малює бандл дизайну. -->
-          <span class="nri-tour-mark" aria-hidden="true"></span>
           <span class="name">{{ v.guide }}</span>
           @if (v.progress) {
             <span class="progress">{{ v.progress }}</span>

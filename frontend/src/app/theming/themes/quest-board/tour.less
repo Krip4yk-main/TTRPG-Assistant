@@ -1,0 +1,44 @@
+// «Дошка»: картка навчання (план 35) — аркуш старого пергаменту, приколотий шпилькою. Обрис,
+// фактура й темніші ролі тексту — .qb-torn (спільне правило в quest-board.less); тут — розміщення,
+// шпилька й тепла латунна підсвітка. Контраст на пергаменті — у шапці quest-board.less
+// (чорнило ≥ 6.8, приглушений ≥ 4.7, шкіра #4A2E1C репліки ≥ 6.1).
+@{qb} {
+  --nri-tour-head: 18px;
+  --nri-tour-ring: var(--qb-brass-light);
+  --nri-tour-ring-outer: var(--qb-wood-dark);
+  --nri-tour-ring-glow: 0 0 26px 6px rgba(232, 199, 102, 0.4);
+  --nri-tour-dim: rgba(20, 12, 6, 0.42);
+  --nri-tour-offer-bg: linear-gradient(var(--qb-parchment-light), var(--qb-parchment));
+  --nri-tour-offer-edge: 2px solid var(--qb-brass-dark);
+
+  .nri-tour-card {
+    --nri-tour-muted: var(--qb-vellum-muted);
+    --nri-tour-lead: var(--qb-leather-dark);
+
+    position: fixed;
+    filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5));
+
+    // Смуга на вузькому екрані: рваний лише верхній край, решта — за краєм вікна.
+    &.sheet::before,
+    &.sheet::after {
+      inset: -6px -30px -36px;
+    }
+
+    // Текст — не впритул до рваного краю.
+    :is(.body, .actions) {
+      padding-inline: 20px;
+    }
+  }
+
+  .nri-tour-mark {
+    display: block;
+    top: 2px;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    margin-left: -9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f7d774, #a57f12 60%, #5d470a);
+    box-shadow: 0 3px 3px rgba(0, 0, 0, 0.5);
+  }
+}

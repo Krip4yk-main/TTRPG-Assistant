@@ -1,0 +1,43 @@
+// «Латунь і пара»: картка навчання (план 35) — телеграфний бланк у латунній рамі із заклепками
+// (токени .bs-paper() і рама — спільні правила в brass-steam.less), ім'я провідника — на латунній
+// табличці, репліка — телеграфним шрифтом. Контраст: текст #24170C на краю бланка — 11.5, підписи
+// #5E4426 — 5.9, ім'я #2A1B0A на латуні — 11.9 … 6.8, репліка #3E2C1D — 8.7.
+@{bs} {
+  --nri-tour-ring: #f0d78f;
+  --nri-tour-ring-outer: #3b2a0d;
+  --nri-tour-ring-glow: 0 0 26px 5px rgba(240, 215, 143, 0.4);
+  --nri-tour-dim: rgba(4, 12, 28, 0.42);
+
+  .nri-tour-card {
+    --nri-tour-lead: #3e2c1d;
+    --nri-tour-lead-style: normal;
+
+    border-radius: 0;
+  }
+
+  // Табличка з ім'ям: латунь і дві заклепки.
+  .nri-tour-guide .name {
+    padding: 3px 18px;
+    border-radius: 2px;
+    background:
+      @bs-rivet left 4px center / 10px 10px no-repeat,
+      @bs-rivet right 4px center / 10px 10px no-repeat,
+      linear-gradient(180deg, #f0d78f, #d4ab55 45%, #c99f48);
+    box-shadow:
+      inset 0 0 0 1px #5a4013,
+      inset 0 2px 0 rgba(255, 245, 200, 0.75),
+      0 2px 0 #3b2a0d;
+    color: #2a1b0a;
+    font-weight: 700;
+  }
+
+  .nri-tour-lead {
+    font-family: var(--sc-font-mono);
+    font-size: 0.9375rem;
+  }
+
+  .nri-tour-offer {
+    --nri-tour-offer-bg: linear-gradient(#f6ebd0, #ecdcb6);
+    --nri-tour-offer-edge: 3px double #8a6a42;
+  }
+}

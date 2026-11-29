@@ -1,0 +1,49 @@
+// «Неонові вивіски»: картка навчання (план 35) — темний короб у рожевій неоновій трубці; підсвітка —
+// ціанова трубка. Контраст на коробі #1C1726: текст #EEE8F7 — 14.5, підписи #ABA1C0 — 7.2, репліка
+// #FF95CD — 8.6. Трубка — поза текстом (відступ 6px, текст — від 18px).
+@{ns} {
+  --nri-tour-bg: linear-gradient(#1c1726, #120f18);
+  --nri-tour-edge: 1px solid #2b2437;
+  --nri-tour-shape: 16px;
+  --nri-tour-sheet-shape: 16px 16px 0 0;
+  --nri-tour-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), 0 0 34px rgba(255, 63, 164, 0.22);
+  --nri-tour-head: 8px;
+  --nri-tour-lead: #ff95cd;
+  --nri-tour-lead-style: normal;
+  --nri-tour-ring: #d6f9ff;
+  --nri-tour-ring-outer: #04161b;
+  --nri-tour-ring-glow: 0 0 6px 3px #25dcff, 0 0 26px 6px rgba(37, 220, 255, 0.55);
+  --nri-tour-dim: rgba(3, 2, 6, 0.45);
+  --nri-tour-offer-bg: #17131f;
+  --nri-tour-offer-edge: 2px solid #ff3fa4;
+
+  .nri-tour-card {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      z-index: -1;
+      border: 2px solid #ffe3f3;
+      border-radius: 11px;
+      box-shadow:
+        0 0 4px #ff3fa4,
+        0 0 12px rgba(255, 63, 164, 0.7),
+        inset 0 0 4px #ff3fa4,
+        inset 0 0 12px rgba(255, 63, 164, 0.4);
+      pointer-events: none;
+    }
+
+    // Смуга: трубка йде за нижній край вікна.
+    &.sheet::before {
+      bottom: -20px;
+    }
+  }
+
+  .nri-tour-card :is(.body, .actions) {
+    padding-inline: 20px;
+  }
+
+  .nri-tour-card .actions {
+    padding-bottom: 18px;
+  }
+}

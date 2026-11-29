@@ -357,8 +357,12 @@
   }
 
   // ---- Шапка й підвал: кремова смуга верхнього міста, чорнильна межа й золота лінія ----
-  .sc-bar {
+  .sc-bar,
+  .nri-tour-card {
     .pc-upper();
+  }
+
+  .sc-bar {
   }
 
   .top.sc-bar {
@@ -1053,3 +1057,6 @@
 
 // Ефект «заявку подано»: тег пензлем «Я в грі!» (рух — brush-tag/application-sent.ts).
 @import './brush-tag/application-sent.less';
+
+// Картка, підсвітка й рядок навчання нового користувача.
+@import './tour.less';

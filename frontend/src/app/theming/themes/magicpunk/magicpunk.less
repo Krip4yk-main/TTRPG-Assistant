@@ -627,7 +627,9 @@
   // ---- Світлі ділянки: пергамент у позолоченій рамці ----
   .sc-glass,
   .nri-page:not(.nri-board),
-  .nri-page.nri-board :is(.nri-panel, .nri-card, .nri-alert, .nri-notice) {
+  .nri-page.nri-board :is(.nri-panel, .nri-card, .nri-alert, .nri-notice),
+  .nri-tour-card,
+  .nri-tour-offer {
     .mp-paper();
   }
 
@@ -666,8 +668,9 @@
     box-shadow: inset 0 0 0 1px rgba(160, 125, 75, 0.45);
   }
 
-  // Чотири позолочені кутики (картки, порожній стан).
-  .sc-accent {
+  // Чотири позолочені кутики (картки, порожній стан, картка навчання).
+  .sc-accent,
+  .nri-tour-card::before {
     position: absolute;
     inset: 4px;
     z-index: -1;
@@ -1279,3 +1282,6 @@
 
 // Ефект надсилання заявки: конверт під сургучем (рух — envelope/application-sent.ts).
 @import './envelope/application-sent.less';
+
+// Картка, підсвітка й рядок навчання нового користувача.
+@import './tour.less';

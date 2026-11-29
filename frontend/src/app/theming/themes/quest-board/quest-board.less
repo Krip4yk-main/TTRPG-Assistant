@@ -392,7 +392,8 @@
   // тож аркуш з обрізанням вмісту має overflow-clip-margin. Шість варіантів обрису
   // (data-paper, за id гри) — оголошення різні, але маски растеризуються лише шість разів.
   // Тінь — drop-shadow на хості оголошення (повторює обрис).
-  .qb-torn {
+  .qb-torn,
+  .nri-tour-card {
     // Темніші ролі тексту: на найтемніших місцях паперу під текстом контраст ≥ 4.5.
     --nri-text-muted: var(--qb-vellum-muted);
     --nri-primary-text: var(--qb-leather-dark);
@@ -944,3 +945,6 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='380'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch' seed='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.33 0 0 0 0 0.18 0 0 0 0.5 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
 }
+
+// Картка, підсвітка й рядок навчання нового користувача.
+@import './tour.less';

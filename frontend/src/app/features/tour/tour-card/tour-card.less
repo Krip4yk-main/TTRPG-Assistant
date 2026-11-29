@@ -1,8 +1,13 @@
 // Картка навчання. Матеріал дизайну — токени `--nri-tour-*` (бандл дизайну ставить їх на
-// `:root[data-theme='<id>']`) і гачки `.nri-tour-card`, `.nri-tour-mark` (місце під знак
-// провідника, типово порожнє), `.nri-tour-lead` (репліка), `.nri-tour-ring` (підсвітка):
-//   --nri-tour-bg / -ink / -muted / -edge / -shape / -shadow — картка;
-//   --nri-tour-ring / -ring-outer — лінія підсвітки й контур довкола неї; --nri-tour-dim — затемнення решти.
+// `:root[data-theme='<id>']`, файл `themes/<id>/tour.less`) і гачки `.nri-tour-card` (її ::before /
+// ::after — шари матеріалу під текстом), `.nri-tour-mark` (одна прикраса дизайну, поза
+// прокручуваним текстом; типово прихована), `.nri-tour-guide`, `.nri-tour-lead` (репліка),
+// `.nri-tour-ring` (підсвітка):
+//   --nri-tour-bg / -ink / -muted / -edge / -shape / -sheet-shape / -shadow — картка;
+//   --nri-tour-head — місце зверху під прикрасу; --nri-tour-lead / -lead-style — репліка;
+//   --nri-tour-ring / -ring-outer / -ring-glow — лінія підсвітки, контур довкола неї й світіння;
+//   --nri-tour-dim — затемнення решти.
+// Прикраса виступає за край не більше ніж на 12px (відступ картки від краю вікна).
 :host {
   display: block;
   pointer-events: none;
@@ -29,13 +34,17 @@
   border-radius: var(--nri-radius-md);
   box-shadow:
     0 0 0 2px var(--nri-tour-ring-outer, var(--nri-surface-raised)),
+    var(--nri-tour-ring-glow, 0 0 0 0 transparent),
     0 0 0 200vmax var(--nri-tour-dim, rgb(0 0 0 / 30%));
 }
 
 .nri-tour-card {
   position: fixed;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  padding-top: var(--nri-tour-head, 0);
   width: min(400px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   border: var(--nri-tour-edge, 1px solid var(--nri-overlay-border, var(--nri-border)));
@@ -54,6 +63,11 @@
     max-height: 66dvh;
     border-radius: var(--nri-tour-sheet-shape, var(--nri-radius-lg) var(--nri-radius-lg) 0 0);
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  // Вітання нічого не підсвічує — вибір ролі видно цілком.
+  &.sheet[data-step='welcome'] {
+    max-height: 86dvh;
   }
 }
 
@@ -85,8 +99,9 @@
 }
 
 .nri-tour-mark {
+  position: absolute;
   display: none;
-  flex: none;
+  pointer-events: none;
 }
 
 .progress {
@@ -105,7 +120,8 @@
 }
 
 .nri-tour-lead {
-  font-style: italic;
+  color: var(--nri-tour-lead, inherit);
+  font-style: var(--nri-tour-lead-style, italic);
 }
 
 .roles {

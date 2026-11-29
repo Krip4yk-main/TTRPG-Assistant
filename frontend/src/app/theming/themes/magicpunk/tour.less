@@ -1,0 +1,48 @@
+// «Магіпанк»: картка навчання (план 35) — запрошення на пергаменті в позолоченій рамці (токени
+// .mp-paper() і кутики — спільні правила в magicpunk.less), біля імені — паперова ластівка.
+// Контраст на пергаменті (край #EAD8AF): текст #2B1F17 — 11.3, підписи #5D4831 — 6.0, репліка
+// #3B2E86 — 7.4.
+@{mp} {
+  --nri-tour-head: 6px;
+  --nri-tour-ring: #f0c36a;
+  --nri-tour-ring-outer: #11163a;
+  --nri-tour-ring-glow: 0 0 30px 6px rgba(111, 230, 210, 0.45);
+  --nri-tour-dim: rgba(8, 10, 34, 0.42);
+
+  .nri-tour-card {
+    --nri-tour-bg: @mp-paper-bg;
+    --nri-tour-edge: 1px solid #5a4220;
+    --nri-tour-shape: 3px;
+    --nri-tour-sheet-shape: 3px 3px 0 0;
+    --nri-tour-shadow: @mp-frame;
+    --nri-tour-lead: #3b2e86;
+
+    &::before {
+      content: '';
+    }
+
+    :is(.body, .actions) {
+      padding-inline: 20px;
+    }
+
+    .actions {
+      padding-bottom: 18px;
+    }
+  }
+
+  .nri-tour-guide::before {
+    content: '';
+    flex: none;
+    width: 30px;
+    height: 20px;
+    background: @mp-bird 0 0 / 100% 100% no-repeat;
+  }
+
+  // Під золотою бахромою шапки.
+  .nri-tour-offer {
+    padding-top: 14px;
+
+    --nri-tour-offer-bg: linear-gradient(#f8efd9, #f0e2c0);
+    --nri-tour-offer-edge: 2px solid #b48d4a;
+  }
+}

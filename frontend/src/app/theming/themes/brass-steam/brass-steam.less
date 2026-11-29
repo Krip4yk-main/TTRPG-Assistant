@@ -651,13 +651,16 @@
   // ---- Світлі ділянки: сепієвий бланк у латунній рамці ----
   .sc-glass,
   .nri-page:not(.nri-board),
-  .nri-page.nri-board :is(.nri-panel, .nri-card, .nri-alert, .nri-notice) {
+  .nri-page.nri-board :is(.nri-panel, .nri-card, .nri-alert, .nri-notice),
+  .nri-tour-card,
+  .nri-tour-offer {
     .bs-paper();
   }
 
   .sc-glass,
   .nri-page:not(.nri-board),
-  .nri-page.nri-board :is(.nri-panel, .nri-card, .nri-alert, .nri-notice) {
+  .nri-page.nri-board :is(.nri-panel, .nri-card, .nri-alert, .nri-notice),
+  .nri-tour-card {
     border: 7px solid transparent;
     border-radius: 0;
     background: @bs-frame-bg;
@@ -1198,3 +1201,6 @@
 
 // Ефект «заявку подано»: телеграфна стрічка (рух — telegraph/application-sent.ts).
 @import './telegraph/application-sent.less';
+
+// Картка, підсвітка й рядок навчання нового користувача.
+@import './tour.less';

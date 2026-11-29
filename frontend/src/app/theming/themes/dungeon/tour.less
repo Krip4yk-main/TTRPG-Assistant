@@ -1,0 +1,68 @@
+// «Підземелля»: картка навчання (план 35) — сланцева плита зі сколотими кутами, залізна смуга з
+// заклепками вгорі; підсвітка — світло смолоскипа. Плями сланцю — одна плитка без повтору, розтягнута
+// на плиту (швів немає). Контраст на #34332F з плямами (лише темнішими): текст #E9E2D3 — 9.8,
+// підписи #B9B1A1 — 5.9, репліка #FFB066 — 7.0.
+@{dg} {
+  --nri-tour-bg: none;
+  --nri-tour-edge: 0;
+  --nri-tour-shape: 0;
+  --nri-tour-sheet-shape: 0;
+  --nri-tour-shadow: none;
+  --nri-tour-head: 14px;
+  --nri-tour-lead: #ffb066;
+  --nri-tour-lead-style: normal;
+  --nri-tour-ring: #ff9a3c;
+  --nri-tour-ring-outer: #1e0f04;
+  --nri-tour-ring-glow: 0 0 34px 8px rgba(255, 154, 60, 0.45);
+  --nri-tour-dim: rgba(6, 5, 3, 0.5);
+  --nri-tour-offer-bg: linear-gradient(#34332f, #2a2a27);
+  --nri-tour-offer-edge: 3px solid #56575c;
+
+  .nri-tour-card {
+    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.7));
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        @dg-slab 0 0 / 100% 100% no-repeat,
+        radial-gradient(ellipse 90% 50% at 30% 0%, rgba(255, 170, 80, 0.07), transparent 70%),
+        var(--sc-glass);
+      box-shadow:
+        inset 0 -3px 0 rgba(0, 0, 0, 0.45),
+        inset 2px 0 0 rgba(255, 240, 210, 0.06);
+      clip-path: polygon(
+        0 7px,
+        7px 0,
+        calc(100% - 11px) 0,
+        100% 6px,
+        100% calc(100% - 9px),
+        calc(100% - 14px) 100%,
+        12px 100%,
+        0 calc(100% - 15px)
+      );
+      pointer-events: none;
+    }
+
+    &.sheet::before {
+      bottom: -18px;
+    }
+  }
+
+  // Заклепки — цілими кроками (round), смуга обрізана за сколом плити.
+  .nri-tour-mark {
+    display: block;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 14px;
+    background:
+      radial-gradient(circle 2.6px at 50% 50%, #a1a2a7, #3a3b3e 70%, transparent 76%) 0 4px / 52px
+        6px round no-repeat,
+      linear-gradient(180deg, #56575c, #2e2f32 55%, #1b1c1e);
+    box-shadow: inset 0 -1px 0 #0c0d0b;
+    clip-path: polygon(0 7px, 7px 0, calc(100% - 11px) 0, 100% 6px, 100% 100%, 0 100%);
+  }
+}

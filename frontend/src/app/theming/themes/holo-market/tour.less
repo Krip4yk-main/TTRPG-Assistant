@@ -1,0 +1,79 @@
+// «Голо-ринок»: картка навчання (план 35) — голограма зі зрізаними кутами, сканлайнами й
+// хроматичним краєм над шайбою-проєктором. Скло непрозоре, щоб сторінка не просвічувала під
+// текстом. Контраст на #0F2230: текст #EAF7FA — 14.8, підписи #9DBFCB — 8.3, репліка #5EF2FF — 12.2.
+@{hm} {
+  --nri-tour-bg: none;
+  --nri-tour-edge: 0;
+  --nri-tour-shape: 0;
+  --nri-tour-sheet-shape: 0;
+  --nri-tour-shadow: none;
+  --nri-tour-lead: #5ef2ff;
+  --nri-tour-lead-style: normal;
+  --nri-tour-ring: #5ef2ff;
+  --nri-tour-ring-outer: #070914;
+  --nri-tour-ring-glow:
+    -4px 0 0 2px rgba(255, 92, 180, 0.75), 4px 0 0 2px rgba(94, 242, 255, 0.75),
+    0 0 30px 6px rgba(94, 242, 255, 0.35);
+  --nri-tour-dim: rgba(2, 3, 8, 0.45);
+  --nri-tour-offer-bg: linear-gradient(#0f2230, #0a1824);
+  --nri-tour-offer-edge: 1px solid rgba(94, 242, 255, 0.6);
+
+  @hm-tour-clip: polygon(
+    16px 0,
+    100% 0,
+    100% calc(100% - 16px),
+    calc(100% - 16px) 100%,
+    0 100%,
+    0 16px
+  );
+
+  .nri-tour-card {
+    filter: drop-shadow(-1.5px 0 0 rgba(255, 60, 140, 0.65))
+      drop-shadow(1.5px 0 0 rgba(60, 230, 255, 0.65)) drop-shadow(0 16px 24px rgba(0, 0, 0, 0.6));
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(160deg, #5ef2ff, #1d5566 40%, #184654 70%, #5ef2ff);
+      clip-path: @hm-tour-clip;
+      pointer-events: none;
+    }
+
+    &::after {
+      inset: 1.5px;
+      background:
+        repeating-linear-gradient(0deg, rgba(150, 240, 255, 0.04) 0 1px, transparent 1px 3px),
+        linear-gradient(#0f2230, #0a1824);
+    }
+
+    // Смуга: нижній зріз — за краєм вікна.
+    &.sheet::before,
+    &.sheet::after {
+      bottom: -18px;
+    }
+  }
+
+  .nri-tour-mark {
+    display: block;
+    bottom: -6px;
+    left: 50%;
+    width: 96px;
+    height: 9px;
+    margin-left: -48px;
+    border-radius: 2px;
+    background:
+      linear-gradient(90deg, transparent 18%, #d8fcff 50%, transparent 82%) 0 0 / 100% 2px no-repeat,
+      linear-gradient(#4a5462, #161b24);
+    box-shadow:
+      0 0 14px 2px rgba(94, 242, 255, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  .nri-tour-card.sheet .nri-tour-mark {
+    bottom: 0;
+    height: 3px;
+  }
+}

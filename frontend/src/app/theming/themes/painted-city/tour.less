@@ -1,0 +1,39 @@
+// «Місто барв»: картка навчання (план 35) — кремова афіша з чорнильним контуром і жорсткою тінню
+// (токени верхнього міста .pc-upper() — спільне правило в painted-city.less), згори праворуч —
+// свіжий мазок маджентою з патьоками. Контраст на #FBF3DF: текст #1B140C — 16.6, підписи #4B3C27 —
+// 9.6, репліка #B0186A — 5.9.
+@pc-tour-stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='40' viewBox='0 0 132 40'%3E%3Cpath d='M2 7C30 1 92 3 130 5l-3 5 4 3c-9 1-13 1-18 1v11a3 3 0 0 1-6 0V14H83v19a3.5 3.5 0 0 1-7 0V15c-9 0-17 1-24 1v7a2.5 2.5 0 0 1-5 0v-7c-14 1-30 2-45 2l5-5z' fill='%23ff4fae'/%3E%3Cpath d='M10 8c30-4 70-4 112-1' fill='none' stroke='%23ffd0e8' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+
+@{pc} {
+  --nri-tour-ring: #35e0c2;
+  --nri-tour-ring-outer: #060708;
+  --nri-tour-ring-glow: 6px 7px 0 2px rgba(255, 79, 174, 0.8);
+  --nri-tour-dim: rgba(4, 7, 8, 0.42);
+  --nri-tour-offer-bg: @pc-gild-layers, @pc-panel-bg;
+  --nri-tour-offer-edge: 2px solid @pc-ink;
+
+  .nri-tour-card {
+    --nri-tour-bg: linear-gradient(#fbf3df, #f6ecd4);
+    --nri-tour-edge: 2px solid @pc-ink;
+    --nri-tour-shape: @pc-radius;
+    --nri-tour-sheet-shape: 7px 4px 0 0;
+    --nri-tour-shadow: 6px 7px 0 @pc-ink;
+    --nri-tour-head: 16px;
+    --nri-tour-lead: #b0186a;
+    --nri-tour-lead-style: normal;
+  }
+
+  .nri-tour-mark {
+    display: block;
+    top: -10px;
+    right: 18px;
+    width: 132px;
+    height: 40px;
+    background: @pc-tour-stroke 0 0 / 100% 100% no-repeat;
+  }
+
+  // Золота планка — на верхньому краї рядка-пропозиції.
+  .nri-tour-offer {
+    padding-top: 26px;
+  }
+}
