@@ -39,6 +39,8 @@ docker compose -f docker-compose.prod.yml build
 docker compose -f docker-compose.prod.yml up -d
 ```
 
+Щоб збірка мала справжню версію, а не `…x-local`, передайте `APP_VERSION` — див. [version.md](version.md).
+
 Порядок старту: `mysql` стає healthy → `migrate` виконує міграції й завершується → `backend` стартує лише після успішної міграції (і `redis` healthy) → `bot` чекає healthy `backend`. Окремо запускати міграції не потрібно.
 
 ## Розгортання Плану 15

@@ -32,7 +32,7 @@
   "schemaVersion": 1,
   "status": "degraded",
   "env": "prod",
-  "version": "1.4.0",
+  "version": "0.31.4-beta",
   "checkedAt": "2026-11-28T10:15:30.000Z",
   "services": [
     {
@@ -73,7 +73,7 @@
 
 (У реальній відповіді — усі сервіси з реєстру, у порядку реєстру.)
 
-- `status` (загальний) — `ok | degraded | down`; `env` — `local | dev | prod` (`DEPLOY_ENV`); `version` — версія збірки застосунку (не бібліотек).
+- `status` (загальний) — `ok | degraded | down`; `env` — `local | dev | prod` (`DEPLOY_ENV`); `version` — версія збірки застосунку (не бібліотек), див. [version.md](version.md).
 - `kind` — `internal` (наш процес чи інфраструктура) або `external` (стороннє).
 - `required` — обов'язковий сервіс: `mysql`, `redis`, `worker`.
 - `latencyMs`, `checkedAt` — `null`, якщо сервіс ще не перевірявся або перевірка не вимірює час.
