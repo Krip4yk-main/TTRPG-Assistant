@@ -36,7 +36,7 @@
   <!-- Вид за замовчуванням: з яким видом відкривається нова вкладка -->
   <section class="nri-card default-view" aria-labelledby="default-view-title">
     <h2 id="default-view-title">{{ 'account.defaultView.title' | translate }}</h2>
-    <mat-form-field class="default-view-field">
+    <mat-form-field appearance="outline" class="default-view-field">
       <mat-label>{{ 'account.defaultView.label' | translate }}</mat-label>
       <mat-select
         [value]="defaultView()"

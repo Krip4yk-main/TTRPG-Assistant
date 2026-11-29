@@ -43,6 +43,9 @@
       surface-container: var(--sc-panel),
       surface-container-high: var(--sc-overlay),
       surface-container-highest: var(--sc-panel-raised),
+      // Доріжка вимкненого перемикача, заливка поля, доріжка прогресу (surface-variant) — з
+      // токенів, а не з базової палітри.
+      surface-variant: var(--sc-panel-raised),
       surface-bright: var(--sc-panel-raised),
       surface-dim: var(--sc-wall),
       on-surface: var(--sc-ink),

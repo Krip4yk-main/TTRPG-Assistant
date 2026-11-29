@@ -37,6 +37,9 @@
       surface-container: var(--qb-parchment),
       surface-container-high: var(--qb-parchment-light),
       surface-container-highest: var(--qb-parchment-dark),
+      // Доріжка вимкненого перемикача, заливка поля, доріжка прогресу — у цій версії Material
+      // беруть surface-variant; без нього — рожевий відтінок базової палітри.
+      surface-variant: var(--qb-parchment-dark),
       surface-bright: var(--qb-parchment-light),
       surface-dim: var(--qb-parchment-dark),
       on-surface: var(--qb-ink),

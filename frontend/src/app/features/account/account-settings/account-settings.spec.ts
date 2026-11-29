@@ -204,6 +204,8 @@ describe('AccountSettings nickname', () => {
     it('shows the saved default; picking another PATCHes /api/me/default-view and refreshes me()', async () => {
       fixture.detectChanges();
       expect(select().textContent).toContain('shell.viewMode.player');
+      // Як усі поля сайту — обведене (залите бере інші токени Material).
+      expect(el.querySelector('.default-view .mat-form-field-appearance-outline')).not.toBeNull();
       await pick('shell.viewMode.gm');
       const req = http.expectOne('/api/me/default-view');
       expect(req.request.method).toBe('PATCH');
