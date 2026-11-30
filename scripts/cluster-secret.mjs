@@ -1,11 +1,11 @@
 // Збирає Kubernetes Secret `ttrpg-external` для dev-кластера (docs/ops/cluster.md, «Налаштування»).
-// Викликає лише .github/workflows/secrets.yml: значення — зі змінних SECRETS_JSON і VARS_JSON,
-// Secret (JSON) — у файл із першого аргументу, у журнал — тільки назви. Значень не друкувати ніколи:
-// журнал публічного репозиторію видно всім.
+// Викликає лише .github/workflows/secrets.yml: значення — зі змінних середовища, які крок перелічує
+// поіменно; Secret (JSON) — у файл із першого аргументу, у журнал — тільки назви. Значень не
+// друкувати ніколи: журнал публічного репозиторію видно всім.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-/** Що власник задає в середовищі GitHub. Решта з середовища в кластер не йде. */
+/** Що власник задає в середовищі GitHub. Той самий перелік — у secrets.yml (перевіряє тест). */
 export const ALLOWED = [
   'TELEGRAM_BOT_TOKEN',
   'TELEGRAM_BOT_USERNAME',
@@ -63,44 +63,24 @@ export const CLUSTER_SET = [
 export const LOCAL_ONLY = ['DATABASE_URL_TEST', 'DEV_OWNER_KEY'];
 
 /**
- * @param {Record<string, string>} secrets
- * @param {Record<string, string>} vars
- * @returns {{ values: Record<string, string>, skipped: string[] }} `skipped` — лише назви.
+ * @param {Record<string, string | undefined>} env
+ * @returns {Record<string, string>} лише відомі непорожні налаштування.
  */
-export function pickValues(secrets, vars) {
+export function pickValues(env) {
   const values = {};
-  const skipped = [];
-  // Секрет перемагає змінну з тією самою назвою.
-  const all = { ...vars, ...secrets };
-  for (const name of Object.keys(all).sort()) {
-    if (name.toLowerCase() === 'github_token') continue;
+  for (const name of [...ALLOWED].sort()) {
     // Зайвий перенос рядка в кінці вставленого значення ламає токени.
-    const value = ALLOWED.includes(name) ? String(all[name]).replace(/[\r\n]+$/, '') : '';
-    if (value === '') skipped.push(name);
-    else values[name] = value;
+    const value = (env[name] ?? '').replace(/[\r\n]+$/, '');
+    if (value !== '') values[name] = value;
   }
-  return { values, skipped };
-}
-
-/** Розбір без показу вмісту: текст помилки JSON.parse містить шматок значення. */
-function parse(name) {
-  try {
-    const parsed = JSON.parse(process.env[name] || '{}');
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
-    return parsed;
-  } catch {
-    throw new Error(`${name} is not a JSON object`);
-  }
+  return values;
 }
 
 function main() {
   const { SECRET_NAME, SECRET_NAMESPACE } = process.env;
   const out = process.argv[2];
   if (!SECRET_NAME || !SECRET_NAMESPACE || !out) throw new Error('missing name, namespace or file');
-  const { values, skipped } = pickValues(parse('SECRETS_JSON'), parse('VARS_JSON'));
-  for (const name of skipped) {
-    console.log(`::warning::${name} is empty or not a setting of the app: not sent`);
-  }
+  const values = pickValues(process.env);
   const names = Object.keys(values);
   if (names.length === 0) {
     throw new Error('no known secret or variable found: check the environment');

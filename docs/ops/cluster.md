@@ -68,7 +68,7 @@ backup: sha256:<64 hex>
 | Кластер                              | `NODE_ENV`, `DEPLOY_ENV`, `PORT`, `DATABASE_URL`, `MYSQL_PASSWORD`, `REDIS_URL`, `TRUST_PROXY`, `PUBLIC_BASE_URL`, `DEV_LOGIN_ENABLED`, `DEV_LOGIN_CODES`, `IDENTITY_PEPPER`, `INTERNAL_API_KEY`, `CALENDAR_IMPORT_KEY`; боту ще `BACKEND_INTERNAL_URL` | адміністратор кластера |
 | Середовище GitHub `Test-Environment` | решта: `TELEGRAM_*`, `OWNER_TELEGRAM_ID`, `GOOGLE_*`, `DISCORD_*`, `PUBLIC_CONTACT_EMAIL`, `HEALTH_*`, `CLOUDFLARE_PROXIED`, `LOG_LEVEL`, `RATE_LIMIT_*` тощо — повний перелік у [`scripts/cluster-secret.mjs`](../../scripts/cluster-secret.mjs)       | власник                |
 
-Воркфлоу [`secrets.yml`](../../.github/workflows/secrets.yml) бере значення середовища, лишає лише назви з переліку, запечатує їх відкритим сертифікатом кластера (Sealed Secrets) і комітить `deploy/secrets/ttrpg-external.yaml` у гілку `deploy`. Розпечатати файл може тільки кластер; пароля кластера в GitHub немає. Бекенд і бот перезапускаються самі, щойно значення змінилося.
+Воркфлоу [`secrets.yml`](../../.github/workflows/secrets.yml) бере перелічені в ньому поіменно значення середовища, відкидає порожні, запечатує їх відкритим сертифікатом кластера (Sealed Secrets) і комітить `deploy/secrets/ttrpg-external.yaml` у гілку `deploy`. Розпечатати файл може тільки кластер; пароля кластера в GitHub немає. Бекенд і бот перезапускаються самі, щойно значення змінилося.
 
 **Одноразово (власник):**
 
@@ -78,7 +78,7 @@ backup: sha256:<64 hex>
 
 **Змінити значення:** оновіть його в середовищі й запустіть воркфлоу: пуш у `beta` або Actions → останній запуск «Send the app's secrets…» → «Re-run all jobs» (бере поточні значення; запуск не старший за 30 днів). Кнопки «Run workflow» немає, доки файлу немає на `main`. Видалене значення зникає з кластера після наступного запуску. Доки в середовищі немає жодної відомої назви, запуск завершується помилкою — це не заважає розкатці.
 
-**Нове налаштування в коді:** додайте назву до `scripts/cluster-secret.mjs` (тест `npm run test:scripts` цього вимагає).
+**Нове налаштування в коді:** додайте назву до `scripts/cluster-secret.mjs` і до кроку в `secrets.yml` (тест `npm run test:scripts` цього вимагає).
 
 **Якщо не дійшло** (Argo CD, `ttrpg-secrets`):
 

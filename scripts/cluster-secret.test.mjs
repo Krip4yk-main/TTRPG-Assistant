@@ -20,7 +20,13 @@ const run = (env, file = 'secret.json') => {
   rmSync(out, { force: true });
   const res = spawnSync(process.execPath, [join(root, 'scripts/cluster-secret.mjs'), out], {
     encoding: 'utf8',
-    env: { ...process.env, SECRET_NAME: 'n', SECRET_NAMESPACE: 'ns', ...env },
+    env: {
+      PATH: process.env.PATH,
+      SystemRoot: process.env.SystemRoot,
+      SECRET_NAME: 'n',
+      SECRET_NAMESPACE: 'ns',
+      ...env,
+    },
   });
   return { ...res, log: res.stdout + res.stderr, out };
 };
@@ -48,38 +54,31 @@ describe('cluster-secret: назви', () => {
 });
 
 describe('cluster-secret: відбір', () => {
-  it('секрет перемагає змінну; чуже, кластерне й токен GitHub не йдуть', () => {
-    const { values, skipped } = pickValues(
-      {
-        HEALTH_TOKEN: fake('secret'),
-        github_token: fake('gh'),
-        TEST_SECRET: fake('test'),
-        NODE_OPTIONS: fake('opt'),
-      },
-      { HEALTH_TOKEN: fake('var'), LOG_LEVEL: 'debug', DATABASE_URL: fake('db') },
-    );
+  it('лише відомі назви; чуже й кластерне не йде', () => {
+    const values = pickValues({
+      HEALTH_TOKEN: fake('secret'),
+      LOG_LEVEL: 'debug',
+      TEST_SECRET: fake('test'),
+      NODE_OPTIONS: fake('opt'),
+      DATABASE_URL: fake('db'),
+    });
     assert.deepEqual(values, { HEALTH_TOKEN: fake('secret'), LOG_LEVEL: 'debug' });
-    assert.deepEqual(skipped, ['DATABASE_URL', 'NODE_OPTIONS', 'TEST_SECRET']);
   });
 
   it('переноси в кінці прибираються, усередині лишаються, порожнє пропускається', () => {
-    const { values, skipped } = pickValues(
-      {
-        TELEGRAM_BOT_TOKEN: `${fake('t')}\r\n\n`,
-        HEALTH_TOKEN: 'a\nb',
-        GOOGLE_CLIENT_SECRET: '\n',
-      },
-      {},
-    );
+    const values = pickValues({
+      TELEGRAM_BOT_TOKEN: `${fake('t')}\r\n\n`,
+      HEALTH_TOKEN: 'a\nb',
+      GOOGLE_CLIENT_SECRET: '\n',
+      GOOGLE_CLIENT_ID: '',
+    });
     assert.deepEqual(values, { TELEGRAM_BOT_TOKEN: fake('t'), HEALTH_TOKEN: 'a\nb' });
-    assert.deepEqual(skipped, ['GOOGLE_CLIENT_SECRET']);
   });
 });
 
 describe('cluster-secret: запуск', () => {
   it('пише Secret, а в журнал — лише назви', () => {
-    const values = { TELEGRAM_BOT_TOKEN: fake('tok'), TEST_SECRET: fake('other') };
-    const r = run({ SECRETS_JSON: JSON.stringify(values), VARS_JSON: '{"LOG_LEVEL":"warn"}' });
+    const r = run({ TELEGRAM_BOT_TOKEN: fake('tok'), LOG_LEVEL: 'warn', TEST_SECRET: fake('x') });
     assert.equal(r.status, 0);
     assert.deepEqual(JSON.parse(readFileSync(r.out, 'utf8')), {
       apiVersion: 'v1',
@@ -89,21 +88,13 @@ describe('cluster-secret: запуск', () => {
       stringData: { LOG_LEVEL: 'warn', TELEGRAM_BOT_TOKEN: fake('tok') },
     });
     assert.match(r.log, /sealing 2 values/);
-    assert.match(r.log, /::warning::TEST_SECRET/);
-    for (const v of [...Object.values(values), 'warn\n']) assert.ok(!r.log.includes(v));
+    for (const v of [fake('tok'), fake('x'), 'warn']) assert.ok(!r.log.includes(v));
   });
 
   it('немає що надсилати — помилка без файлу', () => {
-    const r = run({ SECRETS_JSON: `{"TEST_SECRET":"${fake('x')}"}`, VARS_JSON: '' });
+    const r = run({ TEST_SECRET: fake('x'), HEALTH_TOKEN: '' });
     assert.equal(r.status, 1);
     assert.equal(existsSync(r.out), false);
-  });
-
-  it('зламаний JSON — помилка без вмісту', () => {
-    const r = run({ SECRETS_JSON: `{"HEALTH_TOKEN": ${fake('leak')}`, VARS_JSON: '{}' });
-    assert.equal(r.status, 1);
-    assert.equal(existsSync(r.out), false);
-    assert.ok(!r.log.includes('leak'));
   });
 });
 
@@ -119,8 +110,17 @@ describe('secrets.yml', () => {
     assert.ok(!/pull_request/.test(yml));
   });
 
-  it('значення доступні лише кроку збирання', () => {
-    assert.equal(yml.match(/toJSON\(secrets\)/g).length, 1);
-    assert.ok(!/set -x|-o xtrace|\becho[^\n]*(SECRETS|VARS)_JSON/.test(yml));
+  it('кожна назва — поіменно й лише в кроці збирання; «усі секрети» не читаються', () => {
+    const listed = [
+      ...yml.matchAll(/^ {10}([A-Z0-9_]+): \$\{\{ secrets\.(\w+) \|\| vars\.(\w+) \}\}$/gm),
+    ];
+    assert.deepEqual(
+      listed.map((m) => m[1]),
+      ALLOWED,
+    );
+    for (const [, name, secret, variable] of listed)
+      assert.deepEqual([secret, variable], [name, name]);
+    assert.equal(yml.match(/secrets\./g).length, ALLOWED.length);
+    assert.ok(!/toJSON|set -x|-o xtrace|secrets: inherit/.test(yml));
   });
 });
