@@ -1,6 +1,6 @@
 # Кластер: образи, налаштування, розкатка (для Кейна)
 
-Документ описує, що саме кластер бере з цього репозиторію й що треба налаштувати на його боці. Усі налаштування серверів — **лише в `.env`-файлах** (секрети — через ваш sealing); змінних репозиторію GitHub немає.
+Документ описує, що саме кластер бере з цього репозиторію й що треба налаштувати на його боці. Налаштування серверів задаються змінними середовища: у dev-кластері — з кластера й середовища GitHub (див. «Налаштування dev-кластера»), на сервері з compose — з `.env`-файлів.
 
 ## Гілки й середовища
 
@@ -29,7 +29,7 @@
 
 ## Файли дайджестів
 
-Гілка `deploy` містить лише ці файли; робот пише їх, у `beta`/`main` вони не потрапляють. Формат однаковий (рівно чотири ключі):
+Гілка `deploy` містить ці файли й запечатані налаштування (`deploy/secrets/ttrpg-external.yaml`); робот пише їх, у `beta`/`main` вони не потрапляють. Формат однаковий (рівно чотири ключі):
 
 ```
 # built from commit <sha>
@@ -43,11 +43,11 @@ backup: sha256:<64 hex>
 
 Відкат: перезапустіть run воркфлоу потрібного коміту — він збере той коміт знову й запише його дайджести. Увага: якщо після цього в ту саму гілку надійшов новіший пуш, старий run буде скасовано (`cancel-in-progress`); тоді відкатуйте комітом у гілці або повторіть run, коли нових пушів немає.
 
-## Налаштування: лише `.env`
+## Змінні сервісів
 
-Усе, що відрізняється між серверами (ім'я бота, провайдери входу, секрети, бекапи), — у `.env` відповідного сервісу. У збірці образів — лише середовище фронтенду, воно береться з гілки.
+Усе, що відрізняється між серверами (ім'я бота, провайдери входу, секрети, бекапи), — у змінних середовища відповідного сервісу (у compose — його `.env`). У збірці образів — лише середовище фронтенду, воно береться з гілки.
 
-- **backend** — [`backend/.env.template`](../../backend/.env.template). Обов'язково: `NODE_ENV=production`, `DEPLOY_ENV=dev` (бета) або `prod`, `PUBLIC_BASE_URL=https://…` (інакше бекенд не стартує), `DATABASE_URL`, `REDIS_URL`, `IDENTITY_PEPPER`, `INTERNAL_API_KEY`, `TELEGRAM_BOT_TOKEN`/`TELEGRAM_BOT_USERNAME`, `TRUST_PROXY`, `OWNER_TELEGRAM_ID` (див. [deploy.md](deploy.md#перший-власник-платформи)). Необов'язково: `GOOGLE_*`, `DISCORD_*` (кнопки входу з'являться самі), `TELEGRAM_GAMES_CHANNEL_ID` / `TELEGRAM_GAMES_CHANNEL_URL` (Telegram-канал нових ігор, див. [telegram-channel.md](telegram-channel.md)), `CALENDAR_IMPORT_KEY`. Стан сервісів ([health.md](health.md)): `HEALTH_TOKEN` (без нього ендпоінт стану й WebSocket `/health` вимкнено), `HEALTH_FRONTEND_URL` (внутрішня адреса фронтенду для проби), `CLOUDFLARE_PROXIED`, `AXIOM_DATASET`, а також ключі **лише на читання** `BACKUP_S3_*` (ENDPOINT, BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY, REGION) і `LOG_ARCHIVE_*` (BUCKET, ENDPOINT, ACCESS_KEY_ID, SECRET_ACCESS_KEY, REGION, за потреби PREFIX) — усе в `.env` бекенду, не в змінних репозиторію.
+- **backend** — [`backend/.env.template`](../../backend/.env.template). Обов'язково: `NODE_ENV=production`, `DEPLOY_ENV=dev` (бета) або `prod`, `PUBLIC_BASE_URL=https://…` (інакше бекенд не стартує), `DATABASE_URL`, `REDIS_URL`, `IDENTITY_PEPPER`, `INTERNAL_API_KEY`, `TELEGRAM_BOT_TOKEN`/`TELEGRAM_BOT_USERNAME`, `TRUST_PROXY`, `OWNER_TELEGRAM_ID` (див. [deploy.md](deploy.md#перший-власник-платформи)). Необов'язково: `GOOGLE_*`, `DISCORD_*` (кнопки входу з'являться самі), `TELEGRAM_GAMES_CHANNEL_ID` / `TELEGRAM_GAMES_CHANNEL_URL` (Telegram-канал нових ігор, див. [telegram-channel.md](telegram-channel.md)), `CALENDAR_IMPORT_KEY`. Стан сервісів ([health.md](health.md)): `HEALTH_TOKEN` (без нього ендпоінт стану й WebSocket `/health` вимкнено), `HEALTH_FRONTEND_URL` (внутрішня адреса фронтенду для проби), `CLOUDFLARE_PROXIED`, `AXIOM_DATASET`, а також ключі **лише на читання** `BACKUP_S3_*` (ENDPOINT, BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY, REGION) і `LOG_ARCHIVE_*` (BUCKET, ENDPOINT, ACCESS_KEY_ID, SECRET_ACCESS_KEY, REGION, за потреби PREFIX) — усе у змінних бекенду.
 - **bot** — [`bot/.env.template`](../../bot/.env.template): `TELEGRAM_BOT_TOKEN`, `BACKEND_INTERNAL_URL` (напр. `http://<сервіс-backend>:3000/api/internal`), `INTERNAL_API_KEY` дослівно як у backend, `PUBLIC_BASE_URL`. `terminationGracePeriodSeconds: 60` (типових 30 с мало): під час зупинки бот завершує звернення до Telegram і звітує бекенду (див. [telegram-channel.md](telegram-channel.md#зупинка-бота)).
 - **frontend** — `.env` і змінні не потрібні: `DEPLOY_ENV` образ бере з гілки під час збірки (`dev` на беті — nginx додає `X-Robots-Tag: noindex, nofollow`; `prod` на проді). Перевизначати змінною `DEPLOY_ENV` у контейнері необов'язково.
 - **backup** — [`.env.template`](../../.env.template) (розділ `BACKUP_*`): див. «Бекапи».
@@ -58,6 +58,47 @@ backup: sha256:<64 hex>
 ### Dev-вхід на беті
 
 У `backend/.env` беті: `DEV_LOGIN_ENABLED=true`, `DEV_LOGIN_CODES=мітка:код,…`, `TRUST_PROXY>=1`. Фронтенд беті має сторінку `/login/dev` (збірка з гілки `beta`); вхід вимикається одним рядком `DEV_LOGIN_ENABLED=false` і перезапуском бекенду. На проді ці змінні задавати не можна — бекенд не стартує. Докладно: [environments.md](environments.md#dev-вхід-за-середовищами).
+
+## Налаштування dev-кластера
+
+У dev-кластері файлів `.env` немає. Змінні середовища бекенду й бота беруться з двох джерел; значення кластера завжди перемагає однойменне з GitHub.
+
+| Джерело                              | Змінні                                                                                                                                                                                                                                                  | Хто міняє              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Кластер                              | `NODE_ENV`, `DEPLOY_ENV`, `PORT`, `DATABASE_URL`, `MYSQL_PASSWORD`, `REDIS_URL`, `TRUST_PROXY`, `PUBLIC_BASE_URL`, `DEV_LOGIN_ENABLED`, `DEV_LOGIN_CODES`, `IDENTITY_PEPPER`, `INTERNAL_API_KEY`, `CALENDAR_IMPORT_KEY`; боту ще `BACKEND_INTERNAL_URL` | адміністратор кластера |
+| Середовище GitHub `Test-Environment` | решта: `TELEGRAM_*`, `OWNER_TELEGRAM_ID`, `GOOGLE_*`, `DISCORD_*`, `PUBLIC_CONTACT_EMAIL`, `HEALTH_*`, `CLOUDFLARE_PROXIED`, `LOG_LEVEL`, `RATE_LIMIT_*` тощо — повний перелік у [`scripts/cluster-secret.mjs`](../../scripts/cluster-secret.mjs)       | власник                |
+
+Воркфлоу [`secrets.yml`](../../.github/workflows/secrets.yml) бере значення середовища, лишає лише назви з переліку, запечатує їх відкритим сертифікатом кластера (Sealed Secrets) і комітить `deploy/secrets/ttrpg-external.yaml` у гілку `deploy`. Розпечатати файл може тільки кластер; пароля кластера в GitHub немає. Бекенд і бот перезапускаються самі, щойно значення змінилося.
+
+**Одноразово (власник):**
+
+1. Settings → Environments → `Test-Environment` → Deployment branches and tags → «Selected branches» → лише `beta`. Без цього секрети може прочитати воркфлоу з будь-якої гілки.
+2. Звірити з адміністратором кластера відбиток сертифіката (у коментарі `secrets.yml`) іншим каналом зв'язку.
+3. Прибрати тестові значення; внести свої під тими самими назвами. Усе приватне, зокрема `PUBLIC_CONTACT_EMAIL`, — секретами: значення змінних GitHub у журналах не приховує.
+
+**Змінити значення:** оновіть його в середовищі й запустіть воркфлоу: пуш у `beta` або Actions → останній запуск «Send the app's secrets…» → «Re-run all jobs» (бере поточні значення; запуск не старший за 30 днів). Кнопки «Run workflow» немає, доки файлу немає на `main`. Видалене значення зникає з кластера після наступного запуску. Доки в середовищі немає жодної відомої назви, запуск завершується помилкою — це не заважає розкатці.
+
+**Нове налаштування в коді:** додайте назву до `scripts/cluster-secret.mjs` (тест `npm run test:scripts` цього вимагає).
+
+**Якщо не дійшло** (Argo CD, `ttrpg-secrets`):
+
+| Що видно                                   | Причина                                          |
+| ------------------------------------------ | ------------------------------------------------ |
+| Degraded, «no key could decrypt secret»    | печатка іншого кластера чи іншого Secret         |
+| OutOfSync, «… is not permitted in project» | у `deploy/secrets/` є чужий файл                 |
+| Synced і Healthy, а значення немає         | назву ставить кластер або воркфлоу не запускався |
+| Нічого нового                              | воркфлоу не запускався: вкладка Actions          |
+
+Правила: нічого іншого в `deploy/secrets/` не класти; назви Secret і простору не міняти (частина печатки); кроків, що друкують значення, не додавати. Запечатані файли лишаються в публічній історії назавжди, тож після підозри на витік міняйте самі токени. Прод — окреме середовище й окрема печатка, значень проду тут не тримати.
+
+### Чим dev-кластер відрізняється від решти документа
+
+- Проба бекенду — `/api/health/live` (і readiness теж); до Redis мережева політика пускає лише бекенд.
+- Міграція — init-контейнер пода бекенду: якщо вона впала, працює старий под.
+- Без tini, збирача логів і образу бекапів: **бекапів БД немає**, тож дані на беті — лише тестові.
+- Файлова система лише для читання, писати можна тільки в `/tmp`. Назовні — лише TCP 443; до фронтенду бекенд не ходить, тому `HEALTH_FRONTEND_URL` — публічна адреса сайту.
+- Разові команди — у терміналі пода бекенду, з `/app/backend`: `node --import tsx src/cli/<скрипт>.ts [--apply]` (compose- і npm-форми з deploy.md тут не діють).
+- Reverse proxy немає: тунель Cloudflare веде `/api`, `/socket.io`, `/robots.txt`, `/sitemap.xml` на бекенд, решту — на фронтенд, `/api/internal` — 404.
 
 ## Мережа й проби
 
@@ -75,6 +116,14 @@ backup: sha256:<64 hex>
 ### Прев'ю посилань, sitemap, robots
 
 Боти прев'ю (Telegram, Discord, Facebook, Twitter, Slack, LinkedIn, WhatsApp) не виконують JS: для сторінок ігор і профілів ingress має віддавати їм мінімальний HTML з OG-метаданими: `/games/<id>` → `/api/og/games/<id>`, `/users/<publicId>` → `/api/og/users/<publicId>`, сторінка спонсорів `/sponsors` → `/api/og/sponsors`, список спонсорів `/sponsors/list` → `/api/og/sponsors-list`. Googlebot отримує звичайний SPA. Готові правила для nginx (`map $http_user_agent`) — у [README, «SEO і прев'ю посилань»](../../README.md#seo-і-превю-посилань). `/sitemap.xml` і `/robots.txt` віддає бекенд (на беті — `Disallow: /`).
+
+У dev-кластері ingress, що розрізняє User-Agent, немає (зараз прев'ю не працює). Те саме робиться правилами Cloudflare → Rules → Transform Rules → Rewrite URL; маршрут тунелю `/api` веде на бекенд, змін у кластері не треба (**наживо не перевірено**). Умова в усіх — User-Agent містить одного з ботів, перелічених вище:
+
+| Шлях                                  | Переписати на                                        |
+| ------------------------------------- | ---------------------------------------------------- |
+| починається з `/games/` або `/users/` | динамічно `concat("/api/og", http.request.uri.path)` |
+| `/sponsors`                           | `/api/og/sponsors`                                   |
+| `/sponsors/list`                      | `/api/og/sponsors-list`                              |
 
 ## Міграції
 

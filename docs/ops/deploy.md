@@ -1,6 +1,6 @@
 # Розгортання (production)
 
-Гілки й образи: код потрапляє в `beta` (деплой на dev-кластер), а `main` — це прод; обидві гілки збирає `.github/workflows/deploy.yml` (теги `beta-<sha>` / `prod-<sha>`, дайджести в гілці `deploy`). Розкатка в кластері, змінні кожного сервісу, проби, міграції й бекапи — у [cluster.md](cluster.md). Налаштування серверів лише в `.env`-файлах, змінних репозиторію немає. Нижче — розгортання через `docker-compose.prod.yml` на окремому сервері.
+Гілки й образи: код потрапляє в `beta` (деплой на dev-кластер), а `main` — це прод; обидві гілки збирає `.github/workflows/deploy.yml` (теги `beta-<sha>` / `prod-<sha>`, дайджести в гілці `deploy`). Розкатка в кластері, змінні кожного сервісу, проби, міграції й бекапи — у [cluster.md](cluster.md). Налаштування dev-кластера — у середовищі GitHub і на боці кластера ([cluster.md](cluster.md#налаштування-dev-кластера)); на окремому сервері — лише в `.env`-файлах. Нижче — розгортання через `docker-compose.prod.yml` на окремому сервері.
 
 Той самий стек запускається і на окремому dev-сервері з іншим env-файлом — див. [environments.md](environments.md) (`DEPLOY_ENV`, `.env.dev.template`, `.env.prod.template`).
 
@@ -65,6 +65,8 @@ docker compose -f docker-compose.prod.yml up -d
    docker compose -f docker-compose.prod.yml run --rm backend node --import tsx src/cli/fix-oneshot-dates.ts --apply
    ```
 
+У кластері (термінал пода бекенду): `node --import tsx src/cli/fix-oneshot-dates.ts [--apply]`. Звіт на беті 2026-11-29 — 0 ігор.
+
 Локально: `npm run fix:oneshot-dates -w backend [-- --apply]`.
 
 ## Перевірка наявних ніків (План 37)
@@ -82,6 +84,8 @@ docker compose -f docker-compose.prod.yml up -d
    ```sh
    docker compose -f docker-compose.prod.yml run --rm backend node --import tsx src/cli/check-nicknames.ts --apply
    ```
+
+У кластері (термінал пода бекенду): `node --import tsx src/cli/check-nicknames.ts [--apply]`.
 
 Локально: `npm run check:nicknames -w backend [-- --apply]`.
 
