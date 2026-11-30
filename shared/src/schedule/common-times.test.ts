@@ -332,6 +332,9 @@ describe('regularStatus', () => {
     status,
     outsideSlots,
   });
+  it('no confirmed week → no hint whether the person has free time at all', () => {
+    expect(regularStatus([v('unknown', true), v('unknown', true)]).outsideSlotsWeeks).toBe(0);
+  });
   it('majority of weeks; outside-slot weeks count as misses and are reported', () => {
     expect(regularStatus([v('can'), v('cannot', true)]).status).toBe('cannot');
     expect(regularStatus([v('can'), v('can'), v('can'), v('cannot', true)])).toEqual({

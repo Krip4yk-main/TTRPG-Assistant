@@ -28,6 +28,9 @@
         } @else if (r.alternatives.length) {
           <ul class="candidates">
             @for (c of r.alternatives; track c.startsAt) {
+              @if (c.unconfirmed && !r.alternatives[$index - 1]?.unconfirmed) {
+                <li class="unconfirmed">{{ 'scheduling.unconfirmed' | translate }}</li>
+              }
               <li class="candidate" [attr.data-key]="c.startsAt">
                 <div class="candidate-head">
                   <span class="when">{{ label(c.startsAt) }}</span>
@@ -38,9 +41,6 @@
                     }}
                   </span>
                 </div>
-                @if (c.unconfirmed) {
-                  <p class="unconfirmed">{{ 'scheduling.unconfirmed' | translate }}</p>
-                }
                 <nri-participant-statuses [participants]="r.participants" [statuses]="c.statuses" />
                 <div class="candidate-actions">
                   <button

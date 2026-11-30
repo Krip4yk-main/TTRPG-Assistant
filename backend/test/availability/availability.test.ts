@@ -3,7 +3,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { eq } from 'drizzle-orm';
 import { createSession } from '../../src/auth/session.service.js';
-import { users } from '../../src/db/schema/index.js';
+import { availabilityBusySlots, availabilitySlots, users } from '../../src/db/schema/index.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 
 const deps = await testDeps();
@@ -100,6 +100,21 @@ describe('availability', () => {
     expect((await put({})).body.busySlots).toEqual([at(540, 600), at(630, 660)]);
     expect((await put({ busySlots: [at(0, 60, 6)] })).body.busySlots).toEqual([at(0, 60, 6)]);
     expect((await put({ busySlots: [] })).body.busySlots).toEqual([]);
+  });
+
+  it('rows overlapping after an old server saved read as free', async () => {
+    const u = await createUser(db, { nickname: 'A' });
+    await db
+      .insert(availabilitySlots)
+      .values({ userId: u.id, weekday: 1, startMin: 600, endMin: 660 });
+    await db
+      .insert(availabilityBusySlots)
+      .values({ userId: u.id, weekday: 1, startMin: 540, endMin: 720 });
+    const { body } = await call('get', '/api/me/availability', await login(u.id));
+    expect(body.busySlots).toEqual([
+      { weekday: 1, startMin: 540, endMin: 600 },
+      { weekday: 1, startMin: 660, endMin: 720 },
+    ]);
   });
 
   it('concurrent saves do not mix or fail', async () => {

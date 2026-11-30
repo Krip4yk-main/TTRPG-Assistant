@@ -272,7 +272,9 @@ export class AvailabilityEditor {
   }
 
   /** Підключений календар змінився (підключено, оновлено, відключено) — перечитати штриховку. */
-  refreshBusy(): void {
+  refreshBusy(forget = false): void {
+    // Після відключення невдалий запит не має лишити стару штриховку.
+    if (forget) this.lastImported = [];
     if (this.mode() === 'save' && this.state() === 'ready') {
       void this.loadGameBusy(this.timezone());
     }
@@ -563,6 +565,8 @@ export class AvailabilityEditor {
     try {
       const { slots, busySlots, busyDates } = this.value();
       const saved = await firstValueFrom(this.api.put({ slots, busySlots, busyDates }));
+      // Сервер старої версії (оновлення триває) зайнятого не зберіг: позначки лишаються в редакторі.
+      if (busySlots?.length && !saved.busySlots) throw new Error('busy slots not saved');
       this.apply(saved);
       this.message.set({ kind: 'info', key: 'calendar.saved' });
       this.changed.emit(saved);

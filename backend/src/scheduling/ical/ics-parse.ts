@@ -146,7 +146,7 @@ export function parseIcsBusy(input: IcsParseInput): IcsParseResult {
     if (isFree(c)) return true;
     let ev: IcalEvent;
     try {
-      ev = new ICAL.Event(c);
+      ev = new ICAL.Event(c, { exceptions: [] });
     } catch {
       return true;
     }
@@ -194,7 +194,7 @@ export function parseIcsBusy(input: IcsParseInput): IcsParseResult {
       if (upper(master, 'status') === 'CANCELLED') continue;
       let ev: IcalEvent;
       try {
-        // Без `exceptions` бібліотека сама чіпляє винятки всього файлу й падає на чужому UID.
+        // Без `exceptions` бібліотека сама чіпляє винятки всього файлу (N × M) і падає на чужому UID.
         ev = new ICAL.Event(master, { strictExceptions: true, exceptions: [] });
         for (const x of excs) {
           try {

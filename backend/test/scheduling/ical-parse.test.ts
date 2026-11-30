@@ -106,6 +106,34 @@ describe('ICS parsing into busy intervals (RF 3)', () => {
     expect(iso(r).map(([s]) => s!.slice(8, 10))).toEqual(['05', '06', '08', '11', '12']);
   });
 
+  it('a malformed RECURRENCE-ID of one series keeps the one-off events', () => {
+    const r = parse(
+      cal(
+        ev('UID:one', 'DTSTART:20270105T100000Z', 'DTEND:20270105T110000Z'),
+        ev('UID:w', 'RECURRENCE-ID:', 'DTSTART:20270108T100000Z', 'DTEND:20270108T110000Z'),
+        ev('DTSTART:20270111T100000Z', 'DTEND:20270111T110000Z'),
+      ),
+    );
+    expect(iso(r).map(([s]) => s!.slice(8, 10))).toEqual(['05', '08', '11']);
+  });
+
+  it('many one-off events with many exceptions stay fast', () => {
+    const at = (i: number) => new Date(FROM + (i % 50) * 86_400_000 + (i % 1000) * 60_000);
+    const z = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+    const one = (i: number, ...extra: string[]) =>
+      ev(...extra, `DTSTART:${z(at(i))}`, `DTEND:${z(new Date(at(i).getTime() + 60_000))}`);
+    const text = cal(
+      ...Array.from({ length: 3000 }, (_, i) => one(i, `UID:o${i}`)),
+      ...Array.from({ length: 600 }, (_, i) =>
+        one(i, `UID:s${i % 20}`, `RECURRENCE-ID:${z(at(i))}`),
+      ),
+    );
+    const started = performance.now();
+    parse(text, { budgetMs: 60_000 });
+    // Квадратичний розбір — секунди; лінійний — частки секунди.
+    expect(performance.now() - started).toBeLessThan(1_500);
+  });
+
   it('all-day events cover the whole local day in the owner zone (multi-day too)', () => {
     const r = parse(
       cal(

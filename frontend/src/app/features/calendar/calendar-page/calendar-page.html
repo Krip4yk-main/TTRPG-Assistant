@@ -7,7 +7,7 @@
     <nri-availability-editor #editor mode="save" />
   </div>
   <div class="nri-card">
-    <nri-calendar-import (changed)="editor.refreshBusy()" />
+    <nri-calendar-import (changed)="editor.refreshBusy(true)" />
   </div>
   <div class="nri-card">
     <nri-calendar-feed />

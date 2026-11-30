@@ -257,16 +257,11 @@ describe('GET /api/games/:id/common-times', () => {
     // 17:00–21:00 … 18:00–22:00 — лише торкається зайнятого; далі вже зачіпає.
     expect(dto.regular[0]).toMatchObject({ weekday: W, startMin: H(17), can: 1, unknown: 1 });
     expect(dto.regular[0]).not.toHaveProperty('unconfirmed');
-    const game = await loadGmGame(deps, gm.id, id);
-    const all = await computeCommonTimes(
-      deps,
-      game,
-      { from: NOW, to: new Date(NOW.getTime() + 28 * DAY) },
-      { now: NOW, top: 1000, excludeOneOff: () => true },
-    );
-    expect(all.regular.some((c) => c.weekday === W && c.startMin === H(19) && c.can > 0)).toBe(
-      false,
-    );
+    // Майстер вільний лише 19:00–23:00 — єдиний підтверджений варіант зачіпає зайняте гравця.
+    await db.delete(availabilitySlots).where(eq(availabilitySlots.userId, gm.id));
+    await slots(gm, [{ weekday: W, startMin: H(19), endMin: H(23) }]);
+    const clash = (await ct(id, gm.id)).regular[0];
+    expect(clash).toMatchObject({ weekday: W, startMin: H(19), can: 1, cannot: 1, unknown: 0 });
   });
 
   it('a candidate near the window end sees another game starting after the window', async () => {

@@ -78,6 +78,25 @@ describe('CommonTimesDialog', () => {
     expect(statuses[0]!.querySelector('mat-icon')!.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('unconfirmed candidates get one heading, before the first of them', async () => {
+    await open();
+    const base = commonTimes();
+    const [a, b] = base.regular;
+    const rest = (startMin: number) => ({ ...b!, can: 0, startMin, unconfirmed: true as const });
+    http
+      .expectOne('/api/games/7/common-times')
+      .flush(commonTimes({ regular: [a!, rest(600), rest(900)] }));
+    await settle();
+    const items = [...el.querySelectorAll('.candidates > li')];
+    expect(items.map((li) => li.classList.contains('unconfirmed'))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(items[1]!.textContent).toContain('scheduling.unconfirmedRegular');
+  });
+
   it('noCalendars: an empty-state hint instead of lists and poll button', async () => {
     await open();
     http

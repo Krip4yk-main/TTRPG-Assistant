@@ -26,6 +26,10 @@ const toSlot = (s: typeof availabilitySlots.$inferSelect) => ({
   endMin: s.endMin,
 });
 
+/**
+ * Власний календар. Вільне перемагає зайняте й при читанні: стара версія сервера (під час
+ * оновлення) замінює вільні інтервали, не знаючи про зайняті.
+ */
 export async function getAvailability(deps: AppDeps, userId: number): Promise<AvailabilityDto> {
   const { db } = deps;
   const [u] = await db.select({ tz: users.timezone }).from(users).where(eq(users.id, userId));
@@ -51,7 +55,7 @@ export async function getAvailability(deps: AppDeps, userId: number): Promise<Av
   return {
     timezone: u.tz,
     slots: slots.map(toSlot),
-    busySlots: busySlots.map(toSlot),
+    busySlots: subtractSlots(busySlots.map(toSlot), slots.map(toSlot)),
     busyDates: busy.map((b) => b.date),
     imported,
   };

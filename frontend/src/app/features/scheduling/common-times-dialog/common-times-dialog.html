@@ -43,6 +43,9 @@
             @if (r.regular.length) {
               <ul class="candidates">
                 @for (c of r.regular; track regularKey(c)) {
+                  @if (c.unconfirmed && !r.regular[$index - 1]?.unconfirmed) {
+                    <li class="unconfirmed">{{ 'scheduling.unconfirmedRegular' | translate }}</li>
+                  }
                   @let key = regularKey(c);
                   @let w = weekly(c);
                   <li class="candidate" [attr.data-key]="key">
@@ -70,9 +73,6 @@
                         }}
                       </span>
                     </div>
-                    @if (c.unconfirmed) {
-                      <p class="unconfirmed">{{ 'scheduling.unconfirmed' | translate }}</p>
-                    }
                     <p class="nri-muted first">
                       {{ 'scheduling.finder.first' | translate: { when: firstLabel(c) } }}
                     </p>
@@ -104,6 +104,9 @@
             @if (r.oneOff.length) {
               <ul class="candidates">
                 @for (c of r.oneOff; track c.startsAt) {
+                  @if (c.unconfirmed && !r.oneOff[$index - 1]?.unconfirmed) {
+                    <li class="unconfirmed">{{ 'scheduling.unconfirmed' | translate }}</li>
+                  }
                   <li class="candidate" [attr.data-key]="c.startsAt">
                     <div class="candidate-head">
                       <mat-checkbox
@@ -120,9 +123,6 @@
                         }}
                       </span>
                     </div>
-                    @if (c.unconfirmed) {
-                      <p class="unconfirmed">{{ 'scheduling.unconfirmed' | translate }}</p>
-                    }
                     <nri-participant-statuses
                       [participants]="r.participants"
                       [statuses]="c.statuses"

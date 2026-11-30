@@ -539,6 +539,21 @@ describe('AvailabilityEditor', () => {
       expect(mark(1, 40)).toBe('busy');
     });
 
+    it('an old server that drops busy time is an error: the marks stay unsaved', async () => {
+      await setup('save');
+      await brush('busy');
+      pointer('pointerdown', cell(1, 10));
+      pointer('pointerup', document);
+      await settle();
+      button('save').click();
+      await settle();
+      http.expectOne((r) => r.method === 'PUT').flush(empty);
+      await settle();
+      expect(mark(1, 10)).toBe('busy');
+      expect(el().querySelector('[role=alert]')!.textContent).toContain('calendar.saveError');
+      expect(button('save').disabled).toBe(false);
+    });
+
     it('«Стерти» clears any mark; keyboard follows the brush', async () => {
       await setup('custom', {
         ...empty,
@@ -601,7 +616,7 @@ describe('AvailabilityEditor', () => {
       button('tpl-rest-busy').click();
       await settle();
       expect([mark(0, 20), mark(0, 36), mark(5, 20)]).toEqual(['free', 'busy', 'busy']);
-      expect(button('tpl-rest-busy').disabled).toBe(true);
+      expect(button('tpl-rest-busy').getAttribute('aria-disabled')).toBe('true');
       button('tpl-weekends').click(); // вільний шаблон перекриває зайняте
       await settle();
       expect(mark(5, 24)).toBe('free');

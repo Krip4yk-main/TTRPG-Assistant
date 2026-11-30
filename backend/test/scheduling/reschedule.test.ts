@@ -10,6 +10,7 @@ import {
 import { createApp } from '../../src/app.js';
 import {
   authIdentities,
+  availabilityBusySlots,
   availabilitySlots,
   calendarReminders,
   games,
@@ -376,6 +377,29 @@ describe('GET /api/sessions/:id/alternatives', () => {
       at(2, 13).toISOString(),
     ]);
     expect(late.from).toBe(at(2, 13).toISOString());
+  });
+
+  it('busy slots: a partly busy alternative is «cannot», the rest «unknown»', async () => {
+    const { gm, a, gameId } = await group();
+    await db.delete(gameSessions).where(eq(gameSessions.gameId, gameId));
+    const at = wednesdayClock();
+    const [{ id: target } = { id: 0 }] = await db
+      .insert(gameSessions)
+      .values({ gameId, startsAt: at(0, 19), durationMinutes: 240, origin: 'manual' })
+      .$returningId();
+    await db
+      .insert(availabilitySlots)
+      .values({ userId: gm.id, weekday: 3, startMin: 18 * 60, endMin: 22 * 60 });
+    const statusOf = async () => {
+      const dto = await getSessionAlternatives(deps, gm.id, target, at(-3, 19));
+      const alt = dto.alternatives.find((x) => x.startsAt === at(1, 18).toISOString())!;
+      return alt.statuses.find((s) => s.userId === a.id)!.status;
+    };
+    expect(await statusOf()).toBe('unknown');
+    await db
+      .insert(availabilityBusySlots)
+      .values({ userId: a.id, weekday: 3, startMin: 21 * 60, endMin: 23 * 60 });
+    expect(await statusOf()).toBe('cannot');
   });
 
   it('a Sunday session gets alternatives in the next week too; past times never offered', async () => {

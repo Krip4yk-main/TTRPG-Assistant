@@ -8,7 +8,10 @@ export const sessionUidHost = (env: Pick<Env, 'PUBLIC_BASE_URL'>): string =>
 export const sessionUid = (sessionId: number, host: string): string =>
   `session-${sessionId}@${host}`;
 
-/** Чи подія — сесія з нашого експорту (імпорт її пропускає: її час і так рахують ігри). */
+/**
+ * Чи подія — сесія з нашого експорту. Імпорт її пропускає: чи займає гра час, вирішують самі
+ * ігри й налаштування «автозайнятість».
+ */
 export function isSessionUid(uid: string, host: string): boolean {
   const m = /^session-\d+@(.+)$/.exec(uid.trim());
   return m?.[1]!.toLowerCase() === host.toLowerCase();

@@ -4,6 +4,7 @@ import {
   commonTimesWindow,
   COMMON_TIMES_DEFAULT_WEEKS,
   findCommonTimes,
+  subtractSlots,
   type AvailabilityDto,
   type BusyInterval,
   type CommonTimesDto,
@@ -96,7 +97,8 @@ export async function loadParticipants(
         isGm: id === game.gmUserId,
         timezone: u.timezone,
         slots: weekOf(slots, id),
-        busySlots: weekOf(busySlots, id),
+        // Як у `getAvailability`: вільне перемагає.
+        busySlots: subtractSlots(weekOf(busySlots, id), weekOf(slots, id)),
         busyDates: busy.filter((b) => b.userId === id).map((b) => b.date),
       };
     });

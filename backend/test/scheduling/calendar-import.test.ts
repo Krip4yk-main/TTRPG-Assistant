@@ -29,6 +29,7 @@ import {
   syncCalendarImportNow,
 } from '../../src/scheduling/ical/calendar-import.service.js';
 import { computeCommonTimes } from '../../src/scheduling/common-times.service.js';
+import { renderCalendarFeed } from '../../src/calendar/calendar-feed.service.js';
 import { runCalendarReminders } from '../../src/scheduling/calendar-reminder.service.js';
 import { games } from '../../src/db/schema/index.js';
 import { importSlots, IMPORT_SLOTS } from '../../src/scheduling/ical/slots.js';
@@ -593,6 +594,23 @@ describe('imported busy in the finder and the reminder', () => {
       at(2).getTime(),
       at(3).getTime(),
     ]);
+  });
+
+  it('the real export fed back as an import adds no busy time', async () => {
+    const gm = await userWithAge(30, 'gm');
+    const first = kyivAt(2);
+    await createGame(
+      gm.cookie,
+      { startsAt: first.start.toISOString(), weekdays: [first.z.weekday] },
+      true,
+    );
+    const feed = await call('post', '/api/me/calendar-feed', gm.cookie);
+    const { pathname } = new URL(feed.body.url as string);
+    const text = await renderCalendarFeed(deps, pathname.split('/').pop()!);
+    expect(text).toContain('BEGIN:VEVENT');
+    nextFetch = async () => text!;
+    await connect(gm.id);
+    expect(await db.select().from(calendarImportBusy)).toEqual([]);
   });
 
   it('import-busy: own intervals only, no titles; off once the import is broken or removed', async () => {

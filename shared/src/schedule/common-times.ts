@@ -240,7 +240,8 @@ export function regularStatus(
 } {
   const n = verdicts.length;
   const c = counts(verdicts);
-  const outsideSlotsWeeks = verdicts.filter((v) => v.outsideSlots).length;
+  // Без жодного «може» — 0: інакше за «невідомо» видно, чи є в людини вільне взагалі.
+  const outsideSlotsWeeks = c.can > 0 ? verdicts.filter((v) => v.outsideSlots).length : 0;
   const base = { weeksCan: c.can, outsideSlotsWeeks };
   if (c.can * 2 > n) return { status: 'can', ...base };
   if (c.cannot * 2 >= n && c.cannot > 0) return { status: 'cannot', ...base };
