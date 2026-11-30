@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -60,8 +61,6 @@ const MAX_BUSY_DATES = 366;
 const PAGE_STEP = 8;
 /** Клітинка, з якої починається клавіатурна навігація (Пн 18:00). */
 const DEFAULT_FOCUS = cellIndex(0, 36);
-/** Нижче цієї ширини режим «Фарбувати» ввімкнений одразу (телефони). */
-const NARROW_QUERY = '(max-width: 767.98px)';
 
 /** Шаблони тижня: кнопка → проміжки й повідомлення для читача екрана. */
 const TEMPLATES = {
@@ -108,11 +107,11 @@ function inRect(d: Drag, day: number, cell: number): boolean {
  *
  * - Пензель «Вільний» / «Зайнятий» / «Стерти» визначає, що ставить дія; почавши з клітинки з
  *   тією самою позначкою — знімає її.
+ * - Редагування — лише в режимі «Фарбувати»: поза ним немає пензлів і шаблонів, а клітинки
+ *   (`aria-readonly`) показують стан і приймають фокус.
  * - Миша/перо: протягування виділяє прямокутник. Дотик: торкання (протягування пальцем лишається
- *   прокруткою).
- * - Режим «Фарбувати» (на телефоні — одразу): тап (клік) по клітинці; перший тап визначає дію
- *   (ставити чи стирати) для наступних, доки режим чи пензель не змінено або не натиснуто
- *   «Готово». Жодного `preventDefault` — сторінка прокручується.
+ *   прокруткою, жодного `preventDefault`); перший дотик визначає дію (ставити чи стирати) для
+ *   наступних, доки режим чи пензель не змінено або не натиснуто «Готово».
  * - Шаблони (`withTemplate`) і «Решту — зайнято» (порожні клітинки); «Очистити» — з підтвердженням.
  * - Клавіатура (стан клітинки — в її підписі): стрілки, Home/End, PageUp/PageDown — рух;
  *   пробіл/Enter — пензель; Shift+стрілка — протягнути те саме значення далі.
@@ -179,10 +178,13 @@ export class AvailabilityEditor {
   protected readonly message = signal<{ kind: 'error' | 'info'; key: string } | null>(null);
   /** Знімок останнього збереженого/завантаженого стану — для «є незбережені зміни». */
   private readonly snapshot = signal('');
-  /** Режим «Фарбувати»: тапи замість протягування. */
-  protected readonly paintMode = signal(
-    typeof matchMedia === 'function' && !!matchMedia(NARROW_QUERY)?.matches,
-  );
+  /**
+   * Режим «Фарбувати» — редагування: поза ним клітинки лише показують стан. У `custom` (календар
+   * для пошуку, який щойно попросили змінити) ввімкнений одразу.
+   */
+  protected readonly paintMode = linkedSignal(() => this.mode() === 'custom');
+  /** Чим востаннє натиснули на клітинку: дотик малює кліком, миша й перо — протягуванням. */
+  private lastPointer = '';
   /** Дія режиму «Фарбувати», визначена першим тапом: позначка або «стерти»; `null` — ще немає. */
   protected readonly paintAction = signal<Brush | null>(null);
   /** Значення, яке Shift+стрілка «протягує» далі. */
@@ -363,10 +365,11 @@ export class AvailabilityEditor {
   // ---- Миша / перо / дотик ----
 
   protected onPointerDown(event: PointerEvent, day: number, cell: number): void {
-    // У режимі «Фарбувати» — лише тапи (click): без протягування й без блокування прокрутки.
-    if (event.button !== 0 || this.paintMode()) return;
-    // Для миші — без виділення тексту; дотик лишаємо браузеру (прокрутка).
-    if (event.pointerType !== 'touch') event.preventDefault();
+    this.lastPointer = event.pointerType;
+    if (event.button !== 0 || !this.paintMode()) return;
+    // Дотик лишаємо браузеру (прокрутка), позначає клік. Для миші — без виділення тексту.
+    if (event.pointerType === 'touch') return;
+    event.preventDefault();
     this.focusCell(cellIndex(day, cell));
     const p = { day, cell };
     this.drag.set({ from: p, to: p, value: this.stroke(cellIndex(day, cell)) });
@@ -418,7 +421,7 @@ export class AvailabilityEditor {
 
   protected onCellClick(event: MouseEvent, index: number): void {
     // `detail === 0` — клік від Enter/пробілу; клавіатуру вже обробив `onKeydown`.
-    if (!this.paintMode() || event.detail === 0) return;
+    if (!this.paintMode() || event.detail === 0 || this.lastPointer !== 'touch') return;
     const action = this.paintAction() ?? this.stroke(index) ?? 'erase';
     this.paintAction.set(action);
     const value = action === 'erase' ? null : action;
@@ -463,6 +466,7 @@ export class AvailabilityEditor {
       case ' ':
       case 'Enter': {
         event.preventDefault();
+        if (!this.paintMode()) return;
         const value = this.stroke(i);
         this.paintValue = value;
         this.setCell(i, value);
@@ -473,7 +477,7 @@ export class AvailabilityEditor {
     }
     event.preventDefault();
     const next = cellIndex(target.day, target.cell);
-    if (event.shiftKey) this.setCell(next, this.paintValue);
+    if (event.shiftKey && this.paintMode()) this.setCell(next, this.paintValue);
     this.focusCell(next);
   }
 
@@ -568,6 +572,7 @@ export class AvailabilityEditor {
       // Сервер старої версії (оновлення триває) зайнятого не зберіг: позначки лишаються в редакторі.
       if (busySlots?.length && !saved.busySlots) throw new Error('busy slots not saved');
       this.apply(saved);
+      if (this.paintMode()) this.togglePaintMode();
       this.message.set({ kind: 'info', key: 'calendar.saved' });
       this.changed.emit(saved);
     } catch {

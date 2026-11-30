@@ -155,6 +155,21 @@ describe('AvailabilityEditor', () => {
     el().querySelector<HTMLButtonElement>(`button.cell[data-day="${day}"][data-cell="${index}"]`)!;
   /** Позначка клітинки: `free`, `busy` або `null` (порожня). */
   const mark = (day: number, index: number) => cell(day, index).getAttribute('data-mark');
+  /** Вмикає «Фарбувати», якщо ще не ввімкнено (`custom` — одразу ввімкнено). */
+  const edit = async () => {
+    if (!button('paint-toggle').classList.contains('active')) button('paint-toggle').click();
+    await settle();
+  };
+  /** Дотик пальцем: pointerdown (touch) + клік. */
+  const tap = (day: number, index: number) => {
+    const target = cell(day, index);
+    const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 });
+    Object.defineProperty(down, 'pointerType', { value: 'touch' });
+    target.dispatchEvent(down);
+    target.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, detail: 1 }));
+    return down;
+  };
   const brush = async (b: string) => {
     el().querySelector<HTMLElement>(`.brush-${b} button`)!.click();
     await settle();
@@ -253,6 +268,7 @@ describe('AvailabilityEditor', () => {
 
   it('dragging from Tue 19:00 to Tue 23:00 saves the slot {1, 1140, 1380}', async () => {
     await setup('save');
+    await edit();
     pointer('pointerdown', cell(1, 38));
     pointer('pointerenter', cell(1, 42));
     pointer('pointerenter', cell(1, 45)); // 22:30–23:00
@@ -291,6 +307,7 @@ describe('AvailabilityEditor', () => {
       ...empty,
       slots: [{ weekday: 2, startMin: 600, endMin: 720 }],
     });
+    await edit();
     pointer('pointerdown', cell(2, 20));
     pointer('pointerenter', cell(2, 21));
     pointer('pointerup', document);
@@ -506,6 +523,7 @@ describe('AvailabilityEditor', () => {
         slots: [{ weekday: 1, startMin: 1140, endMin: 1260 }], // вт 19–21
         busySlots: [{ weekday: 2, startMin: 540, endMin: 570 }], // ср 9:00–9:30
       });
+      await edit();
       expect(mark(1, 38)).toBe('free');
       expect(mark(2, 18)).toBe('busy');
       expect(cell(2, 18).classList).toContain('taken');
@@ -541,6 +559,7 @@ describe('AvailabilityEditor', () => {
 
     it('an old server that drops busy time is an error: the marks stay unsaved', async () => {
       await setup('save');
+      await edit();
       await brush('busy');
       pointer('pointerdown', cell(1, 10));
       pointer('pointerup', document);
@@ -580,10 +599,6 @@ describe('AvailabilityEditor', () => {
 
     it('paint mode: changing the brush starts a new action', async () => {
       await setup('custom', empty);
-      button('paint-toggle').click();
-      await settle();
-      const tap = (d: number, c: number) =>
-        cell(d, c).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       tap(1, 1);
       await brush('busy');
       expect(el().querySelector('.paint-status')).toBeNull();
@@ -629,163 +644,185 @@ describe('AvailabilityEditor', () => {
     });
   });
 
-  describe('paint mode (phones)', () => {
-    const click = (target: HTMLElement) =>
-      target.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, detail: 1 }));
-    const pressed = mark;
-    const enablePaint = async () => {
-      button('paint-toggle').click();
-      await settle();
-    };
+  describe('edit mode («Фарбувати»)', () => {
+    const active = () => button('paint-toggle').classList.contains('active');
 
-    it('is off on wide screens and on by default below 768 px', async () => {
-      await setup('custom', empty);
-      expect(button('paint-toggle').classList.contains('active')).toBe(false);
-      TestBed.resetTestingModule();
-
-      // Повна заглушка MediaQueryList: CDK BreakpointObserver теж її слухає.
-      const matchMedia = vi.fn((q: string) => ({
-        matches: q === '(max-width: 767.98px)',
-        media: q,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }));
-      vi.stubGlobal('matchMedia', matchMedia);
-      try {
-        await setup('custom', empty);
-        expect(matchMedia).toHaveBeenCalledWith('(max-width: 767.98px)');
-        expect(button('paint-toggle').classList.contains('active')).toBe(true);
-      } finally {
-        vi.unstubAllGlobals();
+    it('save: off at first — mouse, touch and keyboard change nothing, focus still moves', async () => {
+      await setup('save', {
+        ...empty,
+        slots: [{ weekday: 1, startMin: 1140, endMin: 1200 }], // 38, 39
+      });
+      expect(active()).toBe(false);
+      expect(el().querySelector('[role=grid]')!.getAttribute('aria-readonly')).toBe('true');
+      for (const cls of ['.brushes', '.templates', '.paint-hint']) {
+        expect(el().querySelector(cls)).toBeNull();
       }
+      pointer('pointerdown', cell(1, 38));
+      pointer('pointerenter', cell(1, 45));
+      pointer('pointerup', document);
+      expect(tap(2, 5).defaultPrevented).toBe(false);
+      cell(1, 39).focus();
+      key(cell(1, 39), ' ');
+      key(cell(1, 39), 'Enter');
+      key(cell(1, 39), 'ArrowDown', true);
+      await settle();
+      expect(document.activeElement).toBe(cell(1, 40));
+      expect([mark(1, 38), mark(1, 39), mark(1, 40), mark(1, 45), mark(2, 5)]).toEqual([
+        'free',
+        'free',
+        null,
+        null,
+        null,
+      ]);
+      expect(button('save').disabled).toBe(true);
     });
 
-    it('the first tap on a free cell decides «add» for the following taps', async () => {
+    it('on: shows the tools; a mouse click paints one cell, once', async () => {
+      await setup('save');
+      await edit();
+      expect(el().querySelector('[role=grid]')!.getAttribute('aria-readonly')).toBe('false');
+      expect(el().querySelector('.brushes')).not.toBeNull();
+      expect(el().querySelector('.templates')).not.toBeNull();
+      pointer('pointerdown', cell(1, 10));
+      pointer('pointerup', document);
+      cell(1, 10).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      await settle();
+      expect(mark(1, 10)).toBe('free');
+    });
+
+    it('custom: on at once (the person has just asked to change it)', async () => {
+      await setup('custom', empty);
+      expect(active()).toBe(true);
+    });
+
+    it('touch: the first tap decides «add» for the following taps', async () => {
       await setup('custom', {
         ...empty,
         slots: [{ weekday: 2, startMin: 600, endMin: 660 }], // ср 10:00–11:00
       });
-      await enablePaint();
-      click(cell(1, 38));
+      tap(1, 38);
       await settle();
-      expect(pressed(1, 38)).toBe('free');
+      expect(mark(1, 38)).toBe('free');
       expect(el().querySelector('.paint-status')!.textContent).toContain(
         'calendar.paint.action.free',
       );
-      // Уже позначена клітинка в режимі «додавати» лишається позначеною.
-      click(cell(2, 20));
-      click(cell(1, 39));
+      // Уже позначена клітинка в режимі «ставити» лишається позначеною.
+      tap(2, 20);
+      tap(1, 39);
       await settle();
-      expect(pressed(2, 20)).toBe('free');
-      expect(pressed(1, 39)).toBe('free');
+      expect(mark(2, 20)).toBe('free');
+      expect(mark(1, 39)).toBe('free');
     });
 
-    it('the first tap on a selected cell decides «erase»; «Готово» resets the rule', async () => {
+    it('touch: the first tap on a marked cell decides «erase»; «Готово» resets the rule', async () => {
       await setup('custom', {
         ...empty,
         slots: [{ weekday: 2, startMin: 600, endMin: 720 }], // ср 10:00–12:00
       });
-      await enablePaint();
-      click(cell(2, 20));
+      tap(2, 20);
       await settle();
-      expect(pressed(2, 20)).toBeNull();
+      expect(mark(2, 20)).toBeNull();
       expect(el().querySelector('.paint-status')!.textContent).toContain(
         'calendar.paint.action.erase',
       );
-      click(cell(2, 21));
-      click(cell(4, 10)); // вільна клітинка в режимі «стирати» лишається вільною
+      tap(2, 21);
+      tap(4, 10); // порожня клітинка в режимі «стирати» лишається порожньою
       await settle();
-      expect(pressed(2, 21)).toBeNull();
-      expect(pressed(4, 10)).toBeNull();
-      expect(pressed(2, 22)).toBe('free');
+      expect(mark(2, 21)).toBeNull();
+      expect(mark(4, 10)).toBeNull();
+      expect(mark(2, 22)).toBe('free');
 
       button('paint-done').click();
       await settle();
       expect(el().querySelector('.paint-status')).toBeNull();
-      click(cell(4, 10)); // новий перший тап — тепер «додавати»
-      click(cell(2, 22));
+      tap(4, 10); // новий перший дотик — тепер «ставити»
       await settle();
-      expect(pressed(4, 10)).toBe('free');
-      expect(pressed(2, 22)).toBe('free');
+      expect(mark(4, 10)).toBe('free');
     });
 
-    it('turning the mode off resets the rule; taps never start a drag or block scrolling', async () => {
+    it('touch never starts a drag or blocks scrolling; turning the mode off resets the rule', async () => {
       await setup('custom', empty);
-      await enablePaint();
-      // У режимі фарбування pointerdown не починає протягування й нічого не блокує.
       const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 });
+      Object.defineProperty(down, 'pointerType', { value: 'touch' });
       cell(1, 10).dispatchEvent(down);
       expect(down.defaultPrevented).toBe(false);
       pointer('pointerenter', cell(1, 14));
       pointer('pointerup', document);
       await settle();
-      expect(pressed(1, 10)).toBeNull();
-      expect(pressed(1, 14)).toBeNull();
+      expect([mark(1, 10), mark(1, 14)]).toEqual([null, null]);
 
-      click(cell(1, 10));
+      tap(1, 10);
       await settle();
-      expect(pressed(1, 10)).toBe('free');
       button('paint-toggle').click(); // вимкнути
       await settle();
-      expect(button('paint-toggle').classList.contains('active')).toBe(false);
-      // Поза режимом клік мишею нічого не перемикає (працює протягування).
-      click(cell(1, 12));
+      expect(active()).toBe(false);
+      tap(1, 12);
       await settle();
-      expect(pressed(1, 12)).toBeNull();
-      await enablePaint();
-      click(cell(1, 10)); // перший тап після нового ввімкнення — «стирати»
+      expect(mark(1, 12)).toBeNull();
+      await edit();
+      tap(1, 10); // перший дотик після нового ввімкнення — «стирати»
       await settle();
-      expect(pressed(1, 10)).toBeNull();
+      expect(mark(1, 10)).toBeNull();
     });
 
-    it('while painting the toggle reads «Зберегти» and, in custom mode, just ends painting', async () => {
+    it('while editing the toggle reads «Зберегти» and, in custom mode, just ends editing', async () => {
       await setup('custom', empty);
-      expect(button('paint-toggle').textContent).toContain('calendar.paint.toggle');
-      await enablePaint();
       expect(button('paint-toggle').textContent).toContain('calendar.paint.save');
-      expect(button('paint-toggle').textContent).not.toContain('calendar.paint.toggle');
-      click(cell(1, 10));
+      tap(1, 10);
       await settle();
       button('paint-toggle').click();
       await settle();
       expect(button('paint-toggle').textContent).toContain('calendar.paint.toggle');
       expect(el().querySelector('.paint-hint')).toBeNull();
-      expect(pressed(1, 10)).toBe('free'); // клітинки лишаються
+      expect(mark(1, 10)).toBe('free'); // клітинки лишаються
       expect(emitted).toEqual([]); // застосування — окремою кнопкою
     });
 
-    it('announces turning the paint mode on and off', async () => {
-      await setup('custom', empty);
-      await enablePaint();
+    it('announces turning the mode on and off', async () => {
+      await setup('save');
+      await edit();
       expect(announce).toHaveBeenCalledWith('calendar.paint.on', 'polite');
       button('paint-toggle').click();
       await settle();
       expect(announce).toHaveBeenCalledWith('calendar.paint.off', 'polite');
     });
 
-    it('in save mode the «Зберегти» toggle ends painting and saves the calendar', async () => {
+    it('in save mode both «Зберегти» buttons save and end editing', async () => {
       await setup('save');
-      await enablePaint();
-      click(cell(1, 38));
-      await settle();
-      button('paint-toggle').click();
-      await settle();
-      const put = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/me/availability');
-      expect(put.request.body.slots).toEqual([{ weekday: 1, startMin: 1140, endMin: 1170 }]);
-      put.flush({ ...empty, slots: put.request.body.slots });
-      await settle();
-      expect(button('paint-toggle').textContent).toContain('calendar.paint.toggle');
+      for (const cls of ['paint-toggle', 'save']) {
+        await edit();
+        tap(1, cls === 'save' ? 20 : 38);
+        await settle();
+        button(cls).click();
+        await settle();
+        const put = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/me/availability');
+        put.flush({ ...empty, ...put.request.body });
+        await settle();
+        expect(active()).toBe(false);
+        expect(button('save').disabled).toBe(true);
+      }
     });
 
-    it('in save mode with no changes «Зберегти» only ends painting (no request)', async () => {
+    it('in save mode with no changes «Зберегти» only ends editing (no request)', async () => {
       await setup('save');
-      await enablePaint();
+      await edit();
       button('paint-toggle').click();
       await settle();
       http.expectNone((r) => r.method === 'PUT');
-      expect(button('paint-toggle').textContent).toContain('calendar.paint.toggle');
+      expect(active()).toBe(false);
+    });
+
+    it('a failed save keeps the marks: «Зберегти» below stays available', async () => {
+      await setup('save');
+      await edit();
+      tap(1, 38);
+      await settle();
+      button('paint-toggle').click();
+      await settle();
+      http.expectOne((r) => r.method === 'PUT').flush(null, { status: 500, statusText: 'x' });
+      await settle();
+      expect(mark(1, 38)).toBe('free');
+      expect(button('save').disabled).toBe(false);
     });
 
     it('keyboard Enter toggles the focused cell once (no double toggle from click)', async () => {
@@ -796,10 +833,10 @@ describe('AvailabilityEditor', () => {
       // Синтетичний клік клавіатури (detail 0) — не повторне перемикання.
       c.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
       await settle();
-      expect(pressed(1, 38)).toBe('free');
+      expect(mark(1, 38)).toBe('free');
       key(cell(1, 38), ' ');
       await settle();
-      expect(pressed(1, 38)).toBeNull();
+      expect(mark(1, 38)).toBeNull();
     });
   });
 
@@ -831,6 +868,7 @@ describe('AvailabilityEditor', () => {
 
     it('«Вихідні» adds Sat–Sun 12:00–22:00 and keeps other slots', async () => {
       await setup('save', { ...empty, slots: [{ weekday: 5, startMin: 1260, endMin: 1440 }] });
+      await edit();
       button('tpl-weekends').click();
       await settle();
       button('save').click();

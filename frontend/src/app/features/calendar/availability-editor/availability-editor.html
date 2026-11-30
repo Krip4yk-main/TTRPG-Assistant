@@ -40,22 +40,6 @@
       }
 
       <div class="tools">
-        <mat-button-toggle-group
-          class="brushes"
-          hideSingleSelectionIndicator
-          [value]="brush()"
-          (change)="setBrush($event.value)"
-          [attr.aria-label]="'calendar.brush.label' | translate"
-        >
-          @for (b of brushes; track b) {
-            <mat-button-toggle [value]="b" [class]="'brush-' + b">
-              <span class="brush">
-                <span class="swatch" [class]="b" aria-hidden="true"></span>
-                {{ 'calendar.brush.' + b | translate }}
-              </span>
-            </mat-button-toggle>
-          }
-        </mat-button-toggle-group>
         <div class="paint-row">
           <button
             mat-stroked-button
@@ -82,57 +66,75 @@
           }
         </div>
         @if (paintMode()) {
-          <p class="nri-muted hint paint-hint">{{ 'calendar.paint.hint' | translate }}</p>
+          <p class="nri-muted hint paint-hint" [id]="uid + '-hint'">
+            {{ 'calendar.paint.hint' | translate }}
+          </p>
+          <mat-button-toggle-group
+            class="brushes"
+            hideSingleSelectionIndicator
+            [value]="brush()"
+            (change)="setBrush($event.value)"
+            [attr.aria-label]="'calendar.brush.label' | translate"
+          >
+            @for (b of brushes; track b) {
+              <mat-button-toggle [value]="b" [class]="'brush-' + b">
+                <span class="brush">
+                  <span class="swatch" [class]="b" aria-hidden="true"></span>
+                  {{ 'calendar.brush.' + b | translate }}
+                </span>
+              </mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+          <div
+            class="templates"
+            role="group"
+            [attr.aria-label]="'calendar.templates.label' | translate"
+          >
+            <button
+              mat-stroked-button
+              type="button"
+              class="tpl-weekday-evenings"
+              (click)="applyTemplate('weekdayEvenings')"
+            >
+              {{ 'calendar.templates.weekdayEvenings' | translate }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="tpl-weekends"
+              (click)="applyTemplate('weekends')"
+            >
+              {{ 'calendar.templates.weekends' | translate }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="tpl-workdays"
+              (click)="applyTemplate('workdays')"
+            >
+              {{ 'calendar.templates.workdays' | translate }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="tpl-rest-busy"
+              disabledInteractive
+              [disabled]="selectedCount() === cells().length"
+              (click)="fillBusy()"
+            >
+              {{ 'calendar.templates.restBusy' | translate }}
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="clear"
+              [disabled]="selectedCount() === 0"
+              (click)="clearWeek()"
+            >
+              {{ 'calendar.clear' | translate }}
+            </button>
+          </div>
         }
-        <div
-          class="templates"
-          role="group"
-          [attr.aria-label]="'calendar.templates.label' | translate"
-        >
-          <button
-            mat-stroked-button
-            type="button"
-            class="tpl-weekday-evenings"
-            (click)="applyTemplate('weekdayEvenings')"
-          >
-            {{ 'calendar.templates.weekdayEvenings' | translate }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            class="tpl-weekends"
-            (click)="applyTemplate('weekends')"
-          >
-            {{ 'calendar.templates.weekends' | translate }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            class="tpl-workdays"
-            (click)="applyTemplate('workdays')"
-          >
-            {{ 'calendar.templates.workdays' | translate }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            class="tpl-rest-busy"
-            disabledInteractive
-            [disabled]="selectedCount() === cells().length"
-            (click)="fillBusy()"
-          >
-            {{ 'calendar.templates.restBusy' | translate }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            class="clear"
-            [disabled]="selectedCount() === 0"
-            (click)="clearWeek()"
-          >
-            {{ 'calendar.clear' | translate }}
-          </button>
-        </div>
       </div>
 
       <div class="grid-scroll" [class.painting]="paintMode()">
@@ -140,7 +142,8 @@
           role="grid"
           class="grid"
           [attr.aria-labelledby]="uid + '-week'"
-          [attr.aria-describedby]="uid + '-help'"
+          [attr.aria-describedby]="uid + '-help' + (paintMode() ? ' ' + uid + '-hint' : '')"
+          [attr.aria-readonly]="!paintMode()"
           [attr.aria-rowcount]="rows.length + 1"
           [attr.aria-colcount]="days.length + 1"
         >

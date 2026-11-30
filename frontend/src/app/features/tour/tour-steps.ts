@@ -57,7 +57,7 @@ export const TOUR_STEP_VIEWS: Readonly<Record<TourStepKey, TourStepView>> = {
   calendar: {
     route: '/calendar',
     anchors: [{ name: 'calendar-editor' }],
-    names: { calendar: 'account.profile.calendar', save: 'common.save' },
+    names: { calendar: 'account.profile.calendar', paint: 'calendar.paint.toggle' },
   },
   viewSwitch: {
     anchors: [{ name: 'view-switch' }],

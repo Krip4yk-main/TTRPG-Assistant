@@ -173,7 +173,7 @@ h2 {
   border-top: 1px dashed transparent;
   border-left: 1px solid var(--nri-border);
   background: var(--nri-surface);
-  cursor: pointer;
+  cursor: default;
   font: inherit;
   color: inherit;
   appearance: none;
@@ -181,7 +181,11 @@ h2 {
   touch-action: manipulation;
   transition: background var(--nri-transition);
 
-  &:hover {
+  .painting & {
+    cursor: pointer;
+  }
+
+  .painting &:hover {
     background: var(--nri-surface-sunken);
   }
 
@@ -189,7 +193,7 @@ h2 {
     background: var(--nri-primary);
   }
 
-  &.on:hover {
+  .painting &.on:hover {
     background: var(--nri-accent);
   }
 
@@ -197,7 +201,7 @@ h2 {
     background: var(--nri-cell-busy);
   }
 
-  &.taken:hover {
+  .painting &.taken:hover {
     background: color-mix(in srgb, var(--nri-cell-busy) 80%, var(--nri-text));
   }
 
