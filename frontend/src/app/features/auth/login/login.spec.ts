@@ -284,6 +284,7 @@ describe('Login — providers from the public config', () => {
   async function render(
     flag: boolean,
     telegramBotUsername: string | null = null,
+    telegramOidc?: boolean,
   ): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       providers: [
@@ -309,6 +310,7 @@ describe('Login — providers from the public config', () => {
       .flush({
         telegramBotUsername,
         providers: { telegram: telegramBotUsername !== null, google: false, discord: flag },
+        ...(telegramOidc === undefined ? {} : { telegramOidc }),
       });
     await loading;
     const fixture = TestBed.createComponent(Login);
@@ -322,6 +324,36 @@ describe('Login — providers from the public config', () => {
     const el = await render(false, 'nri_test_bot');
     const script = el.querySelector<HTMLScriptElement>('.telegram script');
     expect(script?.dataset['telegramLogin']).toBe('nri_test_bot');
+  });
+
+  it('OpenID: own button with returnTo, no Telegram script', async () => {
+    const el = await render(false, 'nri_test_bot', true);
+    const button = el.querySelector<HTMLAnchorElement>('a.telegram-oidc')!;
+    expect(button.getAttribute('href')).toBe(
+      '/api/auth/telegram/start?mode=login&returnTo=%2Fcalendar',
+    );
+    expect(el.querySelector('.telegram')).toBeNull();
+    expect(el.querySelector('script')).toBeNull();
+  });
+
+  it('OpenID off or unknown to the backend: the widget', async () => {
+    const el = await render(false, 'nri_test_bot', false);
+    expect(el.querySelector('a.telegram-oidc')).toBeNull();
+    expect(el.querySelector('.telegram script')).not.toBeNull();
+  });
+
+  it('the widget closed without confirming shows an error; the hooks go with the page', async () => {
+    const el = await render(false, 'nri_test_bot');
+    const win = window as unknown as Record<string, (() => void) | undefined>;
+    const script = el.querySelector<HTMLScriptElement>('.telegram script')!;
+    expect(script.dataset['onunauth']).toBe('nriTelegramRefused()');
+    win['nriTelegramRefused']!();
+    await new Promise((r) => setTimeout(r));
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain(
+      'errors.TELEGRAM_AUTH_INVALID',
+    );
+    TestBed.resetTestingModule();
+    expect(win['nriTelegramRefused']).toBeUndefined();
   });
 
   it('nothing configured: no Telegram widget', async () => {

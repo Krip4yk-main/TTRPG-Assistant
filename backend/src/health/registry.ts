@@ -212,8 +212,15 @@ export const SERVICES: readonly ServiceDef[] = [
     required: false,
     source: 'polled',
     isConfigured: telegramConfigured,
+    // Вхід по OpenID скрипта віджета не потребує.
     check: (ctx) =>
-      expectStatus(ctx, 'https://telegram.org/js/telegram-widget.js', (s) => s === 200),
+      expectStatus(
+        ctx,
+        ctx.env.TELEGRAM_CLIENT_ID
+          ? 'https://oauth.telegram.org/.well-known/openid-configuration'
+          : 'https://telegram.org/js/telegram-widget.js',
+        (s) => s === 200,
+      ),
   },
   {
     // OIDC discovery + доступність ендпоінта токенів (будь-яка відповідь, крім 5xx).

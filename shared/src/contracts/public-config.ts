@@ -12,6 +12,8 @@ export const publicConfigSchema = z.object({
     google: z.boolean(),
     discord: z.boolean(),
   }),
+  /** Вхід через Telegram по OpenID (своя кнопка); немає чи `false` — віджет. */
+  telegramOidc: z.boolean().optional(),
   /** Telegram-канал нових ігор налаштовано (немає — старий бекенд, вимкнено). */
   gamesChannelEnabled: z.boolean().optional(),
   /** Посилання на канал; `null` — вимкнено або посилання не задано. */

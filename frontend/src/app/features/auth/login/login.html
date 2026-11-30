@@ -20,7 +20,11 @@
     }
 
     <div class="providers">
-      @if (telegramBot()) {
+      @if (telegramOidc()) {
+        <a mat-flat-button class="telegram-oidc" [href]="telegramUrl()">{{
+          'login.telegram' | translate
+        }}</a>
+      } @else if (telegramBot()) {
         <div
           class="telegram"
           #telegramWidget
@@ -40,7 +44,9 @@
         <button mat-stroked-button type="button" [disabled]="retrying()" (click)="retryConfig()">
           {{ 'login.retry' | translate }}
         </button>
-      } @else if (!telegramBot() && !googleLogin() && !discordLogin() && !devLoginEnabled()) {
+      } @else if (
+        !telegramOidc() && !telegramBot() && !googleLogin() && !discordLogin() && !devLoginEnabled()
+      ) {
         <p class="nri-muted">{{ 'login.noProviders' | translate }}</p>
       }
     </div>

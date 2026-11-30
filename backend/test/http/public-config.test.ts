@@ -27,6 +27,7 @@ describe('GET /api/public-config', () => {
     expect(publicConfigSchema.parse(res.body)).toEqual({
       telegramBotUsername: null,
       providers: { telegram: false, google: false, discord: false },
+      telegramOidc: false,
       gamesChannelEnabled: false,
       gamesChannelUrl: null,
       contactEmail: null,
@@ -46,10 +47,21 @@ describe('GET /api/public-config', () => {
     expect(res.body).toEqual({
       telegramBotUsername: 'nri_test_bot',
       providers: { telegram: true, google: true, discord: true },
+      telegramOidc: false,
       gamesChannelEnabled: false,
       gamesChannelUrl: null,
       contactEmail: null,
     });
+  });
+
+  it('telegramOidc: both OpenID keys; nothing of them is shown', async () => {
+    const secret = ['oidc', 'secret'].join('-');
+    const res = await request(
+      await appWith({ TELEGRAM_CLIENT_ID: '123456', TELEGRAM_CLIENT_SECRET: secret }),
+    ).get('/api/public-config');
+    expect(publicConfigSchema.parse(res.body).telegramOidc).toBe(true);
+    expect(res.text).not.toContain(secret);
+    expect(res.text).not.toContain('123456');
   });
 
   it('shows the contact email from .env; a malformed one stops the start', async () => {
@@ -73,6 +85,7 @@ describe('GET /api/public-config', () => {
     expect(res.body).toEqual({
       telegramBotUsername: null,
       providers: { telegram: false, google: false, discord: false },
+      telegramOidc: false,
       gamesChannelEnabled: false,
       gamesChannelUrl: null,
       contactEmail: null,
@@ -104,6 +117,7 @@ describe('GET /api/public-config', () => {
       'gamesChannelUrl',
       'providers',
       'telegramBotUsername',
+      'telegramOidc',
     ]);
     expect(Object.keys((res.body as { providers: object }).providers).sort()).toEqual([
       'discord',

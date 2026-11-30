@@ -8,6 +8,8 @@ type ConfigEnv = Pick<
   Env,
   | 'TELEGRAM_BOT_USERNAME'
   | 'TELEGRAM_BOT_TOKEN'
+  | 'TELEGRAM_CLIENT_ID'
+  | 'TELEGRAM_CLIENT_SECRET'
   | 'TELEGRAM_GAMES_CHANNEL_ID'
   | 'TELEGRAM_GAMES_CHANNEL_URL'
   | 'GOOGLE_CLIENT_ID'
@@ -32,6 +34,7 @@ export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
       google: !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET,
       discord: !!env.DISCORD_CLIENT_ID && !!env.DISCORD_CLIENT_SECRET,
     },
+    telegramOidc: !!env.TELEGRAM_CLIENT_ID && !!env.TELEGRAM_CLIENT_SECRET,
     gamesChannelEnabled: !!env.TELEGRAM_GAMES_CHANNEL_ID,
     gamesChannelUrl: channelUrl(env),
     contactEmail: env.PUBLIC_CONTACT_EMAIL ?? null,

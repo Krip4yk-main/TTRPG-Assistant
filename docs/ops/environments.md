@@ -32,6 +32,7 @@
 
 1. Окремий сервер (не той, де prod) із Docker і reverse proxy на `127.0.0.1:3000` (`/api`, `/socket.io`) та `127.0.0.1:8080` (статика) — як у [deploy.md](deploy.md), з власним dev-доменом і https-сертифікатом.
 2. **Telegram:** у @BotFather створіть окремого тестового бота (`/newbot`) — його токен і username лише для dev. Для Login Widget задайте домен: `/setdomain` → dev-домен.
+   Вхід по OpenID (своя кнопка): BotFather → бот → Bot Settings → Web Login: дозволена адреса `https://<dev-домен>` і redirect URI `https://<dev-домен>/api/auth/telegram/callback`; звідти Client ID і Secret — `TELEGRAM_CLIENT_ID`, `TELEGRAM_CLIENT_SECRET` (обидва або жодного). Без них — віджет Telegram.
 3. **Google:** окремий OAuth client (Web); redirect URI `https://<dev-домен>/api/auth/google/callback`.
 4. **Discord:** окремий Application; Redirects `https://<dev-домен>/api/auth/discord/callback`.
 5. `cp .env.dev.template .env.dev` і заповніть (власні паролі MySQL; `BACKUP_ENABLED=false`; `TELEGRAM_BOT_USERNAME` у `backend/.env` — тестовий бот; `NG_APP_DEV_LOGIN=true`, якщо потрібен dev-вхід за кодом).

@@ -21,6 +21,7 @@ const calendarImportKey = z
 const HTTPS_IN_PROD = 'must be an https:// URL in production';
 const PROD_IN_DEPLOY = 'must be production when DEPLOY_ENV is dev or prod';
 const NOT_ON_PROD = 'must not be set when DEPLOY_ENV=prod';
+const BOTH_TELEGRAM_KEYS = 'set both TELEGRAM_CLIENT_ID and TELEGRAM_CLIENT_SECRET or neither';
 const CODES_REQUIRED_ON_DEV = 'required when DEV_LOGIN_ENABLED=true on DEPLOY_ENV=dev';
 const CODE_TOO_SHORT = 'each code must be at least 24 characters (at most 256)';
 const CODE_LOW_ENTROPY = 'each code must have at least 8 distinct characters (use random codes)';
@@ -30,6 +31,7 @@ const EXPLAINED = new Set([
   HTTPS_IN_PROD,
   PROD_IN_DEPLOY,
   NOT_ON_PROD,
+  BOTH_TELEGRAM_KEYS,
   CODES_REQUIRED_ON_DEV,
   CODE_TOO_SHORT,
   CODE_LOW_ENTROPY,
@@ -108,6 +110,12 @@ const schema = z
     INTERNAL_API_KEY: z.string().min(32),
     TELEGRAM_BOT_TOKEN: optional,
     TELEGRAM_BOT_USERNAME: optional,
+    /** Вхід через Telegram по OpenID (План 41): обидва ключі з BotFather; без них — віджет. */
+    TELEGRAM_CLIENT_ID: z
+      .string()
+      .regex(/^\d{1,20}$/)
+      .optional(),
+    TELEGRAM_CLIENT_SECRET: optional,
     TELEGRAM_LOGIN_MAX_AGE_SEC: z.coerce.number().int().positive().default(86400),
     /**
      * Telegram user id власника платформи (План 20): перевірений вхід чи прив'язка Telegram з
@@ -176,6 +184,10 @@ const schema = z
     BACKUP_S3_ACCESS_KEY_ID: optional,
     BACKUP_S3_SECRET_ACCESS_KEY: optional,
     BACKUP_S3_REGION: optional,
+  })
+  .refine((e) => !e.TELEGRAM_CLIENT_ID === !e.TELEGRAM_CLIENT_SECRET, {
+    path: ['TELEGRAM_CLIENT_SECRET'],
+    message: BOTH_TELEGRAM_KEYS,
   })
   // Розгортання dev/prod працює як production (secure-cookie, https-посилання).
   .refine((e) => e.DEPLOY_ENV === 'local' || e.NODE_ENV === 'production', {

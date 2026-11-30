@@ -40,11 +40,16 @@ export const DEV_LOGIN_MODE = new InjectionToken<DevLoginMode>('DEV_LOGIN_MODE',
 const TELEGRAM_WIDGET_SRC = 'https://telegram.org/js/telegram-widget.js?22';
 /** Глобальна функція, яку викликає віджет Telegram (`data-onauth`). */
 const TELEGRAM_CALLBACK = 'nriTelegramAuth';
+/** Те саме, коли Telegram входу не підтвердив (`data-onunauth`): інакше відмова мовчазна. */
+const TELEGRAM_REFUSED = 'nriTelegramRefused';
 
 /** Повідомлення `?notice=` (ключі `login.notices.*`). */
 const LOGIN_NOTICES = ['accountDeleted', 'accountErased'];
 
-type TelegramWindow = Window & { [TELEGRAM_CALLBACK]?: (user: TelegramAuthData) => void };
+type TelegramWindow = Window & {
+  [TELEGRAM_CALLBACK]?: (user: TelegramAuthData) => void;
+  [TELEGRAM_REFUSED]?: () => void;
+};
 
 @Component({
   selector: 'nri-login',
@@ -90,9 +95,14 @@ export class Login implements OnInit {
   /** Форма dev-входу на /login — лише в режимі `local`. */
   private readonly devLoginMode = inject(DEV_LOGIN_MODE);
   protected readonly devLoginEnabled = computed(() => this.devLoginMode === 'local');
+  /** Своя кнопка Telegram (OpenID); інакше — віджет. */
+  protected readonly telegramOidc = this.publicConfig.telegramOidc;
   protected readonly googleLogin = this.publicConfig.googleLogin;
   protected readonly discordLogin = this.publicConfig.discordLogin;
   private readonly target = computed(() => safeReturnTo(this.returnTo()) ?? '/');
+  protected readonly telegramUrl = computed(() =>
+    this.api.telegramStartUrl('login', this.target()),
+  );
   protected readonly googleUrl = computed(() => this.api.googleStartUrl('login', this.target()));
   protected readonly discordUrl = computed(() => this.api.discordStartUrl('login', this.target()));
 
@@ -136,7 +146,10 @@ export class Login implements OnInit {
       });
     });
     const win = window as TelegramWindow;
-    inject(DestroyRef).onDestroy(() => delete win[TELEGRAM_CALLBACK]);
+    inject(DestroyRef).onDestroy(() => {
+      delete win[TELEGRAM_CALLBACK];
+      delete win[TELEGRAM_REFUSED];
+    });
     afterNextRender(() => this.mountTelegramWidget());
   }
 
@@ -158,6 +171,7 @@ export class Login implements OnInit {
     const bot = this.telegramBot();
     if (!bot || !host || host.childElementCount > 0) return;
     win[TELEGRAM_CALLBACK] = (user) => void this.onTelegramAuth(user);
+    win[TELEGRAM_REFUSED] = () => this.onTelegramRefused();
     const script = document.createElement('script');
     script.async = true;
     script.src = TELEGRAM_WIDGET_SRC;
@@ -167,6 +181,7 @@ export class Login implements OnInit {
     script.dataset['lang'] = 'uk';
     script.dataset['requestAccess'] = 'write';
     script.dataset['onauth'] = `${TELEGRAM_CALLBACK}(user)`;
+    script.dataset['onunauth'] = `${TELEGRAM_REFUSED}()`;
     host.appendChild(script);
   }
 
@@ -213,6 +228,10 @@ export class Login implements OnInit {
         this.returnTo(),
       ),
     );
+  }
+
+  private onTelegramRefused(): void {
+    if (!this.busy()) this.actionError.set('TELEGRAM_AUTH_INVALID');
   }
 
   private async onTelegramAuth(user: TelegramAuthData): Promise<void> {

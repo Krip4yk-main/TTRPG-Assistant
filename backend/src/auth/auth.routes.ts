@@ -32,6 +32,7 @@ import {
 } from './restore-grant.js';
 import { dropBanDataGrant } from '../appeals/ban-data-grant.js';
 import { bannedError, issueBanAccess } from '../appeals/appeals.service.js';
+import type { VerifiedIdentity } from './providers/provider.js';
 import { verifyTelegramLogin } from './providers/telegram.js';
 import { defaultOAuthProviders } from './providers/index.js';
 import { logoutHandlers, requireAuth } from './session.middleware.js';
@@ -74,7 +75,9 @@ type OAuthState = {
 
 /** Сервіс стану (План 25), що відповідає OAuth-провайдеру входу. */
 const oauthHealthId = (provider: string): string =>
-  provider === 'google' ? 'google_oauth' : provider === 'discord' ? 'discord_api' : provider;
+  ({ google: 'google_oauth', discord: 'discord_api', telegram: 'telegram_login_widget' })[
+    provider
+  ] ?? provider;
 
 // Поля Telegram Login Widget; id/auth_date можуть прийти числом (JSON) — приводимо до рядка.
 const telegramBody = z
@@ -166,6 +169,21 @@ export function authRouter(deps: AppDeps): Router {
     );
   };
 
+  /**
+   * Бутстрап власника — лише для ідентичності Telegram, підтвердженої підписом (віджет чи OpenID).
+   * Його збій (наприклад, взаємне блокування) не має ламати сам вхід.
+   */
+  const telegramOwner = async (
+    userId: number,
+    identity: VerifiedIdentity,
+    via: 'login' | 'link',
+  ): Promise<void> => {
+    if (identity.provider !== 'telegram') return;
+    await bootstrapOwner(deps, userId, identity, via).catch((err: unknown) => {
+      logger.error({ err }, 'owner bootstrap failed');
+    });
+  };
+
   router.post('/telegram', async (req, res) => {
     const identity = verify(req.body);
     const { userId } = await resolveLogin(deps, identity);
@@ -173,11 +191,7 @@ export function authRouter(deps: AppDeps): Router {
     if (!u || isErased(u)) throw new AppError(401, 'UNAUTHENTICATED');
     if (u.isBanned) throw await bannedError(deps, req, res, userId);
     if (u.status === 'deleted') await offerRestore(req, res, u, identity.subject);
-    // Ідентичність перевірена підписом віджета — лише тут (і в прив'язці нижче) бутстрап власника.
-    // Збій бутстрапу (наприклад, взаємне блокування) не має ламати сам вхід.
-    await bootstrapOwner(deps, userId, identity, 'login').catch((err: unknown) => {
-      logger.error({ err }, 'owner bootstrap failed');
-    });
+    await telegramOwner(userId, identity, 'login');
     await startSession(req, res, userId);
     res.json({ user: await getMe(deps, userId) });
   });
@@ -185,9 +199,7 @@ export function authRouter(deps: AppDeps): Router {
   router.post('/telegram/link', requireTelegram, auth, async (req, res) => {
     const identity = verify(req.body);
     await linkIdentity(deps, req.user!.userId, identity);
-    await bootstrapOwner(deps, req.user!.userId, identity, 'link').catch((err: unknown) => {
-      logger.error({ err }, 'owner bootstrap failed');
-    });
+    await telegramOwner(req.user!.userId, identity, 'link');
     const rows = await db
       .select({ provider: authIdentities.provider, displayName: authIdentities.displayName })
       .from(authIdentities)
@@ -234,9 +246,7 @@ export function authRouter(deps: AppDeps): Router {
     const { userId, telegramId, returnTo } = grant;
     if (telegramId !== undefined) {
       const identity = { provider: 'telegram' as const, subject: telegramId };
-      await bootstrapOwner(deps, userId, identity, 'login').catch((err: unknown) => {
-        logger.error({ err }, 'owner bootstrap failed');
-      });
+      await telegramOwner(userId, identity, 'login');
     }
     await startSession(req, res, userId);
     res.json({
@@ -257,7 +267,7 @@ export function authRouter(deps: AppDeps): Router {
     res.status(204).end();
   });
 
-  // ---- OAuth (Google, Discord) ----
+  // ---- OAuth (Google, Discord, Telegram) ----
   const providers = deps.oauthProviders ?? defaultOAuthProviders(env);
   const providerOf = (req: Request) => {
     const p = Object.hasOwn(providers, String(req.params.provider))
@@ -412,6 +422,7 @@ export function authRouter(deps: AppDeps): Router {
     try {
       if (st.mode === 'link') {
         await linkIdentity(deps, st.userId!, identity);
+        await telegramOwner(st.userId!, identity, 'link');
         return res.redirect(safeReturnTo(st.returnTo));
       }
       const { userId } = await resolveLogin(deps, identity);
@@ -430,9 +441,11 @@ export function authRouter(deps: AppDeps): Router {
         );
       }
       if (u.status === 'deleted') {
-        await grantRestore(req, res, u, st.returnTo);
+        const telegramId = identity.provider === 'telegram' ? identity.subject : undefined;
+        await grantRestore(req, res, u, st.returnTo, telegramId);
         return res.redirect(withReturnTo(ACCOUNT_RESTORE_PATH, st.returnTo));
       }
+      await telegramOwner(userId, identity, 'login');
       await startSession(req, res, userId);
       return res.redirect(
         u.status === 'pending'

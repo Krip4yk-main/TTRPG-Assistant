@@ -34,6 +34,8 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
   return {
     telegramBotUsername: name,
     providers: { telegram: p.telegram, google: p.google, discord: p.discord },
+    // Вхід по OpenID (План 41): старий бекенд ключа не знає — віджет.
+    telegramOidc: r?.telegramOidc === true,
     gamesChannelEnabled: r?.gamesChannelEnabled === true,
     gamesChannelUrl: typeof url === 'string' && /^https:\/\//.test(url) ? url : null,
     contactEmail: typeof email === 'string' && /^[^\s@?&]+@[^\s@?&]+$/.test(email) ? email : null,
@@ -60,6 +62,8 @@ export class PublicConfigStore {
   /** Ім'я бота для Login Widget; порожній рядок — Telegram вимкнено. */
   readonly telegramBotUsername = computed(() => this.state().telegramBotUsername ?? '');
   readonly telegramLogin = computed(() => this.state().providers.telegram);
+  /** Вхід через Telegram перенаправленням, без віджета. */
+  readonly telegramOidc = computed(() => this.state().telegramOidc === true);
   readonly googleLogin = computed(() => this.state().providers.google);
   readonly discordLogin = computed(() => this.state().providers.discord);
   /** Telegram-канал нових ігор налаштовано: майстер бачить галочку «Показати в каналі». */

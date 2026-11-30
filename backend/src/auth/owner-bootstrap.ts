@@ -23,7 +23,8 @@ const activeOwner = and(eq(users.role, 'owner'), ne(users.status, 'deleted'));
 
 /**
  * Бутстрап власника (План 20). Викликати ЛИШЕ з ідентичністю, перевіреною підписом Telegram
- * Login Widget (вхід `/api/auth/telegram` чи прив'язка `/api/auth/telegram/link`), — не з тіла
+ * Login Widget (вхід `/api/auth/telegram` чи прив'язка `/api/auth/telegram/link`) або ID Token
+ * Telegram OpenID (`/api/auth/telegram/callback`), — не з тіла
  * запиту бота чи інших джерел без підпису. Якщо Telegram id = `OWNER_TELEGRAM_ID`, а власника на
  * платформі ще немає, користувач `userId` стає власником.
  *
