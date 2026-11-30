@@ -4,4 +4,5 @@
 .git
 .superpowers
 **/.env.*
+**/.env-*
 !**/.env.template

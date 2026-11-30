@@ -6,6 +6,8 @@ node_modules/
 !.env.template
 .env.dev
 .env.prod
+# Значення середовищ (.env-beta, .env-prod) у будь-якій теці
+.env-*
 dist/
 .angular/
 coverage/
