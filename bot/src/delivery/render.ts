@@ -253,7 +253,8 @@ export function renderNotification(
     if (withReason.includes(kind) && params.reason) {
       parts.push(t('notify.reason', { reason: params.reason }));
     }
-    // Постійний бан: коли дані акаунта буде стерто.
+    // Постійний бан: коли дані акаунта буде стерто (у відмові за апеляцією — нова дата).
+    if (kind === 'appeal.decided' && params.wipeAt) parts.push(t('notify.appeal.wipe', vars));
     if (kind === 'sanction.imposed' && params.wipeAt) parts.push(t('notify.sanction.wipe', vars));
     // Пауза кампейну: причина зі списку й пояснення майстра — окремим рядком.
     if (kind === 'game.paused') {

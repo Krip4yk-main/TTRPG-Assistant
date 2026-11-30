@@ -31,6 +31,7 @@ import {
 import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { writeLog } from './log.js';
 import { assertCan, assertCanActOn, type Role } from './permissions.js';
+import { recordWipeNotice } from './ban-wipe.notice.js';
 import { banWipeAt } from './ban-wipe.rules.js';
 import { activeAt, sanctionActiveError } from './sanctions.enforce.js';
 import { logger } from '../lib/logger.js';
@@ -203,10 +204,7 @@ export async function imposeSanctionTx(
   }
   const endsAt = sanctionEndsAt(startsAt, parsed.duration);
   // Постійний бан звичайного користувача: про стирання даних каже саме сповіщення про бан.
-  const warned =
-    isBan && endsAt === null && target.status === 'active' && target.role === 'user'
-      ? startsAt
-      : null;
+  const warned = isBan && endsAt === null && target.status === 'active' && target.role === 'user';
   const [res] = await tx
     .insert(sanctions)
     .values({
@@ -216,7 +214,6 @@ export async function imposeSanctionTx(
       imposedBy: actorId,
       startsAt,
       endsAt,
-      wipeNotifiedAt: warned,
       complaintId: complaintId ?? null,
     })
     .$returningId();
@@ -258,13 +255,14 @@ export async function imposeSanctionTx(
         endsAt: endsAt ? endsAt.toISOString() : null,
         reason: parsed.reason,
         ...(warned
-          ? { wipeAt: banWipeAt({ startsAt, wipeNotifiedAt: warned })!.toISOString() }
+          ? { wipeAt: banWipeAt({ startsAt, wipeNotifiedAt: startsAt })!.toISOString() }
           : {}),
       },
       entityType: 'sanction',
       entityId: sanctionId,
     });
   }
+  if (warned && row) await recordWipeNotice(tx, sanctionId, userId, row.id, startsAt);
   const dto = await sanctionDto(tx, sanctionId, startsAt);
   const afterCommit = () =>
     runAfterCommit('impose', async () => {

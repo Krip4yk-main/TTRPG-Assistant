@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.js';
 import { resolveLogin } from '../../src/auth/identity.service.js';
 import { games, gameTermChanges, users } from '../../src/db/schema/index.js';
+import { patchHooks } from '../../src/games/games.service.js';
+import { clearDeletedGmContacts } from '../../src/users/game-contacts.js';
 import { runDaily } from '../../src/jobs/daily.js';
 import { restoreAccount } from '../../src/users/restore.service.js';
 import { deleteAccount, eraseAccount, eraseDeletedAccount } from '../../src/users/users.service.js';
@@ -109,12 +111,37 @@ describe('addresses and channel links of a deleted GM', () => {
     await expectCleared(own, foreign);
   });
 
-  it('the edit that flew during the deletion cannot bring an address back', async () => {
+  it('an edit that flies during the deletion cannot bring an address back', async () => {
     const { gm, own, cookie } = await setup();
-    await deleteAccount(deps, gm.id);
-    expect(
-      (await call('patch', `/api/games/${own[1]}`, cookie, { address: 'вул. Нова, 2' })).status,
-    ).toBe(401);
+    patchHooks.beforeWrite = async () => {
+      patchHooks.beforeWrite = undefined;
+      await deleteAccount(deps, gm.id);
+    };
+    const res = await call('patch', `/api/games/${own[1]}`, cookie, { address: 'вул. Нова, 2' });
+    expect(res.status).toBe(409);
+    expect((await db.select().from(games).where(eq(games.id, own[1]!)))[0]!.address).toBeNull();
+  });
+
+  it('keeps updated_at: for the others the game is not "updated"', async () => {
+    const old = new Date('2026-01-01T00:00:00.000Z');
+    for (const clear of [
+      (id: number) => deleteAccount(deps, id),
+      async (id: number) => {
+        await db
+          .update(users)
+          .set({ status: 'deleted', nickname: null, deletedNickname: 'Gm' })
+          .where(eq(users.id, id));
+        expect(await clearDeletedGmContacts(db)).toBe(STATUSES.length);
+      },
+    ]) {
+      await resetDb(db);
+      const { gm, own, foreign } = await setup();
+      await db.update(games).set({ updatedAt: old });
+      await clear(gm.id);
+      await expectCleared(own, foreign);
+      const [g] = await db.select().from(games).where(eq(games.id, own[4]!));
+      expect(g!.updatedAt).toEqual(old);
+    }
   });
 
   it('a pending registration without games is wiped as before', async () => {

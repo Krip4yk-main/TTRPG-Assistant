@@ -470,6 +470,13 @@
       "when": 1795994258993,
       "tag": "0066_plan38_ban_wipe",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "5",
+      "when": 1795997240959,
+      "tag": "0067_plan38_wipe_notice",
+      "breakpoints": true
     }
   ]
 }

@@ -15,7 +15,9 @@ import { AppError } from '../http/errors.js';
 import { complaintsAboutUser, complaintVisibleTo, type StaffViewer } from './complaints.service.js';
 import { leaveNotesOf } from './leave-notes.js';
 import { writeLog } from './log.js';
-import { assertCan, assertCanActOn, type Role } from './permissions.js';
+import { resetWipeNotices } from './ban-wipe.notice.js';
+import { assertCan, assertCanActOn, ROLE_RANK, type Role } from './permissions.js';
+import { activeSanctionEnds, sanctionActiveError } from './sanctions.enforce.js';
 import { runAfterCommit, sanctionDto } from './sanctions.service.js';
 
 type Deps = Pick<AppDeps, 'db' | 'redis' | 'env'> & Partial<Pick<AppDeps, 'realtime'>>;
@@ -146,7 +148,8 @@ export async function adminUserCard(
  * (`roles.admin`); ціль — лише з нижчою роллю (`assertCanActOn`: себе, рівного чи вищого не
  * можна; власника — лише передачею). Та сама роль — без змін і без журналу. Після коміту —
  * скидання кешу сесій цілі: нова роль діє з наступного запиту. Призначити модератора чи адміна
- * можна лише цілі з прив'язаним Telegram — інакше 409 `TELEGRAM_REQUIRED` (План 20).
+ * можна лише цілі з прив'язаним Telegram — інакше 409 `TELEGRAM_REQUIRED` (План 20). Забаненого
+ * підвищити не можна — 409 `SANCTION_ACTIVE`; зміна ролі скидає попередження про стирання (План 38).
  */
 export async function changeRole(
   deps: Deps,
@@ -185,11 +188,20 @@ export async function changeRole(
     assertCanActOn(role, t.role);
     if (next === 'admin' || t.role === 'admin') assertCan(role, 'roles.admin');
     if (t.role === next) return { targetId: t.id, changed: false };
+    // Забаненого не підвищують: спершу зняти бан.
+    if (t.isBanned && ROLE_RANK[next] > ROLE_RANK[t.role]) {
+      throw sanctionActiveError(
+        'global_ban',
+        (await activeSanctionEnds(tx, t.id)).get('global_ban') ?? null,
+      );
+    }
     // Персонал — лише з Telegram (План 20); зняти роль (→ user) можна завжди.
     if (next !== 'user' && !(await hasTelegram(tx, t.id))) {
       throw new AppError(409, 'TELEGRAM_REQUIRED');
     }
     await tx.update(users).set({ role: next }).where(eq(users.id, t.id));
+    // Строк стирання за баном — лише від попередження, даного вже в новій ролі.
+    await resetWipeNotices(tx, t.id);
     // Роль знято — нагадування «прив'яжіть Telegram» більше не актуальне.
     if (next === 'user') {
       await tx

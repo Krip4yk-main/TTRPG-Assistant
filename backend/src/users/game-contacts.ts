@@ -1,11 +1,12 @@
-import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
 import { games, users } from '../db/schema/index.js';
 
 /** Є що прибирати: адреса чи канали зв'язку (їх бачать лише учасники). */
 const HAS_CONTACTS = or(isNotNull(games.address), sql`JSON_LENGTH(${games.channelLinks}) > 0`);
-const NO_CONTACTS = { address: null, channelLinks: [] };
+/** `updated_at` лишається: для інших гра не «оновлена». */
+const NO_CONTACTS = { address: null, channelLinks: [], updatedAt: sql`${games.updatedAt}` };
 const BATCH = 500;
 
 /** Свої ігри майстра з адресою чи каналами — для блокування до рядка користувача. */
@@ -41,8 +42,16 @@ export async function clearDeletedGmContacts(db: Db): Promise<number> {
         .limit(BATCH)
     ).map((r) => r.id);
     if (ids.length === 0) return total;
-    await db.update(games).set(NO_CONTACTS).where(inArray(games.id, ids));
-    total += ids.length;
-    if (ids.length < BATCH) return total;
+    const gmDeleted = db
+      .select({ x: sql`1` })
+      .from(users)
+      .where(and(eq(users.id, games.gmUserId), eq(users.status, 'deleted')));
+    // Доки читали, майстер міг відновитись і вписати нове.
+    const [res] = await db
+      .update(games)
+      .set(NO_CONTACTS)
+      .where(and(inArray(games.id, ids), HAS_CONTACTS, exists(gmDeleted)));
+    total += res.affectedRows;
+    if (ids.length < BATCH || res.affectedRows === 0) return total;
   }
 }

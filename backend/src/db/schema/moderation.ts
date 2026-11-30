@@ -5,6 +5,7 @@ import {
   check,
   datetime,
   index,
+  int,
   json,
   mysqlEnum,
   mysqlTable,
@@ -106,10 +107,14 @@ export const sanctions = mysqlTable(
     liftedAt: datetime('lifted_at', { fsp: 3 }),
     liftedBy: staffRef('lifted_by'),
     /**
-     * Постійний бан: коли людину попереджено про стирання даних (План 38). 30 днів рахуються не
-     * раніше від цього моменту; NULL — ще не попереджено, стирання немає.
+     * Постійний бан: від коли рахуються 30 днів попередження про стирання даних (План 38) —
+     * доставлено в Telegram, доставити неможливо або Telegram немає. NULL — стирання немає.
      */
     wipeNotifiedAt: datetime('wipe_notified_at', { fsp: 3 }),
+    /** Сповіщення-попередження в черзі Telegram, доставки якого чекає строк. */
+    wipeNoticeId: id('wipe_notice_id'),
+    /** `users.ban_epoch` попередження: інший період бану — попередити знову. */
+    wipeBanEpoch: int('wipe_ban_epoch'),
     complaintId: id('complaint_id').references((): AnyMySqlColumn => complaints.id, {
       onDelete: 'set null',
     }),

@@ -65,5 +65,6 @@
   "0063_plan34_channel_limits.sql": "72ba454d7beca3546e34be24ff9659327c2906e0928fc6e90a9b7767cae04a1b",
   "0064_plan35_tour.sql": "8cfe1207e45fb1530d77355c6dfa03fd5f4d7f79180ad8c2f4547301a2391cc4",
   "0065_plan38_legal.sql": "a66c759ba86282640c10a91d264bb2ed06b1c7f44fceed83aa0dae73fee47f6e",
-  "0066_plan38_ban_wipe.sql": "a41f307e4e86fe850f046b9b002efac872e2a12da0923aa1ec7d9da8eee579c3"
+  "0066_plan38_ban_wipe.sql": "a41f307e4e86fe850f046b9b002efac872e2a12da0923aa1ec7d9da8eee579c3",
+  "0067_plan38_wipe_notice.sql": "135fb4fb8c10a5e7c454f5a8ac56e3e8876cd938aa033c1532f554348a7cbd74"
 }

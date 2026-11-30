@@ -1,4 +1,19 @@
-import { and, asc, eq, isNotNull, isNull, lte, notExists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  not,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/mysql-core';
 import { BAN_WIPE_AFTER_APPEAL_DAYS, BAN_WIPE_DAYS } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -12,7 +27,9 @@ import {
   emitNotificationsNew,
 } from '../notifications/notifications.service.js';
 import { removeBannedAccount } from '../users/users.service.js';
-import { banWipeAt, wipePlan, type BanRow } from './ban-wipe.rules.js';
+import { NOTICE_CURRENT, recordWipeNotice, settleWipeNotices } from './ban-wipe.notice.js';
+import { activeBans } from './ban-wipe.bans.js';
+import { banWipeAt, wipePlan } from './ban-wipe.rules.js';
 import { writeLog } from './log.js';
 import { activeAt } from './sanctions.enforce.js';
 
@@ -25,20 +42,7 @@ const DAY_MS = 86_400_000;
 
 type DbLike = Db | Tx;
 
-/** Чинні бани людини (звичайне читання). */
-export async function activeBans(q: DbLike, userId: number, now: Date): Promise<BanRow[]> {
-  return q
-    .select({
-      startsAt: sanctions.startsAt,
-      endsAt: sanctions.endsAt,
-      wipeNotifiedAt: sanctions.wipeNotifiedAt,
-      appealStatus: sanctionAppeals.status,
-      appealDecidedAt: sanctionAppeals.decidedAt,
-    })
-    .from(sanctions)
-    .leftJoin(sanctionAppeals, eq(sanctionAppeals.sanctionId, sanctions.id))
-    .where(and(eq(sanctions.userId, userId), eq(sanctions.type, 'global_ban'), activeAt(now)));
-}
+const appealed = alias(sanctions, 'appealed');
 
 const permanentBan = (now: Date) =>
   and(eq(sanctions.type, 'global_ban'), isNull(sanctions.endsAt), activeAt(now));
@@ -53,10 +57,27 @@ const NOT_ERASED = or(
 );
 const WIPEABLE = and(eq(users.isBanned, true), eq(users.role, 'user'), NOT_ERASED);
 
+/** Незакрита апеляція на чинний бан: про строк скажемо після рішення. */
+const openAppeal = (q: DbLike, now: Date) =>
+  exists(
+    q
+      .select({ x: sql`1` })
+      .from(sanctionAppeals)
+      .innerJoin(appealed, eq(appealed.id, sanctionAppeals.sanctionId))
+      .where(
+        and(
+          eq(appealed.userId, sanctions.userId),
+          eq(appealed.type, 'global_ban'),
+          isNull(appealed.liftedAt),
+          or(isNull(appealed.endsAt), gt(appealed.endsAt, now)),
+          ne(sanctionAppeals.status, 'rejected'),
+        ),
+      ),
+  );
+
 /**
- * Попереджає тих, кому про стирання ще не казали (бани до Плану 38, системні, накладені
- * видаленому): строк рахується від цього моменту. Видаленому сповіщення немає — дату покаже екран
- * бану.
+ * Попереджає тих, кому про стирання в цьому періоді бану ще не казали (бани до Плану 38, системні,
+ * накладені видаленому, після зміни ролі). Видаленому сповіщення немає — дату покаже екран бану.
  */
 export async function sendWipeNotices(
   deps: Pick<AppDeps, 'db' | 'env'> & Partial<Pick<AppDeps, 'realtime'>>,
@@ -66,7 +87,7 @@ export async function sendWipeNotices(
     .select({ id: sanctions.id, userId: sanctions.userId })
     .from(sanctions)
     .innerJoin(users, eq(users.id, sanctions.userId))
-    .where(and(permanentBan(now), isNull(sanctions.wipeNotifiedAt), WIPEABLE))
+    .where(and(permanentBan(now), not(NOTICE_CURRENT), WIPEABLE, not(openAppeal(deps.db, now))))
     .orderBy(asc(sanctions.id))
     .limit(BATCH);
   let sent = 0;
@@ -76,7 +97,7 @@ export async function sendWipeNotices(
       const done = await deps.db.transaction(async (tx) => {
         // Порядок як у зняття: користувач → санкція.
         const [u] = await tx
-          .select({ isBanned: users.isBanned, role: users.role })
+          .select({ isBanned: users.isBanned, role: users.role, banEpoch: users.banEpoch })
           .from(users)
           .where(eq(users.id, userId))
           .for('update');
@@ -84,10 +105,10 @@ export async function sendWipeNotices(
         const [s] = await tx
           .select()
           .from(sanctions)
-          .where(and(eq(sanctions.id, id), permanentBan(now), isNull(sanctions.wipeNotifiedAt)))
+          .where(and(eq(sanctions.id, id), permanentBan(now)))
           .for('update');
-        if (!s) return null;
-        await tx.update(sanctions).set({ wipeNotifiedAt: now }).where(eq(sanctions.id, id));
+        if (!s || s.wipeBanEpoch === u.banEpoch) return null;
+        if (wipePlan(u.role, await activeBans(tx, userId, now)).paused) return null;
         const row = await createNotification(deps, tx, {
           userId,
           type: 'sanction.imposed',
@@ -102,6 +123,7 @@ export async function sendWipeNotices(
           entityType: 'sanction',
           entityId: id,
         });
+        await recordWipeNotice(tx, id, userId, row?.id ?? null, now);
         return { row };
       });
       if (!done) continue;
@@ -136,6 +158,7 @@ export async function wipeBannedAccounts(
     .where(
       and(
         permanentBan(now),
+        NOTICE_CURRENT,
         lte(sanctions.startsAt, cutoff),
         lte(sanctions.wipeNotifiedAt, cutoff),
         or(
@@ -154,10 +177,15 @@ export async function wipeBannedAccounts(
   let failure: unknown;
   for (const { userId } of due) {
     if (wiped >= maxPerRun) break;
+    let committed = false;
     try {
       await removeBannedAccount(deps, 'erase', {
         userId,
         system: true,
+        onCommit: () => {
+          committed = true;
+          wiped++;
+        },
         guard: async (tx, u) => {
           const { at } = wipePlan(u.role, await activeBans(tx, userId, now));
           if (!at || at > now) throw new AppError(409, 'SANCTION_NOT_ACTIVE');
@@ -170,8 +198,12 @@ export async function wipeBannedAccounts(
           });
         },
       });
-      wiped++;
     } catch (err) {
+      // Уже стерто: збій лише наступних дій (кеш, події) — повторювати нічого.
+      if (committed) {
+        logger.error({ err }, 'ban wipe: erased, but after-commit effects failed');
+        continue;
+      }
       // Стан змінився, доки чекали (розбан, апеляція, уже стерто) — не помилка.
       if (err instanceof AppError) continue;
       logger.error({ err }, `ban wipe: user ${userId} failed`);
@@ -183,9 +215,10 @@ export async function wipeBannedAccounts(
   return wiped;
 }
 
-/** Щогодини: попередження, потім стирання (щойно попереджені — не раніше ніж через 30 днів). */
+/** Щогодини: попередження, початок строків, потім стирання (не раніше ніж через 30 днів). */
 export async function runBanWipe(deps: AppDeps, now: Date = new Date()): Promise<void> {
   await sendWipeNotices(deps, now);
+  await settleWipeNotices(deps.db, now);
   await wipeBannedAccounts(deps, now);
 }
 

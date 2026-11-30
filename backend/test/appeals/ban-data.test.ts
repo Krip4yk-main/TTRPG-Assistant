@@ -83,6 +83,8 @@ describe('the grant', () => {
     )!;
     expect(raw).toMatch(/HttpOnly/i);
     expect(raw).toMatch(/SameSite=Lax/i);
+    expect(raw).toMatch(/Path=\/api(;|$)/);
+    expect(raw).not.toMatch(/Secure/i);
     expect(JSON.stringify(res.body)).not.toContain(cookieOf(res)!.split('=')[1]!);
     const keys = await redis.keys('bandata:*');
     expect(keys).toHaveLength(1);
@@ -92,6 +94,26 @@ describe('the grant', () => {
     await devLogin(cookieOf(res));
     expect(await redis.keys('bandata:*')).toHaveLength(1);
     expect((await data(cookieOf(res))).status).toBe(404);
+  });
+
+  it('is Secure in production', async () => {
+    const prod = await testDeps({
+      NODE_ENV: 'production',
+      PUBLIC_BASE_URL: 'https://nri.example',
+    });
+    prod.redis.disconnect();
+    const u = await createUser(db, { nickname: 'Mid' });
+    const { token } = await createSession(base, u.id, {});
+    await banUser(base, u.id);
+    const res = await request(createApp({ ...prod, db, redis }))
+      .get('/api/me')
+      .set('Cookie', `nri_sid=${token}`);
+    expect(res.status).toBe(403);
+    const raw = (res.headers['set-cookie'] as unknown as string[]).find((c) =>
+      c.startsWith('nri_ban_data='),
+    );
+    expect(raw).toMatch(/Secure/);
+    await closeDeps(prod);
   });
 
   it('mid-session ban gives it too; a successful login of someone drops it', async () => {

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, not, or, sql } from 'drizzle-orm';
 import {
   DEFAULT_THEME,
   defaultNotificationPrefs,
@@ -86,6 +86,10 @@ export function buttonsFor(
   }
   return null;
 }
+
+/** Каже дату незворотного стирання даних (План 38): категорію не вимкнути, за добу не застаріває. */
+const isWipeNotice = (p: OutboxSource['payload']): boolean => p.wipeAt !== undefined;
+const CAN_GO_STALE = sql`JSON_CONTAINS_PATH(${telegramOutbox.params}, 'one', '$.wipeAt') = 0`;
 
 /**
  * Ставить Telegram-повідомлення для нових сповіщень: лише користувачам із Telegram-ідентичністю
@@ -176,7 +180,8 @@ export async function enqueueTelegram(
   const values = rows.flatMap((r) => {
     const chatId = chatOf.get(r.userId);
     if (chatId === undefined) return [];
-    if ((prefsOf.get(r.userId) ?? defaults)[r.category] === false) return [];
+    const on = (prefsOf.get(r.userId) ?? defaults)[r.category] !== false;
+    if (!on && !isWipeNotice(r.payload)) return [];
     const quietEnd = quietEndOf.get(r.userId) ?? null;
     const urgent = quietEnd !== null && isUrgent(r.type, r.payload, now, quietEnd);
     return [
@@ -254,6 +259,7 @@ export async function claimOutbox(
           and(
             eq(telegramOutbox.status, 'pending'),
             lt(telegramOutbox.createdAt, staleBefore),
+            CAN_GO_STALE,
             idle(),
           ),
         );
@@ -266,7 +272,7 @@ export async function claimOutbox(
             lte(telegramOutbox.nextTryAt, now),
             idle(),
             lt(telegramOutbox.attempts, OUTBOX_MAX_ATTEMPTS),
-            gte(telegramOutbox.createdAt, staleBefore),
+            or(gte(telegramOutbox.createdAt, staleBefore), not(CAN_GO_STALE)),
           ),
         )
         // FIFO за id (індекс (status, id)): без filesort InnoDB блокує лише видані рядки

@@ -15,7 +15,7 @@ export type AppealInput = z.input<typeof appealInputSchema>;
 /** Через скільки днів постійного бану дані акаунта стираються назавжди (План 38). */
 export const BAN_WIPE_DAYS = 30;
 /** Скільки щонайменше днів лишається після рішення за апеляцією. */
-export const BAN_WIPE_AFTER_APPEAL_DAYS = 3;
+export const BAN_WIPE_AFTER_APPEAL_DAYS = 7;
 
 /** Дії з даними на екрані бану: видалити з можливістю відновити чи стерти назавжди. */
 export const BAN_DATA_ACTIONS = ['delete', 'erase'] as const;

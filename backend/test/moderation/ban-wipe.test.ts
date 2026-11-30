@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { BAN_WIPE_AFTER_APPEAL_DAYS, BAN_WIPE_DAYS } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import { resolveLogin } from '../../src/auth/identity.service.js';
@@ -9,12 +9,21 @@ import {
   games,
   identityTombstones,
   moderationLog,
+  notificationPrefs,
   notifications,
   sanctionAppeals,
   sanctions,
   telegramOutbox,
   users,
 } from '../../src/db/schema/index.js';
+import { settleWipeNotices } from '../../src/moderation/ban-wipe.notice.js';
+import { changeRole } from '../../src/moderation/roles.service.js';
+import {
+  claimOutbox,
+  markOutboxFailed,
+  markOutboxSent,
+} from '../../src/notifications/telegram-outbox.js';
+import { logger } from '../../src/lib/logger.js';
 import { createBanAppeal, decideAppeal } from '../../src/moderation/appeals.service.js';
 import {
   banWipeReport,
@@ -53,6 +62,14 @@ afterAll(async () => {
   await closeDeps(deps);
 });
 
+/** Redis, у якому все падає. */
+const failingRedis = () =>
+  new Proxy(redis, {
+    get: () => () => {
+      throw new Error('redis down');
+    },
+  });
+
 const row = async (id: number) => (await db.select().from(users).where(eq(users.id, id)))[0]!;
 const sanction = async (id: number) =>
   (await db.select().from(sanctions).where(eq(sanctions.id, id)))[0]!;
@@ -61,12 +78,17 @@ const erased = async (id: number) => {
   return u.status === 'deleted' && u.birthDate === null && u.deletedNickname === null;
 };
 
-async function person(nickname = 'Bad', role: 'user' | 'moderator' = 'user') {
+/** Без Telegram: строк починається з попередження. */
+async function person(
+  nickname = 'Bad',
+  role: 'user' | 'moderator' = 'user',
+  provider: 'google' | 'telegram' = 'google',
+) {
   const u = await createUser(db, { nickname, role, birthDate: bornYearsAgo(30) });
   await db.insert(authIdentities).values({
     userId: u.id,
-    provider: 'telegram',
-    subject: `tg-${nickname}`,
+    provider,
+    subject: `s-${nickname}`,
   });
   return u;
 }
@@ -76,7 +98,10 @@ const ban = (userId: number, duration = 'permanent') =>
 /** Бан «до Плану 38»: давній, без попередження про стирання. */
 async function legacyBan(userId: number, startsAt: Date) {
   const s = await ban(userId);
-  await db.update(sanctions).set({ startsAt, wipeNotifiedAt: null }).where(eq(sanctions.id, s.id));
+  await db
+    .update(sanctions)
+    .set({ startsAt, wipeNotifiedAt: null, wipeNoticeId: null, wipeBanEpoch: null })
+    .where(eq(sanctions.id, s.id));
   await db.delete(notifications);
   return s.id;
 }
@@ -113,14 +138,14 @@ describe('wipePlan', () => {
     expect(at('user', { wipeNotifiedAt: null })).toBeNull();
   });
 
-  it('an undecided appeal pauses it, a rejected one leaves at least three days', () => {
+  it('an undecided appeal pauses it, a rejected one leaves at least a week', () => {
     expect(at('user', { appealStatus: 'pending' })).toBe('paused');
     expect(at('user', { appealStatus: 'accepted' })).toBe('paused');
     const rejected = (d: string) =>
       at('user', { appealStatus: 'rejected', appealDecidedAt: new Date(d) });
     expect(rejected('2026-01-10T00:00:00Z')).toBe('2026-01-31');
-    expect(rejected('2026-01-30T00:00:00Z')).toBe('2026-02-02');
-    expect(rejected('2026-05-01T00:00:00Z')).toBe('2026-05-04');
+    expect(rejected('2026-01-30T00:00:00Z')).toBe('2026-02-06');
+    expect(rejected('2026-05-01T00:00:00Z')).toBe('2026-05-08');
   });
 
   it('never for temporary and flag-only bans and for the staff; several bans — the latest', () => {
@@ -136,21 +161,19 @@ describe('wipePlan', () => {
 });
 
 describe('the notice', () => {
-  it('a new permanent ban tells the date at once (site and Telegram); a temporary one does not', async () => {
+  it('a new permanent ban tells the date at once; a temporary one does not', async () => {
     const u = await person();
     const s = await ban(u.id);
     const saved = await sanction(s.id);
-    expect(saved.wipeNotifiedAt).toEqual(saved.startsAt);
+    expect(saved).toMatchObject({ wipeNotifiedAt: saved.startsAt, wipeBanEpoch: 1 });
     const [n] = await db.select().from(notifications).where(eq(notifications.userId, u.id));
     const wipeAt = new Date(saved.startsAt.getTime() + WIPE).toISOString();
     expect(n!.payload).toMatchObject({ wipeAt });
     expect(n!.payload).not.toHaveProperty('reminder');
-    const [out] = await db.select().from(telegramOutbox);
-    expect(JSON.stringify(out!.params)).toContain(wipeAt);
 
     const t = await person('Temp');
     const temp = await ban(t.id, '30d');
-    expect((await sanction(temp.id)).wipeNotifiedAt).toBeNull();
+    expect(await sanction(temp.id)).toMatchObject({ wipeNotifiedAt: null, wipeBanEpoch: null });
     const [tn] = await db.select().from(notifications).where(eq(notifications.userId, t.id));
     expect(tn!.payload).not.toHaveProperty('wipeAt');
   });
@@ -209,6 +232,174 @@ describe('the notice', () => {
   });
 });
 
+describe('the notice in Telegram', () => {
+  const outbox = async () => (await db.select().from(telegramOutbox))[0]!;
+  const later = (ms: number) => vi.setSystemTime(TEST_NOW + ms);
+  async function banned() {
+    const u = await person('Tg', 'user', 'telegram');
+    const s = await ban(u.id);
+    expect(await sanction(s.id)).toMatchObject({ wipeNotifiedAt: null, wipeBanEpoch: 1 });
+    return { u, s };
+  }
+
+  it('the period starts when it is sent, not when it is queued', async () => {
+    const { u, s } = await banned();
+    expect((await outbox()).params).toHaveProperty('wipeAt');
+    await runBanWipe(deps, inDays(40));
+    expect((await sanction(s.id)).wipeNotifiedAt).toBeNull();
+    expect(await erased(u.id)).toBe(false);
+    later(2 * DAY);
+    await markOutboxSent(deps, (await outbox()).id);
+    later(0);
+    await runBanWipe(deps, inDays(3));
+    expect((await sanction(s.id)).wipeNotifiedAt).toEqual(inDays(2));
+    expect(await wipeBannedAccounts(deps, inDays(32, -1))).toBe(0);
+    expect(await wipeBannedAccounts(deps, inDays(32))).toBe(1);
+  });
+
+  it.each([
+    ['unreachable', { retryable: false, chatUnreachable: true, error: 'blocked' }],
+    ['refused', { retryable: false, error: 'bad request' }],
+  ])('%s: the period starts when the delivery failed for good', async (_n, failure) => {
+    const { s } = await banned();
+    await markOutboxFailed(deps, (await outbox()).id, { ...failure, retryable: true });
+    expect(await settleWipeNotices(db, now())).toBe(0);
+    later(DAY);
+    await markOutboxFailed(deps, (await outbox()).id, failure);
+    expect(await settleWipeNotices(db, now())).toBe(1);
+    expect((await sanction(s.id)).wipeNotifiedAt).toEqual(new Date(TEST_NOW + DAY));
+    expect(await settleWipeNotices(db, inDays(5))).toBe(0);
+  });
+
+  it('a vanished queue row starts the period now, not earlier', async () => {
+    const { s } = await banned();
+    await db.delete(notifications);
+    await settleWipeNotices(db, inDays(3));
+    expect((await sanction(s.id)).wipeNotifiedAt).toEqual(inDays(3));
+  });
+
+  it('is sent despite the muted category and never goes stale; other messages do', async () => {
+    const u = await person('Tg', 'user', 'telegram');
+    await db.insert(notificationPrefs).values({
+      userId: u.id,
+      telegram: { moderation: false },
+      reminderOffsets: [],
+      quietHoursEnabled: false,
+    });
+    const temp = await ban(u.id, '7d');
+    expect(await db.select().from(telegramOutbox)).toEqual([]);
+    await liftSanction(deps, adminId, temp.id);
+    await ban(u.id);
+    expect(await db.select().from(telegramOutbox)).toHaveLength(1);
+    const { id } = await outbox();
+    const items = await claimOutbox(deps, {}, inDays(3));
+    expect(items.map((i) => i.id)).toEqual([id]);
+
+    await db.delete(telegramOutbox);
+    const other = await person('Other', 'user', 'telegram');
+    await ban(other.id, '7d');
+    expect(await claimOutbox(deps, {}, inDays(3))).toEqual([]);
+    expect(await outbox()).toMatchObject({ status: 'failed', lastError: 'stale' });
+  });
+
+  it('a soft deletion cancels the message: the period starts then', async () => {
+    const { u, s } = await banned();
+    later(DAY);
+    await db.update(users).set({ isBanned: true }).where(eq(users.id, u.id));
+    await deleteAccount(deps, u.id);
+    await settleWipeNotices(db, now());
+    expect((await sanction(s.id)).wipeNotifiedAt!.getTime()).toBeGreaterThanOrEqual(TEST_NOW + DAY);
+  });
+});
+
+describe('what resets the notice', () => {
+  it('an open appeal postpones it until the rejection', async () => {
+    const u = await person();
+    const id = await legacyBan(u.id, daysAgo(90));
+    const a = await createBanAppeal(deps, u.id, 'Прошу');
+    expect(await sendWipeNotices(deps, now())).toBe(0);
+    await decideAppeal(deps, adminId, a.id, { accept: false });
+    const [decided] = await db.select().from(notifications);
+    expect(decided!.payload).not.toHaveProperty('wipeAt');
+    expect(await sendWipeNotices(deps, now())).toBe(1);
+    expect((await sanction(id)).wipeNotifiedAt).toEqual(now());
+  });
+
+  it('another ban epoch: the old notice does not count, a new one is sent', async () => {
+    const u = await person();
+    const id = await dueBan(u.id);
+    await db.update(users).set({ banEpoch: 2 }).where(eq(users.id, u.id));
+    expect(await wipeBannedAccounts(deps, now())).toBe(0);
+    expect((await banWipeReport(db))[0]).toMatchObject({ state: 'notice_pending' });
+    await runBanWipe(deps, now());
+    expect(await erased(u.id)).toBe(false);
+    expect(await sanction(id)).toMatchObject({ wipeNotifiedAt: now(), wipeBanEpoch: 2 });
+    await runBanWipe(deps, inDays(30));
+    expect(await erased(u.id)).toBe(true);
+  });
+
+  it('changeRole: a banned user is not promoted; demotion starts the period anew', async () => {
+    const owner = await createUser(db, { nickname: 'Boss', role: 'owner' });
+    const u = await person('Plain', 'user', 'telegram');
+    await ban(u.id);
+    await expect(
+      changeRole(deps, owner.id, u.publicId, { role: 'moderator' }),
+    ).rejects.toMatchObject({ code: 'SANCTION_ACTIVE' });
+    expect((await row(u.id)).role).toBe('user');
+
+    const mod = await person('Mod', 'moderator', 'telegram');
+    await expect(
+      imposeSanction(deps, adminId, mod.id, {
+        type: 'global_ban',
+        duration: 'permanent',
+        reason: 'x',
+      }),
+    ).resolves.toBeTruthy();
+    const [s] = await db.select().from(sanctions).where(eq(sanctions.userId, mod.id));
+    // Наче попереджений ще звичайним користувачем.
+    await db
+      .update(sanctions)
+      .set({ startsAt: daysAgo(90), wipeNotifiedAt: daysAgo(90), wipeBanEpoch: 1 })
+      .where(eq(sanctions.id, s!.id));
+    await changeRole(deps, owner.id, mod.publicId, { role: 'user' });
+    expect(await sanction(s!.id)).toMatchObject({
+      wipeNotifiedAt: null,
+      wipeNoticeId: null,
+      wipeBanEpoch: null,
+    });
+    await runBanWipe(deps, now());
+    expect(await erased(mod.id)).toBe(false);
+  });
+
+  it('the rejection tells the new date — at least a week away', async () => {
+    const u = await person();
+    const id = await dueBan(u.id);
+    const a = await createBanAppeal(deps, u.id, 'Прошу');
+    await decideAppeal(deps, adminId, a.id, { accept: false });
+    const [n] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.type, 'appeal.decided'));
+    expect(n!.payload).toMatchObject({ accepted: false, wipeAt: inDays(7).toISOString() });
+
+    await liftSanction(deps, adminId, id);
+    const other = await person('Other');
+    await ban(other.id);
+    const b = await createBanAppeal(deps, other.id, 'Прошу');
+    await decideAppeal(deps, adminId, b.id, { accept: true });
+    const [m] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.entityId, b.sanctionId));
+    expect(JSON.stringify(m!.payload)).toContain('wipeAt');
+    const decided = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.userId, other.id), eq(notifications.type, 'appeal.decided')));
+    expect(decided[0]!.payload).not.toHaveProperty('wipeAt');
+  });
+});
+
 describe('the wipe', () => {
   it('exactly 30 days after the ban: data erased, tombstones banned, logged by the system', async () => {
     const u = await person();
@@ -222,7 +413,7 @@ describe('the wipe', () => {
     const [t] = await db.select().from(identityTombstones);
     expect(t).toMatchObject({ isBanned: true, userId: u.id });
     await expect(
-      resolveLogin(deps, { provider: 'telegram', subject: 'tg-Bad' }),
+      resolveLogin(deps, { provider: 'google', subject: 's-Bad' }),
     ).rejects.toMatchObject({ code: 'IDENTITY_BANNED' });
     const [log] = await db
       .select()
@@ -245,7 +436,7 @@ describe('the wipe', () => {
     const s = await dueBan(u.id);
     await wipeBannedAccounts(deps, now());
     await liftSanction(deps, adminId, s);
-    const again = await resolveLogin(deps, { provider: 'telegram', subject: 'tg-Bad' });
+    const again = await resolveLogin(deps, { provider: 'google', subject: 's-Bad' });
     expect(again.isNew).toBe(true);
     expect(again.userId).not.toBe(u.id);
   });
@@ -288,7 +479,7 @@ describe('the wipe', () => {
     expect(await erased(m.id)).toBe(false);
   });
 
-  it('an open appeal blocks it; a late rejection leaves three more days; an acceptance cancels', async () => {
+  it('an open appeal blocks it; a late rejection leaves a week; an acceptance cancels', async () => {
     const u = await person();
     await dueBan(u.id);
     const { id } = await createBanAppeal(deps, u.id, 'Прошу');
@@ -332,6 +523,20 @@ describe('the wipe', () => {
       expect(await wiping!).toBe(0);
       expect(await erased(u.id)).toBe(false);
     }
+  });
+
+  it('a failure after the commit: counted, logged, not repeated', async () => {
+    const u = await person();
+    await dueBan(u.id);
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const broken = { ...deps, redis: failingRedis() };
+    expect(await wipeBannedAccounts(broken, now())).toBe(1);
+    expect(log.mock.calls.map((c) => c[1])).toContain(
+      'ban wipe: erased, but after-commit effects failed',
+    );
+    log.mockRestore();
+    expect(await erased(u.id)).toBe(true);
+    expect(await wipeBannedAccounts(deps, now())).toBe(0);
   });
 
   it('goes in small batches', async () => {

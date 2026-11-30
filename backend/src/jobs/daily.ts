@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
 import { revokeTokenHashes } from '../auth/session.service.js';
 import { isTransientDbError } from '../db/errors.js';
@@ -6,6 +6,7 @@ import {
   gameApplications,
   gameMembers,
   games,
+  legalAcceptances,
   notifications,
   reminderLog,
   sessions,
@@ -27,6 +28,7 @@ const DAY_MS = 86_400_000;
 export const PENDING_USER_TTL_DAYS = 7;
 export const READ_NOTIFICATION_TTL_DAYS = 90;
 export const REMINDER_LOG_TTL_DAYS = 30;
+export const EXPIRED_SESSION_TTL_DAYS = 7;
 /** Виконані задачі (диспетчер сповіщень — ~8.6 тис. на добу) тримаємо добу, як і раніше. */
 export const DONE_JOB_TTL_DAYS = 1;
 const PURGE_BATCH = 1000;
@@ -165,6 +167,56 @@ export async function purgeReminderLog(
 }
 
 /**
+ * Сесії, чий строк минув понад 7 днів тому (IP і браузер не лежать безстроково). Без індексу за
+ * строком: id — звичайним читанням, видалення — за id з повторною умовою.
+ */
+export async function purgeExpiredSessions(
+  deps: Pick<AppDeps, 'db'>,
+  now = new Date(),
+): Promise<number> {
+  const expired = lt(
+    sessions.expiresAt,
+    new Date(now.getTime() - EXPIRED_SESSION_TTL_DAYS * DAY_MS),
+  );
+  return deleteInBatches(async () => {
+    const ids = await deps.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(expired)
+      .limit(PURGE_BATCH);
+    if (ids.length === 0) return 0;
+    const [res] = await deps.db.delete(sessions).where(
+      and(
+        inArray(
+          sessions.id,
+          ids.map((r) => r.id),
+        ),
+        expired,
+      ),
+    );
+    return res.affectedRows;
+  });
+}
+
+/** Прийняття документів стертих людей (запит, що летів під час стирання, чи попередній образ). */
+export async function purgeErasedAcceptances(deps: Pick<AppDeps, 'db'>): Promise<number> {
+  const rows = await deps.db
+    .selectDistinct({ userId: legalAcceptances.userId })
+    .from(legalAcceptances)
+    .innerJoin(users, eq(users.id, legalAcceptances.userId))
+    .where(and(eq(users.status, 'deleted'), isNull(users.birthDate), isNull(users.deletedNickname)))
+    .limit(PURGE_BATCH);
+  if (rows.length === 0) return 0;
+  const [res] = await deps.db.delete(legalAcceptances).where(
+    inArray(
+      legalAcceptances.userId,
+      rows.map((r) => r.userId),
+    ),
+  );
+  return res.affectedRows;
+}
+
+/**
  * Щоденне обслуговування (03:00 UTC). Кроки ізольовані: збій одного логується й не
  * скасовує інші. Якщо був тимчасовий збій БД — помилка в кінці (задача повторить; усі кроки
  * ідемпотентні); нетимчасові помилки лише логуються (повтор їх не виправить).
@@ -177,6 +229,8 @@ export async function runDaily(deps: AppDeps, now = new Date()): Promise<void> {
     ['purgeReminderLog', () => purgeReminderLog(deps, now)],
     ['purgeTelegramOutbox', () => purgeTelegramOutbox(deps, now)],
     ['purgeRsvpDeclineNotices', () => purgeRsvpDeclineNotices(deps, now)],
+    ['purgeExpiredSessions', () => purgeExpiredSessions(deps, now)],
+    ['purgeErasedAcceptances', () => purgeErasedAcceptances(deps)],
     ['clearDeletedGmContacts', () => clearDeletedGmContacts(deps.db)],
     ['anonymiseErasedAuthors', () => anonymiseErasedAuthors(deps)],
     [

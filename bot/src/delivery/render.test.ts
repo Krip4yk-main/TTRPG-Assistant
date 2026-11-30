@@ -132,7 +132,7 @@ describe('renderNotification', () => {
     // Постійний бан — з датою стирання даних; давній бан — без «накладено».
     const wipeAt = '2026-12-31T10:00:00.000Z';
     const ban = { sanctionType: 'global_ban' as const, endsAt: null, reason: 'Шахрайство', wipeAt };
-    const wipe = 'дані акаунта буде стерто назавжди: чт, 31 грудня о 12:00.';
+    const wipe = 'дані акаунта буде стерто назавжди — не раніше ніж чт, 31 грудня о 12:00.';
     const fresh = render('sanction.imposed', ban).text.split('\n');
     expect(fresh[0]).toContain('накладено безстрокове');
     expect(fresh[1]).toBe('Причина: Шахрайство');
@@ -161,6 +161,13 @@ describe('renderNotification', () => {
       '❌ Вашу апеляцію на обмеження «попередження» відхилено.',
       'Причина: Порушення підтверджено',
     ]);
+    expect(rejected.text).not.toContain('стерто');
+    const ban = render('appeal.decided', {
+      sanctionType: 'global_ban',
+      accepted: false,
+      wipeAt: '2026-12-31T10:00:00.000Z',
+    });
+    expect(ban.text).toContain('стерто назавжди — не раніше ніж чт, 31 грудня о 12:00.');
     expect(render('appeal.decided', {}).text).toContain(
       'Вашу апеляцію на обмеження «обмеження» розглянуто.',
     );

@@ -22,6 +22,8 @@ import {
   type NotificationRow,
 } from '../notifications/notifications.service.js';
 import { isErased } from '../users/restorable.js';
+import { activeBans } from './ban-wipe.bans.js';
+import { wipePlan } from './ban-wipe.rules.js';
 import { writeLog } from './log.js';
 import { assertCan, can, ROLE_RANK, type Role } from './permissions.js';
 import { activeAt } from './sanctions.enforce.js';
@@ -369,11 +371,21 @@ export async function decideAppeal(
     });
     let row: NotificationRow | null = null;
     if (target.status === 'active') {
+      // Відмова на постійний бан: нова дата стирання (щонайменше за 7 днів від рішення).
+      const wipeAt =
+        s.type === 'global_ban' && !accept
+          ? wipePlan(target.role, await activeBans(tx, a.userId, now)).at
+          : null;
       row = await createNotification(deps, tx, {
         userId: a.userId,
         type: 'appeal.decided',
         category: 'moderation',
-        params: { sanctionType: s.type, accepted: accept, ...(note ? { reason: note } : {}) },
+        params: {
+          sanctionType: s.type,
+          accepted: accept,
+          ...(note ? { reason: note } : {}),
+          ...(wipeAt ? { wipeAt: wipeAt.toISOString() } : {}),
+        },
         entityType: 'sanction',
         entityId: s.id,
       });

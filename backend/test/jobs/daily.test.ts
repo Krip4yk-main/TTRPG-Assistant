@@ -9,11 +9,14 @@ import {
   gameSystems,
   genres,
   notifications,
+  legalAcceptances,
   reminderLog,
+  sessions,
   users,
 } from '../../src/db/schema/index.js';
 import {
   materializeAll,
+  purgeExpiredSessions,
   purgePendingUsers,
   purgeReadNotifications,
   purgeReminderLog,
@@ -208,5 +211,51 @@ describe('purges', () => {
     expect(await countSessions(gameId)).toBe(4);
     expect(await db.select().from(users).where(eq(users.id, stale.id))).toEqual([]);
     expect(await db.select().from(notifications)).toEqual([]);
+  });
+});
+
+describe('purgeExpiredSessions', () => {
+  it('removes sessions expired more than 7 days ago, in batches; keeps the rest', async () => {
+    const u = await createUser(db, { nickname: 'S' });
+    const add = (n: number, expiresAt: Date) =>
+      db.insert(sessions).values({
+        userId: u.id,
+        tokenHash: String(n).padStart(64, '0'),
+        expiresAt,
+        ip: '10.0.0.1',
+      });
+    const second = 1000;
+    await add(1, new Date(daysAgo(7).getTime() - second));
+    await add(2, new Date(daysAgo(7).getTime() + second));
+    await add(3, daysAgo(-5));
+    await db.insert(sessions).values(
+      Array.from({ length: 1500 }, (_, i) => ({
+        userId: u.id,
+        tokenHash: String(100 + i).padStart(64, '0'),
+        expiresAt: daysAgo(40),
+      })),
+    );
+    expect(await purgeExpiredSessions({ db }, NOW)).toBe(1501);
+    expect(await purgeExpiredSessions({ db }, NOW)).toBe(0);
+    const left = await db.select({ h: sessions.tokenHash }).from(sessions);
+    expect(left.map((r) => Number(r.h)).sort()).toEqual([2, 3]);
+  });
+
+  it('runs daily, with acceptances of erased people', async () => {
+    const gone = await createUser(db, { nickname: null, status: 'deleted' });
+    const hidden = await createUser(db, { status: 'deleted', deletedNickname: 'H' });
+    const live = await createUser(db, { nickname: 'L' });
+    await db
+      .insert(legalAcceptances)
+      .values(
+        [gone, hidden, live].map((u) => ({ userId: u.id, doc: 'terms' as const, version: 'v' })),
+      );
+    await db
+      .insert(sessions)
+      .values({ userId: live.id, tokenHash: 'a'.repeat(64), expiresAt: daysAgo(8) });
+    await runDaily(deps, NOW);
+    expect(await db.select().from(sessions)).toEqual([]);
+    const left = await db.select().from(legalAcceptances);
+    expect(left.map((r) => r.userId).sort()).toEqual([hidden.id, live.id]);
   });
 });

@@ -191,7 +191,10 @@ export interface NotificationParams {
   accepted?: boolean;
   /** Кінець санкції (ISO UTC); `null` — назавжди (`sanction.imposed`). */
   endsAt?: string | null;
-  /** Постійний бан (`sanction.imposed`): коли дані акаунта буде стерто (ISO UTC). */
+  /**
+   * Постійний бан (`sanction.imposed`, відмова в `appeal.decided`): не раніше від коли дані акаунта
+   * буде стерто (ISO UTC). Таке повідомлення йде в Telegram попри вимкнену категорію.
+   */
   wipeAt?: string;
   /** Нагадування про чинний бан (`sanction.imposed`): попередження про `wipeAt` раніше не було. */
   reminder?: boolean;

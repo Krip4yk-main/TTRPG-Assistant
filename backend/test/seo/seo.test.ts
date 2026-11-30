@@ -59,6 +59,9 @@ describe('sitemap.xml / robots.txt', () => {
     const done = await insertGame({ status: 'finished' });
     const del = await createUser(db, { status: 'deleted' });
     const res = await request(app).get('/sitemap.xml');
+    for (const path of ['/terms', '/privacy']) {
+      expect(res.text).toContain(`<loc>${BASE}${path}</loc>`);
+    }
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/xml/);
     expect(res.headers['cache-control']).toBe('public, max-age=3600');

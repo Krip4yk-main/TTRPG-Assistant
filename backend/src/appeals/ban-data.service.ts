@@ -5,7 +5,7 @@ import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
 import { sanctions, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
-import { activeBans } from '../moderation/ban-wipe.js';
+import { activeBans } from '../moderation/ban-wipe.bans.js';
 import { wipePlan } from '../moderation/ban-wipe.rules.js';
 import { isErased } from '../users/restorable.js';
 import { removeBannedAccount } from '../users/users.service.js';

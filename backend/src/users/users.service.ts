@@ -493,6 +493,8 @@ export interface BannedAccountAccess {
   guard: (tx: Tx, u: typeof users.$inferSelect) => Promise<void>;
   /** Одноразове гасіння дозволу. */
   consume?: () => Promise<boolean>;
+  /** Одразу після коміту: акаунт уже видалено, далі — лише побічні дії. */
+  onCommit?: () => void;
   /** Стирання системою (строк постійного бану минув). */
   system?: boolean;
 }
@@ -602,6 +604,7 @@ async function removeAccount(
       return { tokenHashes: sess.map((r) => r.tokenHash), cascade, soft, publicId: u.publicId };
     });
   });
+  banned?.onCommit?.();
   await revokeTokenHashes(deps, result.tokenHashes);
   await revokeAllUserSessions(deps, userId);
   await evictSitemap(deps);

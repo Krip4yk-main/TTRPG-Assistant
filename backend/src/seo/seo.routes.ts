@@ -179,6 +179,8 @@ export function seoRootRouter(deps: AppDeps): Router {
     const urls = [
       entry(''),
       entry('/about'),
+      entry('/terms'),
+      entry('/privacy'),
       entry(SPONSORS_PATH),
       entry(SPONSORS_LIST_PATH),
       ...gameRows.map((g) => entry(`/games/${g.id}`, g.updatedAt)),
