@@ -27,12 +27,14 @@ import {
 import { isDeadlock, isDuplicateKey, retryDeadlock } from '../db/errors.js';
 import { upsertTombstone } from '../auth/identity.service.js';
 import {
+  applicationConstraintResponses,
   authIdentities,
   availabilityBusyDates,
   calendarFeeds,
   calendarPinnedGames,
   availabilitySlots,
   entityViews,
+  gameApplications,
   games,
   gameTermChanges,
   gmBlacklist,
@@ -676,8 +678,31 @@ async function lockBannedAccount(
 }
 
 /**
+ * Межі людини в її заявках і відповіді майстрів на них (можуть їх цитувати). Заявка від цього не
+ * «оновлена».
+ */
+async function eraseApplicationLimits(tx: Tx, userId: number): Promise<void> {
+  // Спершу X на заявки: відповідь майстра, що саме пишеться, дочекаємось і видалимо.
+  await tx
+    .update(gameApplications)
+    .set({ constraints: [], updatedAt: sql`${gameApplications.updatedAt}` })
+    .where(eq(gameApplications.userId, userId));
+  await tx
+    .delete(applicationConstraintResponses)
+    .where(
+      inArray(
+        applicationConstraintResponses.applicationId,
+        tx
+          .select({ id: gameApplications.id })
+          .from(gameApplications)
+          .where(eq(gameApplications.userId, userId)),
+      ),
+    );
+}
+
+/**
  * Особисте, що бачить лише сама людина, і способи входу (з надгробками, зі станом бану). Решта
- * (заявки, членства, присутність, оцінки, голоси, скарги, санкції, журнали) — історія інших і
+ * (заявки без меж, членства, присутність, оцінки, голоси, скарги, санкції, журнали) — історія інших і
  * модерації: лишається прив'язаною до безіменного рядка.
  */
 async function erasePersonalData(
@@ -710,6 +735,7 @@ async function erasePersonalData(
   await deleteCalendarImportTx(tx, userId);
   await anonymiseTextAlerts(tx, userId);
   await tx.delete(gmBlacklist).where(eq(gmBlacklist.gmUserId, userId));
+  await eraseApplicationLimits(tx, userId);
   // Приватні нотатки бачить лише автор; спільні нотатки гри — її історія.
   await tx.delete(notes).where(and(eq(notes.userId, userId), ne(notes.scope, 'game_shared')));
 }

@@ -483,22 +483,28 @@
             >
             <div id="channel-consent-hint" class="nri-muted hint">
               @if (value().ageRating !== 'none') {
-                <p>{{ 'games.form.channel.ageBlocked' | translate }}</p>
-                @if (maybePosted()) {
-                  <p class="age-removes">{{ 'games.form.channel.ageRemoves' | translate }}</p>
+                <p>{{ 'games.form.channel.ageHint' | translate: { rating: value().ageRating } }}</p>
+                @if (maybePosted() && game()?.ageRating === 'none') {
+                  <p>{{ 'games.form.channel.ageShortens' | translate }}</p>
                 }
               } @else {
                 <p>{{ 'games.form.channel.hint' | translate }}</p>
               }
             </div>
-            @if (value().ageRating === 'none') {
-              <details class="nri-muted hint">
-                <summary>{{ 'games.form.channel.more' | translate }}</summary>
+            <details class="nri-muted hint">
+              <summary>{{ 'games.form.channel.more' | translate }}</summary>
+              @if (value().ageRating !== 'none') {
+                <p>
+                  {{ 'games.form.channel.agePublic' | translate: { rating: value().ageRating } }}
+                </p>
+                <p>{{ 'games.form.channel.ageAfter' | translate }}</p>
+                <p>{{ 'games.form.channel.ageLimits' | translate }}</p>
+              } @else {
                 <p>{{ 'games.form.channel.hintPublic' | translate }}</p>
                 <p>{{ 'games.form.channel.hintAfter' | translate }}</p>
                 <p>{{ 'games.form.channel.hintLimits' | translate }}</p>
-              </details>
-            }
+              }
+            </details>
             @if (apiError('showInChannel'); as key) {
               <p id="channel-consent-error" class="field-error" role="alert">
                 {{ key | translate }}

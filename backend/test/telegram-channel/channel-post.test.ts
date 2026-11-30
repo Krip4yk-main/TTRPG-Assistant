@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PublicGameDto } from '@nri/shared';
+import type { GameDto, PublicGameDto } from '@nri/shared';
 import {
   channelPost,
   channelTextProblem,
@@ -50,6 +50,7 @@ const view = (patch: Partial<PublicGameDto> = {}) =>
 
 const game = (patch: Partial<PublicGameDto> = {}, c: Partial<ChannelGame> = {}): ChannelGame => ({
   view: view(patch),
+  full: view(patch) as GameDto,
   consent: true,
   gmBlocked: false,
   dead: false,
@@ -147,6 +148,88 @@ describe('channelPost — текст', () => {
   });
 });
 
+describe('channelPost — вікова гра', () => {
+  /** Як у кого з гостей: обмежений вид. */
+  const aged = (patch: Partial<PublicGameDto> = {}, c: Partial<ChannelGame> = {}) => {
+    const g = view({ ageRating: '16+', ...patch });
+    const restricted = {
+      id: g.id,
+      title: g.title,
+      gm: g.gm,
+      ageRating: g.ageRating,
+      restricted: true as const,
+    };
+    return game({ ageRating: '16+', ...patch }, { view: restricted, ...c });
+  };
+
+  it.each(['16+', '18+', '21+'] as const)('%s — лише назва, позначка й посилання', (ageRating) => {
+    const text = [
+      'Прокляття Страда',
+      ageRating,
+      'Деталі — на сайті, після входу',
+      '',
+      'https://nri.example/games/7',
+    ].join('\n');
+    expect(post(aged({ ageRating }))).toMatchObject({ text, open: true });
+    // Навіть якби гостю показали повний вид.
+    expect(post(game({ ageRating }))!.text).toBe(text);
+  });
+
+  it('деталі тексту не міняють, тож і редагувати нема чого; позначка й назва — міняють', () => {
+    const base = post(aged())!;
+    expect(base.baseHash).toBe(base.hash);
+    for (const patch of [
+      { freeSlots: 1, maxPlayers: 9 },
+      { priceUah: 500, city: 'Одеса', systemOther: 'Інша', system: null },
+      { nextSessionAt: '2026-12-05T17:00:00.000Z' },
+    ]) {
+      expect(post(aged(patch))!.hash).toBe(base.hash);
+    }
+    expect(post(aged({ ageRating: '18+' }))!.baseHash).not.toBe(base.baseHash);
+    expect(post(aged({ title: 'Інша' }))!.baseHash).not.toBe(base.baseHash);
+  });
+
+  it('місць немає — допис лишається, нового немає', () => {
+    expect(post(aged({ freeSlots: 0 }))).toMatchObject({ open: false });
+  });
+
+  it.each([
+    { status: 'paused' },
+    { status: 'cancelled' },
+    { status: 'finished' },
+    { status: 'started' },
+    { closedByAdmin: true },
+    { startsAt: '2026-01-01T17:00:00.000Z', nextSessionAt: null },
+  ] as Partial<PublicGameDto>[])('не набирає — допису немає: %o', (patch) => {
+    expect(post(aged(patch))).toBeNull();
+  });
+
+  it('донабір — є', () => {
+    expect(post(aged({ status: 'started', showWhenFull: true }))).not.toBeNull();
+  });
+
+  it('посилання в назві — ні; система й місто в допис не йдуть, тож не заважають', () => {
+    expect(post(aged({ title: 'Грай на evil.com' }))).toBeNull();
+    const own = { systemOther: 'пиши @evil', system: null, city: 'Львів #казино' };
+    expect(channelTextProblem(view({ ageRating: '16+', ...own }))).toBeNull();
+    expect(post(aged(own))!.text).not.toMatch(/evil|казино/);
+  });
+
+  it.each([
+    { view: null },
+    { consent: false },
+    { gmBlocked: true },
+    { dead: true },
+    { textBlocked: true },
+  ])('заборони — ті самі: %o', (c) => {
+    expect(post(aged({}, c))).toBeNull();
+  });
+
+  it('майстра позначено заблокованим', () => {
+    expect(post(aged({ gm: { ...view().gm, blocked: true } }))).toBeNull();
+  });
+});
+
 describe('channelPost — чого в каналі немає', () => {
   it.each([
     ['гість не бачить', { view: null }],
@@ -156,19 +239,6 @@ describe('channelPost — чого в каналі немає', () => {
     ['тривога block', { textBlocked: true }],
   ] as const)('%s', (_name, c) => {
     expect(post(game({}, c))).toBeNull();
-  });
-
-  it.each(['16+', '18+', '21+'] as const)('%s (і повний, і обмежений вид)', (ageRating) => {
-    expect(post(game({ ageRating }))).toBeNull();
-    const g = view();
-    const restricted = {
-      id: g.id,
-      title: g.title,
-      gm: g.gm,
-      ageRating,
-      restricted: true as const,
-    };
-    expect(post(game({}, { view: restricted }))).toBeNull();
   });
 
   it.each([

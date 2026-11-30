@@ -56,12 +56,24 @@ describe('channelPostView', () => {
     expect(shown(post(state, reason))).toBe(expected);
   });
 
+  it('a link in the title of a game with an age mark: only the title is named', () => {
+    expect(shown({ ...post('blocked', 'links'), ageRating: '18+' })).toBe(
+      'blocked.linksTitle:alert',
+    );
+    expect(shown({ ...post('removing', 'links'), ageRating: '16+' })).toBe(
+      'removing.linksTitle:soft',
+    );
+  });
+
   it('failed: publishing, updating and removing have their own texts', () => {
     const failed = post('failed', 'error', URL);
     expect(shown(post('failed', 'error'))).toBe('failed.publish:alert');
     expect(shown(failed)).toBe('failed.update:alert');
     expect(shown({ ...failed, showInChannel: false })).toBe('failed.remove:alert');
-    expect(shown({ ...failed, ageRating: '16+' })).toBe('failed.remove:alert');
+    expect(shown({ ...failed, ageRating: '16+' })).toBe('failed.update:alert');
+    expect(shown({ ...failed, ageRating: '16+' }, { accepting: false })).toBe(
+      'failed.remove:alert',
+    );
     expect(shown({ ...failed, closedByAdmin: true })).toBe('failed.remove:alert');
   });
 
@@ -95,7 +107,8 @@ describe('channelPostView', () => {
   });
 
   it.each([
-    [{ ageRating: '16+' }, {}, 'empty.age:plain'],
+    [{ ageRating: '16+' }, {}, 'empty.other:soft'],
+    [{ ageRating: '18+', status: 'paused' }, { accepting: false }, 'empty.paused:soft'],
     [{ status: 'draft' }, {}, 'empty.draft:soft'],
     [{ status: 'paused' }, { accepting: false }, 'empty.paused:soft'],
     [{ status: 'finished' }, { accepting: false }, 'empty.closed:soft'],

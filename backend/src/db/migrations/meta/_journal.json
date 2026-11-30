@@ -477,6 +477,13 @@
       "when": 1795997240959,
       "tag": "0067_plan38_wipe_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "5",
+      "when": 1796021737472,
+      "tag": "0068_plan39_erase_limits",
+      "breakpoints": true
     }
   ]
 }

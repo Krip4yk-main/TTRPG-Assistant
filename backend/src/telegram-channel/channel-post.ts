@@ -5,6 +5,7 @@ import {
   isOpenByDate,
   isRestrictedGame,
   normalizeTimezone,
+  type GameDto,
   type GameViewDto,
   type PublicGameDto,
 } from '@nri/shared';
@@ -14,6 +15,8 @@ import { hasContacts } from './contacts.js';
 export interface ChannelGame {
   /** `null` — гість гри не бачить. */
   view: GameViewDto | null;
+  /** Стан набору: у вікової гри гість його не бачить, у текст він не йде. */
+  full: GameDto;
   /** Згода майстра. */
   consent: boolean;
   /** Майстра видалено, заблоковано чи санкція не дозволяє такої гри. */
@@ -54,13 +57,15 @@ const line = (s: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-type TextFields = Pick<PublicGameDto, 'title' | 'systemOther' | 'format' | 'city'>;
+type TextFields = Pick<PublicGameDto, 'title' | 'systemOther' | 'format' | 'city' | 'ageRating'>;
 
 /**
  * Що в текстах майстра, які йдуть у допис, не дає його показати: `links` — посилання чи контакти;
  * `text` — система чи місто заборонені правилами (назву перевіряє збереження гри й тривоги).
+ * Від вікової гри в допис іде лише назва.
  */
 export function channelTextProblem(g: TextFields): 'links' | 'text' | null {
+  if (g.ageRating !== 'none') return hasContacts(g.title) ? 'links' : null;
   const own = [g.systemOther, g.format === 'offline' ? g.city : null].filter((s) => s !== null);
   if ([g.title, ...own].some(hasContacts)) return 'links';
   return own.some((s) => checkPublicText(s).verdict === 'block') ? 'text' : null;
@@ -126,18 +131,40 @@ function closedLine(g: PublicGameDto, accepting: boolean): string | null {
   return accepting ? null : 'Набір закрито';
 }
 
+const gameUrl = (baseUrl: string, id: number): string =>
+  `${baseUrl.replace(/\/+$/, '')}/games/${id}`;
+
+/**
+ * Допис вікової гри (16+, 18+, 21+): назва, позначка й посилання, деталі — на сайті за віковою
+ * перевіркою. Стану гри гість не бачить, тож замість «Набір закрито» допису немає.
+ */
+function restrictedPost(g: GameDto, accepting: boolean, baseUrl: string): ChannelPost | null {
+  if (!accepting) return null;
+  const text = [
+    line(g.title),
+    g.ageRating,
+    'Деталі — на сайті, після входу',
+    '',
+    gameUrl(baseUrl, g.id),
+  ].join('\n');
+  return { text, hash: sha(text), baseHash: sha(text), open: g.freeSlots > 0 };
+}
+
 /**
  * Допис гри для каналу або `null` — у каналі її не має бути. Лише те, що бачить гість на сторінці
  * гри; майстра не називаємо (канал зберігає історію). Простий текст, без розмітки.
  */
 export function channelPost(c: ChannelGame, baseUrl: string, now: Date): ChannelPost | null {
-  const { view: g } = c;
-  if (!g || isRestrictedGame(g) || g.ageRating !== 'none') return null;
-  if (!c.consent || c.gmBlocked || c.dead || c.textBlocked) return null;
-  if (g.closedByAdmin || g.gm.blocked || channelTextProblem(g) !== null) return null;
+  const { view: g, full } = c;
+  if (!g || !c.consent || c.gmBlocked || c.dead || c.textBlocked) return null;
+  if (full.closedByAdmin || g.gm.blocked || channelTextProblem(full) !== null) return null;
 
-  const recruits = g.status === 'recruiting' || (g.status === 'started' && g.showWhenFull);
-  const accepting = recruits && isOpenByDate(g, now);
+  const recruits = full.status === 'recruiting' || (full.status === 'started' && full.showWhenFull);
+  const accepting = recruits && isOpenByDate(full, now);
+  // Вікова гра — лише короткий допис, навіть якби гостю показали повний вид.
+  if (isRestrictedGame(g) || g.ageRating !== 'none')
+    return restrictedPost(full, accepting, baseUrl);
+
   const system = g.system?.name ?? g.systemOther;
   const body = (seats: string | null): string =>
     [
@@ -149,7 +176,7 @@ export function channelPost(c: ChannelGame, baseUrl: string, now: Date): Channel
       seats,
       g.priceUah ? `Ціна: ${g.priceUah} грн за сесію` : 'Безкоштовно',
       '',
-      `${baseUrl.replace(/\/+$/, '')}/games/${g.id}`,
+      gameUrl(baseUrl, g.id),
     ]
       .filter((s) => s !== null)
       .join('\n');

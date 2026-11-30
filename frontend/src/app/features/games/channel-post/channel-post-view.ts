@@ -37,7 +37,6 @@ const isClosed = (g: ChannelPostGame) => g.status === 'finished' || g.status ===
 
 /** Показ увімкнено, але допису ще немає: чому. */
 function emptyText(g: ChannelPostGame, accepting: boolean): Text {
-  if (g.ageRating !== 'none') return ['empty.age', 'plain'];
   if (isClosed(g)) return ['empty.closed', 'soft'];
   if (g.status === 'draft') return ['empty.draft', 'soft'];
   if (g.status === 'paused') return ['empty.paused', 'soft'];
@@ -53,7 +52,9 @@ function failedText(g: ChannelPostGame, ctx: ChannelPostContext): Text {
     return [isClosed(g) ? 'failed.unknownClosed' : 'failed.unknown', 'alert'];
   }
   if (post.reason !== 'error') return ['failed.other', 'alert'];
-  if (!consent || g.ageRating !== 'none' || g.closedByAdmin) return ['failed.remove', 'alert'];
+  // Допису вікової гри, яка вже не набирає, у каналі не лишають.
+  const removes = !consent || g.closedByAdmin || (g.ageRating !== 'none' && !ctx.accepting);
+  if (removes) return ['failed.remove', 'alert'];
   if (post.url) return ['failed.update', 'alert'];
   // Без посилання допису точно немає лише в каналі з публічною назвою; інакше він міг лишитися старим.
   const definite =
@@ -63,7 +64,12 @@ function failedText(g: ChannelPostGame, ctx: ChannelPostContext): Text {
 
 function postText(g: ChannelPostGame, ctx: ChannelPostContext): Text {
   const { state, reason } = g.channelPost!;
-  const texts = reason === 'links' || reason === 'text' ? reason : 'other';
+  const texts = ((): string => {
+    if (reason === 'text') return reason;
+    if (reason !== 'links') return 'other';
+    // Від вікової гри в допис іде лише назва.
+    return g.ageRating === 'none' ? 'links' : 'linksTitle';
+  })();
   switch (state) {
     case 'pending':
       return [reason === 'limit' ? 'pending.limit' : 'pending.other', 'soft'];

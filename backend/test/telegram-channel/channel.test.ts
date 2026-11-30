@@ -66,6 +66,16 @@ async function published(patch: Record<string, unknown> = {}) {
   return { gm, id };
 }
 
+/** Увесь допис вікової гри. */
+const shortText = (id: number, rating: string) =>
+  [
+    'Прокляття Страда',
+    rating,
+    'Деталі — на сайті, після входу',
+    '',
+    `${deps.env.PUBLIC_BASE_URL}/games/${id}`,
+  ].join('\n');
+
 /** Опубліковано в каналі з `messageId` 100 + id. */
 async function posted(patch: Record<string, unknown> = {}) {
   const g = await published(patch);
@@ -182,11 +192,11 @@ describe('що публікується', () => {
     expect(await row(id)).toMatchObject({ state: 'pending', dirty: true });
   });
 
-  it.each(['16+', '18+', '21+'])('%s — ні', async (ageRating) => {
+  it.each(['16+', '18+', '21+'])('%s — короткий допис без деталей', async (ageRating) => {
     const { id } = await published({ ageRating });
     await reconcileChannelPosts(deps);
-    expect(await claim()).toEqual([]);
-    expect((await row(id))?.state ?? 'removed').toBe('removed');
+    const [item] = await claim();
+    expect(item!.text).toBe(shortText(id, ageRating));
   });
 
   it('повна гра — нового допису немає, з’явилось місце — є', async () => {
@@ -208,11 +218,11 @@ describe('що публікується', () => {
     expect(await row(id)).toMatchObject({ state: 'removed', dirty: false });
   });
 
-  it('вік піднято, поки рядок чекав і звірення не було, — видача не публікує', async () => {
+  it('вік піднято, поки рядок чекав і звірення не було, — видача дає вже короткий текст', async () => {
     const { id } = await published();
     await db.update(games).set({ ageRating: '18+' }).where(eq(games.id, id));
-    expect(await claim()).toEqual([]);
-    expect(await row(id)).toMatchObject({ state: 'removed', dirty: false, lockedUntil: null });
+    const [item] = await claim();
+    expect(item).toMatchObject({ action: 'send', text: shortText(id, '18+') });
   });
 });
 
@@ -228,6 +238,35 @@ describe('оновлення допису', () => {
     await reconcileChannelPosts(deps);
     expect(await claim()).toEqual([]);
     expect(await row(id)).toMatchObject({ state: 'posted', dirty: false, attempts: 0 });
+  });
+
+  it('вік піднято через PATCH → короткий текст одразу, попри 10 хв місць; знято → повний', async () => {
+    const { gm, id, messageId, text } = await posted();
+    const report = () => markChannelSent(deps, id, { action: 'edit', messageId });
+    const age = (ageRating: string) => call('patch', `/api/games/${id}`, gm.cookie, { ageRating });
+    for (const rating of ['16+', '18+']) {
+      await age(rating);
+      expect(await edited(id)).toBe(shortText(id, rating));
+      await report();
+    }
+    // Місця короткого допису не міняють.
+    await db.insert(gameMembers).values({ gameId: id, userId: (await createUser(db)).id });
+    await reconcileChannelPosts(deps);
+    expect(await claim(plus(CHANNEL_SEATS_EVERY_MS + 1000))).toEqual([]);
+    await db.delete(gameMembers).where(eq(gameMembers.gameId, id));
+    await age('none');
+    expect(await edited(id)).toBe(text);
+    await report();
+    expect(await claim()).toEqual([]);
+  });
+
+  it('вік піднято, поки бот публікував повний текст, — після звіту одразу правка', async () => {
+    const { id } = await published();
+    const [item] = await claim();
+    expect(item!.text).not.toBe(shortText(id, '16+'));
+    await db.update(games).set({ ageRating: '16+' }).where(eq(games.id, id));
+    await markChannelSent(deps, id, { action: 'send', messageId: 100 + id });
+    expect(await edited(id)).toBe(shortText(id, '16+'));
   });
 
   it('правка назви → редагування одразу, після звіту — чисто', async () => {
@@ -312,9 +351,29 @@ describe('прибирання', () => {
     await removed(id);
   });
 
-  it('вік піднято через PATCH', async () => {
-    const { gm, id } = await posted();
-    await call('patch', `/api/games/${id}`, gm.cookie, { ageRating: '18+' });
+  it.each(['paused', 'cancelled'] as const)(
+    'вікова гра більше не набирає (%s): стану гість не бачить',
+    async (status) => {
+      const { id } = await posted({ ageRating: '16+' });
+      await setGame(id, { status });
+      await removed(id);
+    },
+  );
+
+  it('вікова гра знову набирає — новий допис не раніше ніж за годину', async () => {
+    const { id } = await posted({ ageRating: '16+' });
+    await setGame(id, { status: 'paused' });
+    await removed(id);
+    await setGame(id, { status: 'recruiting' });
+    await reconcileChannelPosts(deps);
+    expect(await claim()).toEqual([]);
+    const [item] = await claim(plus(CHANNEL_REPOST_MS + 1000));
+    expect(item).toMatchObject({ action: 'send', text: shortText(id, '16+') });
+  });
+
+  it('повний допис гри, що вже не набирає, з піднятим віком прибирається', async () => {
+    const { id } = await posted();
+    await setGame(id, { status: 'cancelled', ageRating: '16+' });
     await removed(id);
   });
 

@@ -702,14 +702,20 @@ export async function respondToConstraint(
 ): Promise<ApplicationDto> {
   const input = constraintResponseInputSchema.parse(body);
   const app = await loadForGm(deps, gmUserId, id);
-  if (!app.constraints.some((c) => c.id === constraintIdParam)) {
-    throw new AppError(404, 'NOT_FOUND');
-  }
-  if (app.status !== 'pending' && app.status !== 'approved') {
-    throw new AppError(409, 'APPLICATION_CLOSED');
-  }
   const values = { response: input.response, comment: input.comment };
   await deps.db.transaction(async (tx) => {
+    // Під блокуванням: стирання акаунта автора прибирає межі разом із відповідями на них.
+    const [locked] = await tx
+      .select({ status: gameApplications.status, constraints: gameApplications.constraints })
+      .from(gameApplications)
+      .where(eq(gameApplications.id, id))
+      .for('update');
+    if (!locked?.constraints.some((c) => c.id === constraintIdParam)) {
+      throw new AppError(404, 'NOT_FOUND');
+    }
+    if (locked.status !== 'pending' && locked.status !== 'approved') {
+      throw new AppError(409, 'APPLICATION_CLOSED');
+    }
     await tx
       .insert(applicationConstraintResponses)
       .values({ applicationId: id, constraintId: constraintIdParam, ...values })

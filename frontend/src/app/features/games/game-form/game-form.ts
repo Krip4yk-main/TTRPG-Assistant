@@ -439,8 +439,6 @@ export class GameForm {
   /** Початкові значення — для скидання форми при зміні `id`. */
   private readonly defaults = this.form.getRawValue();
   private prefilling = false;
-  /** Згода на показ у каналі до вікової позначки; `null` — позначки немає. */
-  private consentBeforeAge: boolean | null = null;
   private marked: AbstractControl[] = [];
   private loadSeq = 0;
   /** Автозбереження ввімкнено (гру завантажено, вона не завершена/скасована). */
@@ -472,23 +470,6 @@ export class GameForm {
         this.c.weekdays.setValue([
           weekdayOf(date.getFullYear(), date.getMonth() + 1, date.getDate()),
         ]);
-      }
-    });
-    // Гру з віковою позначкою в канал не публікуємо: галочка знімається й недоступна; «Без
-    // обмежень» повертає те, що було.
-    this.c.ageRating.valueChanges.pipe(takeUntilDestroyed()).subscribe((r) => {
-      if (this.closed()) return;
-      const box = this.c.showInChannel;
-      if (r === 'none') {
-        box.enable({ emitEvent: false });
-        if (this.consentBeforeAge !== null) {
-          box.setValue(this.consentBeforeAge, { emitEvent: false });
-        }
-        this.consentBeforeAge = null;
-      } else {
-        this.consentBeforeAge ??= box.value;
-        box.setValue(false, { emitEvent: false });
-        box.disable({ emitEvent: false });
       }
     });
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.validate());
@@ -530,7 +511,6 @@ export class GameForm {
     this.setApiErrors({});
     this.submitted.set(false);
     this.prefilling = true;
-    this.consentBeforeAge = null;
     this.form.enable({ emitEvent: false });
     this.c.customWarnings.clear({ emitEvent: false });
     this.c.channelLinks.clear({ emitEvent: false });
@@ -953,9 +933,7 @@ export class GameForm {
       veils: v.veils,
       showWhenFull: v.showWhenFull,
       // Лише коли канал є: старий бекенд поля не знає (строга схема відхилила б його).
-      ...(this.channelEnabled()
-        ? { showInChannel: v.ageRating === 'none' && v.showInChannel }
-        : {}),
+      ...(this.channelEnabled() ? { showInChannel: v.showInChannel } : {}),
     };
   }
 
@@ -1040,7 +1018,7 @@ export class GameForm {
       lines: { warningIds: [...g.lines.warningIds], custom: [...g.lines.custom] },
       veils: { warningIds: [...g.veils.warningIds], custom: [...g.veils.custom] },
       showWhenFull: g.showWhenFull,
-      showInChannel: g.showInChannel === true && g.ageRating === 'none',
+      showInChannel: g.showInChannel === true,
     });
     this.c.customWarnings.clear();
     for (const w of g.customWarnings) {

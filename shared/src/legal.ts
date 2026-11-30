@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** Чинні версії правових текстів (дата редакції). Нова версія — знову попросити прийняти. */
 export const LEGAL_DOCS = {
   terms: '2026-11-29',
-  privacy: '2026-11-29',
+  privacy: '2026-11-30',
   limits: '2026-11-29',
 } as const;
 export type LegalDoc = keyof typeof LEGAL_DOCS;

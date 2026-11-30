@@ -54,7 +54,7 @@ describe('LegalPage', () => {
   it('політика: редакція, володілець, зміст із якорями', async () => {
     const { el } = await render('privacy');
     expect(el.querySelector('h1')!.textContent).toBe('Політика приватності');
-    expect(el.textContent).toContain('Редакція від 29 листопада 2026');
+    expect(el.textContent).toContain('Редакція від 30 листопада 2026');
     expect(el.textContent).toContain('ФОП Михальченко Вячеслав / PE Mykhalchenko Viacheslav');
     const toc = [...el.querySelectorAll<HTMLAnchorElement>('.toc a')];
     for (const a of toc) {

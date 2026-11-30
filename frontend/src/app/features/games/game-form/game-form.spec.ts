@@ -1231,25 +1231,31 @@ describe('GameForm', () => {
       await settle();
     });
 
-    it('a short hint describes the checkbox; the rest is in closed details, not with an age mark', async () => {
+    it('a short hint describes the checkbox; the rest is in closed details; an age mark has its own', async () => {
       channelOn.set(true);
       await setup();
+      const more = () => q<HTMLDetailsElement>('.channel-consent details');
+      const texts = (keys: string[]) =>
+        keys.filter((k) => more().textContent!.includes(`games.form.channel.${k}`));
+      const plain = ['hintPublic', 'hintAfter', 'hintLimits'];
+      const aged = ['agePublic', 'ageAfter', 'ageLimits'];
       expect(hint().trim()).toBe('games.form.channel.hint');
-      const more = q<HTMLDetailsElement>('.channel-consent details');
-      expect(more.open).toBe(false);
-      expect(more.querySelector('summary')!.textContent).toContain('games.form.channel.more');
-      for (const k of ['hintPublic', 'hintAfter', 'hintLimits']) {
-        expect(more.textContent).toContain(`games.form.channel.${k}`);
-      }
+      expect(more().open).toBe(false);
+      expect(more().querySelector('summary')!.textContent).toContain('games.form.channel.more');
+      expect([texts(plain), texts(aged)]).toEqual([plain, []]);
       await choose('ageRating', 'games.ageRating.16+');
-      expect(el.querySelector('.channel-consent details')).toBeNull();
+      expect(hint().trim()).toBe('games.form.channel.ageHint');
+      expect([texts(plain), texts(aged)]).toEqual([[], aged]);
       expect(box()!.getAttribute('aria-describedby')!.split(' ')).toEqual(['channel-consent-hint']);
     });
 
-    it('the short hint: what is public, the age marks, removal', () => {
-      const text = uk.games.form.channel.hint;
-      for (const part of ['назву', 'систему', 'час', 'місця', 'ціну', '16+', 'Прибрати']) {
+    it('the short hint: what is public, removal; with an age mark — only the title and the mark', () => {
+      const { hint: text, ageHint } = uk.games.form.channel;
+      for (const part of ['назву', 'систему', 'час', 'місця', 'ціну', 'Прибрати']) {
         expect(text).toContain(part);
+      }
+      for (const part of ['лише назва', '{{rating}}', 'посилання', 'Прибрати']) {
+        expect(ageHint).toContain(part);
       }
     });
 
@@ -1265,45 +1271,39 @@ describe('GameForm', () => {
       }
     });
 
-    it('an age mark unchecks and disables it with the reason; "none" brings the old value back', async () => {
+    it('an age mark keeps the choice and the checkbox available', async () => {
       channelOn.set(true);
       await setup();
+      await choose('ageRating', 'games.ageRating.18+');
+      expect(box()!.checked).toBe(false);
+      expect(box()!.disabled).toBe(false);
       box()!.click();
       await settle();
-      expect(box()!.checked).toBe(true);
-      await choose('ageRating', 'games.ageRating.16+');
-      expect(box()!.checked).toBe(false);
-      expect(box()!.disabled).toBe(true);
-      expect(hint()).toContain('games.form.channel.ageBlocked');
-      expect(hint()).not.toContain('games.form.channel.ageRemoves');
-      await choose('ageRating', 'games.ageRating.18+');
       await choose('ageRating', 'games.ageRating.none');
-      expect(box()!.disabled).toBe(false);
       expect(box()!.checked).toBe(true);
-      expect(hint()).toContain('games.form.channel.hint');
     });
 
-    it('without the consent an age mark and back leave it off', async () => {
-      channelOn.set(true);
-      await setup();
-      await choose('ageRating', 'games.ageRating.16+');
-      await choose('ageRating', 'games.ageRating.none');
-      expect(box()!.checked).toBe(false);
-    });
-
-    it('a published game with the consent: an age mark says the post will be removed', async () => {
+    it('a published game with the consent: an age mark says the post loses its details', async () => {
       channelOn.set(true);
       await setup(5, game({ id: 5, status: 'recruiting', showInChannel: true }));
+      expect(hint()).not.toContain('games.form.channel.ageShortens');
       await choose('ageRating', 'games.ageRating.16+');
-      expect(hint()).toContain('games.form.channel.ageRemoves');
+      expect(hint()).toContain('games.form.channel.ageShortens');
       await submit();
       const req = http.expectOne('/api/games/5');
-      expect(req.request.body).toMatchObject({ ageRating: '16+', showInChannel: false });
+      expect(req.request.body).toMatchObject({ ageRating: '16+', showInChannel: true });
       req.flush(game({ id: 5 }));
       await settle();
     });
 
-    it('a draft restored with an age mark: «none» brings the saved consent back', async () => {
+    it('a game that already has an age mark: the saved consent is shown, its post is short already', async () => {
+      channelOn.set(true);
+      await setup(5, game({ id: 5, status: 'recruiting', ageRating: '16+', showInChannel: true }));
+      expect(box()!.checked).toBe(true);
+      expect(hint().trim()).toBe('games.form.channel.ageHint');
+    });
+
+    it('a draft saved before Plan 39 with an age mark keeps its own «off»', async () => {
       channelOn.set(true);
       localStorage.setItem(
         'nri.gameDraft.1.5',
@@ -1315,9 +1315,8 @@ describe('GameForm', () => {
         }),
       );
       await setup(5, game({ id: 5, showInChannel: true }));
-      expect(box()!.disabled).toBe(true);
-      await choose('ageRating', 'games.ageRating.none');
-      expect(box()!.checked).toBe(true);
+      expect(box()!.disabled).toBe(false);
+      expect(box()!.checked).toBe(false);
     });
 
     it('CHANNEL_DISABLED is shown at the checkbox, focused and cleared by unchecking', async () => {

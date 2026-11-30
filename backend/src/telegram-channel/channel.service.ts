@@ -139,6 +139,7 @@ async function desiredPosts(deps: Deps, ids: number[], now: Date): Promise<Map<n
     const post = channelPost(
       {
         view: toGameView(dto, row.gmUserId, null, false, now),
+        full: dto,
         consent: row.showInChannel,
         gmBlocked: gone.has(row.gmUserId) || (isPaid(row.priceUah) && noPaidGms.has(row.gmUserId)),
         dead: row.deadAt !== null,
@@ -304,7 +305,6 @@ export async function reconcileChannelPosts(
         inArray(channelPosts.state, ['pending', 'posted']),
         or(
           eq(games.showInChannel, false),
-          ne(games.ageRating, 'none'),
           eq(games.closedByAdmin, true),
           isNotNull(games.deadAt),
           ne(users.status, 'active'),
@@ -374,7 +374,7 @@ export async function syncChannelPost(
   }
 }
 
-/** Стан допису для майстра; `null` — допису немає й не буде (причина — видна майстру: вік тощо). */
+/** Стан допису для майстра; `null` — допису немає й не буде (причина — видна майстру: набір тощо). */
 export async function channelPostDto(
   deps: Deps,
   gameId: number,
@@ -505,7 +505,7 @@ async function lockGms(tx: Tx, gameIds: number[]): Promise<void> {
 /**
  * Видає боту завдання одною транзакцією: `FOR UPDATE SKIP LOCKED` і лок не дають видати рядок
  * двічі. Дія й текст рахуються вже під блокуванням рядка з поточної гри, тож щойно відкликана
- * згода, піднятий вік чи закриття не публікуються, навіть якщо звірення ще не було. Добова межа
+ * згода, деталі гри з піднятим віком чи закриття не публікуються, навіть якщо звірення ще не було. Добова межа
  * майстра рахується під блокуванням його рядка. Канал вимкнено — нічого.
  */
 export async function claimChannelPosts(
