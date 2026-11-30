@@ -128,8 +128,9 @@
   // Наведення / фокус на знак із назвою в шапці: світіння кольору знака (світла шапка задає
   // своє — відблиск; див. --nri-brand-hover у дизайнах).
   --nri-brand-hover: drop-shadow(0 0 6px var(--sc-mark));
-  --nri-game-busy-stripe: var(--sc-amber-line);
-  --nri-game-busy-edge: var(--sc-amber);
+  --nri-cell-busy: var(--sc-cell-busy);
+  --nri-game-busy-stripe: var(--sc-game-busy-stripe, var(--sc-amber-line));
+  --nri-game-busy-edge: var(--sc-game-busy-edge, var(--sc-amber));
   --nri-game-busy-hatch: repeating-linear-gradient(
     -45deg,
     var(--nri-game-busy-stripe) 0 3px,

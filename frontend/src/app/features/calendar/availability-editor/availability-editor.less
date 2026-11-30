@@ -1,14 +1,6 @@
 :host {
   display: block;
   min-width: 0;
-  // Зайнято: заливка з поперечними рисками — відмінна від суцільного «вільно» й діагональної
-  // штриховки й без кольору.
-  --nri-cell-busy: color-mix(in srgb, var(--nri-text) 62%, var(--nri-surface));
-  --nri-cell-busy-bars: repeating-linear-gradient(
-    0deg,
-    var(--nri-surface) 0 2px,
-    transparent 2px 6px
-  );
 }
 
 .editor {
@@ -202,11 +194,11 @@ h2 {
   }
 
   &.taken {
-    background: var(--nri-cell-busy-bars), var(--nri-cell-busy);
+    background: var(--nri-cell-busy);
   }
 
   &.taken:hover {
-    background: var(--nri-cell-busy-bars), var(--nri-text);
+    background: color-mix(in srgb, var(--nri-cell-busy) 80%, var(--nri-text));
   }
 
   &:focus-visible {
@@ -223,7 +215,7 @@ h2 {
     box-shadow: inset 3px 0 0 var(--nri-game-busy-edge);
   }
 
-  // Над «вільно» — кольором тексту на ньому: у «Підземеллі» штриховка й «вільно» одного кольору.
+  // Над позначками — їхнім контрастним кольором: у «Підземеллі» штриховка й «вільно» одного кольору.
   &.on.game-busy,
   &.on.game-busy:hover {
     background-image: repeating-linear-gradient(
@@ -236,7 +228,12 @@ h2 {
 
   &.taken.game-busy,
   &.taken.game-busy:hover {
-    background-image: var(--nri-game-busy-hatch), var(--nri-cell-busy-bars);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--nri-surface) 75%, transparent) 0 3px,
+      transparent 3px 7px
+    );
+    box-shadow: inset 3px 0 0 var(--nri-surface);
   }
 }
 
@@ -307,7 +304,7 @@ h2 {
   }
 
   &.busy {
-    background: var(--nri-cell-busy-bars), var(--nri-cell-busy);
+    background: var(--nri-cell-busy);
   }
 
   &.game-busy {
