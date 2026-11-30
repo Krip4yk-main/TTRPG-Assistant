@@ -52,6 +52,23 @@ describe('TimezoneField', () => {
     expect(options()).toEqual([]);
   });
 
+  it('the zone in the field is marked, even when it was not chosen from the list', async () => {
+    const marked = () =>
+      [...document.querySelectorAll<HTMLElement>('mat-option[aria-selected="true"]')].map((o) =>
+        o.textContent!.trim(),
+      );
+    arrow().click();
+    await settle();
+    expect(marked()).toEqual(['Europe/Kyiv']);
+    arrow().click();
+    tz.setValue('Asia/Tokyo');
+    await settle();
+    arrow().click();
+    await settle();
+    expect(marked()).toEqual(['Asia/Tokyo']);
+    expect(tz.value).toBe('Asia/Tokyo');
+  });
+
   it('no native list; the input is described and not part of browser autofill', () => {
     expect(el.querySelector('datalist')).toBeNull();
     expect(input().hasAttribute('list')).toBe(false);

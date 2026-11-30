@@ -2,7 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   type ElementRef,
+  Injector,
+  afterNextRender,
   computed,
+  inject,
   input,
   signal,
   viewChild,
@@ -49,6 +52,7 @@ export class TimezoneField {
   readonly describedBy = input('');
 
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+  private readonly injector = inject(Injector);
   private readonly trigger = viewChild.required(MatAutocompleteTrigger);
   protected readonly errorState = eagerErrorState;
   /** Набране відтоді, як список відкрито. */
@@ -79,6 +83,17 @@ export class TimezoneField {
   }
 
   protected opened(): void {
-    this.current.set(this.control().value);
+    const value = this.control().value;
+    this.current.set(value);
+    // Позначка — і в поясу, який підставив сайт: сама вона ставиться лише після вибору зі списку.
+    afterNextRender(
+      () => {
+        for (const option of this.trigger().autocomplete.options) {
+          if (option.value === value) option.select(false);
+          else option.deselect(false);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 }
