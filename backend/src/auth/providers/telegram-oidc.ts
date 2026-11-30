@@ -20,6 +20,18 @@ function telegramIdOf(claim: unknown): string {
   return id;
 }
 
+/**
+ * Basic, як у документації Telegram: `base64(client_id:client_secret)` без відсоткового кодування
+ * частин. `ClientSecretBasic` бібліотеки кодує їх (RFC 6749), і секрет із «-» чи «_» не збігся б.
+ */
+const plainBasic =
+  (clientSecret: string): oidc.ClientAuth =>
+  (_as, client, body, headers) => {
+    const credentials = Buffer.from(`${client.client_id}:${clientSecret}`).toString('base64');
+    headers.set('authorization', `Basic ${credentials}`);
+    body.set('client_id', client.client_id);
+  };
+
 const text = (claim: unknown): string | undefined =>
   typeof claim === 'string' && claim !== '' ? claim : undefined;
 
@@ -42,7 +54,7 @@ export function createTelegramProvider(opts: {
         opts.clientId,
         // Типовий алгоритм у BotFather; інший там обирати не треба (вхід його не прийме).
         { id_token_signed_response_alg: 'RS256' },
-        oidc.ClientSecretBasic(opts.clientSecret),
+        plainBasic(opts.clientSecret),
         {
           execute: [oidc.enableNonRepudiationChecks],
           timeout: PROVIDER_TIMEOUT_SEC,

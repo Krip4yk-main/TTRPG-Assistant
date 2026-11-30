@@ -52,6 +52,17 @@ const OAUTH_COOKIE_PATH = '/api/auth';
 const callbackParamsOf = (req: Request): URLSearchParams =>
   new URL(req.originalUrl, 'http://callback.invalid').searchParams;
 
+/** Код помилки OAuth (`invalid_grant`) або назва claim, що не збігся, — без значень. */
+const oauthReason = (cause: unknown, depth = 0): string | undefined => {
+  if (typeof cause !== 'object' || cause === null || depth > 3) return undefined;
+  const { body, claim, error } = cause as Record<string, unknown>;
+  const inBody = typeof body === 'object' && body !== null ? Reflect.get(body, 'error') : undefined;
+  const found = [error, inBody, claim].find((v) => typeof v === 'string');
+  // Бібліотека загортає помилку: причина — глибше.
+  if (found === undefined) return oauthReason((cause as { cause?: unknown }).cause, depth + 1);
+  return /^[\w.:-]{1,64}$/.test(found as string) ? (found as string) : undefined;
+};
+
 /** Безпечне для логів зведення помилки провайдера: без code/verifier/секретів і тіл відповідей. */
 const oauthErrSummary = (err: unknown) => {
   if (!(err instanceof Error)) return { message: String(err) };
@@ -60,6 +71,7 @@ const oauthErrSummary = (err: unknown) => {
     name: err.name,
     code: typeof code === 'string' ? code : undefined,
     message: err.message,
+    reason: oauthReason(err.cause),
   };
 };
 

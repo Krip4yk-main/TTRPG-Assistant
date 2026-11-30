@@ -24,7 +24,8 @@ import { sign, TEST_BOT_TOKEN } from './telegram-sign.js';
  */
 const ISSUER = 'https://oauth.telegram.org';
 const CLIENT_ID = '123456789';
-const CLIENT_SECRET = ['telegram', 'client', 'secret'].join('-');
+/** З «-» і «_»: відсоткового кодування в Basic Telegram не розуміє. */
+const CLIENT_SECRET = ['telegram', 'client_secret', 'x~y'].join('-');
 const BASE = 'https://nri.example';
 const REDIRECT = `${BASE}/api/auth/telegram/callback`;
 /** Telegram id людини; `sub` у токені — навмисно інше число. */
@@ -49,6 +50,8 @@ const json = (x: unknown, status = 200) =>
   new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json' } });
 
 let idToken = '';
+/** Telegram віддає помилки обміну з кодом 200. */
+let tokenError = '';
 let tokenCalls: { body: URLSearchParams; auth: string | null }[] = [];
 const fakeFetch = async (url: string, init?: RequestInit): Promise<Response> => {
   if (url === `${ISSUER}/.well-known/openid-configuration`) {
@@ -72,6 +75,7 @@ const fakeFetch = async (url: string, init?: RequestInit): Promise<Response> => 
       body: new URLSearchParams(String(init?.body)),
       auth: new Headers(init?.headers).get('authorization'),
     });
+    if (tokenError) return json({ error: tokenError });
     return json({ access_token: 'at', token_type: 'Bearer', expires_in: 3600, id_token: idToken });
   }
   throw new Error(`unexpected network call in test: ${url}`);
@@ -107,6 +111,7 @@ const app = createApp(deps);
 
 beforeEach(async () => {
   idToken = jwt(claims());
+  tokenError = '';
   tokenCalls = [];
   resetOwnerBootstrapWarning();
   await resetDb(db);
@@ -159,7 +164,9 @@ describe('telegram provider (openid-client)', () => {
     const [call] = tokenCalls;
     expect(call!.body.get('code_verifier')).toBe(flow.codeVerifier);
     expect(call!.body.get('redirect_uri')).toBe(REDIRECT);
-    expect(call!.auth).toMatch(/^Basic /);
+    const credentials = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
+    expect(call!.auth).toBe(`Basic ${credentials}`);
+    expect(call!.body.get('client_id')).toBe(CLIENT_ID);
     expect(call!.body.has('client_secret')).toBe(false);
   });
 
@@ -259,6 +266,21 @@ describe('маршрути', () => {
       expect(await db.select().from(sessions)).toEqual([]);
       expect(await db.select().from(users)).toEqual([]);
       expect(JSON.stringify(log.mock.calls)).not.toContain(CLIENT_SECRET);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('відмова обміну: у журналі код причини без значень', async () => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    try {
+      tokenError = 'invalid_grant';
+      const { res } = await oidcLogin();
+      expect(res.headers.location).toBe('/login?error=OAUTH_STATE_INVALID');
+      expect(log.mock.calls[0]![0]).toMatchObject({ error: { reason: 'invalid_grant' } });
+      tokenError = 'довгий текст з <даними>';
+      await oidcLogin();
+      expect(log.mock.calls[1]![0]).toMatchObject({ error: { reason: undefined } });
     } finally {
       log.mockRestore();
     }
