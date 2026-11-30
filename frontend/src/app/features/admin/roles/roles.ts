@@ -66,7 +66,7 @@ export class AdminRoles {
   protected readonly form = new FormGroup({ q: this.query });
   private readonly q = signal('');
   protected readonly list = new Paged<AdminUserListItemDto>(
-    (cursor) => this.api.users(this.q(), cursor),
+    (cursor) => this.api.users({ q: this.q() }, cursor),
     (u) => u.publicId,
   );
 

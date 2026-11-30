@@ -1,4 +1,5 @@
-<a class="back" routerLink="/admin/users">
+<!-- Фільтри списку — в адресі: повертаємося до того самого. -->
+<a class="back" routerLink="/admin/users" queryParamsHandling="preserve">
   <mat-icon aria-hidden="true">arrow_back</mat-icon>
   {{ 'admin.users.back' | translate }}
 </a>

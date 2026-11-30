@@ -1,36 +1,109 @@
-<form class="toolbar search" role="search" [formGroup]="form" (ngSubmit)="search()">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="query">
-    <mat-label>{{ 'admin.users.search' | translate }}</mat-label>
-    <input matInput class="q" formControlName="q" maxlength="32" autocomplete="off" />
-    <mat-hint>{{ 'admin.users.searchHint' | translate }}</mat-hint>
-  </mat-form-field>
-  <button mat-flat-button type="submit" class="find">
-    <mat-icon aria-hidden="true">search</mat-icon>
-    {{ 'admin.users.find' | translate }}
-  </button>
+<form class="toolbar" role="search" [formGroup]="form" (ngSubmit)="apply()">
+  <div class="search">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="query">
+      <mat-label>{{ 'admin.users.search' | translate }}</mat-label>
+      <input
+        matInput
+        class="q"
+        type="search"
+        formControlName="q"
+        [attr.maxlength]="queryMax"
+        autocomplete="off"
+      />
+      <mat-hint>{{ 'admin.users.searchHint' | translate }}</mat-hint>
+    </mat-form-field>
+    <button mat-flat-button type="submit" class="find">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      {{ 'admin.users.find' | translate }}
+    </button>
+  </div>
+  <div class="filters">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.users.filter.role' | translate }}</mat-label>
+      <mat-select class="role" formControlName="role">
+        <mat-option value="">{{ 'admin.users.filter.any' | translate }}</mat-option>
+        @for (r of roles; track r) {
+          <mat-option [value]="r">{{
+            (r === 'staff' ? 'admin.users.filter.staff' : 'admin.roles.names.' + r) | translate
+          }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.users.filter.state' | translate }}</mat-label>
+      <mat-select class="state" formControlName="state">
+        <mat-option value="">{{ 'admin.users.filter.any' | translate }}</mat-option>
+        @for (s of states; track s) {
+          <mat-option [value]="s">{{ 'admin.users.filter.states.' + s | translate }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.users.filter.telegram' | translate }}</mat-label>
+      <mat-select class="telegram" formControlName="telegram">
+        <mat-option value="">{{ 'admin.users.filter.any' | translate }}</mat-option>
+        @for (t of telegram; track t) {
+          <mat-option [value]="t">{{
+            'admin.users.filter.telegramValues.' + t | translate
+          }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.users.sort.label' | translate }}</mat-label>
+      <mat-select class="sort" formControlName="sort">
+        @for (s of sorts; track s) {
+          <mat-option [value]="s">{{ 'admin.users.sort.' + s | translate }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
 </form>
+
+<div class="summary">
+  <p class="nri-muted total" role="status">
+    @if (total(); as n) {
+      {{ 'admin.users.total' | translate: { count: n } }}
+    }
+  </p>
+  @if (filtered()) {
+    <button mat-button type="button" class="reset" (click)="reset()">
+      {{ 'admin.users.filter.reset' | translate }}
+    </button>
+  }
+</div>
 
 <ul class="list users">
   @for (u of list.items(); track u.publicId) {
     <li class="nri-card row" [attr.data-user]="u.publicId">
-      <a class="name" [routerLink]="['/admin/users', u.publicId]">
-        @if (u.status === 'deleted') {
-          <span class="nri-muted">{{ 'user.deleted' | translate }}</span>
-        } @else {
-          {{ u.nickname || ('user.noNickname' | translate) }}
+      <div class="who">
+        <a class="name" [routerLink]="['/admin/users', u.publicId]" queryParamsHandling="preserve">
+          @if (u.status === 'deleted') {
+            <span class="nri-muted">{{ 'user.deleted' | translate }}</span>
+          } @else {
+            {{ u.nickname || ('user.noNickname' | translate) }}
+          }
+        </a>
+        <span class="nri-muted public-id">{{ u.publicId }}</span>
+      </div>
+      <div class="marks">
+        @if (u.role !== 'user') {
+          <span class="status">{{ 'admin.roles.names.' + u.role | translate }}</span>
         }
-      </a>
-      <span class="nri-muted public-id">{{ u.publicId }}</span>
-      @if (u.role !== 'user') {
-        <span class="status">{{ 'admin.roles.names.' + u.role | translate }}</span>
-      }
-      @if (u.role !== 'user' && u.status === 'active' && !u.hasTelegram) {
-        <span class="status no-telegram" data-status="actioned">{{
-          'admin.roles.noTelegram' | translate
-        }}</span>
-      }
-      @if (u.isBanned) {
-        <span class="status" data-status="actioned">{{ 'moderation.blocked' | translate }}</span>
+        @if (u.role !== 'user' && u.status === 'active' && !u.hasTelegram) {
+          <span class="status no-telegram" data-status="actioned">{{
+            'admin.roles.noTelegram' | translate
+          }}</span>
+        }
+        @if (u.isBanned) {
+          <span class="status" data-status="actioned">{{ 'moderation.blocked' | translate }}</span>
+        }
+      </div>
+      @if (u.createdAt) {
+        <p class="registered">
+          <span class="nri-muted">{{ 'admin.users.registered' | translate }}</span>
+          <time [attr.datetime]="u.createdAt">{{ u.createdAt | adminDate }}</time>
+        </p>
       }
     </li>
   }

@@ -1,25 +1,96 @@
+.toolbar {
+  flex-flow: column nowrap;
+  align-items: stretch;
+}
+
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--nri-space-md);
+}
+
 .query {
   flex: 1 1 280px;
   max-width: 420px;
+}
+
+.find {
+  min-height: 56px;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: var(--nri-space-md);
+}
+
+// Місце під підсумок — завжди, щоб список не стрибав.
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm) var(--nri-space-md);
+  min-height: 48px;
+  margin-bottom: var(--nri-space-sm);
+}
+
+.total {
+  margin: 0;
 }
 
 .users {
   gap: var(--nri-space-sm);
 }
 
+// Хто — позначки — реєстрація; на вузькому — одне під одним.
 .row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--nri-space-sm) var(--nri-space-md);
+  gap: var(--nri-space-xs) var(--nri-space-md);
   padding: var(--nri-space-sm) var(--nri-space-md);
 }
 
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--nri-space-md);
+  min-width: 0;
+}
+
 .name {
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
 .public-id {
   font-family: monospace;
   font-size: 0.85rem;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+}
+
+.registered {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--nri-space-sm);
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .marks:empty {
+    display: none;
+  }
 }

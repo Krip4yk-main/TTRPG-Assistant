@@ -312,9 +312,29 @@ export const adminRatingsQuerySchema = z.object({
 });
 export type AdminRatingsQuery = z.input<typeof adminRatingsQuerySchema>;
 
-/** Query `GET /api/admin/users`: нік (початок, без регістру) або точний `publicId`. */
+/** Роль у фільтрі користувачів; `staff` — уся адміністрація. */
+export const ADMIN_USER_ROLE_FILTERS = ['user', 'staff', 'moderator', 'admin', 'owner'] as const;
+export type AdminUserRoleFilter = (typeof ADMIN_USER_ROLE_FILTERS)[number];
+
+/** Стан: `active` — не видалений і не заблокований; `banned` — заблокований (і видалений теж). */
+export const ADMIN_USER_STATE_FILTERS = ['active', 'banned', 'deleted'] as const;
+export type AdminUserStateFilter = (typeof ADMIN_USER_STATE_FILTERS)[number];
+
+/** Прив'язаний Telegram; видалених (способи входу приховані) фільтр не показує. */
+export const ADMIN_USER_TELEGRAM_FILTERS = ['yes', 'no'] as const;
+export type AdminUserTelegramFilter = (typeof ADMIN_USER_TELEGRAM_FILTERS)[number];
+
+/** За реєстрацією чи ніком (без ніку — у кінці). */
+export const ADMIN_USER_SORTS = ['oldest', 'newest', 'nickname', 'nickname_desc'] as const;
+export type AdminUserSort = (typeof ADMIN_USER_SORTS)[number];
+
+/** Query `GET /api/admin/users`: частина ніку (без регістру) або точний `publicId`, фільтри. */
 export const adminUsersQuerySchema = z.object({
   q: z.preprocess(emptyAsUndefined, z.string().trim().min(1).max(32).optional()),
+  role: z.preprocess(emptyAsUndefined, z.enum(ADMIN_USER_ROLE_FILTERS).optional()),
+  state: z.preprocess(emptyAsUndefined, z.enum(ADMIN_USER_STATE_FILTERS).optional()),
+  telegram: z.preprocess(emptyAsUndefined, z.enum(ADMIN_USER_TELEGRAM_FILTERS).optional()),
+  sort: z.preprocess(emptyAsUndefined, z.enum(ADMIN_USER_SORTS).default('oldest')),
   cursor: cursorParam,
   limit: limitParam,
 });
@@ -344,6 +364,14 @@ export interface AdminUserListItemDto {
   isBanned: boolean;
   /** Чи прив'язаний Telegram (персонал без нього — позначка «Без Telegram», План 20). */
   hasTelegram: boolean;
+  /** Дата реєстрації; старий бекенд не віддає. */
+  createdAt?: string;
+}
+
+/** Відповідь `GET /api/admin/users`. */
+export interface AdminUsersPageDto extends AdminPageDto<AdminUserListItemDto> {
+  /** Скільки людей відповідає фільтрам: лише на першій сторінці (старий бекенд не віддає). */
+  total?: number;
 }
 
 /**

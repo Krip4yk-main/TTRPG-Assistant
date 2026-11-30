@@ -15,7 +15,11 @@ import type {
   AdminTextAlertDto,
   SponsorMoveDirection,
   AdminUserDto,
-  AdminUserListItemDto,
+  AdminUserRoleFilter,
+  AdminUserSort,
+  AdminUserStateFilter,
+  AdminUserTelegramFilter,
+  AdminUsersPageDto,
   AppealDecisionInput,
   AppealDto,
   AssignableRole,
@@ -37,6 +41,15 @@ function params(values: Record<string, string | number | null | undefined>): Htt
     if (v !== null && v !== undefined && v !== '') p = p.set(k, String(v));
   }
   return p;
+}
+
+/** Фільтри користувачів; порожній рядок — будь-що. */
+export interface AdminUserFilters {
+  q: string;
+  role: AdminUserRoleFilter | '';
+  state: AdminUserStateFilter | '';
+  telegram: AdminUserTelegramFilter | '';
+  sort: AdminUserSort;
 }
 
 /**
@@ -64,9 +77,9 @@ export class AdminApi {
     return this.http.post<ComplaintDto>(`/api/admin/complaints/${id}/action`, { sanction });
   }
 
-  users(q: string, cursor?: number | null): Observable<AdminPageDto<AdminUserListItemDto>> {
-    return this.http.get<AdminPageDto<AdminUserListItemDto>>('/api/admin/users', {
-      params: params({ q, cursor }),
+  users(filters: Partial<AdminUserFilters>, cursor?: number | null): Observable<AdminUsersPageDto> {
+    return this.http.get<AdminUsersPageDto>('/api/admin/users', {
+      params: params({ ...filters, cursor }),
     });
   }
 

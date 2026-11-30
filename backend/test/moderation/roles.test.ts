@@ -262,6 +262,7 @@ describe('admin users: search and card', () => {
       status: 'active',
       isBanned: false,
       hasTelegram: true,
+      createdAt: expect.any(String),
     });
     const byId = await call('get', `/api/admin/users?q=${a.publicId}`, mod.cookie);
     expect(byId.body.items.map((u: { publicId: string }) => u.publicId)).toEqual([a.publicId]);
@@ -270,6 +271,100 @@ describe('admin users: search and card', () => {
     expect(page.body.items).toHaveLength(2);
     expect(page.body.nextCursor).not.toBeNull();
     expect((await call('get', '/api/admin/users', a.cookie)).status).toBe(403);
+  });
+
+  it('filters: part of the nickname, role, state, Telegram; only staff; unknown values — 400', async () => {
+    const mod = await user('moderator', 'Mod');
+    await user('admin', 'LegacyAdmin', { telegram: false });
+    await user('owner', 'Boss');
+    await user('user', 'Frodo');
+    const banned = await user('user', 'Grima', { telegram: false });
+    await db.update(users).set({ isBanned: true }).where(eq(users.id, banned.id));
+    const gone = await user('user', 'Gollum');
+    await db
+      .update(users)
+      .set({ status: 'deleted', nickname: null, deletedNickname: 'Gollum' })
+      .where(eq(users.id, gone.id));
+    await createUser(db, { status: 'pending', nickname: 'Frozen' });
+    const list = async (qs: string) => {
+      const res = await call('get', `/api/admin/users?${qs}`, mod.cookie);
+      expect(res.status, qs).toBe(200);
+      expect(res.body.total, qs).toBe(res.body.items.length);
+      return res.body.items.map((u: { nickname: string | null }) => u.nickname);
+    };
+    expect(await list('q=ROD')).toEqual(['Frodo']);
+    // Прихований нік видаленого не знаходиться.
+    expect(await list('q=gollum')).toEqual([]);
+    expect(await list('role=staff')).toEqual(['Mod', 'LegacyAdmin', 'Boss']);
+    expect(await list('role=admin')).toEqual(['LegacyAdmin']);
+    expect(await list('role=user')).toEqual(['Frodo', 'Grima', null]);
+    expect(await list('state=active&role=user')).toEqual(['Frodo']);
+    expect(await list('state=banned')).toEqual(['Grima']);
+    expect(await list('state=deleted')).toEqual([null]);
+    expect(await list('telegram=no')).toEqual(['LegacyAdmin', 'Grima']);
+    expect(await list('telegram=yes&role=user')).toEqual(['Frodo']);
+    expect(await list('telegram=no&role=staff')).toEqual(['LegacyAdmin']);
+    expect(await list('role=&state=&telegram=&sort=')).toHaveLength(6);
+    for (const bad of [
+      'role=god',
+      'state=x',
+      'telegram=1',
+      'sort=age',
+      'sort=nickname&cursor=999999',
+    ]) {
+      expect((await call('get', `/api/admin/users?${bad}`, mod.cookie)).status, bad).toBe(400);
+    }
+  });
+
+  it('sorting: registration and nickname both ways; pages neither repeat nor skip', async () => {
+    const mod = await user('moderator', 'Mila');
+    for (const n of ['Ярина', 'anna', 'Богдан', 'Zed']) await user('user', n);
+    for (const n of ['X1', 'X2']) {
+      const u = await user('user', n);
+      await db.update(users).set({ status: 'deleted', nickname: null }).where(eq(users.id, u.id));
+    }
+    // Реєстрація — за датою, не за id; однакові дати (двоє на сторінці й між сторінками) — за id.
+    const at = async (nickname: string, iso: string) =>
+      db
+        .update(users)
+        .set({ createdAt: new Date(iso) })
+        .where(eq(users.nickname, nickname));
+    const same = '2026-03-01T10:00:00.000Z';
+    for (const n of ['Mila', 'anna', 'Богдан']) await at(n, same);
+    await at('Zed', '2026-02-01T10:00:00.000Z');
+    await at('Ярина', '2026-04-01T10:00:00.000Z');
+    const walk = async (sort: string) => {
+      const out: (string | null)[] = [];
+      let cursor: number | null = null;
+      let total: number | undefined;
+      do {
+        const res: {
+          body: { items: { nickname: string | null }[]; nextCursor: number | null; total?: number };
+        } = await call(
+          'get',
+          `/api/admin/users?limit=2&sort=${sort}${cursor ? `&cursor=${cursor}` : ''}`,
+          mod.cookie,
+        );
+        expect('total' in res.body).toBe(cursor === null);
+        total ??= res.body.total;
+        out.push(...res.body.items.map((u) => u.nickname));
+        cursor = res.body.nextCursor;
+      } while (cursor !== null);
+      expect(total).toBe(out.length);
+      return out;
+    };
+    expect(await walk('oldest')).toEqual(['Zed', 'Mila', 'anna', 'Богдан', 'Ярина', null, null]);
+    expect(await walk('newest')).toEqual([null, null, 'Ярина', 'Богдан', 'anna', 'Mila', 'Zed']);
+    expect(await walk('nickname')).toEqual(['anna', 'Mila', 'Zed', 'Богдан', 'Ярина', null, null]);
+    expect(await walk('nickname_desc')).toEqual([
+      'Ярина',
+      'Богдан',
+      'Zed',
+      'Mila',
+      'anna',
+      null,
+      null,
+    ]);
   });
 
   it('hasTelegram flag in the list and the card (staff without Telegram are flagged)', async () => {

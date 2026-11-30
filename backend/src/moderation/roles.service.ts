@@ -1,11 +1,32 @@
-import { and, asc, desc, eq, exists, inArray, isNull, like, ne, or, gt, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  lt,
+  ne,
+  not,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import {
   adminUsersQuerySchema,
   ownerTransferSchema,
   roleChangeSchema,
-  type AdminPageDto,
   type AdminUserDto,
   type AdminUserListItemDto,
+  type AdminUserRoleFilter,
+  type AdminUserSort,
+  type AdminUserStateFilter,
+  type AdminUsersPageDto,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { evictUserSessionCache } from '../auth/session.service.js';
@@ -51,17 +72,73 @@ export async function hasTelegram(db: DbLike, userId: number): Promise<boolean> 
 
 // ---------- пошук і картка ----------
 
+const roleFilter = (role: AdminUserRoleFilter | undefined): SQL | undefined =>
+  role === undefined ? undefined : role === 'staff' ? ne(users.role, 'user') : eq(users.role, role);
+
+const stateFilter = (state: AdminUserStateFilter | undefined): SQL | undefined => {
+  if (state === 'active') return and(eq(users.status, 'active'), eq(users.isBanned, false));
+  if (state === 'banned') return eq(users.isBanned, true);
+  return state === 'deleted' ? eq(users.status, 'deleted') : undefined;
+};
+
+/** Порядок списку; без ніку (видалені) за ніком — у кінці, за id. */
+const userOrder: Record<AdminUserSort, SQL[]> = {
+  oldest: [asc(users.createdAt), asc(users.id)],
+  newest: [desc(users.createdAt), desc(users.id)],
+  nickname: [asc(isNull(users.nickname)), asc(users.nickname), asc(users.id)],
+  nickname_desc: [asc(isNull(users.nickname)), desc(users.nickname), asc(users.id)],
+};
+
+/** Умова «після рядка `cursor`» у цьому порядку; за тим, що в ньому зараз. */
+async function afterCursor(
+  db: DbLike,
+  sort: AdminUserSort,
+  cursor: number | undefined,
+): Promise<SQL | undefined> {
+  if (cursor === undefined) return undefined;
+  const [row] = await db
+    .select({ nickname: users.nickname, createdAt: users.createdAt })
+    .from(users)
+    .where(eq(users.id, cursor));
+  if (!row) throw new AppError(400, 'VALIDATION');
+  if (sort === 'oldest' || sort === 'newest') {
+    const after = sort === 'oldest' ? gt : lt;
+    return or(
+      after(users.createdAt, row.createdAt),
+      and(eq(users.createdAt, row.createdAt), after(users.id, cursor)),
+    );
+  }
+  if (row.nickname === null) return and(isNull(users.nickname), gt(users.id, cursor));
+  const next = sort === 'nickname' ? gt : lt;
+  return or(next(users.nickname, row.nickname), isNull(users.nickname));
+}
+
 /**
- * `GET /api/admin/users?q=&cursor=&limit=` (модератор+): за точним `publicId` або початком ніку
- * (без регістру), без незавершених реєстрацій; за id за зростанням (`cursor` — останній id).
+ * `GET /api/admin/users` (модератор+): за точним `publicId` або частиною ніку (без регістру), з
+ * фільтрами ролі, стану й Telegram, без незавершених реєстрацій (`cursor` — id останнього рядка).
+ * Фільтри — лише за тим, що й так видно в рядку.
  */
 export async function searchUsers(
   deps: Pick<AppDeps, 'db'>,
   viewer: StaffViewer,
   query: unknown,
-): Promise<AdminPageDto<AdminUserListItemDto>> {
+): Promise<AdminUsersPageDto> {
   assertCan(viewer.role, 'complaints.review');
-  const { q, cursor, limit } = adminUsersQuerySchema.parse(query);
+  const { q, role, state, telegram, sort, cursor, limit } = adminUsersQuerySchema.parse(query);
+  const linked = telegramLinked(deps.db, users.id);
+  const matches = and(
+    ne(users.status, 'pending'),
+    q
+      ? or(
+          eq(users.publicId, q),
+          and(isNotNull(users.nickname), like(users.nickname, `%${escapeLike(q)}%`)),
+        )
+      : undefined,
+    roleFilter(role),
+    stateFilter(state),
+    // Способи входу видаленого приховані: ні «з Telegram», ні «без» його не називають.
+    telegram && and(ne(users.status, 'deleted'), telegram === 'yes' ? linked : not(linked)),
+  );
   const rows = await deps.db
     .select({
       id: users.id,
@@ -71,18 +148,17 @@ export async function searchUsers(
       role: users.role,
       status: users.status,
       isBanned: users.isBanned,
-      hasTelegram: telegramLinked(deps.db, users.id),
+      hasTelegram: linked,
+      createdAt: users.createdAt,
     })
     .from(users)
-    .where(
-      and(
-        ne(users.status, 'pending'),
-        q ? or(eq(users.publicId, q), like(users.nickname, `${escapeLike(q)}%`)) : undefined,
-        cursor !== undefined ? gt(users.id, cursor) : undefined,
-      ),
-    )
-    .orderBy(asc(users.id))
+    .where(and(matches, await afterCursor(deps.db, sort, cursor)))
+    .orderBy(...userOrder[sort])
     .limit(limit + 1);
+  const total =
+    cursor === undefined
+      ? (await deps.db.select({ n: count() }).from(users).where(matches))[0]!.n
+      : undefined;
   const page = rows.slice(0, limit);
   return {
     items: page.map((r) => ({
@@ -94,8 +170,10 @@ export async function searchUsers(
       isBanned: r.isBanned,
       // MySQL віддає EXISTS числом 0/1. Способи входу видаленого приховані, як у стертого.
       hasTelegram: r.status !== 'deleted' && Boolean(Number(r.hasTelegram)),
+      createdAt: r.createdAt.toISOString(),
     })),
     nextCursor: rows.length > limit ? page[page.length - 1]!.id : null,
+    ...(total === undefined ? {} : { total }),
   };
 }
 
