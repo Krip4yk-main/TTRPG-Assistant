@@ -120,7 +120,7 @@ describe('secrets.yml', () => {
     );
     for (const [, name, secret, variable] of listed)
       assert.deepEqual([secret, variable], [name, name]);
-    assert.equal(yml.match(/secrets\./g).length, ALLOWED.length);
+    assert.equal(yml.match(/\$\{\{[^}]*secrets/g).length, ALLOWED.length);
     assert.ok(!/toJSON|set -x|-o xtrace|secrets: inherit/.test(yml));
   });
 });
