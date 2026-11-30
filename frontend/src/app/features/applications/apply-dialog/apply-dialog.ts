@@ -262,9 +262,10 @@ export class ApplyDialog {
     this.focus(`input.constraint[data-index="${index}"]`);
   }
 
-  /** Мої збережені межі з профілю (порожньо — кнопку підстановки не показуємо). */
+  /** Мої збережені межі з профілю; порожньо чи без чинної згоди кнопку підстановки не показуємо. */
   protected get myLimits(): string[] {
-    return this.auth.me()?.myLimits ?? [];
+    const me = this.auth.me();
+    return me && me.limitsConsent !== false ? (me.myLimits ?? []) : [];
   }
 
   /**

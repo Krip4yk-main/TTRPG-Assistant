@@ -1,15 +1,23 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
-import type { MeDto } from '@nri/shared';
+import { Subject, of } from 'rxjs';
+import { LEGAL_DOCS, type MeDto } from '@nri/shared';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 import { MyLimits, parseLimits } from './my-limits';
 
-const me = (myLimits: string[]) =>
-  ({ id: 1, status: 'active', timezone: 'Europe/Kyiv', myLimits }) as unknown as MeDto;
+const me = (myLimits: string[], limitsConsent?: boolean) =>
+  ({
+    id: 1,
+    status: 'active',
+    timezone: 'Europe/Kyiv',
+    myLimits,
+    limitsConsent,
+  }) as unknown as MeDto;
 
 describe('MyLimits', () => {
   let fixture: ComponentFixture<MyLimits>;
@@ -21,12 +29,26 @@ describe('MyLimits', () => {
     fixture.detectChanges();
   };
 
-  async function create(limits: string[]) {
+  const confirm = { answer: true };
+  const type = (value: string) => {
+    const ta = el().querySelector('textarea')!;
+    ta.value = value;
+    ta.dispatchEvent(new Event('input'));
+  };
+  const save = () => el().querySelector<HTMLButtonElement>('.actions button')!.click();
+  const put = () => http.expectOne((r) => r.method === 'PUT' && r.url === '/api/me/limits');
+
+  async function create(limits: string[], consent?: boolean) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTranslateService(),
+        provideRouter([]),
+        {
+          provide: MatDialog,
+          useValue: { open: () => ({ afterClosed: () => of(confirm.answer) }) },
+        },
         {
           provide: SocketService,
           useValue: {
@@ -38,7 +60,7 @@ describe('MyLimits', () => {
         },
       ],
     });
-    TestBed.inject(AuthStore).setMe(me(limits));
+    TestBed.inject(AuthStore).setMe(me(limits, consent));
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(MyLimits);
     await settle();
@@ -78,6 +100,74 @@ describe('MyLimits', () => {
     el().querySelector<HTMLButtonElement>('.actions button')!.click();
     await settle();
     expect(el().querySelector('[role=alert]')).toBeTruthy();
+  });
+
+  it('без згоди непорожні не надсилає, зі згодою — з її редакцією', async () => {
+    await create([], false);
+    type('Без павуків');
+    save();
+    await settle();
+    expect(el().querySelector('[role=alert]')!.textContent).toContain('myLimits.consent.required');
+    el().querySelector<HTMLInputElement>('mat-checkbox input')!.click();
+    save();
+    const req = put();
+    expect(req.request.body).toEqual({ limits: ['Без павуків'], consent: LEGAL_DOCS.limits });
+    req.flush(me(['Без павуків'], true));
+    await settle();
+    expect(el().querySelector('mat-checkbox')).toBeNull();
+    expect(el().querySelector('.given')).not.toBeNull();
+  });
+
+  it('чинна згода вдруге не надсилається', async () => {
+    await create(['Без павуків'], true);
+    type('Без крові');
+    save();
+    const req = put();
+    expect(req.request.body).toEqual({ limits: ['Без крові'] });
+    req.flush(me(['Без крові'], true));
+  });
+
+  it('старий бекенд (поля немає): без згоди й відкликання', async () => {
+    await create(['Без павуків']);
+    expect(el().querySelector('mat-checkbox, .withdraw, .given')).toBeNull();
+  });
+
+  it('збережені до згоди: пояснення, текст на місці, видалити можна без згоди', async () => {
+    await create(['Без павуків'], false);
+    expect(el().querySelector('.old')).not.toBeNull();
+    expect(el().querySelector('textarea')!.value).toBe('Без павуків');
+    el().querySelector<HTMLButtonElement>('.withdraw')!.click();
+    await settle();
+    const req = put();
+    expect(req.request.body).toEqual({ limits: [] });
+    req.flush(me([], false));
+    await settle();
+    expect(el().textContent).toContain('myLimits.consent.deleted');
+  });
+
+  it('відкликання: підтвердження, порожній список, повідомлення', async () => {
+    await create(['Без павуків'], true);
+    confirm.answer = false;
+    el().querySelector<HTMLButtonElement>('.withdraw')!.click();
+    await settle();
+    http.expectNone((r) => r.url === '/api/me/limits');
+    confirm.answer = true;
+    el().querySelector<HTMLButtonElement>('.withdraw')!.click();
+    await settle();
+    put().flush(me([], false));
+    await settle();
+    expect(el().querySelector('textarea')!.value).toBe('');
+    expect(el().textContent).toContain('myLimits.consent.withdrawn');
+  });
+
+  it('422 — згоду відкликано деінде: просить її знову, текст лишається', async () => {
+    await create(['Без павуків'], true);
+    type('Без крові');
+    save();
+    put().flush({ error: { code: 'LIMITS_CONSENT_REQUIRED' } }, { status: 422, statusText: 'X' });
+    await settle();
+    expect(el().querySelector('mat-checkbox')).not.toBeNull();
+    expect(el().querySelector('textarea')!.value).toBe('Без крові');
   });
 
   it('parseLimits trims, drops empties and duplicates', () => {

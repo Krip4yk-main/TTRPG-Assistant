@@ -19,6 +19,7 @@ import { NotificationBell } from '../../../../features/notifications/notificatio
 import { RateLink } from '../../../../features/ratings/rate-link/rate-link';
 import { SanctionsBanner } from '../../../../features/moderation/sanctions-banner/sanctions-banner';
 import { TextAlertsBanner } from '../../../../features/text-alerts/text-alerts-banner/text-alerts-banner';
+import { LegalBanner } from '../../../../features/legal/legal-banner/legal-banner';
 import { TourOffer } from '../../../../features/tour/tour-offer/tour-offer';
 import { AppVersion } from '../../../../shared/app-version/app-version';
 import { ReportMenu } from '../../../../shared/tester-report/report-menu';
@@ -48,6 +49,7 @@ import type { ShellSlot } from '../../../slots';
     RateLink,
     SanctionsBanner,
     TextAlertsBanner,
+    LegalBanner,
     TourOffer,
     AppVersion,
     TesterReport,

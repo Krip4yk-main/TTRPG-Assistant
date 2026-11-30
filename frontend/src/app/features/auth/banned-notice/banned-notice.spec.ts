@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { APPEAL_MESSAGE_MAX, type SanctionAppealStatus } from '@nri/shared';
+import { By } from '@angular/platform-browser';
+import { BanData } from './ban-data/ban-data';
 import { BannedNotice } from './banned-notice';
 
 describe('BannedNotice', () => {
@@ -32,6 +34,8 @@ describe('BannedNotice', () => {
   }
 
   afterEach(() => {
+    // «Мої дані» екрана блокування — власний тест.
+    http.match('/api/appeals/data');
     http.verify();
     el.remove();
   });
@@ -198,5 +202,14 @@ describe('BannedNotice', () => {
     http.expectOne('/api/appeals').flush({ id: 2 }, { status: 201, statusText: 'Created' });
     await settle();
     expect(stateTitle()).toBe('banned.sent.title');
+  });
+
+  it('дані стерто: підсумок у фокусі, апеляції й «Моїх даних» більше немає', async () => {
+    await create();
+    fixture.debugElement.query(By.directive(BanData)).componentInstance.erased.emit();
+    await settle();
+    expect(stateTitle()).toBe('banned.data.erasedTitle');
+    expect(document.activeElement).toBe(el.querySelector('.state-title'));
+    expect(el.querySelector('form, nri-ban-data')).toBeNull();
   });
 });

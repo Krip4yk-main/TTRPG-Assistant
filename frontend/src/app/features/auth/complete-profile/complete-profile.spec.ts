@@ -5,6 +5,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
+import { LEGAL_DOCS } from '@nri/shared';
+import { LegalNoticeStore } from '../../../core/legal/legal-notice.store';
 import { CompleteProfile } from './complete-profile';
 import { SocketService } from '../../../core/realtime/socket.service';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -62,10 +64,50 @@ describe('CompleteProfile', () => {
     expect(el.textContent).toContain('profile.errors.AGE_TOO_LOW');
   });
 
+  it('без галочки умов зареєструватись не можна; з нею надсилаються чинні редакції', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const form = fixture.componentInstance.form;
+    form.controls.nickname.setValue('Frodo');
+    form.controls.birthDate.setValue(yearsAgo(30));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(submitButton().disabled).toBe(true);
+    expect(
+      [...el.querySelectorAll('.legal a')].map((a) => [
+        a.getAttribute('href'),
+        a.getAttribute('target'),
+      ]),
+    ).toEqual([
+      ['/terms', '_blank'],
+      ['/privacy', '_blank'],
+    ]);
+    const box = el.querySelector<HTMLInputElement>('.legal input[type=checkbox]')!;
+    box.click();
+    box.click();
+    box.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(submitButton().disabled).toBe(true);
+    box.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    submitButton().click();
+    const req = http.expectOne('/api/me/complete-profile');
+    expect(req.request.body.acceptedLegal).toEqual({
+      terms: LEGAL_DOCS.terms,
+      privacy: LEGAL_DOCS.privacy,
+    });
+    req.flush({ id: 1, status: 'active', publicId: 'p', legalPending: [] });
+    await fixture.whenStable();
+    // Щойно прийняте плашка не нагадує.
+    expect(TestBed.inject(LegalNoticeStore).notice()).toBeNull();
+  });
+
   it('відповідь 409 NICKNAME_TAKEN → показано profile.errors.NICKNAME_TAKEN', async () => {
     const form = fixture.componentInstance.form;
     form.controls.nickname.setValue('Gandalf');
     form.controls.birthDate.setValue(yearsAgo(30));
+    form.controls.legal.setValue(true);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -87,6 +129,7 @@ describe('CompleteProfile', () => {
     const form = fixture.componentInstance.form;
     form.controls.nickname.setValue('Gandalf');
     form.controls.birthDate.setValue(yearsAgo(30));
+    form.controls.legal.setValue(true);
     fixture.detectChanges();
     await fixture.whenStable();
     submitButton().click();
@@ -111,6 +154,7 @@ describe('CompleteProfile', () => {
     const form = fixture.componentInstance.form;
     form.controls.nickname.setValue('Gandalf');
     form.controls.birthDate.setValue(yearsAgo(30));
+    form.controls.legal.setValue(true);
     fixture.detectChanges();
     await fixture.whenStable();
     submitButton().click();
@@ -146,6 +190,7 @@ describe('CompleteProfile', () => {
     const form = fixture.componentInstance.form;
     form.controls.nickname.setValue('Pippin');
     form.controls.birthDate.setValue(yearsAgo(20));
+    form.controls.legal.setValue(true);
     fixture.detectChanges();
     await fixture.whenStable();
     submitButton().click();

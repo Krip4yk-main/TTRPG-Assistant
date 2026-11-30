@@ -636,4 +636,22 @@ describe('ApplyDialog', () => {
     expect(values).toEqual(['Без павуків', 'Без крові']);
     expect(announce).toHaveBeenCalledWith('myLimits.inserted', 'polite');
   });
+
+  it.each([
+    [false, false],
+    [true, true],
+    [undefined, true],
+  ])('my limits: згода %s → кнопка %s (без поля — старий бекенд)', async (limitsConsent, shown) => {
+    await create();
+    TestBed.inject(AuthStore).setMe({
+      id: 1,
+      status: 'active',
+      timezone: 'Europe/Kyiv',
+      myLimits: ['Без павуків'],
+      limitsConsent,
+      defaultView: 'player',
+    } as unknown as MeDto);
+    await settle();
+    expect(el.querySelector('button.insert-my-limits') !== null).toBe(shown);
+  });
 });

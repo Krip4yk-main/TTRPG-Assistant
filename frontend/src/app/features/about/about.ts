@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PublicConfigStore } from '../../core/config/public-config.store';
 import { runtimeConfig } from '../../../environments/runtime-config';
@@ -21,7 +22,7 @@ const AUTHOR_LINKS = [
 
 @Component({
   selector: 'nri-about',
-  imports: [TranslatePipe],
+  imports: [RouterLink, TranslatePipe],
   templateUrl: './about.html',
   styleUrl: './about.less',
   changeDetection: ChangeDetectionStrategy.OnPush,

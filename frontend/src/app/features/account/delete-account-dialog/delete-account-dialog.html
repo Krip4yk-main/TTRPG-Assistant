@@ -1,13 +1,25 @@
 <h2 mat-dialog-title>{{ 'account.delete.confirmTitle' | translate }}</h2>
 <mat-dialog-content>
-  <p id="delete-account-text">{{ 'account.delete.restorable' | translate }}</p>
+  <p id="delete-account-text">
+    {{
+      (data.banned ? 'account.delete.restorableBanned' : 'account.delete.restorable') | translate
+    }}
+  </p>
+  <p class="forever">
+    {{ (data.banned ? 'account.delete.foreverBanned' : 'account.delete.forever') | translate }}
+  </p>
   <h3>{{ 'account.delete.nowTitle' | translate }}</h3>
   <ul>
     <li>{{ 'account.delete.now.profile' | translate }}</li>
-    <li>{{ 'account.delete.now.games' | translate }}</li>
-    <li>{{ 'account.delete.now.player' | translate }}</li>
-    <li>{{ 'account.delete.now.silence' | translate }}</li>
-    <li>{{ 'account.delete.now.sessions' | translate }}</li>
+    @if (!data.banned) {
+      <li>{{ 'account.delete.now.games' | translate }}</li>
+    }
+    <li>{{ 'account.delete.now.contacts' | translate }}</li>
+    @if (!data.banned) {
+      <li>{{ 'account.delete.now.player' | translate }}</li>
+      <li>{{ 'account.delete.now.silence' | translate }}</li>
+      <li>{{ 'account.delete.now.sessions' | translate }}</li>
+    }
     @if (data.staff) {
       <li class="staff">{{ 'account.delete.now.staff' | translate }}</li>
     }

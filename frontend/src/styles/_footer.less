@@ -56,8 +56,8 @@
   font-size: 0.8125rem;
 }
 
-// Посилання на Telegram-канал — у рядку «©», щоб підвал лишався з двох рядків. Ціль дотику росте
-// вниз, у поля підвалу: угорі — посилання першого рядка.
+// Умови, приватність і Telegram-канал — у рядку «©», щоб підвал лишався з двох рядків. Ціль дотику
+// росте вниз, у поля підвалу: угорі — посилання першого рядка.
 .nri-footer-meta > a {
   position: relative;
 
@@ -65,7 +65,7 @@
     &::before {
       content: '';
       position: absolute;
-      inset: 0 -8px -12px;
+      inset: 0 -4px -12px;
     }
   }
 }
@@ -101,6 +101,13 @@
   }
 }
 
+// Назва є в шапці; у рядку «©» на телефоні й між полями під плаваючу кнопку їй місця немає.
+@media (max-width: 439.98px), (min-width: 600px) and (max-width: 799.98px) {
+  .nri-footer-name {
+    display: none;
+  }
+}
+
 // 320px: чотири короткі посилання — в один рядок.
 @media (max-width: 359.98px) {
   .nri-footer {
@@ -109,6 +116,13 @@
 
   .nri-footer-links {
     column-gap: 8px;
+  }
+}
+
+// Довга версія (`v0.37.123-beta`) лишає місця лише посиланням.
+@media (max-width: 359.98px), (min-width: 600px) and (max-width: 679.98px) {
+  .nri-footer-meta > .nri-muted {
+    display: none;
   }
 }
 

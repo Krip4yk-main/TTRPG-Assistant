@@ -32,6 +32,7 @@ const KNOWN_ACTIONS = new Set([
   'sponsors.unpublish',
   'sponsors.move',
   'sponsors.delete',
+  'account.ban_wipe',
   'text_alert.false_alarm',
   'text_alert.handled',
   'text_alert.reopen',

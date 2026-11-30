@@ -1,14 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
-import { APPLICATION_CONSTRAINT_MAX, APPLICATION_CONSTRAINTS_MAX } from '@nri/shared';
+import { APPLICATION_CONSTRAINT_MAX, APPLICATION_CONSTRAINTS_MAX, LEGAL_DOCS } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
+import { toApiError } from '../../../core/api/api-error';
 import { AuthApi } from '../../../core/auth/auth.api';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
+import {
+  ConfirmDialog,
+  type ConfirmDialogData,
+} from '../../../shared/confirm-dialog/confirm-dialog';
 
 /** Рядки поля → унікальні непорожні межі (по одній на рядок). */
 export function parseLimits(text: string): string[] {
@@ -25,12 +33,15 @@ export function parseLimits(text: string): string[] {
 /**
  * Згорнутий блок «Мої межі (бачите лише ви)» у профілі: приватні нотатки, які можна
  * одним кліком підставити в заявку. Розгорнутий лише якщо вже має вміст. Ніде не показується іншим.
+ * Зберігаються за явною згодою (План 38); відкликання видаляє їх.
  */
 @Component({
   selector: 'nri-my-limits',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
     TranslatePipe,
@@ -42,6 +53,7 @@ export function parseLimits(text: string): string[] {
 export class MyLimits {
   private readonly api = inject(AuthApi);
   private readonly auth = inject(AuthStore);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly max = APPLICATION_CONSTRAINTS_MAX;
   protected readonly maxLen = APPLICATION_CONSTRAINT_MAX;
@@ -49,7 +61,21 @@ export class MyLimits {
   protected readonly open = this.initial.length > 0;
   protected readonly control = new FormControl(this.initial.join('\n'), { nonNullable: true });
   protected readonly saving = signal(false);
-  protected readonly status = signal<'saved' | 'error' | 'invalid' | null>(null);
+  protected readonly status = signal<
+    'saved' | 'withdrawn' | 'deleted' | 'error' | 'invalid' | 'consent' | null
+  >(null);
+
+  protected readonly consent = new FormControl(false, { nonNullable: true });
+  /** Сервер відповів, що згоди немає (відкликано деінде). */
+  private readonly lost = signal(false);
+  /** Чинна згода; `null` — старий бекенд згоди не знає. */
+  protected readonly given = computed(() =>
+    this.lost() ? false : (this.auth.me()?.limitsConsent ?? null),
+  );
+  /** Межі, збережені до появи згоди. */
+  protected readonly old = computed(
+    () => this.given() === false && (this.auth.me()?.myLimits.length ?? 0) > 0,
+  );
 
   constructor() {
     trackUnsaved(
@@ -65,15 +91,51 @@ export class MyLimits {
       this.status.set('invalid');
       return;
     }
+    const needsConsent = limits.length > 0 && this.given() === false;
+    if (needsConsent && !this.consent.value) {
+      this.status.set('consent');
+      return;
+    }
+    await this.send(limits, 'saved', needsConsent ? LEGAL_DOCS.limits : undefined);
+  }
+
+  /** Відкликання: межі видаляються разом зі згодою. */
+  protected async withdraw(): Promise<void> {
+    if (this.saving()) return;
+    // Межі, збережені до появи згоди, просто видаляються.
+    const given = this.given();
+    const data: ConfirmDialogData = {
+      title: `myLimits.consent.${given ? 'withdrawTitle' : 'deleteTitle'}`,
+      text: 'myLimits.consent.withdrawText',
+      confirm: `myLimits.consent.${given ? 'withdraw' : 'delete'}`,
+      danger: true,
+    };
+    const ref = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+      data,
+      maxWidth: 'min(480px, calc(100vw - 32px))',
+    });
+    if (await firstValueFrom(ref.afterClosed()))
+      await this.send([], given ? 'withdrawn' : 'deleted');
+  }
+
+  private async send(
+    limits: string[],
+    done: 'saved' | 'withdrawn' | 'deleted',
+    consent?: string,
+  ): Promise<void> {
     this.saving.set(true);
     this.status.set(null);
     try {
-      const me = await firstValueFrom(this.api.changeMyLimits(limits));
+      const me = await firstValueFrom(this.api.changeMyLimits(limits, consent));
       this.auth.setMe(me);
       this.control.setValue(me.myLimits.join('\n'));
-      this.status.set('saved');
-    } catch {
-      this.status.set('error');
+      this.lost.set(false);
+      this.consent.reset();
+      this.status.set(done);
+    } catch (err) {
+      const lost = toApiError(err).code === 'LIMITS_CONSENT_REQUIRED';
+      if (lost) this.lost.set(true);
+      this.status.set(lost ? 'consent' : 'error');
     } finally {
       this.saving.set(false);
     }

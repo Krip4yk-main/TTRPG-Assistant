@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import uk from '../../../assets/i18n/uk.json';
 import { runtimeConfig } from '../../../environments/runtime-config';
@@ -14,6 +15,7 @@ describe('About', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         provideTranslateService({ fallbackLang: 'uk' }),
       ],
     }).compileComponents();

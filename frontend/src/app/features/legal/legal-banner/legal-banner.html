@@ -1,0 +1,36 @@
+@if (notice()) {
+  <section class="banner nri-tour-offer" [attr.aria-label]="'legal.banner.label' | translate">
+    <p class="text">
+      {{ textKey() | translate }}
+      <span class="links">
+        <a routerLink="/terms">{{ 'shell.terms' | translate }}</a>
+        ·
+        <a routerLink="/privacy">{{ 'shell.privacy' | translate }}</a>
+      </span>
+    </p>
+    <div class="actions">
+      @if (docs()) {
+        <button
+          mat-flat-button
+          type="button"
+          class="accept"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="accept()"
+        >
+          {{ 'legal.banner.acceptButton' | translate }}
+        </button>
+        <button mat-button type="button" class="dismiss" (click)="dismiss()">
+          {{ 'legal.banner.later' | translate }}
+        </button>
+      } @else {
+        <button mat-stroked-button type="button" class="dismiss" (click)="dismiss()">
+          {{ 'legal.banner.ok' | translate }}
+        </button>
+      }
+    </div>
+    @if (error(); as key) {
+      <p class="error" role="alert">{{ key | translate }}</p>
+    }
+  </section>
+}

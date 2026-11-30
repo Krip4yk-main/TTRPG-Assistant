@@ -4,7 +4,11 @@
   <h3>{{ 'account.erase.goneTitle' | translate }}</h3>
   <ul>
     <li>{{ 'account.erase.gone.data' | translate }}</li>
-    <li>{{ 'account.erase.gone.login' | translate }}</li>
+    <li>
+      {{
+        (data.banned ? 'account.erase.gone.loginBanned' : 'account.erase.gone.login') | translate
+      }}
+    </li>
     @if (!data.alreadyDeleted) {
       <li class="games">{{ 'account.erase.gone.games' | translate }}</li>
     }

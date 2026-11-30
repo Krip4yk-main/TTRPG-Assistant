@@ -44,6 +44,8 @@ export class AuthStore {
   readonly isAuthenticated = computed(() => this.state() !== null);
   readonly isPending = computed(() => this.state()?.status === 'pending');
   readonly isActive = computed(() => this.state()?.status === 'active');
+  /** Стан сесії відомий: `me === null` — справді гість. */
+  readonly ready = this.known.asReadonly();
   /** Останнє `load()` завершилося не-401 помилкою (сервер/мережа). */
   readonly loadFailed = this.failed.asReadonly();
   /** Стан ще жодного разу не вдалося визначити. */

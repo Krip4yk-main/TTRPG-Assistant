@@ -1,0 +1,113 @@
+:host {
+  display: block;
+}
+
+.legal {
+  max-width: 860px;
+  line-height: 1.6;
+}
+
+h2 {
+  margin: var(--nri-space-xl) 0 var(--nri-space-sm);
+  // Липка шапка: на найвужчих — у два рядки.
+  scroll-margin-top: 7rem;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nri-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.body {
+  margin-top: var(--nri-space-lg);
+}
+
+section:first-of-type h2 {
+  margin-top: 0;
+}
+
+.toc ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0 var(--nri-space-lg);
+  margin: 0;
+  padding-left: 1.75rem;
+}
+
+.toc li {
+  padding: 4px 0;
+}
+
+ul {
+  margin: 0 0 var(--nri-space-md);
+  padding-left: 1.25rem;
+}
+
+ul li + li {
+  margin-top: var(--nri-space-xs);
+}
+
+nri-legal-contact {
+  margin: var(--nri-space-sm) 0 var(--nri-space-md);
+}
+
+table {
+  width: 100%;
+  margin: var(--nri-space-sm) 0 var(--nri-space-md);
+  border-collapse: collapse;
+  line-height: 1.45;
+}
+
+th,
+td {
+  padding: var(--nri-space-sm);
+  border: 1px solid var(--nri-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.other {
+  margin: var(--nri-space-xl) 0 0;
+}
+
+// Вузький екран: рядок таблиці — блок із підписами, без горизонтального гортання.
+@media screen and (max-width: 599.98px) {
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+
+  tr {
+    padding: var(--nri-space-xs) var(--nri-space-sm);
+    border: 1px solid var(--nri-border);
+
+    & + tr {
+      margin-top: var(--nri-space-sm);
+    }
+  }
+
+  td {
+    padding: 2px 0;
+    border: 0;
+
+    &::before {
+      content: attr(data-label) ': ';
+      color: var(--nri-text-muted);
+    }
+  }
+}

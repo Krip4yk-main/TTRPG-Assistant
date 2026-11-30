@@ -1,0 +1,63 @@
+// Смуга — як рядок-пропозиція навчання: токени `--nri-tour-offer-*`, гачок `.nri-tour-offer`.
+:host {
+  display: block;
+}
+
+:host(.empty) {
+  display: none;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--nri-space-md);
+  // Згори більше: шапки деяких дизайнів мають звисаючий край.
+  padding: var(--nri-space-sm) var(--nri-space-md) var(--nri-space-xs);
+  border-bottom: var(--nri-tour-offer-edge, 1px solid var(--nri-border));
+  background: var(--nri-tour-offer-bg, var(--nri-surface-raised));
+  color: var(--nri-tour-ink, var(--nri-text));
+}
+
+.text {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.text a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.links {
+  white-space: nowrap;
+}
+
+.actions {
+  --mat-button-filled-container-height: 36px;
+  --mat-button-outlined-container-height: 36px;
+  --mat-button-text-container-height: 36px;
+
+  display: flex;
+  align-items: center;
+  gap: 0 var(--nri-space-xs);
+}
+
+.error {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--nri-danger-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .text,
+  .actions {
+    flex: 1 1 100%;
+  }
+}

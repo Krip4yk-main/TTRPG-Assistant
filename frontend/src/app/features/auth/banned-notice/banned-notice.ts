@@ -29,9 +29,13 @@ import { APPEAL_MESSAGE_MAX, type SanctionAppealStatus } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AppealsApi } from '../../../core/appeals/appeals.api';
+import { BanData } from './ban-data/ban-data';
 
-/** `form` — пишемо повідомлення; `sent` — уже надіслано; `expired` — токен недійсний. */
-export type BannedNoticeState = 'form' | 'sent' | 'expired';
+/**
+ * `form` — пишемо повідомлення; `sent` — уже надіслано; `expired` — токен недійсний; `erased` — дані
+ * щойно стерто (оскаржувати вже нікому).
+ */
+export type BannedNoticeState = 'form' | 'sent' | 'expired' | 'erased';
 
 /** Порожнє після обрізання пробілів — як `trim().min(1)` у `appealInputSchema`. */
 function trimmedRequired(control: AbstractControl<string>): ValidationErrors | null {
@@ -49,6 +53,7 @@ function trimmedRequired(control: AbstractControl<string>): ValidationErrors | n
 @Component({
   selector: 'nri-banned-notice',
   imports: [
+    BanData,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -129,6 +134,10 @@ export class BannedNotice implements OnInit {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected erased(): void {
+    this.setState('erased');
   }
 
   private setState(state: BannedNoticeState): void {

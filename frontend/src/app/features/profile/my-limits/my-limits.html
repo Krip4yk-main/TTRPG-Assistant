@@ -5,15 +5,54 @@
     <mat-label>{{ 'myLimits.label' | translate }}</mat-label>
     <textarea matInput name="myLimits" rows="4" [formControl]="control"></textarea>
   </mat-form-field>
+  @if (given() === false) {
+    @if (old()) {
+      <p class="nri-notice old">{{ 'myLimits.consent.old' | translate }}</p>
+    }
+    <div class="consent">
+      <mat-checkbox [formControl]="consent">{{
+        'myLimits.consent.label' | translate
+      }}</mat-checkbox>
+      <a class="more" routerLink="/privacy" fragment="limits" target="_blank">{{
+        'myLimits.consent.more' | translate
+      }}</a>
+    </div>
+  }
   <div class="actions">
     <button mat-stroked-button type="button" [disabled]="saving()" (click)="save()">
       {{ (saving() ? 'common.saving' : 'common.save') | translate }}
     </button>
+    @if (given() || old()) {
+      <button
+        mat-button
+        type="button"
+        class="nri-danger withdraw"
+        [disabled]="saving()"
+        (click)="withdraw()"
+      >
+        {{ (given() ? 'myLimits.consent.withdraw' : 'myLimits.consent.delete') | translate }}
+      </button>
+    }
   </div>
+  @if (given()) {
+    <p class="nri-muted given">
+      {{ 'myLimits.consent.given' | translate }}
+      <a routerLink="/privacy" fragment="limits">{{ 'myLimits.consent.more' | translate }}</a>
+    </p>
+  }
   <div aria-live="polite">
     @switch (status()) {
       @case ('saved') {
         <p class="nri-notice">{{ 'myLimits.saved' | translate }}</p>
+      }
+      @case ('withdrawn') {
+        <p class="nri-notice">{{ 'myLimits.consent.withdrawn' | translate }}</p>
+      }
+      @case ('deleted') {
+        <p class="nri-notice">{{ 'myLimits.consent.deleted' | translate }}</p>
+      }
+      @case ('consent') {
+        <p class="nri-alert" role="alert">{{ 'myLimits.consent.required' | translate }}</p>
       }
       @case ('invalid') {
         <p class="nri-alert" role="alert">

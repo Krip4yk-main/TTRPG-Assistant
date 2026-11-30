@@ -6,6 +6,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 export interface DeleteAccountDialogData {
   /** Персонал втрачає роль — і після відновлення теж. */
   staff: boolean;
+  /** З екрана блокування: відновити можна лише після нього. */
+  banned?: boolean;
 }
 
 /**

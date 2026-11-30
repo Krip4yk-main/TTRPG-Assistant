@@ -167,6 +167,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/about/about').then((m) => m.About),
   },
   {
+    path: 'privacy',
+    title: 'titles.privacy',
+    data: { doc: 'privacy' },
+    loadComponent: () => import('./features/legal/legal-page/legal-page').then((m) => m.LegalPage),
+  },
+  {
+    path: 'terms',
+    title: 'titles.terms',
+    data: { doc: 'terms' },
+    loadComponent: () => import('./features/legal/legal-page/legal-page').then((m) => m.LegalPage),
+  },
+  {
     // Сторінка для спонсорів: промо-картинка вантажиться лише тут (окремий лінивий чанк).
     path: 'sponsors',
     title: 'titles.sponsors',

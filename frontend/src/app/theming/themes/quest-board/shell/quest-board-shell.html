@@ -187,6 +187,11 @@
   </div>
 }
 
+<!-- Окремий чанк (початковий бандл — на межі), але одразу: плашка має встигнути до вмісту. -->
+@defer (on immediate) {
+  <nri-legal-banner class="qb-paper" />
+}
+
 @if (auth.isActive()) {
   <!-- Окремий чанк: банер чинних санкцій (запит лише після завантаження сторінки).
        Лежить на стіні — тож це пергаментна смуга (контекст «пергамент»). -->
@@ -219,7 +224,11 @@
     }
   </div>
   <div class="nri-footer-meta">
-    <span class="nri-muted">© {{ 'app.title' | translate }}</span>
+    <span class="nri-muted"
+      >©<span class="nri-footer-name"> {{ 'app.title' | translate }}</span></span
+    >
+    <a routerLink="/terms">{{ 'shell.terms' | translate }}</a>
+    <a routerLink="/privacy">{{ 'shell.privacy' | translate }}</a>
     @if (channelUrl(); as url) {
       <a [href]="url" target="_blank" rel="noopener noreferrer">{{
         'shell.channel' | translate

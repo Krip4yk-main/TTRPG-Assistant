@@ -1,0 +1,7 @@
+@for (s of spans(); track $index) {
+  @if (s.path) {
+    <a [routerLink]="s.path" [fragment]="s.fragment">{{ s.text }}</a>
+  } @else {
+    <span>{{ s.text }}</span>
+  }
+}

@@ -30,11 +30,13 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
   }
   // Канал нових ігор (План 34): старий бекенд ключів не знає — тоді вимкнено. Посилання — лише https.
   const url = r?.gamesChannelUrl;
+  const email = r?.contactEmail;
   return {
     telegramBotUsername: name,
     providers: { telegram: p.telegram, google: p.google, discord: p.discord },
     gamesChannelEnabled: r?.gamesChannelEnabled === true,
     gamesChannelUrl: typeof url === 'string' && /^https:\/\//.test(url) ? url : null,
+    contactEmail: typeof email === 'string' && /^[^\s@?&]+@[^\s@?&]+$/.test(email) ? email : null,
   };
 }
 
@@ -64,6 +66,9 @@ export class PublicConfigStore {
   readonly gamesChannelEnabled = computed(() => this.state().gamesChannelEnabled === true);
   /** Посилання на канал для підвалу й «Про проєкт»; `null` — немає. */
   readonly gamesChannelUrl = computed(() => this.state().gamesChannelUrl ?? null);
+
+  /** Публічний email для звернень (умови, політика); `null` — не задано. */
+  readonly contactEmail = computed(() => this.state().contactEmail ?? null);
 
   /** Дочікується успішного завантаження (повторює спробу, якщо попередня не вдалась). */
   ensureLoaded(): Promise<void> {

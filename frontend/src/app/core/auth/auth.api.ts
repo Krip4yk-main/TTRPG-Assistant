@@ -4,6 +4,7 @@ import { devLoginMode } from '../../../environments/runtime-config';
 import { throwError, type Observable } from 'rxjs';
 import { withReturnTo } from './return-to';
 import type {
+  AcceptLegalInput,
   AccountRestoredDto,
   CompleteProfileInput,
   DevLoginInput,
@@ -78,9 +79,17 @@ export class AuthApi {
     return this.http.patch<MeDto>('/api/me/default-view', { defaultView });
   }
 
-  /** Приватні «Мої межі» (замінює весь список). */
-  changeMyLimits(limits: string[]): Observable<MeDto> {
-    return this.http.put<MeDto>('/api/me/limits', { limits });
+  /**
+   * Приватні «Мої межі» (замінює весь список). `consent` — редакція щойно даної згоди; порожній
+   * список згоду відкликає.
+   */
+  changeMyLimits(limits: string[], consent?: string): Observable<MeDto> {
+    return this.http.put<MeDto>('/api/me/limits', { limits, ...(consent ? { consent } : {}) });
+  }
+
+  /** Прийняти чинну редакцію умов чи політики. */
+  acceptLegal(input: AcceptLegalInput): Observable<MeDto> {
+    return this.http.post<MeDto>('/api/me/legal', input);
   }
 
   unlinkIdentity(provider: IdentityProvider): Observable<{ identities: IdentityDto[] }> {

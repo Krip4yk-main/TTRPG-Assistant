@@ -45,6 +45,12 @@
       }
     </div>
 
+    <p class="nri-muted legal">
+      {{ 'legal.login' | translate }}
+      <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>,
+      <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
+    </p>
+
     @if (devLoginEnabled()) {
       <form class="dev-login" [formGroup]="devForm" (ngSubmit)="devLogin()" novalidate>
         <h2>{{ 'login.dev.title' | translate }}</h2>

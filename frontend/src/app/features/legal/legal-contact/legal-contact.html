@@ -1,0 +1,13 @@
+<dl class="contact">
+  <dt>{{ 'legal.owner' | translate }}</dt>
+  <dd>{{ owner }}</dd>
+  <dt>{{ 'legal.contact' | translate }}</dt>
+  <dd>
+    @if (email(); as address) {
+      <a [href]="'mailto:' + address">{{ address }}</a>
+    } @else {
+      {{ 'legal.noEmail' | translate: { button: reportButton | translate } }}
+      <a routerLink="/about">{{ 'shell.about' | translate }}</a>.
+    }
+  </dd>
+</dl>

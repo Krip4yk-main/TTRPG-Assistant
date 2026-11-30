@@ -357,6 +357,16 @@
     </div>
   </section>
 
+  <!-- Умови й приватність -->
+  <section class="nri-card" aria-labelledby="legal-title">
+    <h2 id="legal-title">{{ 'account.legal.title' | translate }}</h2>
+    <p class="nri-muted">{{ 'account.legal.hint' | translate }}</p>
+    <p class="legal-links">
+      <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
+      <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>
+    </p>
+  </section>
+
   <!-- Небезпечна зона -->
   <section class="nri-card danger-zone" aria-labelledby="danger-title">
     <h2 id="danger-title">{{ 'account.danger.title' | translate }}</h2>

@@ -103,4 +103,29 @@ describe('account dialogs', () => {
     await settle();
     expect(box().querySelector('.staff')).not.toBeNull();
   });
+
+  it('з екрана блокування: відновлення й вхід — з огляду на нього; безстроковість — завжди', async () => {
+    void confirmDeleteAccount(dialog, { staff: false, banned: true });
+    await settle();
+    expect(box().textContent).toContain('account.delete.restorableBanned');
+    expect(box().textContent).toContain('account.delete.foreverBanned');
+    expect(box().textContent).not.toContain('account.delete.now.games');
+    dialog.closeAll();
+    await settle();
+    void confirmDeleteAccount(dialog, { staff: false });
+    await settle();
+    expect(box().querySelector('.forever')!.textContent!.trim()).toBe('account.delete.forever');
+    expect(box().textContent).toContain('account.delete.now.contacts');
+    dialog.closeAll();
+    await settle();
+    void confirmEraseAccount(dialog, {
+      nickname: null,
+      alreadyDeleted: true,
+      staff: false,
+      banned: true,
+    });
+    await settle();
+    expect(box().textContent).toContain('account.erase.gone.loginBanned');
+    expect(uk.account.delete.forever).toContain('безстроково');
+  });
 });

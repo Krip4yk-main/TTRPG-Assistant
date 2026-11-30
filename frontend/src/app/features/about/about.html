@@ -13,6 +13,15 @@
     }
   </div>
 
+  <h2>{{ 'about.data.title' | translate }}</h2>
+  <div class="nri-card data">
+    <p>{{ 'about.data.text' | translate }}</p>
+    <p class="legal-links">
+      <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>
+      <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
+    </p>
+  </div>
+
   <h2>{{ 'about.author.title' | translate }}</h2>
   <dl class="nri-card credits">
     @for (link of authorLinks; track link.key) {

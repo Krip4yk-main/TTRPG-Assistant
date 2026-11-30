@@ -1,0 +1,59 @@
+@if (data() || loadFailed() || result()) {
+  <section class="ban-data" aria-labelledby="ban-data-title">
+    <h2 id="ban-data-title">{{ 'banned.data.title' | translate }}</h2>
+    @if (result(); as r) {
+      <p class="nri-notice result" #resultEl tabindex="-1">
+        {{ 'banned.data.' + r | translate }}
+      </p>
+    } @else if (loadFailed()) {
+      <p class="nri-alert" role="alert">{{ 'banned.data.loadError' | translate }}</p>
+      <button mat-stroked-button type="button" [disabled]="busy()" (click)="load()">
+        {{ 'common.retry' | translate }}
+      </button>
+    } @else {
+      @if (term(); as t) {
+        <p class="term">{{ t.key | translate: t.params }}</p>
+      }
+      @if (canDelete() || canErase()) {
+        <p class="nri-muted">{{ 'banned.data.hint' | translate }}</p>
+        <div class="actions">
+          @if (canDelete()) {
+            <button
+              mat-stroked-button
+              type="button"
+              class="delete"
+              [disabled]="busy()"
+              (click)="remove('delete')"
+            >
+              {{ 'banned.data.delete' | translate }}
+            </button>
+          }
+          @if (canErase()) {
+            <button
+              mat-button
+              type="button"
+              class="erase nri-danger"
+              [disabled]="busy()"
+              (click)="remove('erase')"
+            >
+              {{ 'banned.data.erase' | translate }}
+            </button>
+          }
+        </div>
+      }
+      @if (failed(); as key) {
+        <p class="nri-alert" role="alert">{{ key | translate }}</p>
+      }
+      <p class="nri-muted forget-hint">{{ 'banned.data.forgetHint' | translate }}</p>
+      <button
+        mat-stroked-button
+        type="button"
+        class="forget"
+        [disabled]="busy()"
+        (click)="forget()"
+      >
+        {{ 'banned.data.forget' | translate }}
+      </button>
+    }
+  </section>
+}

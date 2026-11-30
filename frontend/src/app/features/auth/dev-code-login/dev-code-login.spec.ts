@@ -62,7 +62,11 @@ describe('DevCodeLogin', () => {
     fixture.detectChanges();
   };
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // «Мої дані» екрана блокування — власний тест.
+    http.match('/api/appeals/data');
+    http.verify();
+  });
 
   it('backend reports dev login off (404): shows the disabled note instead of the form', async () => {
     TestBed.configureTestingModule({

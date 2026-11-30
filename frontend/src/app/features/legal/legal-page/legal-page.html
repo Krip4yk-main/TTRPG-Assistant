@@ -1,0 +1,66 @@
+<article class="nri-page legal">
+  <div class="nri-card head">
+    <h1>{{ text().title }}</h1>
+    <p class="nri-muted">{{ 'legal.version' | translate: { date: date() } }}</p>
+    <p><nri-legal-line [line]="text().intro" /></p>
+    <nav class="toc" [attr.aria-label]="'legal.toc' | translate">
+      <ol>
+        @for (s of sections(); track s.id) {
+          <li>
+            <a [routerLink]="'/' + doc()" [fragment]="s.id">{{ s.title }}</a>
+          </li>
+        }
+      </ol>
+    </nav>
+  </div>
+
+  <div class="nri-card body">
+    @for (s of sections(); track s.id; let i = $index) {
+      <section [attr.aria-labelledby]="'legal-' + s.id">
+        <h2 [id]="'legal-' + s.id" tabindex="-1">{{ i + 1 }}. {{ s.title }}</h2>
+        @for (b of s.blocks; track $index) {
+          @switch (b.kind) {
+            @case ('p') {
+              <p><nri-legal-line [line]="b.text" /></p>
+            }
+            @case ('ul') {
+              <ul>
+                @for (item of b.items; track $index) {
+                  <li><nri-legal-line [line]="item" /></li>
+                }
+              </ul>
+            }
+            @case ('table') {
+              <table>
+                <thead>
+                  <tr>
+                    @for (cell of b.head; track $index) {
+                      <th scope="col">{{ cell }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of b.rows; track $index) {
+                    <tr>
+                      @for (cell of row; track $index) {
+                        <td [attr.data-label]="b.head[$index]">
+                          <nri-legal-line [line]="cell" />
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+            @case ('contact') {
+              <nri-legal-contact />
+            }
+          }
+        }
+      </section>
+    }
+    <p class="other">
+      <a [routerLink]="'/' + other()">{{ 'legal.' + other() | translate }}</a>
+    </p>
+  </div>
+</article>

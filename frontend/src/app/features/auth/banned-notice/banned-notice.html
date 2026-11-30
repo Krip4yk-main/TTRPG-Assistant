@@ -1,6 +1,8 @@
 <section class="nri-card banned" aria-labelledby="banned-title">
   <h1 id="banned-title" #title tabindex="-1">{{ 'banned.title' | translate }}</h1>
-  <p class="nri-muted">{{ 'banned.intro' | translate }}</p>
+  @if (state() !== 'erased') {
+    <p class="nri-muted">{{ 'banned.intro' | translate }}</p>
+  }
 
   <div class="state">
     @switch (state()) {
@@ -60,6 +62,14 @@
           </p>
         </div>
       }
+      @case ('erased') {
+        <div class="result erased">
+          <h2 class="state-title" #stateTitle tabindex="-1">
+            {{ 'banned.data.erasedTitle' | translate }}
+          </h2>
+          <p>{{ 'banned.data.erased' | translate }}</p>
+        </div>
+      }
       @case ('expired') {
         <div class="result expired">
           <h2 class="state-title" #stateTitle tabindex="-1">
@@ -75,4 +85,8 @@
       }
     }
   </div>
+
+  @if (state() !== 'erased') {
+    <nri-ban-data (erased)="erased()" />
+  }
 </section>

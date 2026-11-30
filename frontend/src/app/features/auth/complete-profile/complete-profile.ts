@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   DEFAULT_TIMEZONE,
+  LEGAL_DOCS,
   MIN_REGISTRATION_AGE,
   completeProfileSchema,
   safeDefaultTimezone,
@@ -20,6 +22,7 @@ import { toApiError } from '../../../core/api/api-error';
 import { AuthApi } from '../../../core/auth/auth.api';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { safeReturnTo } from '../../../core/auth/return-to';
+import { LegalNoticeStore } from '../../../core/legal/legal-notice.store';
 import { provideUkDates, toIsoDate } from '../../../core/i18n/dates';
 import {
   eagerErrorState,
@@ -50,7 +53,9 @@ function supportedTimezones(): string[] {
   selector: 'nri-complete-profile',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     MatButtonModule,
+    MatCheckboxModule,
     MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
@@ -65,6 +70,7 @@ export class CompleteProfile {
   private readonly api = inject(AuthApi);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly legalNotice = inject(LegalNoticeStore);
 
   /** `?returnTo=/path` — звідки почали вхід (у адресі, тож переживає перезавантаження). */
   readonly returnTo = input<string>();
@@ -84,6 +90,7 @@ export class CompleteProfile {
       minAgeValidatorFor(() => this.timezoneControl.value),
     ]),
     timezone: this.timezoneControl,
+    legal: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] }),
   });
 
   protected readonly minAge = MIN_REGISTRATION_AGE;
@@ -110,6 +117,7 @@ export class CompleteProfile {
       nickname: raw.nickname.trim(),
       birthDate: raw.birthDate ? toIsoDate(raw.birthDate) : '',
       timezone: raw.timezone,
+      acceptedLegal: { terms: LEGAL_DOCS.terms, privacy: LEGAL_DOCS.privacy },
     });
     if (!parsed.success) {
       this.formError.set('VALIDATION');
@@ -121,6 +129,8 @@ export class CompleteProfile {
     try {
       const me = await firstValueFrom(this.api.completeProfile(parsed.data));
       this.auth.setMe(me);
+      // Щойно прийняте не нагадуємо; інша редакція на сервері (оновлення) — плашка попросить.
+      if (!me.legalPending?.length) this.legalNotice.dismiss();
       await this.router.navigateByUrl(safeReturnTo(this.returnTo()) ?? '/');
     } catch (err) {
       const { code } = toApiError(err);

@@ -97,6 +97,8 @@ describe('AccountRestore', () => {
   };
 
   afterEach(() => {
+    // «Мої дані» екрана блокування — власний тест.
+    http.match('/api/appeals/data');
     http.verify();
     (harness.fixture.nativeElement as HTMLElement).remove();
   });

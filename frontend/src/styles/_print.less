@@ -1,0 +1,60 @@
+// Друк правових сторінок: лише текст, чорним на білому, без каркаса сайту й матеріалів дизайну.
+@media print {
+  html:has(.nri-legal-page) {
+    background: Canvas !important;
+    color-scheme: light !important;
+
+    body,
+    body *,
+    body *::before,
+    body *::after {
+      background: none !important;
+      color: CanvasText !important;
+      box-shadow: none !important;
+      text-shadow: none !important;
+      filter: none !important;
+      border-image: none !important;
+    }
+
+    header,
+    .nri-footer,
+    .skip-link,
+    .env-banner,
+    .toc,
+    nri-legal-banner,
+    nri-sanctions-banner,
+    nri-text-alerts-banner,
+    nri-tour-offer,
+    nri-tour-host,
+    nri-tester-report {
+      display: none !important;
+    }
+
+    .nri-legal-page {
+      .nri-page,
+      .nri-card {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .nri-page,
+      .nri-card {
+        &::before,
+        &::after {
+          content: none !important;
+        }
+      }
+
+      h2,
+      tr {
+        break-inside: avoid;
+      }
+
+      h2 {
+        break-after: avoid;
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type { AppealInput } from '@nri/shared';
+import type { AppealInput, BanDataAction, BanDataDto } from '@nri/shared';
 
 /**
  * Апеляція заблокованого користувача. Без сесії — лише за одноразовим токеном з
@@ -14,5 +14,20 @@ export class AppealsApi {
 
   create(input: AppealInput): Observable<{ id: number }> {
     return this.http.post<{ id: number }>('/api/appeals', input);
+  }
+
+  /** «Мої дані» заблокованого за дозволом у куці (видається з `ACCOUNT_BANNED`); 404 — немає. */
+  data(): Observable<BanDataDto> {
+    return this.http.get<BanDataDto>('/api/appeals/data');
+  }
+
+  /** Видалити чи стерти: 404 — дозвіл уже недійсний, 403 — дія недоступна. */
+  removeData(action: BanDataAction): Observable<unknown> {
+    return this.http.post('/api/appeals/data', { action, confirm: true });
+  }
+
+  /** Прибрати дозвіл із цього пристрою. */
+  forgetData(): Observable<unknown> {
+    return this.http.delete('/api/appeals/data');
   }
 }
