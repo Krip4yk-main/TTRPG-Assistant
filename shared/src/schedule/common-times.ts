@@ -1,16 +1,17 @@
-import { normalizeSlots, type AvailabilityDto } from '../contracts/availability.js';
+import type { AvailabilityDto } from '../contracts/availability.js';
 import {
   COMMON_TIMES_STEP_MINUTES,
   COMMON_TIMES_TOP,
-  IMPORT_ONLY_WAKING_WINDOW,
+  UNCONFIRMED_WAKING_WINDOW,
   type CommonTimeStatus,
   type OneOffCandidateDto,
   type RegularCandidateDto,
 } from '../contracts/scheduling.js';
 import {
+  classifySegments,
   segmentsFitSlots,
   segmentsFromParts,
-  segmentsTouchBusyDate,
+  weekCalendar,
   type BusyInterval,
 } from './fit.js';
 import {
@@ -26,26 +27,26 @@ import {
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
-/** «Час неспання» як тижневі слоти — для учасників лише з імпортом (без власних слотів). */
+/** «Час неспання» як тижневі слоти. */
 const WAKING_SLOTS = ([0, 1, 2, 3, 4, 5, 6] as const).map((weekday) => ({
   weekday,
-  startMin: IMPORT_ONLY_WAKING_WINDOW.startMin,
-  endMin: IMPORT_ONLY_WAKING_WINDOW.endMin,
+  startMin: UNCONFIRMED_WAKING_WINDOW.startMin,
+  endMin: UNCONFIRMED_WAKING_WINDOW.endMin,
 }));
 
 /** Учасник підбору: календар у його власному поясі + уже зібрані зайняті проміжки. */
 export interface CommonTimesPerson {
   userId: number;
-  /** Пояс акаунта: у ньому задано `slots` і `busyDates`. */
+  /** Пояс акаунта: у ньому задано `slots`, `busySlots` і `busyDates`. */
   timezone: string;
   slots: AvailabilityDto['slots'];
+  busySlots?: AvailabilityDto['slots'];
   busyDates: readonly string[];
   /** Зайнятість: сесії інших ігор, імпортовані інтервали тощо (UTC). */
   busy: readonly BusyInterval[];
   /**
-   * Чи є в учасника календар: тижневі слоти АБО імпортована зайнятість. Без календаря
-   * учасник ніколи не «може» — лише «не може» (відомий конфлікт) або «невідомо». Календар
-   * без слотів (лише імпорт) — «може» тільки в `IMPORT_ONLY_WAKING_WINDOW` свого поясу.
+   * Чи є в учасника календар: вільні чи зайняті інтервали АБО імпортована зайнятість. «Може» —
+   * лише у вільному; без календаря чи без вільного — «не може» (конфлікт) або «невідомо».
    */
   hasCalendar: boolean;
 }
@@ -165,17 +166,17 @@ function busyChecker(intervals: readonly BusyInterval[]): (s: number, e: number)
 /** Оцінка однієї сесії для одного учасника. */
 export interface CommonTimeVerdict {
   status: CommonTimeStatus;
-  /** «Не може», бо сесія поза тижневими слотами (структурно, а не разовий виняток). */
+  /** «Невідомо», бо сесія виходить за вільні інтервали, які в учасника є. */
   outsideSlots: boolean;
+  /** «Невідомо» учасника з календарем поза `UNCONFIRMED_WAKING_WINDOW` його поясу. */
+  night: boolean;
 }
 
 /**
  * Оцінює кожну точку сітки для кожного учасника. Порядок результату — як `people`.
  *
- * «Не може»: дата відрізка — зайнята дата; перетин із `busy`; є тижневі слоти, але сесія
- * (розбита по днях у поясі учасника) не вміщується в них. Інакше «може», якщо є календар,
- * або «невідомо». Календар без слотів (лише імпорт): поза 09:00–24:00 його поясу —
- * «невідомо», а не «може» (`IMPORT_ONLY_WAKING_WINDOW`).
+ * Правило — `classifySegments` (сесія, розбита по днях у поясі учасника) плюс перетин із `busy`:
+ * зачіпає зайняте — «не може»; цілком у вільному — «може»; решта — «невідомо».
  */
 export function evaluateGrid(
   points: readonly GridPoint[],
@@ -192,23 +193,21 @@ export function evaluateGrid(
   };
   return people.map((person) => {
     const parts = partsFor(person.timezone);
-    const slots = normalizeSlots(person.slots);
-    const hasSlots = slots.length > 0;
-    const wakingOnly = !hasSlots && person.hasCalendar;
-    const busyDates = new Set(person.busyDates);
+    const calendar = weekCalendar(person);
+    const hasSlots = calendar.slots.length > 0;
     const isBusy = busyChecker(person.busy);
     return points.map((p, i): CommonTimeVerdict => {
       const segs = segmentsFromParts(parts.s[i]!, parts.e[i]!);
-      if (segmentsTouchBusyDate(segs, busyDates) || isBusy(p.start.getTime(), p.end.getTime())) {
-        return { status: 'cannot', outsideSlots: false };
-      }
-      if (hasSlots && !segmentsFitSlots(segs, slots)) {
-        return { status: 'cannot', outsideSlots: true };
-      }
-      if (wakingOnly && !segmentsFitSlots(segs, WAKING_SLOTS)) {
-        return { status: 'unknown', outsideSlots: false };
-      }
-      return { status: person.hasCalendar ? 'can' : 'unknown', outsideSlots: false };
+      const kind = isBusy(p.start.getTime(), p.end.getTime())
+        ? 'busy'
+        : classifySegments(segs, calendar);
+      if (kind === 'busy') return { status: 'cannot', outsideSlots: false, night: false };
+      if (kind === 'free') return { status: 'can', outsideSlots: false, night: false };
+      return {
+        status: 'unknown',
+        outsideSlots: hasSlots,
+        night: person.hasCalendar && !segmentsFitSlots(segs, WAKING_SLOTS),
+      };
     });
   });
 }
@@ -227,13 +226,14 @@ function counts(statuses: readonly { status: CommonTimeStatus }[]) {
 
 /**
  * Статус учасника для регулярного кандидата з `n` сесій — більшість тижнів: «може», якщо може
- * на > половині сесій; «не може», якщо не може на ≥ половині; інакше «невідомо» (лише для
- * учасника без календаря, у якого конфлікти — меншість тижнів). Кожен тиждень оцінено окремо:
- * разові винятки (зайнята дата, сесія іншої гри, подія календаря) і тижні, коли сесія
- * виходить за тижневі слоти (зсув DST між поясами, ніч переходу), знімають лише свій тиждень
- * (`weeksCan < weeks`); `outsideSlotsWeeks` — скільки тижнів саме поза слотами.
+ * на > половині сесій; «не може», якщо не може на ≥ половині; інакше «невідомо». Кожен тиждень
+ * оцінено окремо: разові винятки (зайнята дата, сесія іншої гри, подія календаря) і тижні, коли
+ * сесія виходить за вільні інтервали (зсув DST між поясами, ніч переходу), знімають лише свій
+ * тиждень (`weeksCan < weeks`); `outsideSlotsWeeks` — скільки тижнів саме поза вільними.
  */
-export function regularStatus(verdicts: readonly CommonTimeVerdict[]): {
+export function regularStatus(
+  verdicts: readonly Pick<CommonTimeVerdict, 'status' | 'outsideSlots'>[],
+): {
   status: CommonTimeStatus;
   weeksCan: number;
   outsideSlotsWeeks: number;
@@ -261,9 +261,9 @@ function weeklyClash(
 
 /**
  * Найкращі `top` кандидатів, що не перетинаються між собою (інакше топ заповнили б сусідні
- * точки сітки одного вечора). Кандидати без жодного «може» не пропонуються.
+ * точки сітки одного вечора). Без жодного «може» — лише непідтверджені (`unconfirmed`).
  */
-function pickTop<T extends { can: number }>(
+function pickTop<T extends { can: number; unconfirmed?: true }>(
   sorted: readonly { c: T; t: number }[],
   top: number,
   clash: (a: T, b: T) => boolean,
@@ -271,7 +271,7 @@ function pickTop<T extends { can: number }>(
   const out: T[] = [];
   for (const { c } of sorted) {
     if (out.length >= top) break;
-    if (c.can < 1) continue;
+    if (c.can < 1 && !c.unconfirmed) continue;
     if (out.some((o) => clash(o, c))) continue;
     out.push(c);
   }
@@ -280,7 +280,8 @@ function pickTop<T extends { can: number }>(
 
 /**
  * Підбір спільного часу (чиста функція; дані збирає бекенд). Ранжування: більше «може»,
- * далі менше «не може», (для регулярних — більше сумарних тижнів «може»), далі раніше.
+ * далі менше «не може», менше нічних «невідомо», (для регулярних — більше сумарних тижнів
+ * «може»), далі раніше. Непідтверджені (жодного «може») — після решти й лише вдень.
  */
 export function findCommonTimes(input: CommonTimesInput): CommonTimesResult {
   const top = input.top ?? COMMON_TIMES_TOP;
@@ -294,21 +295,37 @@ export function findCommonTimes(input: CommonTimesInput): CommonTimesResult {
   const verdicts = evaluateGrid(points, input.people);
   const durMs = input.durationMinutes * MINUTE;
 
+  const unconfirmed = (
+    can: number,
+    night: number,
+    statuses: readonly { status: CommonTimeStatus }[],
+  ): { unconfirmed?: true } =>
+    can === 0 &&
+    night === 0 &&
+    statuses.some((s, k) => s.status === 'unknown' && input.people[k]!.hasCalendar)
+      ? { unconfirmed: true }
+      : {};
+
   const oneOffAll = points.flatMap((p, i) => {
     if (input.excludeOneOff?.(p.start, p.end)) return [];
     const statuses = input.people.map((person, k) => ({
       userId: person.userId,
       status: verdicts[k]![i]!.status,
     }));
+    const n = counts(statuses);
+    const night = verdicts.filter((v) => v[i]!.night).length;
     const c: OneOffCandidateDto = {
       startsAt: p.start.toISOString(),
       endsAt: p.end.toISOString(),
-      ...counts(statuses),
+      ...n,
+      ...unconfirmed(n.can, night, statuses),
       statuses,
     };
-    return [{ c, t: p.start.getTime() }];
+    return [{ c, night, t: p.start.getTime() }];
   });
-  oneOffAll.sort((a, b) => b.c.can - a.c.can || a.c.cannot - b.c.cannot || a.t - b.t);
+  oneOffAll.sort(
+    (a, b) => b.c.can - a.c.can || a.c.cannot - b.c.cannot || a.night - b.night || a.t - b.t,
+  );
   const startOf = (c: OneOffCandidateDto) => Date.parse(c.startsAt);
   const oneOff = pickTop(
     oneOffAll,
@@ -331,17 +348,30 @@ export function findCommonTimes(input: CommonTimesInput): CommonTimesResult {
         userId: person.userId,
         ...regularStatus(idx.map((i) => verdicts[k]![i]!)),
       }));
+      const n = counts(statuses);
+      const night = statuses.filter(
+        (s, k) => s.status === 'unknown' && idx.some((i) => verdicts[k]![i]!.night),
+      ).length;
       const c: RegularCandidateDto = {
         weekday: p.weekday,
         startMin: p.startMin,
         weeks: idx.length,
         firstStartsAt: p.start.toISOString(),
-        ...counts(statuses),
+        ...n,
+        ...unconfirmed(n.can, night, statuses),
         statuses,
       };
-      return { c, t: p.start.getTime(), sum: statuses.reduce((s, x) => s + x.weeksCan, 0) };
+      const sum = statuses.reduce((s, x) => s + x.weeksCan, 0);
+      return { c, night, t: p.start.getTime(), sum };
     });
-    all.sort((a, b) => b.c.can - a.c.can || a.c.cannot - b.c.cannot || b.sum - a.sum || a.t - b.t);
+    all.sort(
+      (a, b) =>
+        b.c.can - a.c.can ||
+        a.c.cannot - b.c.cannot ||
+        a.night - b.night ||
+        b.sum - a.sum ||
+        a.t - b.t,
+    );
     regular = pickTop(all, top, (a, b) => weeklyClash(a, b, input.durationMinutes));
   }
   return { regular, oneOff };

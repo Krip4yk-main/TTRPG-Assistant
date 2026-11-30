@@ -576,6 +576,8 @@ const calendarSchema = z
     mode: z.enum(['off', 'mine', 'custom']),
     availability: availabilityInputSchema.optional(),
     includePartial: z.boolean().default(false),
+    /** Непозначений час теж підходить; не задано — лише коли вільного в календарі немає. */
+    includeUnmarked: z.boolean().optional(),
   })
   .strict()
   .refine((c) => (c.mode === 'custom') === (c.availability !== undefined), {
@@ -597,7 +599,8 @@ const calendarSchema = z
  * - `gmPublicIds` — лише ігри цих майстрів (до `SEARCH_GMS_MAX`); невідомий, видалений, забанений чи
  *   заблокований глядачем майстер просто не дає збігів;
  * - `calendar` — фільтр відповідності календарю гравця на 4 тижні (`FIT_HORIZON_DAYS`):
- *   `full` проходить завжди, `partial` — лише з `includePartial`;
+ *   `full` проходить завжди, `partial` — лише з `includePartial`; непозначений час — за
+ *   `includeUnmarked`;
  * - `cursor` — непрозорий рядок з `nextCursor` попередньої сторінки (з тим самим `sort`).
  */
 export const searchFiltersSchema = z
@@ -683,8 +686,11 @@ export interface SearchGmsDto {
   nextCursor: string | null;
 }
 
-/** Картка в результатах пошуку; `fit` — лише коли увімкнено календарний фільтр. */
-export type SearchGameCardDto = GameCardDto & { fit?: 'full' | 'partial' };
+/**
+ * Картка в результатах пошуку; `fit` — лише коли увімкнено календарний фільтр; `fitUnmarked` —
+ * серед придатних сесій є на непозначений у календарі час.
+ */
+export type SearchGameCardDto = GameCardDto & { fit?: 'full' | 'partial'; fitUnmarked?: true };
 
 /** Відповідь `POST /api/games/search`. */
 export interface SearchResultDto {

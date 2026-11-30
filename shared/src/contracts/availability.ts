@@ -3,7 +3,8 @@ import type { Weekday } from '../schedule/tz.js';
 import { ianaTimezone, isoDate } from '../schemas/common.js';
 
 /**
- * Тижнева доступність гравця: вільні інтервали (кроком 30 хв) і разові зайняті дати.
+ * Тижнева доступність гравця: вільні й зайняті інтервали (кроком 30 хв) і разові зайняті дати.
+ * Непозначений час — «невідомо». Вільне й зайняте не перетинаються.
  * Слоти — «настінний» час у поясі акаунта (R5): зміна поясу в налаштуваннях акаунта
  * слоти не перераховує (вт 19:00–23:00 лишається вт 19:00–23:00 у новому поясі).
  */
@@ -16,6 +17,8 @@ export interface AvailabilityDto {
   timezone: string;
   /** `0 ≤ startMin < endMin ≤ 1440`, кратні 30. */
   slots: { weekday: Weekday; startMin: number; endMin: number }[];
+  /** Зайняті інтервали тижня; сервер віддає завжди, відсутнє — `[]` (старі збережені пошуки). */
+  busySlots?: { weekday: Weekday; startMin: number; endMin: number }[];
   /** `YYYY-MM-DD` у поясі гравця. */
   busyDates: string[];
 }
@@ -50,9 +53,29 @@ export function normalizeSlots(slots: readonly Slot[]): Slot[] {
 const slotsField = z.array(slotSchema).max(7 * 48);
 const busyDatesField = z.array(isoDate).max(366);
 
-/** Перевірка перетинів слотів одного дня. */
-function noOverlaps(v: { slots: readonly Slot[] }, ctx: z.RefinementCtx): void {
-  const sorted = [...v.slots].sort((a, b) => a.weekday - b.weekday || a.startMin - b.startMin);
+/** `from` без часу, накритого `cut` (результат нормалізовано). */
+export function subtractSlots(from: readonly Slot[], cut: readonly Slot[]): Slot[] {
+  let rest = normalizeSlots(from);
+  for (const c of cut) {
+    rest = rest.flatMap((s) => {
+      if (s.weekday !== c.weekday || c.endMin <= s.startMin || s.endMin <= c.startMin) return [s];
+      const out: Slot[] = [];
+      if (s.startMin < c.startMin) out.push({ ...s, endMin: c.startMin });
+      if (c.endMin < s.endMin) out.push({ ...s, startMin: c.endMin });
+      return out;
+    });
+  }
+  return rest;
+}
+
+/** Перевірка перетинів інтервалів одного дня — в межах виду й між вільними та зайнятими. */
+function noOverlaps(
+  v: { slots: readonly Slot[]; busySlots?: readonly Slot[] },
+  ctx: z.RefinementCtx,
+): void {
+  const sorted = [...v.slots, ...(v.busySlots ?? [])].sort(
+    (a, b) => a.weekday - b.weekday || a.startMin - b.startMin,
+  );
   for (let i = 1; i < sorted.length; i++) {
     const prev = sorted[i - 1]!;
     const cur = sorted[i]!;
@@ -63,8 +86,15 @@ function noOverlaps(v: { slots: readonly Slot[] }, ctx: z.RefinementCtx): void {
   }
 }
 
-const normalized = (v: { slots: readonly Slot[]; busyDates: readonly string[] }) => ({
+interface RawCalendar {
+  slots: Slot[];
+  busySlots?: Slot[];
+  busyDates: string[];
+}
+
+const normalized = (v: RawCalendar) => ({
   slots: normalizeSlots(v.slots),
+  ...(v.busySlots === undefined ? {} : { busySlots: normalizeSlots(v.busySlots) }),
   busyDates: [...new Set(v.busyDates)].sort(),
 });
 
@@ -73,23 +103,29 @@ const normalized = (v: { slots: readonly Slot[]; busyDates: readonly string[] })
  * кратність і перетини, сортує й зливає суміжні.
  */
 export const availabilityInputSchema = z
-  .object({ timezone: ianaTimezone, slots: slotsField, busyDates: busyDatesField })
-  .superRefine((v, ctx) => noOverlaps(v as { slots: Slot[] }, ctx))
+  .object({
+    timezone: ianaTimezone,
+    slots: slotsField,
+    busySlots: slotsField.optional(),
+    busyDates: busyDatesField,
+  })
+  .superRefine((v, ctx) => noOverlaps(v as RawCalendar, ctx))
   .transform((v): AvailabilityDto => ({
     timezone: v.timezone,
-    ...normalized(v as { slots: Slot[]; busyDates: string[] }),
+    ...normalized(v as RawCalendar),
   }));
 
 export type AvailabilityInput = z.input<typeof availabilityInputSchema>;
 
 /**
- * Вхід `PUT /api/me/availability`: лише слоти й зайняті дати. Пояс — завжди пояс акаунта;
- * передане поле `timezone` (як у `AvailabilityDto`) ігнорується й не змінює `users.timezone`.
+ * Вхід `PUT /api/me/availability`: вільні й зайняті інтервали та зайняті дати. Без `busySlots`
+ * (старий клієнт) зайняті інтервали лишаються, окрім накритих новими вільними. Пояс — завжди
+ * пояс акаунта; передане поле `timezone` (як у `AvailabilityDto`) ігнорується й не змінює `users.timezone`.
  */
 export const availabilityUpdateSchema = z
-  .object({ slots: slotsField, busyDates: busyDatesField })
-  .superRefine((v, ctx) => noOverlaps(v as { slots: Slot[] }, ctx))
-  .transform((v) => normalized(v as { slots: Slot[]; busyDates: string[] }));
+  .object({ slots: slotsField, busySlots: slotsField.optional(), busyDates: busyDatesField })
+  .superRefine((v, ctx) => noOverlaps(v as RawCalendar, ctx))
+  .transform((v) => normalized(v as RawCalendar));
 
 export type AvailabilityUpdateInput = z.input<typeof availabilityUpdateSchema>;
 export type AvailabilityUpdate = z.output<typeof availabilityUpdateSchema>;
@@ -122,6 +158,15 @@ export interface GameBusyDto {
   gameId: number;
   gameTitle: string;
   sessionId: number | null;
+  start: string;
+  end: string;
+}
+
+/**
+ * Зайнятий проміжок із підключеного календаря (`GET /api/me/calendar/import-busy`, той самий
+ * query, що в `game-busy`): лише час, без назв і описів. Миті — ISO UTC.
+ */
+export interface ImportBusyDto {
   start: string;
   end: string;
 }

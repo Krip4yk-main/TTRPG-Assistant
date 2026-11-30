@@ -74,13 +74,39 @@ export function segmentsTouchBusyDate(segs: readonly DaySegment[], busy: Set<str
   return segs.some((g) => busy.has(g.date));
 }
 
+/** Тижневий календар, підготовлений до перевірок (`weekCalendar`). */
+export interface WeekCalendar {
+  slots: AvailabilityDto['slots'];
+  busySlots: AvailabilityDto['slots'];
+  busyDates: Set<string>;
+}
+
+export const weekCalendar = (a: {
+  slots: AvailabilityDto['slots'];
+  busySlots?: AvailabilityDto['slots'];
+  busyDates: readonly string[];
+}): WeekCalendar => ({
+  slots: normalizeSlots(a.slots),
+  busySlots: a.busySlots ?? [],
+  busyDates: new Set(a.busyDates),
+});
+
 /**
- * Чи вміщується сесія в доступність гравця: кожен денний відрізок (у поясі гравця) лежить
- * цілком в одному слоті свого дня тижня, а жодна з дат відрізків не в `busyDates`.
+ * Єдине правило тижневого календаря: зачіпає зайняту дату чи зайнятий інтервал — `busy`;
+ * кожен денний відрізок цілком у вільному — `free`; решта — `unmarked` («невідомо»).
  */
-function fits(o: Occurrence, slots: AvailabilityDto['slots'], busy: Set<string>, tz: string) {
-  const segs = daySegments(o, tz);
-  return segs.length > 0 && !segmentsTouchBusyDate(segs, busy) && segmentsFitSlots(segs, slots);
+export function classifySegments(
+  segs: readonly DaySegment[],
+  c: WeekCalendar,
+): 'free' | 'busy' | 'unmarked' {
+  if (segmentsTouchBusyDate(segs, c.busyDates)) return 'busy';
+  const hit = segs.some((g) =>
+    c.busySlots.some(
+      (s) => s.weekday === g.weekday && s.startMin < g.endMin && g.startMin < s.endMin,
+    ),
+  );
+  if (hit) return 'busy';
+  return segmentsFitSlots(segs, c.slots) ? 'free' : 'unmarked';
 }
 
 /** Зайнятий проміжок часу (напр. сесія гри, де гравець уже учасник). */
@@ -96,19 +122,27 @@ export const intervalsOverlap = (o: Occurrence, b: BusyInterval): boolean =>
 /**
  * `full` — підходять усі сесії; `partial` — щонайменше половина (але не всі);
  * інакше `none`. Порожній список → `none`. Сесія, що перетинається з будь-яким із
- * `busyIntervals` (зайнятість від ігор гравця), не підходить.
+ * `busyIntervals` (зайнятість від ігор гравця), не підходить. Непозначений час підходить лише з
+ * `includeUnmarked`; `unmarked` — серед придатних сесій є така.
  */
 export function availabilityFit(
   occ: Occurrence[],
   a: AvailabilityDto,
   busyIntervals: readonly BusyInterval[] = [],
-): AvailabilityFit {
-  if (occ.length === 0) return 'none';
-  const slots = normalizeSlots(a.slots);
-  const busy = new Set(a.busyDates);
-  const ok = occ.filter(
-    (o) => fits(o, slots, busy, a.timezone) && !busyIntervals.some((b) => intervalsOverlap(o, b)),
-  ).length;
-  if (ok === occ.length) return 'full';
-  return ok * 2 >= occ.length ? 'partial' : 'none';
+  opts: { includeUnmarked?: boolean } = {},
+): { fit: AvailabilityFit; unmarked: boolean } {
+  if (occ.length === 0) return { fit: 'none', unmarked: false };
+  const calendar = weekCalendar(a);
+  let free = 0;
+  let unmarked = 0;
+  for (const o of occ) {
+    const segs = daySegments(o, a.timezone);
+    if (segs.length === 0 || busyIntervals.some((b) => intervalsOverlap(o, b))) continue;
+    const kind = classifySegments(segs, calendar);
+    if (kind === 'free') free++;
+    else if (kind === 'unmarked' && opts.includeUnmarked) unmarked++;
+  }
+  const ok = free + unmarked;
+  const fit = ok === occ.length ? 'full' : ok * 2 >= occ.length ? 'partial' : 'none';
+  return { fit, unmarked: fit !== 'none' && unmarked > 0 };
 }

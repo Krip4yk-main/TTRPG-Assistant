@@ -26,6 +26,10 @@ const person = (p: Partial<CommonTimesPerson> & { userId: number }): CommonTimes
   ...p,
 });
 
+/** Без непідтверджених (жодного «може»). */
+const sure = <T extends { unconfirmed?: true }>(list: T[]): T[] =>
+  list.filter((c) => !c.unconfirmed);
+
 const run = (people: CommonTimesPerson[], extra: { from?: Date; to?: Date } = {}) =>
   findCommonTimes({
     timezone: KYIV,
@@ -98,13 +102,13 @@ describe('findCommonTimes', () => {
       ],
     });
     // Разові: кожен вівторок о 19:00 Kyiv; після переходу — 16:00 UTC.
-    expect(r.oneOff.map((c) => c.startsAt)).toEqual([
+    expect(sure(r.oneOff).map((c) => c.startsAt)).toEqual([
       '2027-03-16T17:00:00.000Z',
       '2027-03-23T17:00:00.000Z',
       '2027-03-30T16:00:00.000Z',
       '2027-04-06T16:00:00.000Z',
     ]);
-    expect(r.oneOff.every((c) => c.can === 2)).toBe(true);
+    expect(sure(r.oneOff).every((c) => c.can === 2)).toBe(true);
   });
 
   it('evaluates each occurrence when the zones switch DST on different dates (RF 1)', () => {
@@ -125,10 +129,14 @@ describe('findCommonTimes', () => {
       people: [ny],
       top: 1000,
     }).regular.find((c) => c.weekday === TUE && c.startMin === H(19));
-    // Лише 2 з 4 тижнів — не більшість → «не може», нікого «може» — не пропонується.
-    expect(tue19).toBeUndefined();
-    expect(r.regular).toEqual([]);
-    expect(r.oneOff.map((c) => c.startsAt).sort()).toEqual([
+    // Лише 2 з 4 тижнів — не більшість → «невідомо»: хіба що серед непідтверджених.
+    expect(tue19?.unconfirmed ?? true).toBe(true);
+    expect(sure(r.regular)).toEqual([]);
+    expect(
+      sure(r.oneOff)
+        .map((c) => c.startsAt)
+        .sort(),
+    ).toEqual([
       '2027-03-09T17:00:00.000Z', // 19:00 Kyiv = 12:00 NY
       '2027-03-16T16:00:00.000Z', // 18:00 Kyiv = 12:00 NY (EDT)
       '2027-03-23T16:00:00.000Z',
@@ -167,7 +175,7 @@ describe('findCommonTimes', () => {
       ],
     });
     const r = run([night]);
-    expect(r.regular).toHaveLength(1);
+    expect(sure(r.regular)).toHaveLength(1);
     expect(r.regular[0]).toMatchObject({
       weekday: 5,
       startMin: H(23),
@@ -175,7 +183,7 @@ describe('findCommonTimes', () => {
       statuses: [{ userId: 1, status: 'can', weeksCan: 3, outsideSlotsWeeks: 1 }],
     });
     expect(r.oneOff.map((c) => c.startsAt)).not.toContain('2027-03-27T21:00:00.000Z');
-    expect(r.oneOff).toHaveLength(3);
+    expect(sure(r.oneOff)).toHaveLength(3);
   });
 
   it('regular picks do not overlap across midnight', () => {
@@ -187,7 +195,7 @@ describe('findCommonTimes', () => {
       ],
     });
     // Пн 22:00 … вт 00:00 — усі вміщуються (4 год), але перетинаються між собою.
-    expect(run([p]).regular.map((c) => [c.weekday, c.startMin])).toEqual([[0, H(22)]]);
+    expect(sure(run([p]).regular).map((c) => [c.weekday, c.startMin])).toEqual([[0, H(22)]]);
   });
 
   it('empty calendar → unknown, never can; nothing to propose without any «can» (RF 5)', () => {
@@ -240,7 +248,7 @@ describe('findCommonTimes', () => {
       outsideSlotsWeeks: 0,
     });
     const half = person({ userId: 1, slots, busyDates: ['2027-03-16', '2027-03-23'] });
-    expect(run([half]).regular).toEqual([]);
+    expect(sure(run([half]).regular)).toEqual([]);
   });
 
   it('ranks by most can, then fewest cannot, then earliest; picks do not overlap', () => {
@@ -315,7 +323,7 @@ describe('findCommonTimes', () => {
       regular: false,
     });
     expect(r.regular).toEqual([]);
-    expect(r.oneOff).toHaveLength(4);
+    expect(sure(r.oneOff)).toHaveLength(4);
   });
 });
 
@@ -360,96 +368,118 @@ describe('commonTimesQuerySchema', () => {
   });
 });
 
-describe('import-only participants (iCal without weekly slots)', () => {
-  it('«can» only within 09:00–24:00 of their own zone; a night candidate is not ranked first', () => {
-    const gm = person({
-      userId: 1,
-      slots: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ weekday: d as 0, startMin: 0, endMin: 1440 })),
-    });
-    // Лише імпорт, жодних подій: раніше «може» цілодобово — і нічний 00:00 вигравав (раніший час).
-    const imp = person({ userId: 2, hasCalendar: true });
-    const day = new Date('2027-03-15T22:00:00Z'); // вт 00:00 Kyiv
-    const dto = findCommonTimes({
+describe('unmarked time is «unknown»', () => {
+  const WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
+  const day = new Date('2027-03-15T22:00:00Z'); // вт 00:00 Kyiv
+  const oneDay = (people: CommonTimesPerson[], extra: { durationMinutes?: number } = {}) =>
+    findCommonTimes({
       timezone: KYIV,
-      durationMinutes: 120,
+      durationMinutes: extra.durationMinutes ?? 120,
       from: day,
       to: new Date(day.getTime() + DAY),
-      people: [gm, imp],
+      people,
       regular: false,
     });
-    const first = dto.oneOff[0]!;
-    expect(first.can).toBe(2);
-    // 09:00 Kyiv — найраніший час, коли обоє «можуть».
-    expect(first.startsAt).toBe('2027-03-16T07:00:00.000Z');
-    for (const c of dto.oneOff) {
-      const local = new Date(Date.parse(c.startsAt) + 2 * 3_600_000).getUTCHours();
-      if (local < 9) expect(c.statuses[1]!.status).toBe('unknown');
-    }
+  const point = (from: string, to: string) =>
+    ({ start: new Date(from), end: new Date(to), startMin: 0 }) as never;
 
-    const [v] = evaluateGrid(
-      [
-        {
-          start: new Date('2027-03-16T06:30:00Z'),
-          end: new Date('2027-03-16T08:30:00Z'),
-          startMin: 0,
-        },
-        {
-          start: new Date('2027-03-16T07:00:00Z'),
-          end: new Date('2027-03-16T09:00:00Z'),
-          startMin: 0,
-        },
-        {
-          start: new Date('2027-03-16T20:00:00Z'),
-          end: new Date('2027-03-16T22:00:00Z'),
-          startMin: 0,
-        },
-        {
-          start: new Date('2027-03-16T21:00:00Z'),
-          end: new Date('2027-03-16T23:00:00Z'),
-          startMin: 0,
-        },
-      ] as never,
-      [imp],
-    );
-    // 08:30–10:30 — починається до 09:00; 09:00–11:00 — так; 22:00–24:00 — так; 23:00–01:00 — ні.
-    expect(v!.map((x) => x.status)).toEqual(['unknown', 'can', 'can', 'unknown']);
-    // Події з імпорту однаково «не може», зокрема й уночі.
-    const busyNight = person({
-      userId: 3,
+  it('a connected calendar without marks never gives «can»; its events are «cannot»', () => {
+    const imp = person({
+      userId: 2,
       hasCalendar: true,
       busy: [{ start: new Date('2027-03-16T00:00:00Z'), end: new Date('2027-03-16T02:00:00Z') }],
     });
-    const [b] = evaluateGrid(
-      [
-        {
-          start: new Date('2027-03-16T00:30:00Z'),
-          end: new Date('2027-03-16T01:30:00Z'),
-          startMin: 0,
-        },
-      ] as never,
-      [busyNight],
-    );
-    expect(b![0]!.status).toBe('cannot');
-  });
-
-  it('the waking window follows the participant zone, not the game zone', () => {
-    const ny = person({ userId: 2, hasCalendar: true, timezone: 'America/New_York' });
-    // 16:00 Kyiv = 10:00 New York (березень 2027: NY уже на літньому, UTC-4; Kyiv UTC+2).
     const [v] = evaluateGrid(
       [
-        {
-          start: new Date('2027-03-16T14:00:00Z'),
-          end: new Date('2027-03-16T16:00:00Z'),
-          startMin: 0,
-        },
-        {
-          start: new Date('2027-03-16T07:00:00Z'),
-          end: new Date('2027-03-16T09:00:00Z'),
-          startMin: 0,
-        },
-      ] as never,
-      [ny],
+        point('2027-03-16T00:30:00Z', '2027-03-16T01:30:00Z'),
+        point('2027-03-16T06:30:00Z', '2027-03-16T08:30:00Z'), // 08:30–10:30
+        point('2027-03-16T07:00:00Z', '2027-03-16T09:00:00Z'), // 09:00–11:00
+        point('2027-03-16T20:00:00Z', '2027-03-16T22:00:00Z'), // 22:00–24:00
+        point('2027-03-16T21:00:00Z', '2027-03-16T23:00:00Z'), // 23:00–01:00
+      ],
+      [imp],
     );
-    expect(v!.map((x) => x.status)).toEqual(['can', 'unknown']);
+    expect(v!.map((x) => x.status)).toEqual(['cannot', ...Array(4).fill('unknown')]);
+    expect(v!.map((x) => x.night)).toEqual([false, true, false, false, true]);
+  });
+
+  it('night follows the participant zone; a person without a calendar has no night', () => {
+    const points = [
+      point('2027-03-16T14:00:00Z', '2027-03-16T16:00:00Z'), // 10:00 New York
+      point('2027-03-16T07:00:00Z', '2027-03-16T09:00:00Z'), // 03:00 New York
+    ];
+    const ny = { timezone: 'America/New_York' };
+    const [a, b] = evaluateGrid(points, [
+      person({ userId: 1, hasCalendar: true, ...ny }),
+      person({ userId: 2, ...ny }),
+    ]);
+    expect(a!.map((x) => x.night)).toEqual([false, true]);
+    expect(b!.map((x) => x.night)).toEqual([false, false]);
+  });
+
+  it('busy marks: any overlap is «cannot», the rest «unknown»', () => {
+    const p = person({
+      userId: 1,
+      hasCalendar: true,
+      busySlots: [{ weekday: TUE, startMin: H(9), endMin: H(18) }],
+    });
+    const r = oneDay([p]);
+    expect(r.oneOff.map((c) => c.startsAt)).toEqual([
+      '2027-03-16T16:00:00.000Z', // 18:00
+      '2027-03-16T18:00:00.000Z',
+      '2027-03-16T20:00:00.000Z', // 22:00–24:00 — останній денний
+    ]);
+    expect(r.oneOff.every((c) => c.unconfirmed && c.cannot === 0)).toBe(true);
+    expect(run([p]).regular[0]).toMatchObject({ unconfirmed: true, can: 0, unknown: 1 });
+    // Вт 14:00–18:00 — зайнято щотижня.
+    const points = commonTimesGrid(KYIV, FROM, TO, 240);
+    const [v] = evaluateGrid(points, [p]);
+    const tue14 = points.flatMap((x, i) =>
+      x.weekday === TUE && x.startMin === H(14) ? [v![i]!] : [],
+    );
+    expect(regularStatus(tue14)).toEqual({ status: 'cannot', weeksCan: 0, outsideSlotsWeeks: 0 });
+  });
+
+  it('confirmed candidates come first; fewer «cannot» first among the unconfirmed', () => {
+    const a = person({
+      userId: 1,
+      slots: [{ weekday: TUE, startMin: H(20), endMin: H(22) }],
+    });
+    const b = person({
+      userId: 2,
+      hasCalendar: true,
+      busySlots: [{ weekday: TUE, startMin: H(9), endMin: H(14) }],
+    });
+    const r = oneDay([a, b]);
+    expect(r.oneOff[0]).toMatchObject({ startsAt: '2027-03-16T18:00:00.000Z', can: 1, unknown: 1 });
+    expect(r.oneOff[0]).not.toHaveProperty('unconfirmed');
+    expect(r.oneOff.slice(1).every((c) => c.unconfirmed)).toBe(true);
+    expect(r.oneOff[1]).toMatchObject({ startsAt: '2027-03-16T12:00:00.000Z', cannot: 0 });
+    const cannot = r.oneOff.slice(1).map((c) => c.cannot);
+    expect(cannot).toEqual([...cannot].sort());
+  });
+
+  it('with equal counts a night «unknown» loses to a day one', () => {
+    const gm = person({
+      userId: 1,
+      slots: WEEK.map((weekday) => ({ weekday, startMin: 0, endMin: 1440 })),
+    });
+    const imp = person({ userId: 2, hasCalendar: true });
+    const r = oneDay([gm, imp]);
+    expect(r.oneOff[0]).toMatchObject({ startsAt: '2027-03-16T07:00:00.000Z', can: 1, unknown: 1 });
+    expect(run([gm, imp]).regular[0]!.startMin).toBe(H(9));
+  });
+
+  it('nobody has a calendar → nothing, however free of conflicts', () => {
+    expect(oneDay([person({ userId: 1 }), person({ userId: 2 })]).oneOff).toEqual([]);
+  });
+
+  it('nobody but a sleeping person → nothing at night', () => {
+    const p = person({
+      userId: 1,
+      hasCalendar: true,
+      busySlots: [{ weekday: TUE, startMin: H(9), endMin: 1440 }],
+    });
+    expect(oneDay([p]).oneOff).toEqual([]);
   });
 });
