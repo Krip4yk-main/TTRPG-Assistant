@@ -18,9 +18,9 @@
 #      the digest file of this branch, on the branch deploy
 # The cluster's Argo CD reads the digest file from the branch deploy about every 30 s and rolls the services to
 # those digests (lab/cluster/pods/ttrpg/). Nothing reaches into the lab; the workflow needs no secret besides
-# GitHub's own token. Everything else (bot name, login providers, secrets, backup settings) is in .env on the
-# server: the only build-time settings are the version and the frontend's environment and dev login, and they come
-# from the commit and the branch.
+# GitHub's own token. Everything else (bot name, login providers, secrets) is set by the cluster or comes from the
+# GitHub environment through secrets.yml (docs/ops/cluster.md): the only build-time settings are the version and the
+# frontend's environment and dev login, and they come from the commit and the branch.
 #
 # Why digests: a tag on ghcr.io can be overwritten with other content; a digest names one exact image, so the
 # cluster runs what this run built and nothing else.
@@ -41,9 +41,9 @@
 #   - after the first run: each of the four packages (ttrpg-backend, ttrpg-bot, ttrpg-frontend, ttrpg-backup)
 #     set to public (github.com/<owner>?tab=packages -> the package -> Package settings -> Change visibility);
 #     GitHub makes a new package private, and the cluster pulls without a login
-#   - no repository variables: the settings of the servers live in their .env files (docs/ops/cluster.md)
+#   - no repository variables: the settings live in the GitHub environment and on the cluster (docs/ops/cluster.md)
 #   - the dev accounts the owner's docs/ops/environments.md asks for (a test Telegram bot, Google and Discord OAuth apps
-#     with the dev address as redirect); their secret halves go to Kane for sealing
+#     with the dev address as redirect); their values go into the GitHub environment (secrets.yml seals them)
 # Going back to an earlier build: re-run that commit's run of this workflow; it builds that commit again and
 # writes its digests. Note: if a newer push to the same branch has arrived, the re-run is cancelled by it
 # (cancel-in-progress below), so roll back with a commit on the branch or re-run when no newer push follows.
