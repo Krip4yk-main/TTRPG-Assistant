@@ -1,8 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatCheckbox, MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -54,6 +62,8 @@ export class MyLimits {
   private readonly api = inject(AuthApi);
   private readonly auth = inject(AuthStore);
   private readonly dialog = inject(MatDialog);
+  private readonly box = viewChild(MatCheckbox);
+  private readonly statusEl = viewChild.required<ElementRef<HTMLElement>>('statusEl');
 
   protected readonly max = APPLICATION_CONSTRAINTS_MAX;
   protected readonly maxLen = APPLICATION_CONSTRAINT_MAX;
@@ -91,9 +101,12 @@ export class MyLimits {
       this.status.set('invalid');
       return;
     }
+    // Очистити поле — те саме, що відкликати згоду: з тим самим підтвердженням.
+    if (limits.length === 0 && (this.given() || this.old())) return this.withdraw();
     const needsConsent = limits.length > 0 && this.given() === false;
     if (needsConsent && !this.consent.value) {
       this.status.set('consent');
+      this.box()?.focus();
       return;
     }
     await this.send(limits, 'saved', needsConsent ? LEGAL_DOCS.limits : undefined);
@@ -114,8 +127,11 @@ export class MyLimits {
       data,
       maxWidth: 'min(480px, calc(100vw - 32px))',
     });
-    if (await firstValueFrom(ref.afterClosed()))
-      await this.send([], given ? 'withdrawn' : 'deleted');
+    if (!(await firstValueFrom(ref.afterClosed()))) return;
+    await this.send([], given ? 'withdrawn' : 'deleted');
+    if (this.status() === 'error') return;
+    // Кнопка зникла — фокус на підсумок.
+    this.statusEl().nativeElement.focus();
   }
 
   private async send(

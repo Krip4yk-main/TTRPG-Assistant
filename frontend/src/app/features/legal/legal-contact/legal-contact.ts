@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
@@ -15,7 +15,10 @@ import { LEGAL_OWNER } from '../legal-text';
 })
 export class LegalContact {
   protected readonly owner = LEGAL_OWNER;
-  protected readonly email = inject(PublicConfigStore).contactEmail;
+  private readonly config = inject(PublicConfigStore);
+  protected readonly email = this.config.contactEmail;
+  /** Доки налаштування вантажаться, запасного контакту не показуємо. */
+  protected readonly known = computed(() => this.config.loaded() || this.config.failed());
   /** Кнопка підвалу: «Відгук» чи «Повідомити». */
   protected readonly reportButton = `${reportTexts(inject(DEPLOY_ENV))}.button`;
 }

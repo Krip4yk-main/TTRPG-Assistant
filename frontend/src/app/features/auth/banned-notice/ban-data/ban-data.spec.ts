@@ -94,13 +94,13 @@ describe('BanData', () => {
         actions: ['erase'],
       }),
     );
-    expect(el().querySelector('.term')!.textContent).toContain('29 грудня 2026');
+    expect(el().querySelector('.term')!.textContent).toContain('не раніше ніж 29 грудня 2026');
     expect(btn('delete')).toBeNull();
   });
 
   it.each([
     [true, 'призупинено'],
-    [false, 'ще не призначено'],
+    [false, 'ще не визначено'],
   ])('постійний без дати (пауза %s)', async (wipePaused, text) => {
     await create();
     await answer(dto({ permanent: true, endsAt: null, wipePaused, actions: ['erase'] }));

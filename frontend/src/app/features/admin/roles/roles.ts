@@ -140,7 +140,9 @@ export class AdminRoles {
       const { code } = toApiError(err);
       // Список застарів: людина без Telegram — запам'ятовуємо, щоб дію було заблоковано в UI.
       if (code === 'TELEGRAM_REQUIRED') this.list.replace({ ...u, hasTelegram: false });
-      this.notice.set({ publicId: u.publicId, key: `errors.${code}`, error: true });
+      // Загальний текст — про обмеження самого глядача, а тут заблоковано того, кого підвищують.
+      const key = code === 'SANCTION_ACTIVE' ? 'admin.roles.banned' : `errors.${code}`;
+      this.notice.set({ publicId: u.publicId, key, error: true });
     } finally {
       this.busy.set(null);
     }

@@ -8,9 +8,10 @@ import {
   effect,
   inject,
   input,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { AcceptedLegalDoc } from '@nri/shared';
 import { fromIsoDate } from '../../../core/i18n/dates';
@@ -43,6 +44,7 @@ function viewOf(b: LegalBlock) {
 export class LegalPage {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
   private readonly fragment = toSignal(inject(ActivatedRoute).fragment, { initialValue: null });
 
   readonly doc = input.required<AcceptedLegalDoc>();
@@ -59,17 +61,21 @@ export class LegalPage {
   );
 
   constructor() {
-    // Якір — до розділу; без якоря довга сторінка починається згори.
+    // Якір — до розділу; без якоря довга сторінка починається згори («Назад» відновлює браузер).
     effect(() => {
       const id = this.fragment();
-      afterNextRender(() => this.goTo(id), { injector: this.injector });
+      const { trigger } =
+        untracked(
+          () => this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation(),
+        ) ?? {};
+      afterNextRender(() => this.goTo(id, trigger === 'popstate'), { injector: this.injector });
     });
   }
 
-  private goTo(id: string | null): void {
+  private goTo(id: string | null, back: boolean): void {
     const target = id ? this.document.getElementById(`legal-${id}`) : null;
     if (!target) {
-      this.document.defaultView?.scrollTo(0, 0);
+      if (!back) this.document.defaultView?.scrollTo(0, 0);
       return;
     }
     target.scrollIntoView({ block: 'start' });

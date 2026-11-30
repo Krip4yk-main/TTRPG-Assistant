@@ -5,7 +5,7 @@
   <dd>
     @if (email(); as address) {
       <a [href]="'mailto:' + address">{{ address }}</a>
-    } @else {
+    } @else if (known()) {
       {{ 'legal.noEmail' | translate: { button: reportButton | translate } }}
       <a routerLink="/about">{{ 'shell.about' | translate }}</a>.
     }

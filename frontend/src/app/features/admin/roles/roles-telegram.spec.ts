@@ -112,4 +112,23 @@ describe('AdminRoles without Telegram', () => {
     );
     http.verify();
   });
+
+  it('409 SANCTION_ACTIVE: підвищують заблокованого — текст про нього', async () => {
+    const u = item('cand000001', {});
+    const { fixture, el, http, cmp } = await render([u]);
+    cmp.pick(u, 'moderator');
+    const done = cmp.save(u);
+    http
+      .expectOne('/api/admin/users/cand000001/role')
+      .flush(
+        { error: { code: 'SANCTION_ACTIVE', message: 'x' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await done;
+    fixture.detectChanges();
+    expect(row(el, 'cand000001').querySelector('.row-notice.nri-alert')!.textContent).toContain(
+      'admin.roles.banned',
+    );
+    http.verify();
+  });
 });

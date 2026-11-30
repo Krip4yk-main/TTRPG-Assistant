@@ -38,6 +38,11 @@ export class LegalBanner {
     if (!docs) return 'legal.banner.info';
     return `legal.banner.accept.${docs.length > 1 ? 'both' : docs[0]}`;
   });
+  /** Лише політика — з нею ознайомлюються, а не приймають її. */
+  protected readonly acceptKey = computed(() => {
+    const docs = this.docs();
+    return `legal.banner.${docs?.length === 1 && docs[0] === 'privacy' ? 'readButton' : 'acceptButton'}`;
+  });
   protected readonly busy = signal(false);
   /** Ключ i18n помилки прийняття. */
   protected readonly error = signal<string | null>(null);

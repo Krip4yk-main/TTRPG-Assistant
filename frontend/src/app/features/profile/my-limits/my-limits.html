@@ -10,12 +10,16 @@
       <p class="nri-notice old">{{ 'myLimits.consent.old' | translate }}</p>
     }
     <div class="consent">
-      <mat-checkbox [formControl]="consent">{{
-        'myLimits.consent.label' | translate
-      }}</mat-checkbox>
-      <a class="more" routerLink="/privacy" fragment="limits" target="_blank">{{
-        'myLimits.consent.more' | translate
-      }}</a>
+      <mat-checkbox
+        [formControl]="consent"
+        required
+        [aria-describedby]="status() === 'consent' ? 'my-limits-consent-error' : ''"
+        >{{ 'myLimits.consent.label' | translate }}</mat-checkbox
+      >
+      <a class="more" routerLink="/privacy" fragment="limits" target="_blank"
+        >{{ 'myLimits.consent.more' | translate
+        }}<span class="nri-visually-hidden"> {{ 'legal.newTab' | translate }}</span></a
+      >
     </div>
   }
   <div class="actions">
@@ -40,7 +44,7 @@
       <a routerLink="/privacy" fragment="limits">{{ 'myLimits.consent.more' | translate }}</a>
     </p>
   }
-  <div aria-live="polite">
+  <div #statusEl class="status" tabindex="-1" aria-live="polite">
     @switch (status()) {
       @case ('saved') {
         <p class="nri-notice">{{ 'myLimits.saved' | translate }}</p>
@@ -51,17 +55,22 @@
       @case ('deleted') {
         <p class="nri-notice">{{ 'myLimits.consent.deleted' | translate }}</p>
       }
-      @case ('consent') {
-        <p class="nri-alert" role="alert">{{ 'myLimits.consent.required' | translate }}</p>
-      }
-      @case ('invalid') {
-        <p class="nri-alert" role="alert">
-          {{ 'myLimits.invalid' | translate: { max: max, len: maxLen } }}
-        </p>
-      }
-      @case ('error') {
-        <p class="nri-alert" role="alert">{{ 'myLimits.saveError' | translate }}</p>
-      }
     }
   </div>
+  <!-- Помилки — поза ввічливим регіоном, інакше їх прочитано двічі. -->
+  @switch (status()) {
+    @case ('consent') {
+      <p id="my-limits-consent-error" class="nri-alert" role="alert">
+        {{ 'myLimits.consent.required' | translate }}
+      </p>
+    }
+    @case ('invalid') {
+      <p class="nri-alert" role="alert">
+        {{ 'myLimits.invalid' | translate: { max: max, len: maxLen } }}
+      </p>
+    }
+    @case ('error') {
+      <p class="nri-alert" role="alert">{{ 'myLimits.saveError' | translate }}</p>
+    }
+  }
 </details>

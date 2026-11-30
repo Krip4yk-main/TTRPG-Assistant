@@ -27,7 +27,7 @@
   <h3>{{ 'account.delete.keptTitle' | translate }}</h3>
   <p>{{ 'account.delete.kept' | translate }}</p>
   <h3>{{ 'account.delete.lostTitle' | translate }}</h3>
-  <p>{{ 'account.delete.lost' | translate }}</p>
+  <p>{{ (data.banned ? 'account.delete.lostBanned' : 'account.delete.lost') | translate }}</p>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
   <button mat-stroked-button type="button" [mat-dialog-close]="false">

@@ -25,7 +25,7 @@ describe('правові тексти', () => {
       expect(new Set(ids).size).toBe(ids.length);
       for (const s of all(t).flatMap(legalSpans)) {
         if (!s.path) {
-          expect(s.text).not.toMatch(/[[\]]/);
+          expect(s.text).not.toMatch(/[[\]*]/);
           continue;
         }
         expect(PAGES).toContain(s.path);
@@ -52,6 +52,7 @@ describe('правові тексти', () => {
   });
 
   it('legalSpans: посилання з якорем і без, текст довкола', () => {
+    expect(legalSpans('**x:** y')).toEqual([{ text: 'x:', strong: true }, { text: ' y' }]);
     expect(legalSpans('a [b](/privacy#limits), [c](/terms).')).toEqual([
       { text: 'a ' },
       { text: 'b', path: '/privacy', fragment: 'limits' },

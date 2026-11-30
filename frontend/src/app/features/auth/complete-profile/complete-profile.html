@@ -81,19 +81,27 @@
       <p class="nri-notice">{{ 'profile.complete.ageNotice' | translate: { age: minAge } }}</p>
 
       <div class="legal">
-        <mat-checkbox formControlName="legal" required>
+        <mat-checkbox
+          formControlName="legal"
+          required
+          [aria-describedby]="
+            form.controls.legal.invalid && form.controls.legal.touched ? 'legal-error' : ''
+          "
+        >
           {{ 'profile.complete.legal.accept' | translate }}
-          <a routerLink="/terms" target="_blank" (click)="$event.stopPropagation()">{{
-            'profile.complete.legal.terms' | translate
-          }}</a>
+          <a routerLink="/terms" target="_blank" (click)="$event.stopPropagation()"
+            >{{ 'profile.complete.legal.terms' | translate
+            }}<span class="nri-visually-hidden"> {{ 'legal.newTab' | translate }}</span></a
+          >
           {{ 'profile.complete.legal.and' | translate }}
-          <a routerLink="/privacy" target="_blank" (click)="$event.stopPropagation()">{{
-            'profile.complete.legal.privacy' | translate
-          }}</a>
+          <a routerLink="/privacy" target="_blank" (click)="$event.stopPropagation()"
+            >{{ 'profile.complete.legal.privacy' | translate
+            }}<span class="nri-visually-hidden"> {{ 'legal.newTab' | translate }}</span></a
+          >
         </mat-checkbox>
         @let legal = form.controls.legal;
         @if (legal.invalid && legal.touched) {
-          <p class="legal-error" role="alert">
+          <p id="legal-error" class="legal-error" role="alert">
             {{ 'profile.complete.legal.required' | translate }}
           </p>
         }

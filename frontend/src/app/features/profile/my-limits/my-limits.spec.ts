@@ -63,10 +63,14 @@ describe('MyLimits', () => {
     TestBed.inject(AuthStore).setMe(me(limits, consent));
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(MyLimits);
+    document.body.appendChild(el());
     await settle();
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    el().remove();
+  });
 
   it('is collapsed when empty', async () => {
     await create([]);
@@ -107,7 +111,13 @@ describe('MyLimits', () => {
     type('Без павуків');
     save();
     await settle();
-    expect(el().querySelector('[role=alert]')!.textContent).toContain('myLimits.consent.required');
+    const alert = el().querySelector('[role=alert]')!;
+    expect(alert.textContent).toContain('myLimits.consent.required');
+    expect(alert.closest('[aria-live=polite]')).toBeNull();
+    const box = el().querySelector<HTMLInputElement>('mat-checkbox input')!;
+    expect(box.required).toBe(true);
+    expect(box.getAttribute('aria-describedby')).toContain(alert.id);
+    expect(document.activeElement).toBe(box);
     el().querySelector<HTMLInputElement>('mat-checkbox input')!.click();
     save();
     const req = put();
@@ -158,6 +168,31 @@ describe('MyLimits', () => {
     await settle();
     expect(el().querySelector('textarea')!.value).toBe('');
     expect(el().textContent).toContain('myLimits.consent.withdrawn');
+    expect(document.activeElement).toBe(el().querySelector('.status'));
+  });
+
+  it('очищення поля за чинної згоди — відкликання з підтвердженням', async () => {
+    await create(['Без павуків'], true);
+    confirm.answer = false;
+    type('');
+    save();
+    await settle();
+    http.expectNone((r) => r.url === '/api/me/limits');
+    confirm.answer = true;
+    save();
+    await settle();
+    put().flush(me([], false));
+    await settle();
+    expect(el().textContent).toContain('myLimits.consent.withdrawn');
+  });
+
+  it('старий бекенд: очищення поля — звичайне збереження', async () => {
+    await create(['Без павуків']);
+    type('');
+    save();
+    put().flush(me([]));
+    await settle();
+    expect(el().textContent).toContain('myLimits.saved');
   });
 
   it('422 — згоду відкликано деінде: просить її знову, текст лишається', async () => {

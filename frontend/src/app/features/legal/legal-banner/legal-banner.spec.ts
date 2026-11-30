@@ -153,6 +153,30 @@ describe('LegalBanner', () => {
     expect(shown()).toBe(false);
   });
 
+  it('лише політика — «Ознайомлено»; умови — «Приймаю»', async () => {
+    await load(me({ legalPending: ['privacy'] }));
+    expect(el().querySelector('button.accept')!.textContent).toContain('legal.banner.readButton');
+    TestBed.inject(AuthStore).setMe(me({ legalPending: ['terms'] }));
+    await settle();
+    expect(el().querySelector('button.accept')!.textContent).toContain('legal.banner.acceptButton');
+  });
+
+  it('друге прийняття не вдалося: перше збережено, повтор надсилає лише решту', async () => {
+    await load(me({ legalPending: ['terms', 'privacy'] }));
+    await click('accept');
+    (await request()).flush(me({ legalPending: ['privacy'] }));
+    (await request()).flush(null, { status: 500, statusText: 'X' });
+    await settle();
+    expect(text()).toContain('legal.banner.accept.privacy');
+    expect(el().querySelector('[role=alert]')!.textContent).toContain('legal.banner.failed');
+    await click('accept');
+    const retry = await request();
+    expect(retry.request.body.doc).toBe('privacy');
+    retry.flush(me());
+    await settle();
+    expect(shown()).toBe(false);
+  });
+
   it.each([
     [400, 'VALIDATION', 'legal.banner.outdated'],
     [500, 'UNKNOWN', 'legal.banner.failed'],

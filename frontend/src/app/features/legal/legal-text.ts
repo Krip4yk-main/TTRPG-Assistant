@@ -23,22 +23,27 @@ export interface LegalText {
 /** Володілець даних — дослівно. */
 export const LEGAL_OWNER = 'ФОП Михальченко Вячеслав / PE Mykhalchenko Viacheslav';
 
-/** Шматок рядка: звичайний текст або внутрішнє посилання. */
+/** Шматок рядка: звичайний текст, виділений початок або внутрішнє посилання. */
 export interface LegalSpan {
   text: string;
+  strong?: true;
   path?: string;
   fragment?: string;
 }
 
-const LINK = /\[([^\]]+)\]\((\/[a-z/]*)(?:#([a-z-]+))?\)/g;
+const MARK = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((\/[a-z/]*)(?:#([a-z-]+))?\)/g;
 
-/** Розбирає внутрішні посилання `[текст](/шлях#якір)`; решта — текст як є. */
+/** Розбирає `**виділене**` й внутрішні посилання `[текст](/шлях#якір)`; решта — текст як є. */
 export function legalSpans(line: string): LegalSpan[] {
   const out: LegalSpan[] = [];
   let at = 0;
-  for (const m of line.matchAll(LINK)) {
+  for (const m of line.matchAll(MARK)) {
     if (m.index > at) out.push({ text: line.slice(at, m.index) });
-    out.push({ text: m[1]!, path: m[2]!, ...(m[3] ? { fragment: m[3] } : {}) });
+    out.push(
+      m[1]
+        ? { text: m[1], strong: true }
+        : { text: m[2]!, path: m[3]!, ...(m[4] ? { fragment: m[4] } : {}) },
+    );
     at = m.index + m[0].length;
   }
   if (at < line.length) out.push({ text: line.slice(at) });

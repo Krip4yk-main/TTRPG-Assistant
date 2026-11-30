@@ -110,6 +110,7 @@ describe('account dialogs', () => {
     expect(box().textContent).toContain('account.delete.restorableBanned');
     expect(box().textContent).toContain('account.delete.foreverBanned');
     expect(box().textContent).not.toContain('account.delete.now.games');
+    expect(box().textContent).toContain('account.delete.lostBanned');
     dialog.closeAll();
     await settle();
     void confirmDeleteAccount(dialog, { staff: false });

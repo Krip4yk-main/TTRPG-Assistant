@@ -1,15 +1,18 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import uk from '../../../../assets/i18n/uk.json';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { LegalPage } from './legal-page';
 
 describe('LegalPage', () => {
-  async function render(doc: 'privacy' | 'terms') {
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  async function render(doc: 'privacy' | 'terms', back = false) {
+    vi.spyOn(window, 'scrollTo')
+      .mockClear()
+      .mockImplementation(() => undefined);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -21,12 +24,26 @@ describe('LegalPage', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('uk', uk);
     translate.use('uk');
+    if (back) {
+      Object.defineProperty(TestBed.inject(Router), 'lastSuccessfulNavigation', {
+        value: signal({ trigger: 'popstate' }),
+      });
+    }
     const fixture = TestBed.createComponent(LegalPage);
     fixture.componentRef.setInput('doc', doc);
     fixture.detectChanges();
     await fixture.whenStable();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
+
+  it('«Назад» не гортає сторінку вгору, звичайний перехід — гортає', async () => {
+    const { el } = await render('terms');
+    expect(el.querySelector('h1')).not.toBeNull();
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+    TestBed.resetTestingModule();
+    await render('terms', true);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
 
   const config = (contactEmail: unknown) => ({
     telegramBotUsername: null,
@@ -48,15 +65,25 @@ describe('LegalPage', () => {
     expect(toc.length).toBeGreaterThan(5);
   });
 
+  it('доки налаштування невідомі — запасного контакту немає', async () => {
+    const { el } = await render('terms');
+    expect(el.querySelector('nri-legal-contact a')).toBeNull();
+  });
+
   it('без email — кнопка відгуку й «Про проєкт»; з email — адреса', async () => {
     const { fixture, el } = await render('terms');
     const contact = () => el.querySelector('nri-legal-contact')!;
+    const load = async (email: string | null) => {
+      const loaded = TestBed.inject(PublicConfigStore).ensureLoaded();
+      const req = TestBed.inject(HttpTestingController).expectOne('/api/public-config');
+      if (email) req.flush(config(email));
+      else req.flush(null, { status: 503, statusText: 'X' });
+      await loaded;
+      fixture.detectChanges();
+    };
+    await load(null);
     expect(contact().querySelector('a')!.getAttribute('href')).toBe('/about');
-    const loaded = TestBed.inject(PublicConfigStore).ensureLoaded();
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/public-config')
-      .flush(config('legal@example.test'));
-    await loaded;
+    await load('legal@example.test');
     fixture.detectChanges();
     expect(contact().querySelector('a')!.getAttribute('href')).toBe('mailto:legal@example.test');
   });
