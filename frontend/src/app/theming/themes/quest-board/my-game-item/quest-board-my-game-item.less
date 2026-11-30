@@ -5,6 +5,7 @@
   display: block;
   height: 100%;
   min-height: var(--qb-notice-height, 23.75rem);
+  cursor: pointer;
   filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45));
 }
 
@@ -94,11 +95,23 @@ nri-qb-attachment {
   margin: 2px 0 4px;
   font-size: 1.3rem;
   line-height: 1.2;
-  display: -webkit-box;
-  overflow: hidden;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+
+  // Назва — посилання на гру; до двох рядків з «…» (повна — у підказці).
+  a {
+    display: -webkit-box;
+    overflow: hidden;
+    color: inherit;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-decoration-color: var(--nri-accent);
+    }
+  }
 }
 
 // Позначки детектора «мертвих» ігор — приписка на полях: штамп + пояснення.
@@ -185,6 +198,12 @@ nri-qb-attachment {
 
 .action-group:not(.danger) {
   display: contents;
+}
+
+// Смуги з власними діями гри не відкривають.
+.applications,
+.actions {
+  cursor: auto;
 }
 
 .actions {

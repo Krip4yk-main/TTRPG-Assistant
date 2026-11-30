@@ -1,6 +1,8 @@
 @let game = item();
 <article class="nri-card" [attr.data-game-id]="game.id">
-  <h2>{{ game.title }}</h2>
+  <h2>
+    <a [routerLink]="game.link">{{ game.title }}</a>
+  </h2>
   <p>
     @if (game.seen; as b) {
       <span class="nri-seen-badge" [attr.data-seen]="b">{{ 'live.badge.' + b | translate }}</span>

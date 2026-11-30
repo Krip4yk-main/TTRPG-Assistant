@@ -13,7 +13,9 @@
   </header>
   @let sys = game.systemLine | nriLine;
   <p class="sys" [nriTruncateTooltip]="sys">{{ sys }}</p>
-  <h2 class="title" [nriTruncateTooltip]="game.title">{{ game.title }}</h2>
+  <h2 class="title">
+    <a class="open" [routerLink]="game.link" [nriTruncateTooltip]="game.title">{{ game.title }}</a>
+  </h2>
   @for (f of game.flags; track f.flag) {
     <div class="dead-flag" [attr.data-flag]="f.flag">
       <span class="flag-badge">{{ f.badgeKey | translate }}</span>
@@ -35,7 +37,7 @@
     </dd>
   </dl>
   @if (game.applications; as apps) {
-    <p class="applications" data-tour="gm-applications">
+    <p class="applications" data-tour="gm-applications" data-card-interactive>
       <a class="applications-link nri-touch" [routerLink]="apps.link">{{
         'games.my.applications' | translate
       }}</a>
@@ -46,7 +48,7 @@
       }
     </p>
   }
-  <div class="actions">
+  <div class="actions" data-card-interactive>
     <!-- Небезпечні дії — окремою групою: переносяться в новий рядок разом. -->
     @for (group of actionGroups(); track group.danger) {
       <div class="action-group" [class.danger]="group.danger">

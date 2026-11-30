@@ -418,7 +418,7 @@ describe.each(DESIGNS)('slot contract — design «%s»', (_name, slots) => {
       const card = el.querySelector<HTMLElement>('article')!;
       expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
       // Назва обрізається «…», повна — у підказці.
-      expect(getComputedStyle(el.querySelector('h2')!).overflow).toBe('hidden');
+      expect(getComputedStyle(el.querySelector('h2 a')!).overflow).toBe('hidden');
       expect(tooltips(fixture.debugElement)).toContain(LONG_TITLE);
     });
   });

@@ -68,6 +68,8 @@ export interface MyGameFlagVm {
 export interface MyGameItemVm {
   id: number;
   title: string;
+  /** Сторінка гри. */
+  link: (string | number)[];
   status: GameStatus;
   statusKey: string;
   /** Обкладинка гри; `null` — немає. */
@@ -185,6 +187,7 @@ export function toMyGameItemVm(
   return {
     id: game.id,
     title: game.title,
+    link: ['/games', game.id],
     status: game.status,
     statusKey: `games.status.${game.status}`,
     coverUrl: game.coverUrl,

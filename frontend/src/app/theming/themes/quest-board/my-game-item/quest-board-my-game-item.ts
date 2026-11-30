@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RANK_APPEARANCE, byDanger } from '../../../../shared/action-rank';
@@ -10,6 +18,7 @@ import type {
 } from '../../../../core/games/my-game-item.vm';
 import type { MyGameItemSlot } from '../../../slots';
 import { TruncateTooltip } from '../../../../shared/truncate-tooltip/truncate-tooltip';
+import { isCardOpenClick } from '../../../shared/card-click';
 import { LinePipe } from '../../../../core/i18n/line.pipe';
 import { QuestBoardAttachment } from '../attachment/quest-board-attachment';
 import { paperVariant } from '../paper';
@@ -32,17 +41,27 @@ import { paperVariant } from '../paper';
   templateUrl: './quest-board-my-game-item.html',
   styleUrl: './quest-board-my-game-item.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Клік по картці — як у картці пошуку; з клавіатури — посилання-назва.
+  host: { '(click)': 'onCardClick($event)' },
 })
 export class QuestBoardMyGameItem implements MyGameItemSlot {
   readonly item = input.required<MyGameItemVm>();
   readonly busy = input(false);
   readonly action = output<MyGameActionEvent>();
+  private readonly router = inject(Router);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   /** Вигляд кнопки за рангом дії (залита / обведена / текстова). */
   protected readonly appearance = RANK_APPEARANCE;
   /** Дії двома групами: звичайні й небезпечні (завжди останні, `byRank`); порожніх немає. */
   protected readonly actionGroups = computed(() => byDanger(this.item().actions));
   /** Обрис пергаменту за id гри (спільне правило з оголошенням пошуку). */
   protected readonly paper = computed(() => paperVariant(this.item().id));
+
+  /** Клік по назві робить її посилання: воно скасовує типову дію, тож сюди не доходить двічі. */
+  protected onCardClick(event: MouseEvent): void {
+    if (!isCardOpenClick(event, this.host, { respectSelection: true })) return;
+    void this.router.navigate(this.item().link);
+  }
 
   protected emit(a: MyGameActionVm): void {
     if (a.id !== 'edit') this.action.emit({ action: a.id });

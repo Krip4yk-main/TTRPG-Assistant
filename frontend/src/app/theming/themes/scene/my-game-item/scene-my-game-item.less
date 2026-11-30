@@ -5,6 +5,7 @@
   display: block;
   height: 100%;
   min-height: var(--sc-card-height, 23.75rem);
+  cursor: pointer;
 }
 
 .panel {
@@ -80,11 +81,24 @@
   margin: 2px 0 4px;
   color: var(--sc-ink);
   font: 600 1.15rem/1.3 var(--sc-font-display);
-  display: -webkit-box;
-  overflow: hidden;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+
+  // Назва — посилання на гру; до двох рядків з «…» (повна — у підказці).
+  a {
+    display: -webkit-box;
+    overflow: hidden;
+    color: inherit;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-decoration-color: var(--sc-n, var(--sc-neon-b));
+      text-underline-offset: 4px;
+    }
+  }
 }
 
 // Позначки детектора «мертвих» ігор: мітка + пояснення.
@@ -174,6 +188,12 @@
 
 .action-group:not(.danger) {
   display: contents;
+}
+
+// Смуги з власними діями гри не відкривають.
+.applications,
+.actions {
+  cursor: auto;
 }
 
 .actions {
