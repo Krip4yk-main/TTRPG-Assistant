@@ -211,7 +211,7 @@ export const SERVICES: readonly ServiceDef[] = [
     kind: 'external',
     required: false,
     source: 'polled',
-    isConfigured: telegramConfigured,
+    isConfigured: (env) => telegramConfigured(env) || Boolean(env.TELEGRAM_CLIENT_ID),
     // Вхід по OpenID скрипта віджета не потребує.
     check: (ctx) =>
       expectStatus(

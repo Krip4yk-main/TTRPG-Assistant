@@ -221,6 +221,15 @@ describe('not_configured — explicit rule per service, no network at all', () =
     expect(res!.latencyMs).toBeNull();
   });
 
+  it('telegram login by OpenID: discovery instead of the widget script', async () => {
+    const d = deps(
+      { TELEGRAM_BOT_USERNAME: undefined, TELEGRAM_CLIENT_ID: '1', TELEGRAM_CLIENT_SECRET: 'x' },
+      { 'oauth.telegram.org/.well-known/openid-configuration': () => new Response('{}') },
+    );
+    expect((await runServiceCheck(d, 'telegram_login_widget'))!.status).toBe('ok');
+    expect(d.fetch.calls).toEqual(['oauth.telegram.org/.well-known/openid-configuration']);
+  });
+
   it('avatar_cdns checks only the CDNs of connected login providers', async () => {
     const d = deps({ GOOGLE_CLIENT_ID: undefined, TELEGRAM_BOT_TOKEN: undefined });
     expect((await runServiceCheck(d, 'avatar_cdns'))!.status).toBe('ok');

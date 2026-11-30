@@ -158,11 +158,14 @@ describe('logSecrets', () => {
       PUBLIC_BASE_URL: 'https://beta.example',
       DEV_LOGIN_ENABLED: 'true',
       DEV_LOGIN_CODES: `tester:${DEV_CODE}`,
+      TELEGRAM_CLIENT_ID: '1',
+      TELEGRAM_CLIENT_SECRET: 's'.repeat(40),
     });
     const secrets = logSecrets(env);
     expect(secrets).toContain(INTERNAL_KEY);
     expect(secrets).toContain(DEV_CODE);
     expect(secrets).toContain('p'.repeat(32));
+    expect(secrets).toContain('s'.repeat(40));
   });
 });
 

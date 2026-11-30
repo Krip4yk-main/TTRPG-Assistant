@@ -246,6 +246,7 @@ export function logSecrets(env: Env): string[] {
     env.INTERNAL_API_KEY,
     env.IDENTITY_PEPPER,
     env.TELEGRAM_BOT_TOKEN,
+    env.TELEGRAM_CLIENT_SECRET,
     env.GOOGLE_CLIENT_SECRET,
     env.DISCORD_CLIENT_SECRET,
     env.DEV_OWNER_KEY,

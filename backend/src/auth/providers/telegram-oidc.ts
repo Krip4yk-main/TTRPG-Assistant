@@ -40,7 +40,7 @@ export function createTelegramProvider(opts: {
       .discovery(
         TELEGRAM_ISSUER,
         opts.clientId,
-        // Типовий для Telegram алгоритм; інші (для TON) забирають scope `profile`.
+        // Типовий алгоритм у BotFather; інший там обирати не треба (вхід його не прийме).
         { id_token_signed_response_alg: 'RS256' },
         oidc.ClientSecretBasic(opts.clientSecret),
         {
@@ -58,7 +58,7 @@ export function createTelegramProvider(opts: {
 
   return {
     id: 'telegram',
-    // `nonce` Telegram не підтримує (немає серед claims): код прив'язують state (кука) і PKCE.
+    // Без `nonce`: для цього потоку Telegram його не описує; код прив'язують state (кука) і PKCE.
     createAuthorizationUrl: async ({ state, codeVerifier }) => {
       const cfg = await getConfig();
       return oidc.buildAuthorizationUrl(cfg, {
