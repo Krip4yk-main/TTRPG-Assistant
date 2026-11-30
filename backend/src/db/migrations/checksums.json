@@ -67,5 +67,6 @@
   "0065_plan38_legal.sql": "a66c759ba86282640c10a91d264bb2ed06b1c7f44fceed83aa0dae73fee47f6e",
   "0066_plan38_ban_wipe.sql": "a41f307e4e86fe850f046b9b002efac872e2a12da0923aa1ec7d9da8eee579c3",
   "0067_plan38_wipe_notice.sql": "135fb4fb8c10a5e7c454f5a8ac56e3e8876cd938aa033c1532f554348a7cbd74",
-  "0068_plan39_erase_limits.sql": "c55318d66a04bafa86c89c553daaac01d4645efcadce58055750b7561671595f"
+  "0068_plan39_erase_limits.sql": "c55318d66a04bafa86c89c553daaac01d4645efcadce58055750b7561671595f",
+  "0069_plan43_busy_slots.sql": "6720223749b5c3da70ad38f9777729058c85e1ee6488b129c25da19be7f70d2f"
 }

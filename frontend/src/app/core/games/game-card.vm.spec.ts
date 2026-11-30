@@ -99,6 +99,11 @@ describe('toGameCardVm', () => {
       ['age', '18+', 'games.ageRating.18+', null],
     ]);
     expect(full({ ...game, fit: 'full' }).badges[0]!.icon).toBe('event_available');
+    expect(full({ ...game, fit: 'full', fitUnmarked: true }).badges[0]).toMatchObject({
+      value: 'full',
+      labelKey: 'search.fit.fullUnmarked',
+      icon: 'event_note',
+    });
     expect(full({ ...game, fit: undefined, ageRating: 'none' }).badges).toEqual([]);
     expect(
       full({ ...game, fit: undefined, ageRating: 'none', status: 'cancelled' }).badges,

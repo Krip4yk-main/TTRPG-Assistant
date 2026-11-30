@@ -42,6 +42,7 @@
       <div class="tools">
         <mat-button-toggle-group
           class="brushes"
+          hideSingleSelectionIndicator
           [value]="brush()"
           (change)="setBrush($event.value)"
           [attr.aria-label]="'calendar.brush.label' | translate"

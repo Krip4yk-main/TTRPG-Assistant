@@ -218,10 +218,20 @@ h2 {
 
   // Сесія гри чи подія календаря — штриховка поверх клітинки (позначка під нею лишається видно).
   &.game-busy,
-  &.game-busy:hover,
-  &.on.game-busy:hover {
+  &.game-busy:hover {
     background-image: var(--nri-game-busy-hatch);
     box-shadow: inset 3px 0 0 var(--nri-game-busy-edge);
+  }
+
+  // Над «вільно» — кольором тексту на ньому: у «Підземеллі» штриховка й «вільно» одного кольору.
+  &.on.game-busy,
+  &.on.game-busy:hover {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--nri-on-primary) 65%, transparent) 0 3px,
+      transparent 3px 7px
+    );
+    box-shadow: inset 3px 0 0 var(--nri-on-primary);
   }
 
   &.taken.game-busy,
@@ -239,6 +249,32 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: var(--nri-space-sm);
+}
+
+// Зразок на вибраному пензлі того самого кольору — з контуром.
+.mat-button-toggle-checked .swatch {
+  border-color: currentcolor;
+}
+
+// Вузький екран: три пензлі на всю ширину, без поля всередині.
+@media (max-width: 599.98px) {
+  .brushes {
+    align-self: stretch;
+
+    .mat-button-toggle {
+      flex: 1 1 auto;
+    }
+
+    .brush {
+      gap: var(--nri-space-xs);
+      margin: 0 -6px;
+      font-size: 0.85rem;
+    }
+
+    .swatch {
+      width: 0.8rem;
+    }
+  }
 }
 
 .legend {

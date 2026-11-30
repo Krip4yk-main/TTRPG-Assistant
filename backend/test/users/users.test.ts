@@ -309,7 +309,9 @@ describe('PATCH /api/me/timezone', () => {
     expect(cal).toEqual({
       timezone: 'America/New_York',
       slots: [{ weekday: 1, startMin: 19 * 60, endMin: 23 * 60 }],
+      busySlots: [],
       busyDates: [],
+      imported: false,
     });
     const [e] = await db.select().from(events).where(eq(events.type, 'user.timezone_changed'));
     expect(e!.payload).toEqual({ from: 'Europe/Kyiv', to: 'America/New_York' });
