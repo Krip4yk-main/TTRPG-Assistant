@@ -313,31 +313,12 @@
     <h2 id="timezone-title">{{ 'account.timezone.title' | translate }}</h2>
     <p class="nri-muted" id="timezone-hint">{{ 'account.timezone.hint' | translate }}</p>
     <form class="timezone" [formGroup]="timezoneForm" (ngSubmit)="saveTimezone()" novalidate>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'account.timezone.label' | translate }}</mat-label>
-        <input
-          matInput
-          name="timezone"
-          formControlName="timezone"
-          [matAutocomplete]="tzAuto"
-          [errorStateMatcher]="errorState"
-          aria-describedby="timezone-hint"
-          autocomplete="off"
-          spellcheck="false"
-          required
-        />
-        <mat-autocomplete #tzAuto="matAutocomplete">
-          @for (tz of timezoneOptions(); track tz) {
-            <mat-option [value]="tz">{{ tz }}</mat-option>
-          }
-        </mat-autocomplete>
-        <mat-hint>{{ 'account.timezone.search' | translate }}</mat-hint>
-        @if (timezone.hasError('timezone')) {
-          <mat-error>{{ 'profile.errors.TIMEZONE' | translate }}</mat-error>
-        } @else if (timezone.hasError('required')) {
-          <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
-        }
-      </mat-form-field>
+      <nri-timezone-field
+        [control]="timezone"
+        label="account.timezone.label"
+        hint="account.timezone.search"
+        describedBy="timezone-hint"
+      />
       <button mat-flat-button type="submit" [disabled]="busy()">
         {{ 'common.save' | translate }}
       </button>

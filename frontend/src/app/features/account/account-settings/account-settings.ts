@@ -16,20 +16,17 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  DEFAULT_TIMEZONE,
   MIN_REGISTRATION_AGE,
   changeNicknameSchema,
   changeTimezoneSchema,
   isBlockedTimezone,
   normalizeTimezone,
-  selectableTimezones,
   type ErrorCode,
   type IdentityProvider,
   VIEW_MODES,
@@ -55,6 +52,7 @@ import {
   nicknameValidator,
   timezoneValidator,
 } from '../../../shared/forms/profile-validators';
+import { TimezoneField } from '../../../shared/forms/timezone-field/timezone-field';
 import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
@@ -70,18 +68,6 @@ const PROFILE_ERROR_CODES = new Set<ErrorCode>([
   'BIRTH_DATE_COOLDOWN',
   'NICKNAME_TAKEN',
 ]);
-
-/** Найбільше варіантів поясу в списку автодоповнення. */
-const MAX_TZ_OPTIONS = 50;
-
-/** Пояси для вибору: з `Intl`, з правильними назвами (`Europe/Kyiv`) і без заблокованих. */
-function supportedTimezones(): string[] {
-  try {
-    return selectableTimezones(Intl.supportedValuesOf('timeZone'));
-  } catch {
-    return [DEFAULT_TIMEZONE];
-  }
-}
 
 /** Повідомлення секції: ключ i18n + параметри. */
 interface Message {
@@ -99,11 +85,11 @@ interface Message {
     MatDatepickerModule,
     MatFormFieldModule,
     MatIconModule,
-    MatAutocompleteModule,
     MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
     MatTooltipModule,
+    TimezoneField,
     TranslatePipe,
     TextAlertsList,
     ThemePicker,
@@ -216,16 +202,7 @@ export class AccountSettings {
 
   protected readonly timezoneForm = new FormGroup({ timezone: this.timezone });
 
-  private readonly allTimezones = supportedTimezones();
   private readonly timezoneQuery = signal('');
-  /** Пошук поясу: збіг за підрядком (без регістру), не більше `MAX_TZ_OPTIONS`. */
-  protected readonly timezoneOptions = computed(() => {
-    const q = this.timezoneQuery().trim().toLowerCase().replace(/\s+/g, '_');
-    const list = q
-      ? this.allTimezones.filter((tz) => tz.toLowerCase().includes(q))
-      : this.allTimezones;
-    return list.slice(0, MAX_TZ_OPTIONS);
-  });
   // Пояс пристрою як підказка — з правильною назвою; заблокований не пропонуємо.
   private readonly deviceTz = isBlockedTimezone(browserTimeZone())
     ? null

@@ -14,7 +14,6 @@ import {
   MIN_REGISTRATION_AGE,
   completeProfileSchema,
   safeDefaultTimezone,
-  selectableTimezones,
   type ErrorCode,
 } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
@@ -30,6 +29,7 @@ import {
   nicknameValidator,
   timezoneValidator,
 } from '../../../shared/forms/profile-validators';
+import { TimezoneField } from '../../../shared/forms/timezone-field/timezone-field';
 
 /** Пояс браузера за замовчуванням (заблокований → `Europe/Kyiv`). */
 function defaultTimezone(): string {
@@ -37,15 +37,6 @@ function defaultTimezone(): string {
     return safeDefaultTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   } catch {
     return DEFAULT_TIMEZONE;
-  }
-}
-
-/** Пояси для вибору: з `Intl`, з правильними назвами (`Europe/Kyiv`) і без заблокованих. */
-function supportedTimezones(): string[] {
-  try {
-    return selectableTimezones(Intl.supportedValuesOf('timeZone'));
-  } catch {
-    return [DEFAULT_TIMEZONE];
   }
 }
 
@@ -59,6 +50,7 @@ function supportedTimezones(): string[] {
     MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
+    TimezoneField,
     TranslatePipe,
   ],
   providers: [provideUkDates()],
@@ -95,7 +87,6 @@ export class CompleteProfile {
 
   protected readonly minAge = MIN_REGISTRATION_AGE;
   protected readonly maxBirthDate = new Date();
-  protected readonly timezones = supportedTimezones();
   protected readonly errorState = eagerErrorState;
   protected readonly submitting = signal(false);
   /** Загальна помилка форми (не прив'язана до поля). */
