@@ -1,9 +1,99 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { BAN_WIPE_AFTER_APPEAL_DAYS } from '@nri/shared';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
-import { sanctions, telegramOutbox, users } from '../db/schema/index.js';
+import {
+  notifications,
+  sanctionAppeals,
+  sanctions,
+  telegramOutbox,
+  users,
+} from '../db/schema/index.js';
+import { banWipeAt } from './ban-wipe.rules.js';
 
 const BATCH = 200;
+const DAY_MS = 86_400_000;
+
+/** Рядок черги Telegram каже дату стирання (`params.wipeAt`). */
+export const IS_WIPE_MESSAGE = sql<boolean>`JSON_CONTAINS_PATH(${telegramOutbox.params}, 'one', '$.wipeAt') = 1`;
+
+/**
+ * Скасовує ще не надіслані повідомлення з датою стирання: за санкцією чи (без неї) за всіма.
+ * Підзапит в UPDATE читає поточні рядки, а не знімок транзакції.
+ */
+export async function cancelWipeMessages(
+  tx: Tx,
+  userId: number,
+  sanctionId?: number,
+): Promise<void> {
+  const about = tx
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        eq(notifications.entityType, 'sanction'),
+        sanctionId === undefined ? undefined : eq(notifications.entityId, sanctionId),
+      ),
+    );
+  await tx
+    .update(telegramOutbox)
+    .set({ status: 'failed', lockedUntil: null, lastError: 'cancelled' })
+    .where(
+      and(
+        eq(telegramOutbox.userId, userId),
+        eq(telegramOutbox.status, 'pending'),
+        IS_WIPE_MESSAGE,
+        inArray(telegramOutbox.notificationId, about),
+      ),
+    );
+}
+
+/**
+ * Дати стирання для повідомлень, що видаються боту зараз: id сповіщення → дата, порахована від
+ * цієї миті. Немає в мапі — вже не актуальне (бан знято, інший період, є новіше попередження).
+ */
+export async function currentWipeDates(
+  tx: Db | Tx,
+  notificationIds: number[],
+  now: Date,
+): Promise<Map<number, Date>> {
+  if (notificationIds.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      id: notifications.id,
+      type: notifications.type,
+      startsAt: sanctions.startsAt,
+      wipeNotifiedAt: sanctions.wipeNotifiedAt,
+      wipeNoticeId: sanctions.wipeNoticeId,
+      decidedAt: sanctionAppeals.decidedAt,
+    })
+    .from(notifications)
+    .innerJoin(sanctions, eq(sanctions.id, notifications.entityId))
+    .innerJoin(users, eq(users.id, sanctions.userId))
+    .leftJoin(sanctionAppeals, eq(sanctionAppeals.sanctionId, sanctions.id))
+    .where(
+      and(
+        inArray(notifications.id, notificationIds),
+        eq(notifications.entityType, 'sanction'),
+        eq(sanctions.type, 'global_ban'),
+        isNull(sanctions.endsAt),
+        isNull(sanctions.liftedAt),
+        eq(users.isBanned, true),
+        eq(users.role, 'user'),
+        NOTICE_CURRENT,
+      ),
+    );
+  const out = new Map<number, Date>();
+  for (const r of rows) {
+    if (r.type === 'sanction.imposed' && r.wipeNoticeId !== r.id) continue;
+    const from = r.wipeNotifiedAt ?? now;
+    const end = banWipeAt({ startsAt: r.startsAt, wipeNotifiedAt: from })!.getTime();
+    const decided = r.decidedAt ? r.decidedAt.getTime() + BAN_WIPE_AFTER_APPEAL_DAYS * DAY_MS : 0;
+    out.set(r.id, new Date(Math.max(end, decided)));
+  }
+  return out;
+}
 
 /** Попередження про стирання стосується саме цього періоду бану. */
 export const NOTICE_CURRENT = sql<boolean>`(${sanctions.wipeBanEpoch} <=> ${users.banEpoch})`;
@@ -38,7 +128,7 @@ export async function recordWipeNotice(
     .where(eq(sanctions.id, sanctionId));
 }
 
-/** Скидає попередження незнятих банів: строк почнеться з нового (роль змінилась). */
+/** Скидає попередження незнятих банів (і ще не надіслані): строк почнеться з нового (роль змінилась). */
 export async function resetWipeNotices(tx: Tx, userId: number): Promise<void> {
   await tx
     .update(sanctions)
@@ -50,11 +140,13 @@ export async function resetWipeNotices(tx: Tx, userId: number): Promise<void> {
         isNull(sanctions.liftedAt),
       ),
     );
+  await cancelWipeMessages(tx, userId);
 }
 
 /**
  * Починає строк для попереджень, доля яких у Telegram вирішена: надіслано або остаточно не
- * надіслано — момент зміни рядка черги; рядка вже немає — зараз. Ще в черзі — чекаємо.
+ * надіслано (чат недосяжний чи відв'язаний, відмова Telegram) — момент зміни рядка черги; рядка вже
+ * немає — зараз. Ще в черзі (тимчасові збої повторюються без кінця) — чекаємо.
  */
 export async function settleWipeNotices(db: Db, now: Date): Promise<number> {
   let settled = 0;

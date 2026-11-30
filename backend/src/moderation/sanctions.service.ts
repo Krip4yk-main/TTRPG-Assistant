@@ -31,7 +31,7 @@ import {
 import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { writeLog } from './log.js';
 import { assertCan, assertCanActOn, type Role } from './permissions.js';
-import { recordWipeNotice } from './ban-wipe.notice.js';
+import { cancelWipeMessages, recordWipeNotice } from './ban-wipe.notice.js';
 import { banWipeAt } from './ban-wipe.rules.js';
 import { activeAt, sanctionActiveError } from './sanctions.enforce.js';
 import { logger } from '../lib/logger.js';
@@ -369,6 +369,7 @@ export async function liftSanctionTx(
   let unbanned = false;
   let stillBanned = false;
   if (s.type === 'global_ban') {
+    await cancelWipeMessages(tx, s.userId, sanctionId);
     // Блокувальне читання: бачить і щойно закомічений новий бан (знімок тут застарів би).
     const [other] = await tx
       .select({ id: sanctions.id })

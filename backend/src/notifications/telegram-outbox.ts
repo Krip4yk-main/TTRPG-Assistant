@@ -23,6 +23,8 @@ import {
   users,
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
+import { logger } from '../lib/logger.js';
+import { currentWipeDates, IS_WIPE_MESSAGE } from '../moderation/ban-wipe.notice.js';
 import { maskDeletedPeople } from './people.js';
 import { isAlwaysUrgent, isUrgent, quietHoursEnd } from './quiet-hours.js';
 
@@ -89,7 +91,16 @@ export function buttonsFor(
 
 /** Каже дату незворотного стирання даних (План 38): категорію не вимкнути, за добу не застаріває. */
 const isWipeNotice = (p: OutboxSource['payload']): boolean => p.wipeAt !== undefined;
-const CAN_GO_STALE = sql`JSON_CONTAINS_PATH(${telegramOutbox.params}, 'one', '$.wipeAt') = 0`;
+
+/** Попередження про стирання: тимчасові збої не остаточні — щогодини тиждень, далі раз на добу. */
+const WIPE_RETRY_MAX_MS = 60 * 60_000;
+const WIPE_RETRY_DAILY_AFTER_MS = 7 * DAY_MS;
+function wipeRetryMs(attempts: number, createdAt: Date, now: Date): number {
+  if (now.getTime() - createdAt.getTime() >= WIPE_RETRY_DAILY_AFTER_MS) return DAY_MS;
+  return Math.min(WIPE_RETRY_MAX_MS, outboxBackoffMs(attempts));
+}
+/** Збій нашого тексту, а не доставки: для попередження про стирання — не остаточний. */
+const isRenderError = (error: string | undefined) => error?.startsWith('render error') ?? false;
 
 /**
  * Ставить Telegram-повідомлення для нових сповіщень: лише користувачам із Telegram-ідентичністю
@@ -225,7 +236,7 @@ const toItem = (r: typeof telegramOutbox.$inferSelect, theme: ThemeId): Telegram
  * Видає боту пачку повідомлень, що настали (`pending`, `next_try_at <= now`, без живого локу —
  * зокрема й ті, чий лок прострочено, бо бот «упав»), і ставить `locked_until = now + 2 хв`.
  * Видача рахується спробою (`attempts + 1`): рядок, на якому бот щоразу падає без звіту, не
- * крутиться вічно — після 5 видач він `failed 'lock expired'`. Не надіслане за добу —
+ * крутиться вічно — після 5 видач він `failed 'lock expired'` (крім попереджень про стирання). Не надіслане за добу —
  * `failed 'stale'`. Рядок, чий `chat_id` уже не є Telegram-ідентичністю користувача, —
  * `failed 'unlinked'` (не видається). Коротка транзакція READ COMMITTED з `FOR UPDATE SKIP LOCKED`: паралельні
  * виклики не отримують той самий рядок. Рядки видаленого акаунта — теж `unlinked`.
@@ -249,6 +260,7 @@ export async function claimOutbox(
           and(
             eq(telegramOutbox.status, 'pending'),
             gte(telegramOutbox.attempts, OUTBOX_MAX_ATTEMPTS),
+            not(IS_WIPE_MESSAGE),
             idle(),
           ),
         );
@@ -259,7 +271,7 @@ export async function claimOutbox(
           and(
             eq(telegramOutbox.status, 'pending'),
             lt(telegramOutbox.createdAt, staleBefore),
-            CAN_GO_STALE,
+            not(IS_WIPE_MESSAGE),
             idle(),
           ),
         );
@@ -271,8 +283,8 @@ export async function claimOutbox(
             eq(telegramOutbox.status, 'pending'),
             lte(telegramOutbox.nextTryAt, now),
             idle(),
-            lt(telegramOutbox.attempts, OUTBOX_MAX_ATTEMPTS),
-            or(gte(telegramOutbox.createdAt, staleBefore), not(CAN_GO_STALE)),
+            or(lt(telegramOutbox.attempts, OUTBOX_MAX_ATTEMPTS), IS_WIPE_MESSAGE),
+            or(gte(telegramOutbox.createdAt, staleBefore), IS_WIPE_MESSAGE),
           ),
         )
         // FIFO за id (індекс (status, id)): без filesort InnoDB блокує лише видані рядки
@@ -302,7 +314,17 @@ export async function claimOutbox(
       const chatOf = new Map(idents.map((i) => [i.userId, i.subject]));
       // Голос тексту — дизайн одержувача саме зараз (порожній чи невідомий — дефолт).
       const themeOf = new Map(idents.map((i) => [i.userId, resolveTheme(i.uiTheme, i.role)]));
-      const live = rows.filter((r) => chatOf.get(r.userId) === r.chatId);
+      const linked = rows.filter((r) => chatOf.get(r.userId) === r.chatId);
+      // Дата стирання — від цієї видачі; бан уже знято чи попередження замінено — не видаємо.
+      const wipeDates = await currentWipeDates(
+        tx,
+        linked.filter((r) => isWipeNotice(r.params)).map((r) => r.notificationId),
+        now,
+      );
+      const outdated = linked.filter(
+        (r) => isWipeNotice(r.params) && !wipeDates.has(r.notificationId),
+      );
+      const live = linked.filter((r) => !outdated.includes(r));
       const orphaned = rows.filter((r) => chatOf.get(r.userId) !== r.chatId);
       if (orphaned.length > 0) {
         await tx
@@ -312,6 +334,17 @@ export async function claimOutbox(
             inArray(
               telegramOutbox.id,
               orphaned.map((r) => r.id),
+            ),
+          );
+      }
+      if (outdated.length > 0) {
+        await tx
+          .update(telegramOutbox)
+          .set({ status: 'failed', lockedUntil: null, lastError: 'cancelled' })
+          .where(
+            inArray(
+              telegramOutbox.id,
+              outdated.map((r) => r.id),
             ),
           );
       }
@@ -325,10 +358,24 @@ export async function claimOutbox(
             live.map((r) => r.id),
           ),
         );
+      // Бот упав без звіту — попередження про стирання повториться із затримкою, а не за 2 хв.
+      for (const r of live.filter((x) => isWipeNotice(x.params))) {
+        const delay = wipeRetryMs(r.attempts + 1, r.createdAt, now);
+        await tx
+          .update(telegramOutbox)
+          .set({ nextTryAt: new Date(now.getTime() + delay) })
+          .where(eq(telegramOutbox.id, r.id));
+        if (delay >= DAY_MS) {
+          logger.warn({ outboxId: r.id }, 'ban wipe: the notice is undelivered for over a week');
+        }
+      }
       // Людина, видалена після постановки, у тексті вже не називається.
       const params = await maskDeletedPeople(
         tx,
-        live.map((r) => r.params),
+        live.map((r) => {
+          const at = wipeDates.get(r.notificationId);
+          return at ? { ...r.params, wipeAt: at.toISOString() } : r.params;
+        }),
       );
       return live.map((r, i) =>
         toItem(
@@ -400,6 +447,17 @@ export async function markOutboxFailed(
       return;
     }
     const attempts = Math.max(1, row.attempts);
+    if (isWipeNotice(row.params) && (input.retryable || isRenderError(input.error))) {
+      const delay = Math.max(
+        wipeRetryMs(attempts, row.createdAt, now),
+        (input.retryAfterSec ?? 0) * 1000,
+      );
+      await tx
+        .update(telegramOutbox)
+        .set({ nextTryAt: new Date(now.getTime() + delay), lockedUntil: null, lastError })
+        .where(eq(telegramOutbox.id, id));
+      return;
+    }
     if (input.retryable && attempts < OUTBOX_MAX_ATTEMPTS) {
       const delay = Math.max(outboxBackoffMs(attempts), (input.retryAfterSec ?? 0) * 1000);
       await tx

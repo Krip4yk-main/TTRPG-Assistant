@@ -312,6 +312,161 @@ describe('the notice in Telegram', () => {
   });
 });
 
+describe('the notice in Telegram: failures and cancellation', () => {
+  const HOUR = 3_600_000;
+  const outbox = () => db.select().from(telegramOutbox).orderBy(telegramOutbox.id);
+  const claim = (at: Date) => claimOutbox(deps, {}, at);
+  async function banned() {
+    const u = await person('Tg', 'user', 'telegram');
+    const s = await ban(u.id);
+    const [o] = await outbox();
+    return { u, s, o: o! };
+  }
+
+  it.each([
+    ['5xx', { retryable: true, error: '502: Bad Gateway' }],
+    ['our text failed to render', { retryable: false, error: 'render error: TypeError' }],
+  ])('%s: retried hourly for a week, then daily with a warning; no period', async (_n, failure) => {
+    const { s, o } = await banned();
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    let t = TEST_NOW;
+    for (let i = 0; i < 12; i++) {
+      expect(await claim(new Date(t))).toHaveLength(1);
+      await markOutboxFailed(deps, o.id, failure, new Date(t));
+      const [r] = await outbox();
+      expect(r!.status).toBe('pending');
+      const wait = r!.nextTryAt.getTime() - t;
+      expect(wait).toBeLessThanOrEqual(HOUR);
+      if (i >= 7) expect(wait).toBe(HOUR);
+      t = r!.nextTryAt.getTime();
+    }
+    expect(warn).not.toHaveBeenCalled();
+    const week = inDays(7);
+    expect(await claim(week)).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    await markOutboxFailed(deps, o.id, failure, week);
+    expect((await outbox())[0]!.nextTryAt).toEqual(inDays(8));
+    expect(await settleWipeNotices(db, inDays(60))).toBe(0);
+    expect((await sanction(s.id)).wipeNotifiedAt).toBeNull();
+    warn.mockRestore();
+  });
+
+  it('a bot that crashes without a report: never final, with growing pauses', async () => {
+    const { s } = await banned();
+    let t = TEST_NOW;
+    for (let i = 0; i < 12; i++) {
+      expect(await claim(new Date(t))).toHaveLength(1);
+      // Доки триває пауза, навіть зі сплилим локом не видається.
+      if (i >= 4) expect(await claim(new Date(t + 5 * 60_000))).toEqual([]);
+      t += HOUR;
+    }
+    expect((await outbox())[0]).toMatchObject({ status: 'pending', attempts: 12 });
+    await settleWipeNotices(db, inDays(60));
+    expect((await sanction(s.id)).wipeNotifiedAt).toBeNull();
+  });
+
+  it('unlinked at the claim: the period starts then', async () => {
+    const { u, s } = await banned();
+    await db.delete(authIdentities).where(eq(authIdentities.userId, u.id));
+    vi.setSystemTime(TEST_NOW + DAY);
+    expect(await claim(now())).toEqual([]);
+    expect((await outbox())[0]).toMatchObject({ status: 'failed', lastError: 'unlinked' });
+    await settleWipeNotices(db, inDays(5));
+    expect((await sanction(s.id)).wipeNotifiedAt).toEqual(now());
+  });
+
+  it('lifting cancels the message; a late "sent" starts nothing', async () => {
+    const { u, s, o } = await banned();
+    const other = await person('Other', 'user', 'telegram');
+    await ban(other.id);
+    await liftSanction(deps, adminId, s.id);
+    const rows = await outbox();
+    const mine = rows.filter((r) => r.userId === u.id);
+    expect(mine.map((r) => [r.kind, r.status])).toEqual([
+      ['sanction.imposed', 'failed'],
+      ['sanction.lifted', 'pending'],
+    ]);
+    expect(mine[0]!.lastError).toBe('cancelled');
+    expect(rows.find((r) => r.userId === other.id)!.status).toBe('pending');
+    await markOutboxSent(deps, o.id);
+    await runBanWipe(deps, inDays(60));
+    expect((await sanction(s.id)).wipeNotifiedAt).toBeNull();
+    expect(await erased(u.id)).toBe(false);
+  });
+
+  it('the claim re-checks: lifted past the cancellation, another epoch, replaced', async () => {
+    for (const [nick, change] of [
+      [
+        'Lifted',
+        (userId: number) =>
+          db.update(sanctions).set({ liftedAt: now() }).where(eq(sanctions.userId, userId)),
+      ],
+      [
+        'Epoch',
+        (userId: number) => db.update(users).set({ banEpoch: 9 }).where(eq(users.id, userId)),
+      ],
+      [
+        'Replaced',
+        (userId: number) =>
+          db.update(sanctions).set({ wipeNoticeId: 999 }).where(eq(sanctions.userId, userId)),
+      ],
+    ] as const) {
+      const u = await person(nick, 'user', 'telegram');
+      await ban(u.id);
+      await change(u.id);
+      expect(await claim(now())).toEqual([]);
+      const [r] = await db.select().from(telegramOutbox).where(eq(telegramOutbox.userId, u.id));
+      expect(r).toMatchObject({ status: 'failed', lastError: 'cancelled' });
+    }
+  });
+
+  it('a role change while the old message is pending: it is cancelled, the new one counts', async () => {
+    const owner = await createUser(db, { nickname: 'Boss', role: 'owner' });
+    const { u, s, o } = await banned();
+    await db.update(users).set({ role: 'moderator' }).where(eq(users.id, u.id));
+    await changeRole(deps, owner.id, u.publicId, { role: 'user' });
+    expect((await outbox())[0]).toMatchObject({ id: o.id, status: 'failed' });
+    await sendWipeNotices(deps, now());
+    const [, fresh] = await outbox();
+    expect(fresh).toMatchObject({ status: 'pending' });
+    await markOutboxSent(deps, o.id);
+    expect(await settleWipeNotices(db, now())).toBe(0);
+    vi.setSystemTime(TEST_NOW + DAY);
+    await markOutboxSent(deps, fresh!.id);
+    await settleWipeNotices(db, now());
+    expect((await sanction(s.id)).wipeNotifiedAt).toEqual(new Date(TEST_NOW + DAY));
+  });
+
+  it('a chat linked after the notice without one changes nothing', async () => {
+    const u = await person();
+    const s = await ban(u.id);
+    await db
+      .insert(authIdentities)
+      .values({ userId: u.id, provider: 'telegram', subject: 'late-chat' });
+    await runBanWipe(deps, inDays(1));
+    expect(await outbox()).toEqual([]);
+    expect((await sanction(s.id)).wipeNotifiedAt).toEqual(now());
+  });
+
+  it('the date in the message is counted from the claim', async () => {
+    const { u, s } = await banned();
+    const [item] = await claim(inDays(3));
+    expect(item!.params.wipeAt).toBe(inDays(33).toISOString());
+    // Після доставки — сталий строк; відмова за апеляцією — не раніше ніж за тиждень.
+    await markOutboxSent(deps, item!.id);
+    await settleWipeNotices(db, now());
+    await db
+      .update(sanctions)
+      .set({ startsAt: daysAgo(40), wipeNotifiedAt: daysAgo(40) })
+      .where(eq(sanctions.id, s.id));
+    const a = await createBanAppeal(deps, u.id, 'Прошу');
+    await decideAppeal(deps, adminId, a.id, { accept: false });
+    const [decided] = await claim(inDays(2));
+    expect(decided).toMatchObject({ kind: 'appeal.decided', params: { accepted: false } });
+    expect(decided!.params.wipeAt).toBe(inDays(7).toISOString());
+  });
+});
+
 describe('what resets the notice', () => {
   it('an open appeal postpones it until the rejection', async () => {
     const u = await person();
