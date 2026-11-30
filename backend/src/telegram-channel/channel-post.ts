@@ -5,6 +5,7 @@ import {
   isOpenByDate,
   isRestrictedGame,
   normalizeTimezone,
+  type ChannelLinkedText,
   type GameDto,
   type GameViewDto,
   type PublicGameDto,
@@ -28,8 +29,11 @@ export interface ChannelGame {
 }
 
 export interface ChannelPost {
+  /** Текст із видимою адресою (її розуміє й старий бот). */
   text: string;
-  /** Хеш тексту. */
+  /** Текст із гіперпосиланням; лише для https (інших адрес, зокрема localhost, Telegram не приймає). */
+  linked?: ChannelLinkedText;
+  /** Хеш допису. */
   hash: string;
   /** Хеш тексту без кількості місць: різниця лише в ній — не привід редагувати одразу. */
   baseHash: string;
@@ -134,20 +138,29 @@ function closedLine(g: PublicGameDto, accepting: boolean): string | null {
 const gameUrl = (baseUrl: string, id: number): string =>
   `${baseUrl.replace(/\/+$/, '')}/games/${id}`;
 
+/** Рядки допису й посилання на гру: видиме (`text`) і під написом `label` (`linked`). */
+function withLink(
+  lines: string[],
+  plainEnd: string[],
+  label: string,
+  url: string,
+): Pick<ChannelPost, 'text' | 'linked' | 'hash'> {
+  const text = [...lines, ...plainEnd, '', url].join('\n');
+  if (!url.startsWith('https://')) return { text, hash: sha(text) };
+  const before = `${[...lines, ''].join('\n')}\n`;
+  const linked = { text: before + label, offset: before.length, length: label.length, url };
+  return { text, linked, hash: sha(JSON.stringify(linked)) };
+}
+
 /**
  * Допис вікової гри (16+, 18+, 21+): назва, позначка й посилання, деталі — на сайті за віковою
  * перевіркою. Стану гри гість не бачить, тож замість «Набір закрито» допису немає.
  */
 function restrictedPost(g: GameDto, accepting: boolean, baseUrl: string): ChannelPost | null {
   if (!accepting) return null;
-  const text = [
-    line(g.title),
-    g.ageRating,
-    'Деталі — на сайті, після входу',
-    '',
-    gameUrl(baseUrl, g.id),
-  ].join('\n');
-  return { text, hash: sha(text), baseHash: sha(text), open: g.freeSlots > 0 };
+  const label = 'Деталі — на сайті, після входу';
+  const post = withLink([line(g.title), g.ageRating], [label], label, gameUrl(baseUrl, g.id));
+  return { ...post, baseHash: post.hash, open: g.freeSlots > 0 };
 }
 
 /**
@@ -166,8 +179,8 @@ export function channelPost(c: ChannelGame, baseUrl: string, now: Date): Channel
     return restrictedPost(full, accepting, baseUrl);
 
   const system = g.system?.name ?? g.systemOther;
-  const body = (seats: string | null): string =>
-    [
+  const body = (seats: string | null) => {
+    const lines = [
       closedLine(g, accepting),
       line(g.title),
       system ? `Система: ${line(system)}` : null,
@@ -175,17 +188,13 @@ export function channelPost(c: ChannelGame, baseUrl: string, now: Date): Channel
       whenLine(g),
       seats,
       g.priceUah ? `Ціна: ${g.priceUah} грн за сесію` : 'Безкоштовно',
-      '',
-      gameUrl(baseUrl, g.id),
-    ]
-      .filter((s) => s !== null)
-      .join('\n');
+    ].filter((s) => s !== null);
+    return withLink(lines, [], 'Деталі — на сайті', gameUrl(baseUrl, g.id));
+  };
   const seats = g.freeSlots > 0 ? `Вільних місць: ${g.freeSlots} з ${g.maxPlayers}` : 'Місць немає';
-  const text = body(accepting ? seats : null);
   return {
-    text,
-    hash: sha(text),
-    baseHash: sha(body(accepting ? `Місць: ${g.maxPlayers}` : null)),
+    ...body(accepting ? seats : null),
+    baseHash: body(accepting ? `Місць: ${g.maxPlayers}` : null).hash,
     open: accepting && g.freeSlots > 0,
   };
 }

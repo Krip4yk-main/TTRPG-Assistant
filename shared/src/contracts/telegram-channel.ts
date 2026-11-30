@@ -7,6 +7,14 @@ export type ChannelPostAction = (typeof CHANNEL_POST_ACTIONS)[number];
 const CHANNEL_CLAIM_MAX = 10;
 
 /** Завдання боту (`POST /api/internal/telegram/channel/claim`). Текст — простий, без `parse_mode`. */
+/** Допис із гіперпосиланням замість видимої адреси: позиція — у кодових одиницях UTF-16. */
+export interface ChannelLinkedText {
+  text: string;
+  offset: number;
+  length: number;
+  url: string;
+}
+
 export interface ChannelPostItem {
   gameId: number;
   chatId: string;
@@ -15,6 +23,8 @@ export interface ChannelPostItem {
   messageId: number | null;
   /** Текст допису; для `delete` — яким його замінити, якщо видалити не вдалося. */
   text: string;
+  /** Той самий допис із гіперпосиланням; немає — надсилати `text` (у ньому видима адреса). */
+  linked?: ChannelLinkedText;
 }
 
 export interface ChannelClaimResult {

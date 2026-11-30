@@ -148,6 +148,43 @@ describe('channelPost — текст', () => {
   });
 });
 
+describe('channelPost — гіперпосилання', () => {
+  const url = 'https://nri.example/games/7';
+  const anchor = (p: ReturnType<typeof post>) => {
+    const { text, offset, length } = p!.linked!;
+    return text.slice(offset, offset + length);
+  };
+
+  it('замість адреси — напис у кінці; назва з емодзі позиції не зсуває', () => {
+    const p = post(game({ title: 'Гра 🎲 «Ніч»' }));
+    expect(p!.linked!.url).toBe(url);
+    expect(anchor(p)).toBe('Деталі — на сайті');
+    expect(p!.linked!.text.startsWith('Гра 🎲 «Ніч»\n')).toBe(true);
+    expect(p!.linked!.text.endsWith('\n\nДеталі — на сайті')).toBe(true);
+    expect(p!.linked!.text).not.toContain('https://');
+    expect(p!.text).toContain(url);
+  });
+
+  it('вікова гра — теж, і більше нічого', () => {
+    const p = post(game({ ageRating: '18+' }));
+    expect(anchor(p)).toBe('Деталі — на сайті, після входу');
+    expect(p!.linked).toMatchObject({
+      text: 'Прокляття Страда\n18+\n\nДеталі — на сайті, після входу',
+      url,
+    });
+  });
+
+  it('не https (локально) — лише видима адреса; зміна адреси сайту — інший допис', () => {
+    const local = channelPost(game(), 'http://localhost:4200', now)!;
+    expect(local.linked).toBeUndefined();
+    expect(local.text).toContain('http://localhost:4200/games/7');
+    const other = channelPost(game(), 'https://other.example', now)!;
+    expect(other.linked!.text).toBe(post(game())!.linked!.text);
+    expect(other.hash).not.toBe(post(game())!.hash);
+    expect(other.baseHash).not.toBe(post(game())!.baseHash);
+  });
+});
+
 describe('channelPost — вікова гра', () => {
   /** Як у кого з гостей: обмежений вид. */
   const aged = (patch: Partial<PublicGameDto> = {}, c: Partial<ChannelGame> = {}) => {

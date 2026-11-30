@@ -226,6 +226,26 @@ describe('що публікується', () => {
   });
 });
 
+it('https-сайт: завдання публікації й правки несуть гіперпосилання, прибирання — ні', async () => {
+  const site = { ...deps, env: { ...deps.env, PUBLIC_BASE_URL: 'https://nri.example' } };
+  const { gm, id, messageId } = await posted();
+  const url = `https://nri.example/games/${id}`;
+  await reconcileChannelPosts(site);
+  const [edit] = await claimChannelPosts(site, {});
+  expect(edit).toMatchObject({ action: 'edit', linked: { url } });
+  await markChannelSent(site, id, { action: 'edit', messageId });
+  await call('patch', `/api/games/${id}`, gm.cookie, { showInChannel: false });
+  const [gone] = await claimChannelPosts(site, {});
+  expect(gone).toMatchObject({ action: 'delete' });
+  expect(gone!.linked).toBeUndefined();
+  const next = await published();
+  const [send] = await claimChannelPosts(site, {});
+  expect(send).toMatchObject({
+    action: 'send',
+    linked: { url: `https://nri.example/games/${next.id}` },
+  });
+});
+
 describe('оновлення допису', () => {
   const edited = async (id: number, now?: Date) => {
     const [item] = await claim(now);

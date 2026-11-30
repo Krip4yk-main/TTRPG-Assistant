@@ -64,6 +64,26 @@ afterEach(() => {
 });
 
 describe('channelOnce', () => {
+  it('гіперпосилання — позицією, без parse_mode; слова майстра лишаються як є', async () => {
+    const linked = {
+      text: '<b>*Гра*\n\nДеталі',
+      offset: 10,
+      length: 6,
+      url: 'https://x.example/games/1',
+    };
+    const { api, deps } = setup([
+      item(1, { linked }),
+      item(2, { action: 'edit', messageId: 502, linked }),
+    ]);
+    await channelOnce(deps);
+    const other = {
+      link_preview_options: { is_disabled: true },
+      entities: [{ type: 'text_link', offset: 10, length: 6, url: linked.url }],
+    };
+    expect(api.sendMessage.mock.calls).toEqual([['@nri_games', linked.text, other]]);
+    expect(api.editMessageText.mock.calls).toEqual([['@nri_games', 502, linked.text, other]]);
+  });
+
   it('публікує простий текст без прев’ю й звітує message_id', async () => {
     const { client, api, deps } = setup([item(1)]);
     expect(await channelOnce(deps)).toBe(1);

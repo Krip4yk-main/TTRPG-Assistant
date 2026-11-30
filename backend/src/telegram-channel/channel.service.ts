@@ -593,6 +593,7 @@ export async function claimChannelPosts(
           action,
           messageId,
           text: post?.text ?? CHANNEL_REMOVED_TEXT,
+          ...(post?.linked ? { linked: post.linked } : {}),
         });
       } else if (d && post !== null) {
         const until = await dailyLimitUntil(tx, d.gmUserId, now);
@@ -610,7 +611,14 @@ export async function claimChannelPosts(
           baseHash: post.baseHash,
           attemptHash: post.baseHash,
         });
-        items.push({ gameId, chatId: channelId, action: 'send', messageId, text: post.text });
+        items.push({
+          gameId,
+          chatId: channelId,
+          action: 'send',
+          messageId,
+          text: post.text,
+          ...(post.linked ? { linked: post.linked } : {}),
+        });
       }
     }
     return items;

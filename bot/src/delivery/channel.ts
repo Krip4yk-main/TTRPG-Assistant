@@ -23,7 +23,11 @@ export const CHANNEL_STOP_CYCLE_MS = 40_000;
 /** Межа пам'яті для незвітованих дописів. */
 const UNREPORTED_MAX = 1000;
 
-type TextOptions = { link_preview_options: { is_disabled: boolean } };
+type TextOptions = {
+  link_preview_options: { is_disabled: boolean };
+  /** Розмітка — лише позиціями: `parse_mode` читав би розмітку й у словах майстра. */
+  entities?: { type: 'text_link'; offset: number; length: number; url: string }[];
+};
 
 /** Мінімум від `Api` grammY, потрібний каналу (спрощує тести). */
 export type ChannelApi = {
@@ -250,12 +254,19 @@ export async function channelOnce(
 const errName = (err: unknown): string =>
   err instanceof BackendError ? err.message : err instanceof Error ? err.name : 'unknown';
 
+/** Текст завдання: з гіперпосиланням, якщо бекенд його дав. */
+function content({ text, linked }: ChannelPostItem): [string, TextOptions] {
+  if (!linked) return [text, PLAIN];
+  const { offset, length, url } = linked;
+  return [linked.text, { ...PLAIN, entities: [{ type: 'text_link', offset, length, url }] }];
+}
+
 async function perform(api: ChannelApi, item: ChannelPostItem): Promise<number> {
   if (item.action === 'send') {
-    return (await api.sendMessage(item.chatId, item.text, PLAIN)).message_id;
+    return (await api.sendMessage(item.chatId, ...content(item))).message_id;
   }
   const messageId = item.messageId!;
-  if (item.action === 'edit') await api.editMessageText(item.chatId, messageId, item.text, PLAIN);
+  if (item.action === 'edit') await api.editMessageText(item.chatId, messageId, ...content(item));
   else await api.deleteMessage(item.chatId, messageId);
   return messageId;
 }
