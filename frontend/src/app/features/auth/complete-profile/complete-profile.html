@@ -56,27 +56,11 @@
         }
       </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'profile.fields.timezone' | translate }}</mat-label>
-        <input
-          matInput
-          formControlName="timezone"
-          list="nri-timezones"
-          autocomplete="off"
-          required
-        />
-        <datalist id="nri-timezones">
-          @for (tz of timezones; track tz) {
-            <option [value]="tz"></option>
-          }
-        </datalist>
-        <mat-hint>{{ 'profile.hints.timezone' | translate }}</mat-hint>
-        @if (form.controls.timezone.hasError('timezone')) {
-          <mat-error>{{ 'profile.errors.TIMEZONE' | translate }}</mat-error>
-        } @else if (form.controls.timezone.hasError('required')) {
-          <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
-        }
-      </mat-form-field>
+      <nri-timezone-field
+        [control]="form.controls.timezone"
+        label="profile.fields.timezone"
+        hint="profile.hints.timezone"
+      />
 
       <p class="nri-notice">{{ 'profile.complete.ageNotice' | translate: { age: minAge } }}</p>
 

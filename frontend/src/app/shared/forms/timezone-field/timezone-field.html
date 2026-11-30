@@ -1,0 +1,39 @@
+<mat-form-field appearance="outline">
+  <mat-label>{{ label() | translate }}</mat-label>
+  <input
+    #field
+    matInput
+    name="timezone"
+    [formControl]="control()"
+    [matAutocomplete]="auto"
+    [errorStateMatcher]="errorState"
+    [attr.aria-describedby]="describedBy() || null"
+    autocomplete="off"
+    spellcheck="false"
+    required
+    (input)="query.set(field.value)"
+  />
+  <!-- Клавіатурі список відкривають стрілки в самому полі. -->
+  <button
+    matSuffix
+    type="button"
+    class="toggle"
+    tabindex="-1"
+    aria-hidden="true"
+    (mousedown)="$event.preventDefault()"
+    (click)="toggle($event)"
+  >
+    <span class="arrow"></span>
+  </button>
+  <mat-autocomplete #auto="matAutocomplete" (opened)="opened()" (closed)="query.set('')">
+    @for (tz of options(); track tz) {
+      <mat-option [value]="tz">{{ tz }}</mat-option>
+    }
+  </mat-autocomplete>
+  <mat-hint>{{ hint() | translate }}</mat-hint>
+  @if (control().hasError('timezone')) {
+    <mat-error>{{ 'profile.errors.TIMEZONE' | translate }}</mat-error>
+  } @else if (control().hasError('required')) {
+    <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
+  }
+</mat-form-field>

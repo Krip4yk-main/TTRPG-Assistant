@@ -1,0 +1,89 @@
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, Validators } from '@angular/forms';
+import { provideTranslateService } from '@ngx-translate/core';
+import { timezoneValidator } from '../profile-validators';
+import { TimezoneField } from './timezone-field';
+
+describe('TimezoneField', () => {
+  let fixture: ComponentFixture<TimezoneField>;
+  let tz: FormControl<string>;
+  let el: HTMLElement;
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const input = () => el.querySelector('input')!;
+  const arrow = () => el.querySelector<HTMLButtonElement>('button.toggle')!;
+  const options = () =>
+    [...document.querySelectorAll<HTMLElement>('mat-option')].map((o) => o.textContent!.trim());
+  const type = async (v: string) => {
+    input().value = v;
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+  };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    tz = new FormControl('Europe/Kyiv', {
+      nonNullable: true,
+      validators: [Validators.required, timezoneValidator],
+    });
+    fixture = TestBed.createComponent(TimezoneField);
+    fixture.componentRef.setInput('control', tz);
+    fixture.componentRef.setInput('label', 'l');
+    fixture.componentRef.setInput('hint', 'h');
+    fixture.componentRef.setInput('describedBy', 'd');
+    el = fixture.nativeElement as HTMLElement;
+    document.body.append(el);
+    await settle();
+  });
+  afterEach(() => el.remove());
+
+  it('the arrow opens all zones even when one is chosen, the chosen one first, and closes them', async () => {
+    arrow().click();
+    await settle();
+    expect(options()[0]).toBe('Europe/Kyiv');
+    expect(options().length).toBeGreaterThan(100);
+    expect(options().filter((o) => o === 'Europe/Kyiv')).toHaveLength(1);
+    expect(options()).not.toContain('Europe/Moscow');
+    arrow().click();
+    await settle();
+    expect(options()).toEqual([]);
+  });
+
+  it('no native list; the input is described and not part of browser autofill', () => {
+    expect(el.querySelector('datalist')).toBeNull();
+    expect(input().hasAttribute('list')).toBe(false);
+    expect(input().getAttribute('autocomplete')).toBe('off');
+    expect(input().getAttribute('aria-describedby')).toContain('d');
+    expect(arrow().tabIndex).toBe(-1);
+  });
+
+  it('typing filters; choosing sets the control; the next opening shows all again', async () => {
+    input().focus();
+    await type('new york');
+    expect(options()).toEqual(['America/New_York']);
+    document.querySelector<HTMLElement>('mat-option')!.click();
+    await settle();
+    expect(tz.value).toBe('America/New_York');
+    arrow().click();
+    await settle();
+    expect(options()[0]).toBe('America/New_York');
+    expect(options().length).toBeGreaterThan(100);
+  });
+
+  it('cleared: all zones, the required error', async () => {
+    input().focus();
+    await type('');
+    expect(options().length).toBeGreaterThan(100);
+    expect(el.textContent).toContain('profile.errors.REQUIRED');
+  });
+
+  it('an unknown or blocked zone — an error', async () => {
+    for (const bad of ['Nope/Zone', 'Europe/Moscow']) {
+      await type(bad);
+      expect(el.textContent).toContain('profile.errors.TIMEZONE');
+    }
+  });
+});

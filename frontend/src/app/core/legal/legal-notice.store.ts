@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import type { AcceptedLegalDoc } from '@nri/shared';
@@ -14,8 +14,8 @@ export type LegalNotice =
 
 /**
  * Плашка про умови й політику. Гість — щоразу, як відкрив сайт (закриття живе в пам'яті сторінки);
- * користувач — раз на сесію вкладки (`sessionStorage`, з його id); неприйняті редакції — знову в
- * наступній сесії. На самих документах і до кінця реєстрації (там галочка) її немає.
+ * користувач — раз на сесію входу: закрите пам'ятає браузер (`localStorage`, з id людини) для всіх
+ * вкладок, доки вона не вийде; неприйняті редакції — знову після наступного входу. На самих документах і до кінця реєстрації (там галочка) її немає.
  */
 @Injectable({ providedIn: 'root' })
 export class LegalNoticeStore {
@@ -23,7 +23,7 @@ export class LegalNoticeStore {
   private readonly api = inject(AuthApi);
   private readonly router = inject(Router);
 
-  /** Закрите в цій вкладці: сховище недоступне — лише до перезавантаження. */
+  /** Закрите цією людиною: сховище недоступне — лише до перезавантаження. */
   private readonly closed = signal(readClosed());
   /** На цій сторінці вже закрили: ні вхід, ні вихід нагадування не повертають. */
   private readonly dismissed = signal(false);
@@ -45,6 +45,25 @@ export class LegalNoticeStore {
     return this.dismissed() ? null : { kind: 'info' };
   });
 
+  constructor() {
+    // Закрили (чи вийшли) в іншій вкладці.
+    const onStorage = (e: StorageEvent): void => {
+      if (e.key === KEY || e.key === null) this.closed.set(readClosed());
+    };
+    window.addEventListener('storage', onStorage);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', onStorage));
+    // Сесія входу скінчилась: наступний вхід нагадає знову.
+    effect(() => {
+      if (!this.auth.ready() || this.auth.me() || this.closed() === null) return;
+      this.closed.set(null);
+      try {
+        localStorage.removeItem(KEY);
+      } catch {
+        // Сховище недоступне — нема чого прибирати.
+      }
+    });
+  }
+
   /** «Зрозуміло» / «Пізніше»; також після реєстрації, де все щойно прийнято. */
   dismiss(): void {
     this.dismissed.set(true);
@@ -53,7 +72,7 @@ export class LegalNoticeStore {
     const key = keyOf(me);
     this.closed.set(key);
     try {
-      sessionStorage.setItem(KEY, key);
+      localStorage.setItem(KEY, key);
     } catch {
       // Сховище недоступне — закрито до перезавантаження.
     }
@@ -76,7 +95,7 @@ const keyOf = (me: { publicId: string; legalPending?: readonly string[] }): stri
 
 function readClosed(): string | null {
   try {
-    return sessionStorage.getItem(KEY);
+    return localStorage.getItem(KEY);
   } catch {
     return null;
   }

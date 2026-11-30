@@ -58,10 +58,10 @@ describe('LegalBanner', () => {
     await settle();
   }
 
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => localStorage.clear());
   afterEach(() => {
     http.verify();
-    sessionStorage.clear();
+    localStorage.clear();
   });
 
   it('доки сесія невідома — нічого', async () => {
@@ -94,9 +94,37 @@ describe('LegalBanner', () => {
     expect(shown()).toBe(false);
     await load(me({ publicId: 'p2' }));
     expect(shown()).toBe(true);
-    sessionStorage.clear();
+    localStorage.clear();
     await load(me());
     expect(shown()).toBe(true);
+  });
+
+  it('користувач: закрите діє в усіх вкладках до виходу; наступний вхід нагадає знову', async () => {
+    await load(me());
+    await click('dismiss');
+    // Нова вкладка — те саме сховище.
+    await load(me());
+    expect(shown()).toBe(false);
+    TestBed.inject(AuthStore).setMe(null);
+    await settle();
+    expect(localStorage.getItem('nri.legal')).toBeNull();
+    await load(me());
+    expect(shown()).toBe(true);
+  });
+
+  it('закрили в іншій вкладці — ховається й тут', async () => {
+    await load(me());
+    expect(shown()).toBe(true);
+    localStorage.setItem('nri.legal', 'p1');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'nri.legal' }));
+    await settle();
+    expect(shown()).toBe(false);
+  });
+
+  it('стан сесії невідомий (бекенд недоступний) — закрите не забувається', async () => {
+    localStorage.setItem('nri.legal', 'p1');
+    await load(undefined);
+    expect(localStorage.getItem('nri.legal')).toBe('p1');
   });
 
   it('старий бекенд (без legalPending) — просто нагадування', async () => {
