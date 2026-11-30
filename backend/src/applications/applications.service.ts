@@ -703,7 +703,7 @@ export async function respondToConstraint(
   const input = constraintResponseInputSchema.parse(body);
   const app = await loadForGm(deps, gmUserId, id);
   const values = { response: input.response, comment: input.comment };
-  await deps.db.transaction(async (tx) => {
+  const write = async (tx: Tx): Promise<void> => {
     // Під блокуванням: стирання акаунта автора прибирає межі разом із відповідями на них.
     const [locked] = await tx
       .select({ status: gameApplications.status, constraints: gameApplications.constraints })
@@ -725,7 +725,8 @@ export async function respondToConstraint(
       .update(gameApplications)
       .set({ updatedAt: new Date() })
       .where(eq(gameApplications.id, id));
-  });
+  };
+  await retryDeadlock(() => deps.db.transaction(write));
   await afterChange(deps, gmUserId, id, app.gameId, app.userId);
   return dtoById(deps, id);
 }

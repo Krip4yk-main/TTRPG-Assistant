@@ -65,7 +65,7 @@ export const CHANNEL_REPOST_MS = 60 * 60_000;
 export const CHANNEL_UNREACHABLE_MS = 15 * 60_000;
 /** Після вичерпаних спроб — знову через добу (або щойно змінився текст). */
 export const CHANNEL_REVIVE_MS = 24 * 60 * 60_000;
-/** Те саме для прибирання: зайвий допис не має висіти добу. */
+/** Те саме для прибирання допису чи деталей вікової гри: зайве не має висіти добу. */
 export const CHANNEL_REMOVAL_REVIVE_MS = 60 * 60_000;
 /** Нових дописів одного майстра за добу (за Києвом). */
 export const CHANNEL_DAILY_POSTS = 5;
@@ -215,8 +215,11 @@ function transition(row: PostRow, d: Desired, channelId: string, now: Date): Pos
   if (!row.dirty) return { state, dirty: true, nextTryAt: due, ...fresh };
   // Після помилки час повтору вже призначено.
   const keep = row.lastError !== null || row.nextTryAt <= due;
-  if (keep && row.state === state) return null;
-  return keep ? { state } : { state, nextTryAt: due };
+  // Новий текст (зокрема піднятий вік) не успадковує витрачених спроб старого.
+  const changed = row.messageId !== null && post !== null && post.baseHash !== row.attemptHash;
+  const attempts = changed && row.attempts > 0 ? { attempts: 0 } : {};
+  if (keep && row.state === state && !('attempts' in attempts)) return null;
+  return { state, ...(keep ? {} : { nextTryAt: due }), ...attempts };
 }
 
 /** Звіряє рядки зазначених ігор із бажаним станом. */
@@ -427,7 +430,7 @@ async function releaseExpired(tx: Tx, now: Date): Promise<void> {
       patch = { state: 'failed', dirty: false, lastError: OUTCOME_UNKNOWN };
     } else if (row.attempts >= CHANNEL_MAX_ATTEMPTS) {
       logger.warn({ gameId, action: row.lastAction }, 'telegram channel: gave up (lock expired)');
-      patch = givenUp(row.lastAction, 'lock expired', now);
+      patch = givenUp(row.lastAction, 'lock expired', now, await hidesDetails(tx, gameId));
     }
     await tx
       .update(channelPosts)
@@ -436,13 +439,32 @@ async function releaseExpired(tx: Tx, now: Date): Promise<void> {
   }
 }
 
-/** Спроби вичерпано. */
-const givenUp = (action: PostRow['lastAction'], lastError: string, now: Date): PostPatch => ({
+/** Спроби вичерпано. `hides` — правка вікової гри: у каналі можуть висіти її деталі. */
+const givenUp = (
+  action: PostRow['lastAction'],
+  lastError: string,
+  now: Date,
+  hides: boolean,
+): PostPatch => ({
   state: 'failed',
   dirty: false,
-  nextTryAt: plus(now, action === 'delete' ? CHANNEL_REMOVAL_REVIVE_MS : CHANNEL_REVIVE_MS),
+  nextTryAt: plus(
+    now,
+    action === 'delete' || (action === 'edit' && hides)
+      ? CHANNEL_REMOVAL_REVIVE_MS
+      : CHANNEL_REVIVE_MS,
+  ),
   lastError,
 });
+
+/** Вікова гра: її правка прибирає з каналу деталі. */
+async function hidesDetails(tx: Tx, gameId: number): Promise<boolean> {
+  const [g] = await tx
+    .select({ ageRating: games.ageRating })
+    .from(games)
+    .where(eq(games.id, gameId));
+  return g !== undefined && g.ageRating !== 'none';
+}
 
 /** Доба межі — календарна за Києвом. */
 const limitDay = (d: Date): string => localDate(d, DEFAULT_TIMEZONE);
@@ -637,7 +659,7 @@ export async function markChannelSent(
 
 /**
  * Звіт бота про невдачу (спробу зараховано при видачі). Тимчасова — повтор із затримкою, до 5
- * спроб; далі чи остаточна — `failed`, і звірення спробує за добу (прибирання — за годину).
+ * спроб; далі чи остаточна — `failed`, і звірення спробує за добу (прибирання й правка вікової гри — за годину).
  * `uncertain` публікація сама не повторюється (майстер може вимкнути й увімкнути показ); запізнілий
  * звіт, що вона таки не вийшла, знімає невідомість. Канал недосяжний — чекають дописи цього ж чату.
  */
@@ -697,7 +719,8 @@ export async function markChannelFailed(
       patch = { ...base, nextTryAt: retryAt(delay), lastError };
     } else {
       logger.warn({ gameId, action: input.action }, 'telegram channel: gave up');
-      patch = { ...base, ...givenUp(input.action, lastError, now) };
+      const hides = await hidesDetails(tx, gameId);
+      patch = { ...base, ...givenUp(input.action, lastError, now, hides) };
     }
     await tx.update(channelPosts).set(patch).where(eq(channelPosts.gameId, gameId));
     return { chatId: row.chatId, freed };

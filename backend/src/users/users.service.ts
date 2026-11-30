@@ -687,17 +687,19 @@ async function eraseApplicationLimits(tx: Tx, userId: number): Promise<void> {
     .update(gameApplications)
     .set({ constraints: [], updatedAt: sql`${gameApplications.updatedAt}` })
     .where(eq(gameApplications.userId, userId));
-  await tx
-    .delete(applicationConstraintResponses)
-    .where(
-      inArray(
-        applicationConstraintResponses.applicationId,
-        tx
-          .select({ id: gameApplications.id })
-          .from(gameApplications)
-          .where(eq(gameApplications.userId, userId)),
-      ),
-    );
+  // За id, а не підзапитом: той міг би пройти всю таблицю й заблокувати чужі рядки.
+  const own = await tx
+    .select({ id: gameApplications.id })
+    .from(gameApplications)
+    .where(eq(gameApplications.userId, userId))
+    .for('update');
+  if (own.length === 0) return;
+  await tx.delete(applicationConstraintResponses).where(
+    inArray(
+      applicationConstraintResponses.applicationId,
+      own.map((a) => a.id),
+    ),
+  );
 }
 
 /**

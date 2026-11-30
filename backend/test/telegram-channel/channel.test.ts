@@ -736,6 +736,56 @@ describe('видача й звіти', () => {
     expect(await claim(later)).toMatchObject([{ action: 'delete' }]);
   });
 
+  it.each([
+    ['вікова', '16+', CHANNEL_REMOVAL_REVIVE_MS],
+    ['звичайна', 'none', CHANNEL_REVIVE_MS],
+  ])('правка не вдалась (%s): коли знову', async (_name, ageRating, ms) => {
+    const { gm, id } = await posted();
+    await call('patch', `/api/games/${id}`, gm.cookie, { title: 'Нова', ageRating });
+    const now = new Date();
+    expect(await claim(now)).toMatchObject([{ action: 'edit' }]);
+    await markChannelFailed(deps, id, { action: 'edit', retryable: false }, now);
+    const at = async (d: Date) => {
+      await reconcileChannelPosts(deps, d);
+      return claim(d);
+    };
+    expect(await at(plus(ms - 60_000, now))).toEqual([]);
+    expect(await at(plus(ms + 1000, now))).toMatchObject([{ action: 'edit' }]);
+  });
+
+  it('правка вікової гри без звіту (лок сплив): знову за годину', async () => {
+    const { id } = await posted();
+    await db.update(games).set({ ageRating: '18+' }).where(eq(games.id, id));
+    await reconcileChannelPosts(deps);
+    let now = new Date();
+    for (let i = 0; i < CHANNEL_MAX_ATTEMPTS; i++) {
+      expect(await claim(now)).toMatchObject([{ action: 'edit', text: shortText(id, '18+') }]);
+      now = plus(CHANNEL_LOCK_MS + 1000, now);
+    }
+    expect(await claim(now)).toEqual([]);
+    now = plus(CHANNEL_REMOVAL_REVIVE_MS + 1000, now);
+    await reconcileChannelPosts(deps, now);
+    expect(await claim(now)).toMatchObject([{ action: 'edit' }]);
+  });
+
+  it('новий текст посеред повторів не успадковує витрачених спроб; час повтору — той самий', async () => {
+    const { gm, id } = await posted();
+    await call('patch', `/api/games/${id}`, gm.cookie, { title: 'Нова' });
+    let now = new Date();
+    for (let i = 1; i < CHANNEL_MAX_ATTEMPTS; i++) {
+      expect(await claim(now)).toHaveLength(1);
+      await markChannelFailed(deps, id, { action: 'edit', retryable: true, error: 'e' }, now);
+      now = plus(10 * 60_000, now);
+    }
+    const before = (await row(id))!;
+    expect(before.attempts).toBe(CHANNEL_MAX_ATTEMPTS - 1);
+    await call('patch', `/api/games/${id}`, gm.cookie, { ageRating: '16+' });
+    expect(await row(id)).toMatchObject({ attempts: 0, nextTryAt: before.nextTryAt, dirty: true });
+    await claim(now);
+    await markChannelFailed(deps, id, { action: 'edit', retryable: true, error: 'e' }, now);
+    expect(await row(id)).toMatchObject({ dirty: true, state: 'posted', attempts: 1 });
+  });
+
   it('429: спроба не рахується, повтор не раніше retry_after', async () => {
     const { id } = await published();
     await claim();
