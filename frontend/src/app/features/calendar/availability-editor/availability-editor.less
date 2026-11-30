@@ -1,6 +1,14 @@
 :host {
   display: block;
   min-width: 0;
+  // Зайнято: заливка з поперечними рисками — відмінна від суцільного «вільно» й діагональної
+  // штриховки й без кольору.
+  --nri-cell-busy: color-mix(in srgb, var(--nri-text) 62%, var(--nri-surface));
+  --nri-cell-busy-bars: repeating-linear-gradient(
+    0deg,
+    var(--nri-surface) 0 2px,
+    transparent 2px 6px
+  );
 }
 
 .editor {
@@ -193,6 +201,14 @@ h2 {
     background: var(--nri-accent);
   }
 
+  &.taken {
+    background: var(--nri-cell-busy-bars), var(--nri-cell-busy);
+  }
+
+  &.taken:hover {
+    background: var(--nri-cell-busy-bars), var(--nri-text);
+  }
+
   &:focus-visible {
     position: relative;
     z-index: 1;
@@ -200,13 +216,29 @@ h2 {
     outline-offset: -2px;
   }
 
-  // Сесія гри — штриховка поверх клітинки (вільний час під нею лишається видно).
+  // Сесія гри чи подія календаря — штриховка поверх клітинки (позначка під нею лишається видно).
   &.game-busy,
   &.game-busy:hover,
   &.on.game-busy:hover {
     background-image: var(--nri-game-busy-hatch);
     box-shadow: inset 3px 0 0 var(--nri-game-busy-edge);
   }
+
+  &.taken.game-busy,
+  &.taken.game-busy:hover {
+    background-image: var(--nri-game-busy-hatch), var(--nri-cell-busy-bars);
+  }
+}
+
+.brushes {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.brush {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-sm);
 }
 
 .legend {
@@ -234,8 +266,12 @@ h2 {
   border-radius: 2px;
   background: var(--nri-surface);
 
-  &.on {
+  &.free {
     background: var(--nri-primary);
+  }
+
+  &.busy {
+    background: var(--nri-cell-busy-bars), var(--nri-cell-busy);
   }
 
   &.game-busy {

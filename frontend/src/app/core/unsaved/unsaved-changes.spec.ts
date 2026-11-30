@@ -73,10 +73,10 @@ describe('UnsavedChanges', () => {
     expect(unsaved.any()).toBe(false);
     const cells = (
       fixture.componentInstance as unknown as {
-        cells: { update(f: (c: boolean[]) => boolean[]): void };
+        cells: { update(f: (c: unknown[]) => unknown[]): void };
       }
     ).cells;
-    cells.update((c) => c.map((on, i) => i === 0 || on));
+    cells.update((c) => c.map((m, i) => (i === 0 ? 'busy' : m)));
     expect(unsaved.any()).toBe(true);
     fixture.destroy();
   });

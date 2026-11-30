@@ -1,9 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   DestroyRef,
+  computed,
   inject,
+  output,
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -52,6 +53,9 @@ export class CalendarImport {
   private readonly api = inject(CalendarImportApi);
   private readonly auth = inject(AuthStore);
   private readonly dialog = inject(MatDialog);
+
+  /** Імпортована зайнятість могла змінитись: підключено, оновлено чи відключено. */
+  readonly changed = output<void>();
 
   protected readonly maxLength = CALENDAR_IMPORT_URL_MAX;
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
@@ -128,6 +132,7 @@ export class CalendarImport {
       this.url.set('');
       this.replacing.set(false);
       this.message.set({ kind: 'info', key: 'calendar.import.connected' });
+      this.changed.emit();
     } catch (err) {
       this.fail(err);
     } finally {
@@ -148,6 +153,7 @@ export class CalendarImport {
           ? { kind: 'error', key: `calendar.import.errors.${s.lastError}` }
           : { kind: 'info', key: 'calendar.import.synced' },
       );
+      this.changed.emit();
     } catch (err) {
       this.fail(err);
     } finally {
@@ -191,6 +197,7 @@ export class CalendarImport {
       );
       this.replacing.set(false);
       this.message.set({ kind: 'info', key: 'calendar.import.disconnected' });
+      this.changed.emit();
     } catch (err) {
       this.fail(err);
     } finally {

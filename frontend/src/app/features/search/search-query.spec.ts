@@ -194,26 +194,36 @@ describe('search-query', () => {
     it('a guest is always off, even with cal=mine', () => {
       const chosen = parse({ cal: 'mine' }).calendar;
       expect(chosen).toBe('mine');
-      expect(resolveCalendarMode({ signedIn: false, custom: false, chosen, hasSlots: true })).toBe(
-        'off',
-      );
+      expect(
+        resolveCalendarMode({ signedIn: false, custom: false, chosen, hasCalendar: true }),
+      ).toBe('off');
     });
 
     it('signed in: custom wins, then cal=off, then the saved slots decide', () => {
       expect(
-        resolveCalendarMode({ signedIn: true, custom: true, chosen: 'off', hasSlots: false }),
+        resolveCalendarMode({ signedIn: true, custom: true, chosen: 'off', hasCalendar: false }),
       ).toBe('custom');
       expect(
-        resolveCalendarMode({ signedIn: true, custom: false, chosen: 'off', hasSlots: true }),
+        resolveCalendarMode({ signedIn: true, custom: false, chosen: 'off', hasCalendar: true }),
       ).toBe('off');
       expect(
-        resolveCalendarMode({ signedIn: true, custom: false, chosen: undefined, hasSlots: null }),
+        resolveCalendarMode({
+          signedIn: true,
+          custom: false,
+          chosen: undefined,
+          hasCalendar: null,
+        }),
       ).toBeNull();
       expect(
-        resolveCalendarMode({ signedIn: true, custom: false, chosen: 'mine', hasSlots: false }),
+        resolveCalendarMode({ signedIn: true, custom: false, chosen: 'mine', hasCalendar: false }),
       ).toBe('off');
       expect(
-        resolveCalendarMode({ signedIn: true, custom: false, chosen: undefined, hasSlots: true }),
+        resolveCalendarMode({
+          signedIn: true,
+          custom: false,
+          chosen: undefined,
+          hasCalendar: true,
+        }),
       ).toBe('mine');
     });
   });

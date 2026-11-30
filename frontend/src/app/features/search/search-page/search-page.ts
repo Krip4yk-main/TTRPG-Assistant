@@ -52,6 +52,8 @@ import {
   fromSearchRequest,
   hasActiveFilters,
   parseSearchParams,
+  defaultUnmarked,
+  hasCalendarData,
   resolveCalendarMode,
   toSearchParams,
   toSearchRequest,
@@ -116,14 +118,21 @@ export class SearchPage {
 
   protected readonly signedIn = this.auth.isAuthenticated;
   private readonly userId = computed(() => this.auth.me()?.id);
-  /** Чи є в користувача збережені слоти; `null` — ще не відомо (або гість). */
-  protected readonly hasSlots = signal<boolean | null>(null);
+  /** Чи є в користувача дані календаря; `null` — ще не відомо (або гість). */
+  protected readonly hasCalendar = signal<boolean | null>(null);
   /** Збережений календар користувача (`null` — ще не відомо, гість або помилка). */
   private readonly savedCalendar = signal<AvailabilityDto | null>(null);
   /** Календар «для цього пошуку»: лише в пам'яті, не в URL і не на сервері. */
   private readonly customCalendar = signal<AvailabilityDto | null>(null);
   /** З чого почати редактор «для цього пошуку» (копія збереженого або порожній). */
   protected readonly customStart = signal<AvailabilityDto | null>(null);
+  /** Дійсне значення перемикача «Показувати й непозначений час». */
+  protected readonly unmarked = computed(() => {
+    const saved = this.savedCalendar();
+    const custom = this.customCalendar();
+    const used = custom ? { ...custom, imported: saved?.imported } : saved;
+    return this.filters().includeUnmarked ?? (used ? defaultUnmarked(used) : false);
+  });
   protected readonly customActive = computed(() => this.customCalendar() !== null);
 
   protected readonly calendarMode = computed<EffectiveCalendarMode>(() =>
@@ -131,7 +140,7 @@ export class SearchPage {
       signedIn: this.auth.isAuthenticated(),
       custom: this.customCalendar() !== null,
       chosen: this.filters().calendar,
-      hasSlots: this.hasSlots(),
+      hasCalendar: this.hasCalendar(),
     }),
   );
 
@@ -173,12 +182,12 @@ export class SearchPage {
   constructor() {
     void inject(CatalogStore).load();
 
-    // Збережений календар — лише для залогіненого; помилка = «слотів немає».
+    // Збережений календар — лише для залогіненого; помилка = «даних немає».
     // Відстежуємо лише id: оновлення профілю (той самий користувач) не перезапитує календар.
     effect((onCleanup) => {
       const userId = this.userId();
       untracked(() => {
-        this.hasSlots.set(null);
+        this.hasCalendar.set(null);
         this.savedCalendar.set(null);
         this.useCustomCalendar(null);
       });
@@ -186,9 +195,9 @@ export class SearchPage {
       const sub = this.availabilityApi.get().subscribe({
         next: (a) => {
           this.savedCalendar.set(a);
-          this.hasSlots.set(a.slots.length > 0);
+          this.hasCalendar.set(hasCalendarData(a));
         },
-        error: () => this.hasSlots.set(false),
+        error: () => this.hasCalendar.set(false),
       });
       onCleanup(() => sub.unsubscribe());
     });
@@ -218,10 +227,12 @@ export class SearchPage {
 
   /** «Змінити для цього пошуку»: редактор стартує з копії збереженого календаря. */
   protected openCustomCalendar(): void {
-    const start = this.savedCalendar() ?? {
-      timezone: viewerTimeZone(this.auth.me()),
-      slots: [],
-      busyDates: [],
+    const saved = this.savedCalendar();
+    const start: AvailabilityDto = {
+      timezone: saved?.timezone ?? viewerTimeZone(this.auth.me()),
+      slots: saved?.slots ?? [],
+      busySlots: saved?.busySlots ?? [],
+      busyDates: saved?.busyDates ?? [],
     };
     this.customStart.set(start);
     this.customCalendar.set(start);
@@ -262,6 +273,7 @@ export class SearchPage {
       sort: f.sort,
       calendar: f.calendar,
       includePartial: f.includePartial,
+      includeUnmarked: f.includeUnmarked,
     });
   }
 

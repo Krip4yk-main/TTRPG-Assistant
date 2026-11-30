@@ -14,6 +14,7 @@ import {
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule, type MatDatepickerInputEvent } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -21,8 +22,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { AvailabilityDto } from '@nri/shared';
-import { firstValueFrom, map } from 'rxjs';
+import type { AvailabilityDto, GameBusyDto, ImportBusyDto } from '@nri/shared';
+import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { AvailabilityApi } from '../../../core/availability/availability.api';
@@ -35,6 +36,7 @@ import {
   DAYS,
   WEEKDAY_EVENINGS,
   WEEKENDS,
+  WORKDAYS,
   cellIndex,
   cellsToSlots,
   formatMinutes,
@@ -42,6 +44,7 @@ import {
   gameBusyWindow,
   slotsToCells,
   withTemplate,
+  type Mark,
   type WeekTemplate,
 } from './availability-grid';
 import {
@@ -49,7 +52,7 @@ import {
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
 
-/** Як часто оновлювати зайнятість від ігор, мс. */
+/** Як часто оновлювати зайнятість від ігор і з підключеного календаря, мс. */
 const GAME_BUSY_REFRESH_MS = 5 * 60_000;
 /** Найбільше зайнятих дат (обмеження бекенду). */
 const MAX_BUSY_DATES = 366;
@@ -67,7 +70,12 @@ const TEMPLATES = {
     announce: 'calendar.templates.weekdayEveningsAdded',
   },
   weekends: { template: WEEKENDS, announce: 'calendar.templates.weekendsAdded' },
-} satisfies Record<string, { template: WeekTemplate; announce: string }>;
+  workdays: { template: WORKDAYS, mark: 'busy', announce: 'calendar.templates.workdaysAdded' },
+} satisfies Record<string, { template: WeekTemplate; mark?: 'free' | 'busy'; announce: string }>;
+
+/** Пензель: що ставить дотик чи протягування. */
+type Brush = 'free' | 'busy' | 'erase';
+const BRUSHES: readonly Brush[] = ['free', 'busy', 'erase'];
 
 interface Point {
   day: number;
@@ -78,8 +86,10 @@ interface Point {
 interface Drag {
   from: Point;
   to: Point;
-  value: boolean;
+  value: Mark;
 }
+
+const MARK_KEYS = ['calendar.cell.free', 'calendar.cell.busy', 'calendar.cell.unknown'];
 
 let nextId = 0;
 
@@ -93,17 +103,20 @@ function inRect(d: Drag, day: number, cell: number): boolean {
 }
 
 /**
- * Тижневий календар вільного часу: сітка 7 × 48 клітинок по 30 хв і список зайнятих дат.
+ * Тижневий календар: сітка 7 × 48 клітинок по 30 хв (вільний, зайнятий час, порожнє —
+ * «невідомо») і список зайнятих дат.
  *
- * - Миша/перо: протягування виділяє прямокутник; почавши з вибраної клітинки — знімає виділення.
- *   Дотик: торкання перемикає клітинку (протягування пальцем лишається прокруткою).
+ * - Пензель «Вільний» / «Зайнятий» / «Стерти» визначає, що ставить дія; почавши з клітинки з
+ *   тією самою позначкою — знімає її.
+ * - Миша/перо: протягування виділяє прямокутник. Дотик: торкання (протягування пальцем лишається
+ *   прокруткою).
  * - Режим «Фарбувати» (на телефоні — одразу): тап (клік) по клітинці; перший тап визначає дію
- *   («додавати» з вільної клітинки, «стирати» — з позначеної) для наступних, доки режим не
- *   вимкнуто або не натиснуто «Готово». Жодного `preventDefault` — сторінка прокручується.
- * - Шаблони «Будні вечори», «Вихідні» додаються до наявних слотів; «Очистити» — з підтвердженням.
- * - Клавіатура (клітинки — кнопки з `aria-pressed`): стрілки, Home/End, PageUp/PageDown — рух;
- *   пробіл/Enter — перемкнути;
- *   Shift+стрілка — протягнути те саме значення далі.
+ *   (ставити чи стирати) для наступних, доки режим чи пензель не змінено або не натиснуто
+ *   «Готово». Жодного `preventDefault` — сторінка прокручується.
+ * - Шаблони (`withTemplate`) і «Решту — зайнято» (порожні клітинки); «Очистити» — з підтвердженням.
+ * - Клавіатура (стан клітинки — в її підписі): стрілки, Home/End, PageUp/PageDown — рух;
+ *   пробіл/Enter — пензель; Shift+стрілка — протягнути те саме значення далі.
+ * - `save`: штриховка найближчих 7 днів — сесії ігор і події підключеного календаря.
  * - `save`: кнопка «Зберегти» → `PUT /api/me/availability`. Сітка — у поясі акаунта (R5),
  *   змінити його можна лише в налаштуваннях акаунта; календар пояс не змінює.
  *   `custom`: «Застосувати до пошуку» лише віддає календар через `changed`, нічого не зберігає.
@@ -112,6 +125,7 @@ function inRect(d: Drag, day: number, cell: number): boolean {
   selector: 'nri-availability-editor',
   imports: [
     MatButtonModule,
+    MatButtonToggleModule,
     MatDatepickerModule,
     MatFormFieldModule,
     MatIconModule,
@@ -154,7 +168,9 @@ export class AvailabilityEditor {
   protected readonly maxBusy = MAX_BUSY_DATES;
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
-  protected readonly cells = signal<boolean[]>(slotsToCells([]));
+  protected readonly cells = signal<Mark[]>(slotsToCells([]));
+  protected readonly brushes = BRUSHES;
+  protected readonly brush = signal<Brush>('free');
   protected readonly busyDates = signal<string[]>([]);
   protected readonly timezone = signal('');
   protected readonly drag = signal<Drag | null>(null);
@@ -167,18 +183,21 @@ export class AvailabilityEditor {
   protected readonly paintMode = signal(
     typeof matchMedia === 'function' && !!matchMedia(NARROW_QUERY)?.matches,
   );
-  /** Дія режиму «Фарбувати», визначена першим тапом: `true` — додавати, `false` — стирати. */
-  protected readonly paintAction = signal<boolean | null>(null);
+  /** Дія режиму «Фарбувати», визначена першим тапом: позначка або «стерти»; `null` — ще немає. */
+  protected readonly paintAction = signal<Brush | null>(null);
   /** Значення, яке Shift+стрілка «протягує» далі. */
-  private paintValue = true;
+  private paintValue: Mark = 'free';
   /**
-   * `save`: сесії ігор («Назва, 27.11, 19:00–23:00»), що припадають на клітинку в найближчі
-   * 7 днів. Лише показ —
-   * вільний час вони не змінюють і не редагуються.
+   * `save`: сесії ігор і події підключеного календаря («Назва, 27.11, 19:00–23:00»), що
+   * припадають на клітинку в найближчі 7 днів. Лише показ — позначок тижня вони не змінюють.
    */
   protected readonly gameBusy = signal<string[][]>(gameBusyCells([], 'UTC'));
   /** Пояс, для якого зайнятість уже запитано. */
   private gameBusyZone: string | null = null;
+  /** Номер останнього запиту зайнятості: пізня відповідь старішого не перекриває новішої. */
+  private gameBusyRun = 0;
+  private lastGames: GameBusyDto[] = [];
+  private lastImported: ImportBusyDto[] = [];
 
   private readonly weekdayNames = toSignal(
     this.translate
@@ -197,28 +216,39 @@ export class AvailabilityEditor {
     );
   });
   /** Підказка клітинки із сесіями (по сесії на рядок) або `null`. */
-  protected readonly busyTitles = computed(() =>
-    this.gameBusy().map((games) => (games.length ? games.join('\n') : null)),
-  );
+  protected readonly busyTitles = computed(() => {
+    const prefix = this.busyPrefix();
+    return this.gameBusy().map((list) =>
+      list.length ? list.map((x) => `${prefix}: ${x}`).join('\n') : null,
+    );
+  });
   private readonly busyPrefix = toSignal(
     this.translate.stream('calendar.gameBusy.cell').pipe(map(String)),
     { initialValue: '' },
   );
-  /** Підписи клітинок для читачів екрана: «Вівторок, 19:00–19:30. Сесія гри: …». */
+  private readonly markNames = toSignal(
+    this.translate.stream(MARK_KEYS).pipe(map((t: Record<string, string>) => t)),
+    { initialValue: {} as Record<string, string> },
+  );
+  /** Підписи клітинок для читачів екрана: «Вівторок, 19:00–19:30, вільно. Зайнято: …». */
   protected readonly labels = computed(() => {
     const names = this.weekdayNames();
     const busy = this.gameBusy();
     const prefix = this.busyPrefix();
+    const marks = this.display();
+    const markNames = this.markNames();
     return this.days.map((d) =>
       this.rows.map((c) => {
-        const base = `${names[d]}, ${this.times[c]}–${this.times[c + 1]}`;
+        const mark = markNames[`calendar.cell.${marks[cellIndex(d, c)] ?? 'unknown'}`] ?? '';
+        const base = `${names[d]}, ${this.times[c]}–${this.times[c + 1]}, ${mark}`;
         const games = busy[cellIndex(d, c)]!;
         return games.length ? `${base}. ${prefix}: ${games.join('; ')}` : base;
       }),
     );
   });
   protected readonly selectedCount = computed(() => this.cells().filter(Boolean).length);
-  protected readonly selectedHours = computed(() => formatHours(this.selectedCount() * 30));
+  protected readonly freeHours = computed(() => this.hours('free'));
+  protected readonly busyHours = computed(() => this.hours('busy'));
   protected readonly dirty = computed(() => this.serialize() !== this.snapshot());
 
   constructor() {
@@ -232,11 +262,20 @@ export class AvailabilityEditor {
     });
     // Сесії переносять/скасовують, а вікно «найближчих 7 днів» зсувається з новою добою.
     const refresh = setInterval(() => {
-      if (this.mode() === 'save' && this.state() === 'ready') {
-        void this.loadGameBusy(this.timezone());
-      }
+      this.refreshBusy();
     }, GAME_BUSY_REFRESH_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(refresh));
+  }
+
+  private hours(mark: 'free' | 'busy'): string {
+    return formatHours(this.cells().filter((m) => m === mark).length * CELL_MINUTES);
+  }
+
+  /** Підключений календар змінився (підключено, оновлено, відключено) — перечитати штриховку. */
+  refreshBusy(): void {
+    if (this.mode() === 'save' && this.state() === 'ready') {
+      void this.loadGameBusy(this.timezone());
+    }
   }
 
   protected async load(): Promise<void> {
@@ -249,7 +288,7 @@ export class AvailabilityEditor {
   }
 
   private apply(a: AvailabilityDto): void {
-    this.cells.set(slotsToCells(a.slots));
+    this.cells.set(slotsToCells(a.slots, a.busySlots));
     this.busyDates.set([...a.busyDates].sort());
     // `save`: відповідь GET/PUT містить пояс акаунта. `custom`: пояс переданого календаря.
     this.timezone.set(a.timezone || this.auth.me()?.timezone || browserTimeZone());
@@ -260,29 +299,63 @@ export class AvailabilityEditor {
     }
   }
 
-  /** Сесії ігор найближчих 7 днів у поясі акаунта; без них редактор працює як раніше. */
+  /**
+   * Зайнятість найближчих 7 днів у поясі акаунта: сесії ігор і підключений календар. Недоступне
+   * джерело не заважає іншому; без обох редактор працює як раніше.
+   */
   private async loadGameBusy(tz: string): Promise<void> {
     this.gameBusyZone = tz;
-    const { from, to } = gameBusyWindow(new Date(), tz);
-    try {
-      const busy = await firstValueFrom(this.calendarApi.gameBusy(from, to));
-      if (this.gameBusyZone === tz) this.gameBusy.set(gameBusyCells(busy, tz));
-    } catch {
-      if (this.gameBusyZone === tz) this.gameBusyZone = null;
-    }
+    const run = ++this.gameBusyRun;
+    const window = gameBusyWindow(new Date(), tz);
+    const { games, imported } = await firstValueFrom(
+      forkJoin({
+        games: this.calendarApi.gameBusy(window.from, window.to).pipe(catchError(() => of(null))),
+        imported: this.calendarApi
+          .importBusy(window.from, window.to)
+          .pipe(catchError(() => of(null))),
+      }),
+    );
+    if (run !== this.gameBusyRun) return;
+    if (games) this.lastGames = games;
+    if (imported) this.lastImported = imported;
+    if (!games || !imported) this.gameBusyZone = null;
+    const gameTitle = this.translate.instant('calendar.gameBusy.imported') as string;
+    this.gameBusy.set(
+      gameBusyCells(
+        [...this.lastGames, ...this.lastImported.map((b) => ({ ...b, gameTitle }))],
+        tz,
+        Date.now(),
+        window,
+      ),
+    );
   }
 
   /** Поточний стан редактора як `AvailabilityDto`. */
   protected value(): AvailabilityDto {
     return {
       timezone: this.timezone(),
-      slots: cellsToSlots(this.cells()),
+      slots: cellsToSlots(this.cells(), 'free'),
+      busySlots: cellsToSlots(this.cells(), 'busy'),
       busyDates: this.busyDates(),
     };
   }
 
   private serialize(): string {
     return JSON.stringify(this.value());
+  }
+
+  // ---- Пензель ----
+
+  protected setBrush(brush: Brush): void {
+    this.brush.set(brush);
+    this.paintAction.set(null);
+    this.paintValue = brush === 'erase' ? null : brush;
+  }
+
+  /** Що зробить пензель, почавши з клітинки: поставить своє або зніме те саме. */
+  private stroke(index: number): Mark {
+    const brush = this.brush();
+    return brush === 'erase' || this.cells()[index] === brush ? null : brush;
   }
 
   // ---- Миша / перо / дотик ----
@@ -294,7 +367,7 @@ export class AvailabilityEditor {
     if (event.pointerType !== 'touch') event.preventDefault();
     this.focusCell(cellIndex(day, cell));
     const p = { day, cell };
-    this.drag.set({ from: p, to: p, value: !this.cells()[cellIndex(day, cell)] });
+    this.drag.set({ from: p, to: p, value: this.stroke(cellIndex(day, cell)) });
   }
 
   protected onPointerEnter(day: number, cell: number): void {
@@ -344,11 +417,9 @@ export class AvailabilityEditor {
   protected onCellClick(event: MouseEvent, index: number): void {
     // `detail === 0` — клік від Enter/пробілу; клавіатуру вже обробив `onKeydown`.
     if (!this.paintMode() || event.detail === 0) return;
-    let value = this.paintAction();
-    if (value === null) {
-      value = !this.cells()[index];
-      this.paintAction.set(value);
-    }
+    const action = this.paintAction() ?? this.stroke(index) ?? 'erase';
+    this.paintAction.set(action);
+    const value = action === 'erase' ? null : action;
     this.paintValue = value;
     this.focused.set(index);
     this.setCell(index, value);
@@ -390,7 +461,7 @@ export class AvailabilityEditor {
       case ' ':
       case 'Enter': {
         event.preventDefault();
-        const value = !this.cells()[i];
+        const value = this.stroke(i);
         this.paintValue = value;
         this.setCell(i, value);
         return;
@@ -404,7 +475,7 @@ export class AvailabilityEditor {
     this.focusCell(next);
   }
 
-  private setCell(index: number, value: boolean): void {
+  private setCell(index: number, value: Mark): void {
     this.cells.update((cells) => cells.map((on, i) => (i === index ? value : on)));
     this.message.set(null);
   }
@@ -448,10 +519,17 @@ export class AvailabilityEditor {
   // ---- Дії ----
 
   protected applyTemplate(name: keyof typeof TEMPLATES): void {
-    const { template, announce } = TEMPLATES[name];
-    this.cells.update((cells) => withTemplate(cells, template));
+    const t: { template: WeekTemplate; mark?: 'free' | 'busy'; announce: string } = TEMPLATES[name];
+    this.cells.update((cells) => withTemplate(cells, t.template, t.mark));
     this.message.set(null);
-    void this.announcer.announce(this.translate.instant(announce), 'polite');
+    this.say(t.announce);
+  }
+
+  /** «Решту — зайнято»: усі порожні клітинки. */
+  protected fillBusy(): void {
+    this.cells.update((cells) => cells.map((m) => m ?? 'busy'));
+    this.message.set(null);
+    this.say('calendar.templates.restBusyDone');
   }
 
   protected async clearWeek(): Promise<void> {
@@ -483,8 +561,8 @@ export class AvailabilityEditor {
     this.saving.set(true);
     this.message.set(null);
     try {
-      const { slots, busyDates } = this.value();
-      const saved = await firstValueFrom(this.api.put({ slots, busyDates }));
+      const { slots, busySlots, busyDates } = this.value();
+      const saved = await firstValueFrom(this.api.put({ slots, busySlots, busyDates }));
       this.apply(saved);
       this.message.set({ kind: 'info', key: 'calendar.saved' });
       this.changed.emit(saved);

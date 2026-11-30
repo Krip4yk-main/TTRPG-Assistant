@@ -5,10 +5,11 @@ import type {
   CalendarSettingsDto,
   CalendarSettingsPatch,
   GameBusyDto,
+  ImportBusyDto,
   PinnedGamesDto,
 } from '@nri/shared';
 
-/** Налаштування календаря, ігри, додані вручну, і зайнятість від ігор (`/api/me/…`). */
+/** Налаштування календаря, ігри, додані вручну, і зайнятість від ігор та з підключеного календаря (`/api/me/…`). */
 @Injectable({ providedIn: 'root' })
 export class CalendarApi {
   private readonly http = inject(HttpClient);
@@ -36,6 +37,13 @@ export class CalendarApi {
   /** Сесії ігор у `[from, to)` (≤ 93 діб); миті — ISO UTC. */
   gameBusy(from: Date, to: Date): Observable<GameBusyDto[]> {
     return this.http.get<GameBusyDto[]>('/api/me/calendar/game-busy', {
+      params: { from: from.toISOString(), to: to.toISOString() },
+    });
+  }
+
+  /** Зайнятість із підключеного календаря в `[from, to)` (≤ 93 діб): лише час. */
+  importBusy(from: Date, to: Date): Observable<ImportBusyDto[]> {
+    return this.http.get<ImportBusyDto[]>('/api/me/calendar/import-busy', {
       params: { from: from.toISOString(), to: to.toISOString() },
     });
   }

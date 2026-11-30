@@ -46,9 +46,11 @@ export interface SearchFilterState {
   excludeWarningIds: number[];
   /** Лише ігри цих майстрів (`publicId`). */
   gmPublicIds: string[];
-  /** Не задано — типовий режим (`mine`, якщо в користувача є слоти). */
+  /** Не задано — типовий режим (`mine`, якщо в користувача є дані календаря). */
   calendar?: UrlCalendarMode;
   includePartial: boolean;
+  /** Непозначений час теж підходить; не задано — за календарем (`defaultUnmarked`). */
+  includeUnmarked?: boolean;
   sort: SearchSort;
 }
 
@@ -86,6 +88,7 @@ const P = {
   gms: 'gms',
   calendar: 'cal',
   partial: 'partial',
+  unmarked: 'unmarked',
   sort: 'sort',
 } as const;
 
@@ -157,6 +160,7 @@ export function parseSearchParams(params: ParamMap): SearchFilterState {
     gmPublicIds: gmList(params.get(P.gms)),
     calendar: oneOf(['off', 'mine'] as const, params.get(P.calendar)),
     includePartial: params.get(P.partial) === '1',
+    includeUnmarked: { '1': true, '0': false }[params.get(P.unmarked) ?? ''],
     sort: oneOf(SEARCH_SORTS, params.get(P.sort)) ?? 'soonest',
   };
 }
@@ -184,13 +188,14 @@ export function toSearchParams(f: SearchFilterState): Params {
     [P.gms]: list(f.gmPublicIds),
     [P.calendar]: f.calendar ?? null,
     [P.partial]: f.includePartial ? '1' : null,
+    [P.unmarked]: f.includeUnmarked === undefined ? null : f.includeUnmarked ? '1' : '0',
     [P.sort]: f.sort === 'soonest' ? null : f.sort,
   };
 }
 
 /** Чи задано хоч один фільтр (сортування й календар не рахуються). */
 export function hasActiveFilters(f: SearchFilterState): boolean {
-  const ignored = new Set<string>([P.sort, P.calendar, P.partial]);
+  const ignored = new Set<string>([P.sort, P.calendar, P.partial, P.unmarked]);
   return Object.entries(toSearchParams(f)).some(([k, v]) => v !== null && !ignored.has(k));
 }
 
@@ -239,7 +244,13 @@ export function toSearchRequest(
     priceMode: f.priceMode,
     sort: f.sort,
     limit: SEARCH_PAGE_SIZE,
-    calendar: { ...calendar, includePartial: calendar.mode === 'off' ? false : f.includePartial },
+    calendar: {
+      ...calendar,
+      includePartial: calendar.mode === 'off' ? false : f.includePartial,
+      ...(calendar.mode === 'off' || f.includeUnmarked === undefined
+        ? {}
+        : { includeUnmarked: f.includeUnmarked }),
+    },
   };
   if (f.systemIds.length) req.systemIds = f.systemIds;
   if (f.genreIds.length) req.genreIds = f.genreIds;
@@ -305,28 +316,37 @@ export function fromSearchRequest(
       gmPublicIds: req.gmPublicIds ?? [],
       calendar: calendar?.mode === 'mine' ? 'mine' : custom ? undefined : 'off',
       includePartial: calendar?.includePartial ?? false,
+      includeUnmarked: calendar?.includeUnmarked,
       sort: req.sort ?? 'soonest',
     },
     customCalendar: custom,
   };
 }
 
+/** Чи є в календарі хоч щось: вільне, зайняте або підключений календар. */
+export const hasCalendarData = (a: AvailabilityDto): boolean =>
+  a.slots.length > 0 || Boolean(a.busySlots?.length) || Boolean(a.imported);
+
+/** Без вибору людини непозначений час підходить, лише коли вільного не позначено (як на сервері). */
+export const defaultUnmarked = (a: AvailabilityDto): boolean =>
+  a.slots.length === 0 && hasCalendarData(a);
+
 /** Режим календаря, що фактично застосовано до пошуку (`null` — ще визначається). */
 export type EffectiveCalendarMode = 'off' | 'mine' | 'custom' | null;
 
 /**
  * Який календар застосувати: гість — завжди `off` (навіть з `?cal=mine`); календар «для
- * цього пошуку» має пріоритет; далі `?cal=off`; інакше — `mine`, якщо є збережені слоти.
+ * цього пошуку» має пріоритет; далі `?cal=off`; інакше — `mine`, якщо є дані календаря.
  */
 export function resolveCalendarMode(s: {
   signedIn: boolean;
   custom: boolean;
   chosen: UrlCalendarMode | undefined;
-  hasSlots: boolean | null;
+  hasCalendar: boolean | null;
 }): EffectiveCalendarMode {
   if (!s.signedIn) return 'off';
   if (s.custom) return 'custom';
   if (s.chosen === 'off') return 'off';
-  if (s.hasSlots === null) return null;
-  return s.hasSlots ? 'mine' : 'off';
+  if (s.hasCalendar === null) return null;
+  return s.hasCalendar ? 'mine' : 'off';
 }

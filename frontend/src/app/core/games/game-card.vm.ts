@@ -138,8 +138,8 @@ export function toGameCardVm(
     badges.push({
       kind: 'fit',
       value: game.fit,
-      labelKey: `search.fit.${game.fit}`,
-      icon: game.fit === 'full' ? 'event_available' : 'event_note',
+      labelKey: `search.fit.${game.fit}${game.fitUnmarked ? 'Unmarked' : ''}`,
+      icon: game.fit === 'full' && !game.fitUnmarked ? 'event_available' : 'event_note',
     });
   }
   if (game.ageRating !== 'none') badges.push(ageBadge(game.ageRating));

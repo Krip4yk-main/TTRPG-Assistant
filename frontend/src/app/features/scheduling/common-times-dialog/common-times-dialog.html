@@ -70,6 +70,9 @@
                         }}
                       </span>
                     </div>
+                    @if (c.unconfirmed) {
+                      <p class="unconfirmed">{{ 'scheduling.unconfirmed' | translate }}</p>
+                    }
                     <p class="nri-muted first">
                       {{ 'scheduling.finder.first' | translate: { when: firstLabel(c) } }}
                     </p>
@@ -117,6 +120,9 @@
                         }}
                       </span>
                     </div>
+                    @if (c.unconfirmed) {
+                      <p class="unconfirmed">{{ 'scheduling.unconfirmed' | translate }}</p>
+                    }
                     <nri-participant-statuses
                       [participants]="r.participants"
                       [statuses]="c.statuses"

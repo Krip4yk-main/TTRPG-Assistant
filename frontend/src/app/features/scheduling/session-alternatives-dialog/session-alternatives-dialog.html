@@ -38,6 +38,9 @@
                     }}
                   </span>
                 </div>
+                @if (c.unconfirmed) {
+                  <p class="unconfirmed">{{ 'scheduling.unconfirmed' | translate }}</p>
+                }
                 <nri-participant-statuses [participants]="r.participants" [statuses]="c.statuses" />
                 <div class="candidate-actions">
                   <button

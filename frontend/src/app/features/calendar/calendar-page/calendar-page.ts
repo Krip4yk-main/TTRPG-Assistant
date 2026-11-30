@@ -5,7 +5,7 @@ import { AvailabilityEditor } from '../availability-editor/availability-editor';
 import { CalendarFeed } from '../calendar-feed/calendar-feed';
 import { CalendarImport } from '../calendar-import/calendar-import';
 
-/** «Мій календар» (`/calendar`): редактор вільного часу в режимі збереження й імпорт зайнятості з iCal. */
+/** «Мій календар» (`/calendar`): редактор вільного й зайнятого часу в режимі збереження й імпорт зайнятості з iCal. */
 @Component({
   selector: 'nri-calendar-page',
   imports: [RouterLink, TranslatePipe, AvailabilityEditor, CalendarImport, CalendarFeed],

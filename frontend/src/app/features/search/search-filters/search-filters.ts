@@ -70,8 +70,10 @@ export class SearchFilters {
   readonly filters = input.required<SearchFilterState>();
   /** Календарний фільтр доступний лише з сесією. */
   readonly signedIn = input(false);
-  /** Чи є в користувача збережені слоти (`null` — невідомо). */
-  readonly hasSlots = input<boolean | null>(null);
+  /** Чи є в користувача дані календаря (`null` — невідомо). */
+  readonly hasCalendar = input<boolean | null>(null);
+  /** Чи показує пошук ігри на непозначений час (вибір людини або типове). */
+  readonly unmarked = input(false);
   readonly calendarMode = input<EffectiveCalendarMode>('off');
   /** Тіло поточного пошуку: список майстрів звужується за рештою фільтрів. */
   readonly request = input<SearchFiltersInput | null>(null);

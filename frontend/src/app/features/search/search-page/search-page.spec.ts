@@ -372,6 +372,34 @@ describe('SearchPage', () => {
     expect(body(expectSearch()).calendar).toEqual({ mode: 'mine', includePartial: true });
   });
 
+  it('unmarked time: the toggle shows the default until the user decides', async () => {
+    const toggle = () =>
+      el().querySelector<HTMLButtonElement>('mat-slide-toggle.unmarked button[role=switch]')!;
+    const on = () => toggle().getAttribute('aria-checked');
+    await setup(me, '/', slots);
+    expect(body(expectSearch()).calendar).not.toHaveProperty('includeUnmarked');
+    expect(on()).toBe('false');
+    toggle().click();
+    await settle();
+    expect(router.url).toBe('/?unmarked=1');
+    expect(body(expectSearch()).calendar).toMatchObject({ mode: 'mine', includeUnmarked: true });
+    expect(on()).toBe('true');
+  });
+
+  it('only busy time or a connected calendar: «mine» by default, unmarked time on', async () => {
+    const on = () =>
+      el()
+        .querySelector('mat-slide-toggle.unmarked button[role=switch]')!
+        .getAttribute('aria-checked');
+    await setup(me, '/', { ...slots, slots: [], busySlots: slots.slots });
+    expect(body(expectSearch()).calendar).toEqual({ mode: 'mine', includePartial: false });
+    expect(on()).toBe('true');
+    TestBed.resetTestingModule();
+    await setup(me, '/?unmarked=0', { ...slots, slots: [], imported: true });
+    expect(body(expectSearch()).calendar).toMatchObject({ mode: 'mine', includeUnmarked: false });
+    expect(on()).toBe('false');
+  });
+
   it('a custom calendar is sent with the search and never saved', async () => {
     await setup(me, '/', slots);
     await flush(expectSearch(), { items: [card(1)], nextCursor: null });
@@ -406,13 +434,13 @@ describe('SearchPage', () => {
     // Редактор стартує з копії збереженого календаря — без нового GET.
     const editor = el().querySelector('nri-availability-editor')!;
     expect(editor).not.toBeNull();
-    expect(
-      editor.querySelector('[data-day="1"][data-cell="38"]')!.getAttribute('aria-pressed'),
-    ).toBe('true');
+    expect(editor.querySelector('[data-day="1"][data-cell="38"]')!.getAttribute('data-mark')).toBe(
+      'free',
+    );
     let req = expectSearch();
     expect(body(req).calendar).toEqual({
       mode: 'custom',
-      availability: slots,
+      availability: { ...slots, busySlots: [] },
       includePartial: false,
     });
     await flush(req, { items: [], nextCursor: null });
@@ -455,7 +483,7 @@ describe('SearchPage', () => {
     await settle();
     http.expectNone('/api/me/availability');
 
-    // Інший користувач — hasSlots скидається, календар запитується знову.
+    // Інший користувач — hasCalendar скидається, календар запитується знову.
     auth.setMe({ ...me, id: 2, publicId: 'qqqqqqqqqq' });
     await settle();
     http.expectNone((r) => r.url === '/api/games/search');

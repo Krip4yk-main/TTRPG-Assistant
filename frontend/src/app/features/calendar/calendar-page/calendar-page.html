@@ -4,10 +4,10 @@
     <p class="nri-muted lead">{{ 'calendar.lead' | translate }}</p>
   </header>
   <div class="nri-card" data-tour="calendar-editor">
-    <nri-availability-editor mode="save" />
+    <nri-availability-editor #editor mode="save" />
   </div>
   <div class="nri-card">
-    <nri-calendar-import />
+    <nri-calendar-import (changed)="editor.refreshBusy()" />
   </div>
   <div class="nri-card">
     <nri-calendar-feed />

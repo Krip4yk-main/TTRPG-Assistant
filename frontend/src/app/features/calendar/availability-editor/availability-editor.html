@@ -40,6 +40,21 @@
       }
 
       <div class="tools">
+        <mat-button-toggle-group
+          class="brushes"
+          [value]="brush()"
+          (change)="setBrush($event.value)"
+          [attr.aria-label]="'calendar.brush.label' | translate"
+        >
+          @for (b of brushes; track b) {
+            <mat-button-toggle [value]="b" [class]="'brush-' + b">
+              <span class="brush">
+                <span class="swatch" [class]="b" aria-hidden="true"></span>
+                {{ 'calendar.brush.' + b | translate }}
+              </span>
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
         <div class="paint-row">
           <button
             mat-stroked-button
@@ -55,9 +70,7 @@
           <div class="paint-live" aria-live="polite">
             @if (paintMode() && paintAction() !== null) {
               <p class="paint-status">
-                {{
-                  (paintAction() ? 'calendar.paint.adding' : 'calendar.paint.erasing') | translate
-                }}
+                {{ 'calendar.paint.action.' + paintAction() | translate }}
               </p>
             }
           </div>
@@ -90,6 +103,23 @@
             (click)="applyTemplate('weekends')"
           >
             {{ 'calendar.templates.weekends' | translate }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            class="tpl-workdays"
+            (click)="applyTemplate('workdays')"
+          >
+            {{ 'calendar.templates.workdays' | translate }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            class="tpl-rest-busy"
+            [disabled]="selectedCount() === cells().length"
+            (click)="fillBusy()"
+          >
+            {{ 'calendar.templates.restBusy' | translate }}
           </button>
           <button
             mat-stroked-button
@@ -135,12 +165,13 @@
                   <button
                     type="button"
                     class="cell"
-                    [class.on]="display()[i]"
+                    [class.on]="display()[i] === 'free'"
+                    [class.taken]="display()[i] === 'busy'"
                     [class.game-busy]="gameBusy()[i].length > 0"
                     [attr.title]="busyTitles()[i]"
                     [attr.data-day]="d"
                     [attr.data-cell]="c"
-                    [attr.aria-pressed]="display()[i]"
+                    [attr.data-mark]="display()[i]"
                     [attr.aria-label]="labels()[d][c]"
                     [attr.tabindex]="focused() === i ? 0 : -1"
                     (pointerdown)="onPointerDown($event, d, c)"
@@ -156,19 +187,29 @@
         </div>
       </div>
       <p class="nri-muted count" aria-live="polite">
-        {{ 'calendar.selected' | translate: { hours: selectedHours() } }}
+        {{ 'calendar.selected' | translate: { hours: freeHours(), busy: busyHours() } }}
       </p>
-      @if (!custom) {
-        <ul class="legend">
-          <li>
-            <span class="swatch on" aria-hidden="true"></span>
-            {{ 'calendar.legendFree' | translate }}
-          </li>
+      <ul class="legend">
+        <li>
+          <span class="swatch free" aria-hidden="true"></span>
+          {{ 'calendar.legendFree' | translate }}
+        </li>
+        <li>
+          <span class="swatch busy" aria-hidden="true"></span>
+          {{ 'calendar.legendBusy' | translate }}
+        </li>
+        <li>
+          <span class="swatch" aria-hidden="true"></span>
+          {{ 'calendar.legendUnknown' | translate }}
+        </li>
+        @if (!custom) {
           <li>
             <span class="swatch game-busy" aria-hidden="true"></span>
             {{ 'calendar.gameBusy.legend' | translate }}
           </li>
-        </ul>
+        }
+      </ul>
+      @if (!custom) {
         <p class="nri-muted hint busy-note">{{ 'calendar.gameBusy.note' | translate }}</p>
       }
     </section>

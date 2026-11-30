@@ -29,13 +29,13 @@
           (selectionChange)="onCalendar($event.value)"
         >
           <mat-option value="off">{{ 'search.filters.calendar.off' | translate }}</mat-option>
-          <mat-option value="mine" [disabled]="hasSlots() === false">
+          <mat-option value="mine" [disabled]="hasCalendar() === false">
             {{ 'search.filters.calendar.mine' | translate }}
           </mat-option>
           <mat-option value="custom">{{ 'search.filters.calendar.custom' | translate }}</mat-option>
         </mat-select>
       </mat-form-field>
-      @if (hasSlots() === false && calendarMode() !== 'custom') {
+      @if (hasCalendar() === false && calendarMode() !== 'custom') {
         <p class="nri-muted hint">
           {{ 'search.filters.calendar.noSlots' | translate }}
           <a routerLink="/calendar">{{ 'search.filters.calendar.noSlotsLink' | translate }}</a>
@@ -61,6 +61,13 @@
         [disabled]="calendarMode() === 'off' || calendarMode() === null"
         (change)="patch({ includePartial: $event.checked })"
         >{{ 'search.filters.calendar.partial' | translate }}</mat-slide-toggle
+      >
+      <mat-slide-toggle
+        class="unmarked"
+        [checked]="unmarked() && calendarMode() !== 'off' && calendarMode() !== null"
+        [disabled]="calendarMode() === 'off' || calendarMode() === null"
+        (change)="patch({ includeUnmarked: $event.checked })"
+        >{{ 'search.filters.calendar.unmarked' | translate }}</mat-slide-toggle
       >
     } @else {
       <p class="nri-muted hint">
