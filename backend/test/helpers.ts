@@ -123,6 +123,7 @@ const TABLES = [
   'channel_posts',
   'games',
   'availability_busy_dates',
+  'availability_busy_slots',
   'availability_slots',
   'user_profiles',
   'hidden_profile_games',

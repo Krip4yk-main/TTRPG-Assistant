@@ -12,6 +12,7 @@ import type { AppDeps } from '../app.js';
 import { calendarFeeds, gameMembers, gameSessions, games, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { renderIcsCalendar, type IcsEvent } from './ics.js';
+import { sessionUid, sessionUidHost } from './session-uid.js';
 
 const DAY = 86_400_000;
 /** 32 випадкові байти → 43 символи base64url. */
@@ -151,7 +152,7 @@ export async function renderCalendarFeed(
     .limit(CALENDAR_FEED_MAX_EVENTS);
 
   const base = baseUrl(deps);
-  const domain = new URL(base).hostname;
+  const host = sessionUidHost(deps.env);
   const events: IcsEvent[] = rows.map((r) => {
     const gameUrl = `${base}/games/${r.gameId}`;
     const cancelled = r.status === 'cancelled';
@@ -159,7 +160,7 @@ export async function renderCalendarFeed(
     // (кінець вікна + тривалість; UTC-мілісекунди, тож перехід на літній час не зсуває).
     const approximate = r.startWindowMinutes !== null;
     return {
-      uid: `session-${r.id}@${domain}`,
+      uid: sessionUid(r.id, host),
       start: r.startsAt,
       end: new Date(
         windowEnd(r.startsAt, r.startWindowMinutes).getTime() + r.durationMinutes * 60_000,

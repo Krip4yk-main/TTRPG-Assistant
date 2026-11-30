@@ -3,7 +3,9 @@ import { eq } from 'drizzle-orm';
 import { toZoned, zonedToUtc } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
+  availabilityBusySlots,
   availabilitySlots,
+  calendarImports,
   contentWarnings,
   gameContentWarnings,
   gameMembers,
@@ -284,6 +286,71 @@ describe('POST /api/games/search — calendar', () => {
     expect(ids(await search({ calendar: { mode: 'mine' } }, p.cookie))).toEqual([]);
     const res = await search({ calendar: { mode: 'mine', includePartial: true } }, p.cookie);
     expect(res.body.items).toEqual([expect.objectContaining({ id, fit: 'partial' })]);
+  });
+
+  it('unmarked time: by the flag; by default only without free marks', async () => {
+    const id = await tuesdayGame();
+    const mine = (cookie: string, extra: object = {}) =>
+      search({ calendar: { mode: 'mine', ...extra } }, cookie);
+    const busy = (u: { id: number }, weekday: number, startMin: number, endMin: number) =>
+      db.insert(availabilityBusySlots).values({ userId: u.id, weekday, startMin, endMin });
+
+    // Лише зайняте в іншому місці: за замовчуванням підходить як «не позначено».
+    const a = await player([]);
+    await busy(a, 0, 540, 1080);
+    expect((await mine(a.cookie)).body.items).toEqual([
+      expect.objectContaining({ id, fit: 'full', fitUnmarked: true }),
+    ]);
+    expect(ids(await mine(a.cookie, { includeUnmarked: false }))).toEqual([]);
+
+    // Є вільне (в інший день): як раніше, доки людина не ввімкне.
+    const b = await player([{ weekday: 2, startMin: 1080, endMin: 1410 }]);
+    expect(ids(await mine(b.cookie))).toEqual([]);
+    expect(ids(await mine(b.cookie, { includeUnmarked: true }))).toEqual([id]);
+
+    // Вільне накриває всю сесію — без позначки «не позначено».
+    const c = await player([{ weekday: 1, startMin: 1080, endMin: 1410 }]);
+    const full = await mine(c.cookie, { includeUnmarked: true });
+    expect(full.body.items[0]).toMatchObject({ id, fit: 'full' });
+    expect(full.body.items[0]).not.toHaveProperty('fitUnmarked');
+
+    // Зайняте зачіпає сесію — не підходить ніколи.
+    const d = await player([]);
+    await busy(d, 1, 1350, 1440);
+    expect(ids(await mine(d.cookie, { includeUnmarked: true, includePartial: true }))).toEqual([]);
+
+    // Порожній календар без імпорту — як раніше; з імпортом — за замовчуванням підходить.
+    const e = await player([]);
+    expect(ids(await mine(e.cookie))).toEqual([]);
+    const now = new Date();
+    await db.insert(calendarImports).values({
+      userId: e.id,
+      urlEnc: 'x',
+      host: 'calendar.example',
+      lastSyncAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect((await mine(e.cookie)).body.items).toEqual([
+      expect.objectContaining({ id, fitUnmarked: true }),
+    ]);
+  });
+
+  it('custom calendar: busySlots, and the same default', async () => {
+    const id = await tuesdayGame();
+    const custom = (availability: object, extra: object = {}) =>
+      search({
+        calendar: {
+          mode: 'custom',
+          availability: { timezone: KYIV, slots: [], busyDates: [], ...availability },
+          ...extra,
+        },
+      });
+    const at = (startMin: number, endMin: number) => ({ weekday: 1, startMin, endMin });
+    expect(ids(await custom({ busySlots: [at(540, 1080)] }))).toEqual([id]);
+    expect(ids(await custom({ busySlots: [at(1200, 1260)] }))).toEqual([]);
+    expect(ids(await custom({}))).toEqual([]);
+    expect((await custom({ slots: [at(540, 600)], busySlots: [at(570, 660)] })).status).toBe(400);
   });
 
   it('custom availability works for guests', async () => {

@@ -21,6 +21,7 @@ import {
   type NotificationRow,
 } from '../../notifications/notifications.service.js';
 import { decryptWithKeys, encryptUrl, importKey, importKeys, type ImportKeys } from './crypto.js';
+import { sessionUidHost } from '../../calendar/session-uid.js';
 import { CalendarImportError } from './errors.js';
 import { createIcsFetcher } from './fetch.js';
 import type { IcsParseResult } from './ics-parse.js';
@@ -111,7 +112,8 @@ async function userTimezone(db: DbLike, userId: number): Promise<string> {
 async function download(deps: Deps, url: URL, tz: string, now: Date): Promise<IcsParseResult> {
   const text = await (deps.icsFetcher ?? defaultFetcher)(url);
   const { from, to } = horizon(now);
-  return (deps.icsParser ?? parseIcsInWorker)({ text, from, to, fallbackTz: tz });
+  const ownHost = sessionUidHost(deps.env);
+  return (deps.icsParser ?? parseIcsInWorker)({ text, from, to, fallbackTz: tz, ownHost });
 }
 
 /** Атомарна заміна інтервалів користувача (усередині транзакції виклику). */
@@ -470,15 +472,29 @@ export async function runCalendarImportSync(
 
 // ---------- для підбору часу, нагадувань і пошуку ----------
 
+/** Чи є чинний імпорт (успішно синхронізований, не «зламаний»). */
+export async function hasLiveImport(db: DbLike, userId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ userId: calendarImports.userId })
+    .from(calendarImports)
+    .where(
+      and(
+        eq(calendarImports.userId, userId),
+        isNull(calendarImports.brokenAt),
+        isNotNull(calendarImports.lastSyncAt),
+      ),
+    );
+  return row !== undefined;
+}
+
 /**
  * Імпортована зайнятість користувачів у `[from, to)` — два запити незалежно від кількості.
  * Ключі результату — лише ті, у кого є чинний імпорт (успішно синхронізований, не «зламаний»):
  * для них імпорт вважається календарем (`hasCalendar`), навіть якщо подій немає.
  *
- * Імпорт без тижневих слотів дає «може» лише в 09:00–24:00 поясу користувача
- * (`IMPORT_ONLY_WAKING_WINDOW`, у спільному підборі). Нагадування про порожній календар
- * (`noCalendarData`) на імпорт не зважає: без слотів воно йде й таким користувачам — з
- * текстом «додайте звичні години» (`hasImport`).
+ * Імпорт знає лише зайняте: решта часу для майстра — «невідомо». Нагадування про порожній
+ * календар (`noCalendarData`) на імпорт не зважає: без позначок тижня воно йде й таким
+ * користувачам — з текстом «додайте звичні години» (`hasImport`).
  */
 export async function importedBusyForUsers(
   db: DbLike,

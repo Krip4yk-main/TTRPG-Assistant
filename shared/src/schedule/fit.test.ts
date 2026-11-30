@@ -54,9 +54,9 @@ describe('availabilityFit', () => {
 
   it('partial when at least half fit, none when fewer', () => {
     expect(fitOf(fourWeeks, kyivTue)).toBe('full');
-    expect(
-      fitOf(fourWeeks, { ...kyivTue, busyDates: ['2026-12-01', '2026-12-08'] }),
-    ).toBe('partial');
+    expect(fitOf(fourWeeks, { ...kyivTue, busyDates: ['2026-12-01', '2026-12-08'] })).toBe(
+      'partial',
+    );
     expect(
       fitOf(fourWeeks, {
         ...kyivTue,

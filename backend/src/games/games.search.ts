@@ -349,13 +349,13 @@ const occurrences = (row: SlotRow, from: Date, to: Date, limit?: number) =>
         limit,
       );
 
-type Check = (row: SlotRow) => { pass: boolean; fit?: 'full' | 'partial' };
+type Check = (row: SlotRow) => { pass: boolean; fit?: 'full' | 'partial'; unmarked?: boolean };
 
 /** Фільтр у пам'яті (дати й календар) або `null`, якщо не потрібен. */
 function memoryFilter(
   f: SearchFilters,
   availability: AvailabilityDto | null,
-  busy: GameBusy[],
+  { busy, imported }: ViewerBusy,
   now: Date,
 ): Check | null {
   const checks: Check[] = [];
@@ -366,12 +366,18 @@ function memoryFilter(
   }
   if (availability) {
     const horizon = new Date(now.getTime() + FIT_HORIZON_DAYS * DAY_MS);
+    // Без вибору: лише коли вільного не позначено, але є інші дані календаря.
+    const includeUnmarked =
+      f.calendar.includeUnmarked ??
+      (availability.slots.length === 0 && (Boolean(availability.busySlots?.length) || imported));
     checks.push((row) => {
       // Зайнятість від власних ігор глядача; сесії самої гри-кандидата її не займають.
       const own = busy.filter((b) => b.gameId !== row.id);
-      const fit = availabilityFit(occurrences(row, now, horizon), availability, own);
+      const { fit, unmarked } = availabilityFit(occurrences(row, now, horizon), availability, own, {
+        includeUnmarked,
+      });
       if (fit === 'full' || (fit === 'partial' && f.calendar.includePartial)) {
-        return { pass: true, fit };
+        return { pass: true, fit, unmarked };
       }
       return { pass: false };
     });
@@ -379,12 +385,14 @@ function memoryFilter(
   if (checks.length === 0) return null;
   return (row) => {
     let fit: 'full' | 'partial' | undefined;
+    let unmarked = false;
     for (const check of checks) {
       const r = check(row);
       if (!r.pass) return { pass: false };
       fit = r.fit ?? fit;
+      unmarked ||= r.unmarked ?? false;
     }
-    return { pass: true, fit };
+    return { pass: true, fit, unmarked };
   };
 }
 
@@ -404,6 +412,12 @@ async function calendarAvailability(
   }
 }
 
+interface ViewerBusy {
+  busy: GameBusy[];
+  /** Підключено календар, і він оновлюється. */
+  imported: boolean;
+}
+
 /**
  * Зайнятість глядача для фільтра календаря: сесії його ігор (`gameBusyIntervals`) та
  * імпортовані з iCal інтервали (`gameId: 0` — жодна гра-кандидат їх не «звільняє»).
@@ -413,7 +427,7 @@ async function viewerBusy(
   userId: number,
   from: Date,
   to: Date,
-): Promise<GameBusy[]> {
+): Promise<ViewerBusy> {
   const [own, imported] = await Promise.all([
     gameBusyIntervals(deps, userId, from, to, from),
     importedBusyForUsers(deps.db, [userId], from, to),
@@ -425,7 +439,7 @@ async function viewerBusy(
     start: b.start,
     end: b.end,
   }));
-  return [...own, ...ical];
+  return { busy: [...own, ...ical], imported: imported.has(userId) };
 }
 
 const RESTRICTED_RATINGS: AgeRating[] = AGE_RATINGS.filter((r) => r !== 'none');
@@ -504,10 +518,14 @@ export async function searchGames(
     after = { r: c.r, k: typeof c.k === 'string' ? new Date(c.k) : c.k, id: c.id };
   }
   const { picked, next, viewer, now } = await runSearch(deps, user?.userId, f, after);
-  const items = picked.map(({ l, fit }) => {
+  const items = picked.map(({ l, fit, unmarked }) => {
     const card = toCardView(toCardDto(l, now), l.row.gmUserId, viewer, now);
     if (isRestrictedGame(card) || fit === undefined) return card;
-    return { ...card, fit } satisfies SearchGameCardDto;
+    return {
+      ...card,
+      fit,
+      ...(unmarked ? { fitUnmarked: true as const } : {}),
+    } satisfies SearchGameCardDto;
   });
   return { items, nextCursor: next ? encodeCursor(deps, next, f.sort) : null };
 }
@@ -548,7 +566,7 @@ export async function searchNewGames(
 }
 
 interface SearchRun {
-  picked: { l: Loaded; fit?: 'full' | 'partial' }[];
+  picked: { l: Loaded; fit?: 'full' | 'partial'; unmarked?: boolean }[];
   /** Рядок, від якого йде наступна сторінка; `null` — кінець. */
   next: Loaded | null;
   viewer: Viewer;
@@ -573,7 +591,7 @@ export async function searchConditions(
     // з iCal події — зайнятий час.
     f.calendar.mode !== 'off' && userId !== undefined
       ? viewerBusy(deps, userId, now, new Date(now.getTime() + FIT_HORIZON_DAYS * DAY_MS))
-      : Promise.resolve([]),
+      : Promise.resolve<ViewerBusy>({ busy: [], imported: false }),
   ]);
   const base = sqlFilters(deps, f, now);
   if (strict || hasDetailFilters(f)) {
@@ -608,8 +626,8 @@ async function runSearch(
     for (const l of rows) {
       scanned++;
       last = l;
-      const r = filter ? filter(l.row) : { pass: true };
-      if (r.pass) picked.push({ l, fit: r.fit });
+      const r: ReturnType<Check> = filter ? filter(l.row) : { pass: true };
+      if (r.pass) picked.push({ l, fit: r.fit, unmarked: r.unmarked });
       if (picked.length > f.limit) break;
     }
     if (rows.length < batch) {

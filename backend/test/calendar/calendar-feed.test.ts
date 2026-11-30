@@ -5,7 +5,12 @@ import { eq, sql } from 'drizzle-orm';
 import ICAL from 'ical.js';
 import { createApp } from '../../src/app.js';
 import {
+  availabilityBusyDates,
+  availabilityBusySlots,
+  availabilitySlots,
   calendarFeeds,
+  calendarImportBusy,
+  calendarImports,
   gameMembers,
   gameSessions,
   games,
@@ -231,6 +236,56 @@ describe('GET /api/cal/<token>.ics', () => {
     for (const secret of ['ТАЄМНИЙ', 'ПРИЧИНА', 'otherNick', 'masterNick', 'Таємна', 'discord']) {
       expect(text).not.toContain(secret);
     }
+  });
+
+  it('exports game sessions only: no free or busy time, busy dates or imported events', async () => {
+    const me = await userWithAge(25, 'me');
+    const id = await game(me, { title: 'Моя гра' });
+    const s = await session(id, new Date(Date.now() + 2 * DAY));
+    await db
+      .insert(availabilitySlots)
+      .values({ userId: me.id, weekday: 1, startMin: 0, endMin: 60 });
+    await db
+      .insert(availabilityBusySlots)
+      .values({ userId: me.id, weekday: 2, startMin: 0, endMin: 60 });
+    await db.insert(availabilityBusyDates).values({ userId: me.id, date: '2030-01-01' });
+    const now = new Date();
+    await db.insert(calendarImports).values({
+      userId: me.id,
+      urlEnc: 'x',
+      host: 'calendar.example',
+      lastSyncAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(calendarImportBusy).values({
+      userId: me.id,
+      startsAt: new Date(Date.now() + 3 * DAY),
+      endsAt: new Date(Date.now() + 3 * DAY + HOUR),
+    });
+    const { path } = await enable(me);
+    const { text } = await fetchFeed(path);
+    expect(parseFeed(text).map((e) => e.uid)).toEqual([`session-${s}@${HOST}`]);
+    const props = text
+      .replace(/\r\n /g, '')
+      .split('BEGIN:VEVENT')[1]!
+      .match(/^[A-Z-]+(?=[:;])/gm);
+    expect(new Set(props)).toEqual(
+      new Set([
+        'UID',
+        'DTSTAMP',
+        'DTSTART',
+        'DTEND',
+        'SEQUENCE',
+        'LAST-MODIFIED',
+        'SUMMARY',
+        'STATUS',
+        'URL',
+        'DESCRIPTION',
+        'LOCATION',
+        'END',
+      ]),
+    );
   });
 
   it('a oneshot cancelled after its window began is CANCELLED in the feed', async () => {

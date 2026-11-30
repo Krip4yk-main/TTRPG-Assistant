@@ -21,6 +21,8 @@ export interface AvailabilityDto {
   busySlots?: { weekday: Weekday; startMin: number; endMin: number }[];
   /** `YYYY-MM-DD` у поясі гравця. */
   busyDates: string[];
+  /** Лише відповіді `/api/me/availability`: підключено календар, і він оновлюється. */
+  imported?: boolean;
 }
 
 const minuteOfDay = z.number().int().min(0).max(1440).multipleOf(30);

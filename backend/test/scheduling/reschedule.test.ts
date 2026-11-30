@@ -372,7 +372,9 @@ describe('GET /api/sessions/:id/alternatives', () => {
       at(2, 14).toISOString(),
     ]);
     const late = await getSessionAlternatives(deps, gm.id, target, at(2, 13));
-    expect(late.alternatives.map((x) => x.startsAt)).toEqual([at(2, 13).toISOString()]);
+    expect(late.alternatives.filter((x) => !x.unconfirmed).map((x) => x.startsAt)).toEqual([
+      at(2, 13).toISOString(),
+    ]);
     expect(late.from).toBe(at(2, 13).toISOString());
   });
 

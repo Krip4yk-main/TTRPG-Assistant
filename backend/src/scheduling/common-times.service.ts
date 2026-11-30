@@ -15,6 +15,7 @@ import type { AppDeps } from '../app.js';
 import { gameBusyIntervalsForUsers } from '../calendar/game-busy.service.js';
 import {
   availabilityBusyDates,
+  availabilityBusySlots,
   availabilitySlots,
   gameMembers,
   games,
@@ -31,9 +32,10 @@ export interface SchedulingParticipant {
   userId: number;
   nickname: string | null;
   isGm: boolean;
-  /** Пояс акаунта: у ньому задано слоти й зайняті дати. */
+  /** Пояс акаунта: у ньому задано вільні й зайняті інтервали та зайняті дати. */
   timezone: string;
   slots: AvailabilityDto['slots'];
+  busySlots: AvailabilityDto['slots'];
   busyDates: string[];
 }
 
@@ -41,15 +43,14 @@ export interface SchedulingParticipant {
 export interface ParticipantBusy {
   intervals: BusyInterval[];
   /**
-   * Є чинний імпорт iCal — учасник без тижневих слотів тоді не «невідомо»: вільний усюди,
-   * де немає подій.
+   * Є чинний імпорт iCal: у ньому відоме лише зайняте, решта — «невідомо».
    */
   imported: boolean;
 }
 
 /**
- * Майстер і активні учасники (`left_at IS NULL`) гри разом із тижневими слотами й зайнятими
- * датами — 3 запити незалежно від розміру групи. Майстер — першим, далі за часом вступу.
+ * Майстер і активні учасники (`left_at IS NULL`) гри разом із тижневими інтервалами й зайнятими
+ * датами — 4 запити незалежно від розміру групи. Майстер — першим, далі за часом вступу.
  * Видалених акаунтів (лишаються у складі завершених ігор) немає: їхній календар прихований.
  */
 export async function loadParticipants(
@@ -63,7 +64,7 @@ export async function loadParticipants(
     .where(and(eq(gameMembers.gameId, game.id), isNull(gameMembers.leftAt)))
     .orderBy(asc(gameMembers.joinedAt), asc(gameMembers.id));
   const ids = [game.gmUserId, ...members.map((m) => m.userId).filter((u) => u !== game.gmUserId)];
-  const [people, slots, busy] = await Promise.all([
+  const [people, slots, busySlots, busy] = await Promise.all([
     db
       .select({ id: users.id, nickname: users.nickname, timezone: users.timezone })
       .from(users)
@@ -73,8 +74,17 @@ export async function loadParticipants(
       .from(availabilitySlots)
       .where(inArray(availabilitySlots.userId, ids))
       .orderBy(asc(availabilitySlots.weekday), asc(availabilitySlots.startMin)),
+    db
+      .select()
+      .from(availabilityBusySlots)
+      .where(inArray(availabilityBusySlots.userId, ids))
+      .orderBy(asc(availabilityBusySlots.weekday), asc(availabilityBusySlots.startMin)),
     db.select().from(availabilityBusyDates).where(inArray(availabilityBusyDates.userId, ids)),
   ]);
+  const weekOf = (rows: typeof slots, id: number) =>
+    rows
+      .filter((s) => s.userId === id)
+      .map((s) => ({ weekday: s.weekday as Weekday, startMin: s.startMin, endMin: s.endMin }));
   const byId = new Map(people.map((p) => [p.id, p]));
   return ids
     .filter((id) => byId.has(id))
@@ -85,9 +95,8 @@ export async function loadParticipants(
         nickname: u.nickname,
         isGm: id === game.gmUserId,
         timezone: u.timezone,
-        slots: slots
-          .filter((s) => s.userId === id)
-          .map((s) => ({ weekday: s.weekday as Weekday, startMin: s.startMin, endMin: s.endMin })),
+        slots: weekOf(slots, id),
+        busySlots: weekOf(busySlots, id),
         busyDates: busy.filter((b) => b.userId === id).map((b) => b.date),
       };
     });
@@ -150,9 +159,10 @@ export async function schedulingPeople(
       userId: p.userId,
       timezone: p.timezone,
       slots: p.slots,
+      busySlots: p.busySlots,
       busyDates: p.busyDates,
       busy: b.intervals,
-      hasCalendar: p.slots.length > 0 || b.imported,
+      hasCalendar: p.slots.length > 0 || p.busySlots.length > 0 || b.imported,
     };
   });
   return {

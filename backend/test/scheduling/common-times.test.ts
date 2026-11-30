@@ -2,7 +2,12 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { toZoned, zonedToUtc, type CommonTimesDto, type Weekday } from '@nri/shared';
 import { createApp } from '../../src/app.js';
-import { availabilityBusyDates, availabilitySlots, users } from '../../src/db/schema/index.js';
+import {
+  availabilityBusyDates,
+  availabilityBusySlots,
+  availabilitySlots,
+  users,
+} from '../../src/db/schema/index.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 import {
@@ -215,8 +220,8 @@ describe('GET /api/games/:id/common-times', () => {
     expect(Date.parse(w.to) - Date.parse(w.from)).toBeLessThanOrEqual(7 * DAY + 3_600_000);
     const fromLocal = toZoned(new Date(w.from), KYIV);
     expect([fromLocal.weekday, fromLocal.hour, fromLocal.minute]).toEqual([0, 0, 0]);
-    expect(w.oneOff).toHaveLength(1);
-    expect(w.regular).toHaveLength(1);
+    expect(w.oneOff.filter((c) => !c.unconfirmed)).toHaveLength(1);
+    expect(w.regular.filter((c) => !c.unconfirmed)).toHaveLength(1);
     expect(w.regular[0]).toMatchObject({ weekday: W, startMin: H(19), weeks: 1 });
   });
 
@@ -230,6 +235,38 @@ describe('GET /api/games/:id/common-times', () => {
     expect(dto.participants.every((x) => !x.hasCalendar)).toBe(true);
     expect(dto.regular).toEqual([]);
     expect(dto.oneOff).toEqual([]);
+  });
+
+  it('busy slots: «cannot» where they overlap, «unknown» elsewhere; the GM sees no slots', async () => {
+    const gm = await userWithAge(30, 'gm');
+    const p = await userWithAge(25, 'p');
+    const id = await campaign(gm);
+    await join(gm, id, p);
+    await db
+      .insert(availabilityBusySlots)
+      .values({ userId: p.id, weekday: W, startMin: H(22), endMin: H(23) });
+    const only = await ct(id, gm.id);
+    expect(only.noCalendars).toBe(false);
+    expect(only.participants.map((x) => x.hasCalendar)).toEqual([false, true]);
+    expect(only.regular.length).toBeGreaterThan(0);
+    expect(only.regular.every((c) => c.unconfirmed && c.cannot === 0)).toBe(true);
+    expect(JSON.stringify(only)).not.toMatch(/busySlots|busyDates|"slots"/);
+
+    await slots(gm, [{ weekday: W, startMin: H(17), endMin: H(23) }]);
+    const dto = await ct(id, gm.id);
+    // 17:00–21:00 … 18:00–22:00 — лише торкається зайнятого; далі вже зачіпає.
+    expect(dto.regular[0]).toMatchObject({ weekday: W, startMin: H(17), can: 1, unknown: 1 });
+    expect(dto.regular[0]).not.toHaveProperty('unconfirmed');
+    const game = await loadGmGame(deps, gm.id, id);
+    const all = await computeCommonTimes(
+      deps,
+      game,
+      { from: NOW, to: new Date(NOW.getTime() + 28 * DAY) },
+      { now: NOW, top: 1000, excludeOneOff: () => true },
+    );
+    expect(all.regular.some((c) => c.weekday === W && c.startMin === H(19) && c.can > 0)).toBe(
+      false,
+    );
   });
 
   it('a candidate near the window end sees another game starting after the window', async () => {

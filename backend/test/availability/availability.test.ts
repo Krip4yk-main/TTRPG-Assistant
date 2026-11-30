@@ -31,7 +31,13 @@ describe('availability', () => {
     const u = await createUser(db, { nickname: 'A', timezone: 'Europe/Warsaw' });
     const res = await call('get', '/api/me/availability', await login(u.id));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ timezone: 'Europe/Warsaw', slots: [], busyDates: [] });
+    expect(res.body).toEqual({
+      timezone: 'Europe/Warsaw',
+      slots: [],
+      busySlots: [],
+      busyDates: [],
+      imported: false,
+    });
   });
 
   it('PUT with overlapping slots is 400 VALIDATION', async () => {
@@ -68,10 +74,53 @@ describe('availability', () => {
     const expected = {
       timezone: 'Europe/Kyiv',
       slots: [{ weekday: 3, startMin: 600, endMin: 780 }],
+      busySlots: [],
       busyDates: ['2030-02-02'],
+      imported: false,
     };
     expect(res.body).toEqual(expected);
     expect((await call('get', '/api/me/availability', cookie)).body).toEqual(expected);
+  });
+
+  it('busy slots: saved, replaced, cleared; overlapping the free ones is 400', async () => {
+    const u = await createUser(db, { nickname: 'A' });
+    const cookie = await login(u.id);
+    const at = (startMin: number, endMin: number, weekday = 1) => ({ weekday, startMin, endMin });
+    const put = (body: object) =>
+      call('put', '/api/me/availability', cookie, { slots: [], busyDates: [], ...body });
+    const first = await put({ slots: [at(1080, 1320)], busySlots: [at(600, 660), at(540, 600)] });
+    expect(first.body).toMatchObject({ slots: [at(1080, 1320)], busySlots: [at(540, 660)] });
+    expect((await put({ slots: [at(600, 720)], busySlots: [at(660, 780)] })).status).toBe(400);
+    expect((await call('get', '/api/me/availability', cookie)).body.busySlots).toEqual([
+      at(540, 660),
+    ]);
+    // Старий клієнт: поля немає — зайняте лишається, накрите вільним обрізано.
+    const old = await put({ slots: [at(600, 630)] });
+    expect(old.body.busySlots).toEqual([at(540, 600), at(630, 660)]);
+    expect((await put({})).body.busySlots).toEqual([at(540, 600), at(630, 660)]);
+    expect((await put({ busySlots: [at(0, 60, 6)] })).body.busySlots).toEqual([at(0, 60, 6)]);
+    expect((await put({ busySlots: [] })).body.busySlots).toEqual([]);
+  });
+
+  it('concurrent saves do not mix or fail', async () => {
+    const u = await createUser(db, { nickname: 'A' });
+    const cookie = await login(u.id);
+    const set = (k: number) => ({
+      slots: [0, 1, 2].map((weekday) => ({ weekday, startMin: k * 60, endMin: k * 60 + 30 })),
+      busySlots: [0, 1, 2].map((weekday) => ({
+        weekday,
+        startMin: k * 60 + 30,
+        endMin: k * 60 + 60,
+      })),
+      busyDates: [],
+    });
+    const res = await Promise.all(
+      [1, 2, 3, 4, 5].map((k) => call('put', '/api/me/availability', cookie, set(k))),
+    );
+    expect(res.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    const { body } = await call('get', '/api/me/availability', cookie);
+    const k = body.slots[0].startMin / 60;
+    expect(body).toMatchObject({ slots: set(k).slots, busySlots: set(k).busySlots });
   });
 
   it('PUT never changes users.timezone (R5: the account zone drives the calendar)', async () => {

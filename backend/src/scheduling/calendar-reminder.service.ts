@@ -18,6 +18,7 @@ import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
 import { isTransientDbError } from '../db/errors.js';
 import {
+  availabilityBusySlots,
   availabilitySlots,
   calendarImports,
   calendarReminders,
@@ -48,11 +49,10 @@ type DbLike = Db | Tx;
 
 /**
  * **Точка розширення** «у користувача немає даних календаря» — умова для `userId` (колонки
- * зовнішнього запиту): немає тижневих слотів — і вибірка кандидатів, і перевірка в момент
- * надсилання. Підключений імпорт iCal нагадування **не** скасовує: імпорт знає лише
- * зайнятість, а не звичні години гри (у підборі такий учасник «може» лише в 09:00–24:00 свого
- * поясу, див. `IMPORT_ONLY_WAKING_WINDOW`), тож йому йде варіант тексту «додайте звичні
- * години» (`params.hasImport`). Зайняті дати календарем не вважаються (як і в
+ * зовнішнього запиту): немає ні вільних, ні зайнятих інтервалів тижня — і вибірка кандидатів, і
+ * перевірка в момент надсилання. Підключений імпорт iCal нагадування **не** скасовує: імпорт
+ * знає лише зайнятість, а не звичні години гри (у підборі такий учасник ніколи не «може»), тож
+ * йому йде варіант тексту «додайте звичні години» (`params.hasImport`). Зайняті дати календарем не вважаються (як і в
  * підборі: без слотів учасник для майстра «невідомо»).
  */
 export function noCalendarData(db: DbLike, userId: AnyMySqlColumn): SQL[] {
@@ -62,6 +62,12 @@ export function noCalendarData(db: DbLike, userId: AnyMySqlColumn): SQL[] {
         .select({ x: sql`1` })
         .from(availabilitySlots)
         .where(eq(availabilitySlots.userId, userId)),
+    ),
+    notExists(
+      db
+        .select({ x: sql`1` })
+        .from(availabilityBusySlots)
+        .where(eq(availabilityBusySlots.userId, userId)),
     ),
   ];
 }

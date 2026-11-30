@@ -63,6 +63,49 @@ describe('ICS parsing into busy intervals (RF 3)', () => {
     expect(JSON.stringify(r)).not.toContain('Секрет');
   });
 
+  it('ownHost: skips our own sessions (single, series, exception), nothing else', () => {
+    const at = (day: string) => [`DTSTART:202701${day}T100000Z`, `DTEND:202701${day}T110000Z`];
+    const text = cal(
+      ev('UID:session-1@Site.example', ...at('05')),
+      ev('UID:session-2@site.example', ...at('06'), 'RRULE:FREQ=DAILY;COUNT=3'),
+      ev('UID:session-2@site.example', 'RECURRENCE-ID:20270107T100000Z', ...at('09')),
+      ev('UID:session-3@other.example', ...at('11')),
+      ev('UID:xsession-4@site.example', ...at('12')),
+      ev('UID:session-5@site.example.evil', ...at('13')),
+    );
+    const days = (r: { intervals: [number, number][] }) =>
+      r.intervals.map(([s]) => new Date(s).getUTCDate());
+    expect(days(parse(text, { ownHost: 'site.example' }))).toEqual([11, 12, 13]);
+    expect(days(parse(text))).toHaveLength(7);
+  });
+
+  it('a moved instance of one series does not drop the other events of the file', () => {
+    const r = parse(
+      cal(
+        ev('UID:one', 'DTSTART:20270105T100000Z', 'DTEND:20270105T110000Z'),
+        ev(
+          'UID:w',
+          'DTSTART:20270106T100000Z',
+          'DTEND:20270106T110000Z',
+          'RRULE:FREQ=DAILY;COUNT=2',
+        ),
+        ev(
+          'UID:w',
+          'RECURRENCE-ID:20270107T100000Z',
+          'DTSTART:20270108T100000Z',
+          'DTEND:20270108T110000Z',
+        ),
+        ev(
+          'UID:v',
+          'DTSTART:20270111T100000Z',
+          'DTEND:20270111T110000Z',
+          'RRULE:FREQ=DAILY;COUNT=2',
+        ),
+      ),
+    );
+    expect(iso(r).map(([s]) => s!.slice(8, 10))).toEqual(['05', '06', '08', '11', '12']);
+  });
+
   it('all-day events cover the whole local day in the owner zone (multi-day too)', () => {
     const r = parse(
       cal(

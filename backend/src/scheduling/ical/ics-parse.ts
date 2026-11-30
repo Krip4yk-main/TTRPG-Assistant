@@ -1,5 +1,6 @@
 import ICAL from 'ical.js';
 import { CALENDAR_IMPORT_MAX_OCCURRENCES, zonedToUtc } from '@nri/shared';
+import { isSessionUid } from '../../calendar/session-uid.js';
 import { CalendarImportError } from './errors.js';
 
 type Component = InstanceType<typeof ICAL.Component>;
@@ -13,6 +14,8 @@ export interface IcsParseInput {
   to: number;
   /** Пояс власника: для подій «весь день» і плаваючого часу без відомого поясу. */
   fallbackTz: string;
+  /** Домен нашого експорту: події з його UID (наші ж сесії) пропускаються. */
+  ownHost?: string;
   maxOccurrences?: number;
   /** Скільки кроків розгортання повторів на одну подію (від її DTSTART, не від горизонту). */
   maxIterationsPerEvent?: number;
@@ -88,8 +91,8 @@ function toMs(t: IcalTime, tzid: string | null, fallbackTz: string): number {
 /**
  * Розбір ICS у зайнятість на горизонті. Повтори (RRULE/RDATE/EXDATE), винятки
  * (RECURRENCE-ID, зокрема RANGE=THISANDFUTURE) і пояси (VTIMEZONE) — бібліотекою ical.js.
- * Ігноруються скасовані, прозорі й «вільні» події, а також правила з частотою SECONDLY/
- * MINUTELY (у реальних календарях їх немає — лише як атака). Обмеження: не більше
+ * Ігноруються скасовані, прозорі й «вільні» події, сесії з нашого ж експорту (`ownHost`), а
+ * також правила з частотою SECONDLY/MINUTELY (у реальних календарях їх немає — лише як атака). Обмеження: не більше
  * `maxOccurrences` подій у горизонті, `maxIterationsPerEvent` кроків на подію, `maxIterations`
  * на файл (далі — `truncated`) і `budgetMs` часу (далі — `too_complex`). Назви, описи, місця,
  * учасники подій не читаються й не повертаються.
@@ -164,6 +167,7 @@ export function parseIcsBusy(input: IcsParseInput): IcsParseResult {
     for (const c of vevents) {
       const uid = c.getFirstPropertyValue('uid');
       const key = typeof uid === 'string' && uid ? uid : null;
+      if (key && input.ownHost && isSessionUid(key, input.ownHost)) continue;
       const isException = c.hasProperty('recurrence-id');
       if (!key) {
         standalone.push(c);
@@ -190,7 +194,8 @@ export function parseIcsBusy(input: IcsParseInput): IcsParseResult {
       if (upper(master, 'status') === 'CANCELLED') continue;
       let ev: IcalEvent;
       try {
-        ev = new ICAL.Event(master, { strictExceptions: true });
+        // Без `exceptions` бібліотека сама чіпляє винятки всього файлу й падає на чужому UID.
+        ev = new ICAL.Event(master, { strictExceptions: true, exceptions: [] });
         for (const x of excs) {
           try {
             ev.relateException(x);

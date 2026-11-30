@@ -31,6 +31,7 @@ import {
   applicationConstraintResponses,
   authIdentities,
   availabilityBusyDates,
+  availabilityBusySlots,
   availabilitySlots,
   complaints,
   contentWarnings,
@@ -346,6 +347,7 @@ export const SUMMARY_TABLES = [
   'auth_identities',
   'user_profiles',
   'availability_slots',
+  'availability_busy_slots',
   'availability_busy_dates',
   'games',
   'game_content_warnings',
@@ -822,6 +824,7 @@ class Seeder {
   private async insertAvailability(): Promise<void> {
     const r = this.rng;
     const slots: { userId: number; weekday: number; startMin: number; endMin: number }[] = [];
+    const busySlots: typeof slots = [];
     const busy: { userId: number; date: string }[] = [];
     for (const p of this.people) {
       if (r.chance(0.66)) {
@@ -840,6 +843,11 @@ class Seeder {
           });
         }
       }
+      // Робочий час: частина людей позначає лише його. До 17:00 — вільне починається пізніше.
+      if (r.chance(0.35)) {
+        for (const wd of r.sample([0, 1, 2, 3, 4], r.int(3, 5)))
+          busySlots.push({ userId: p.id, weekday: wd, startMin: 9 * 60, endMin: 17 * 60 });
+      }
       if (r.chance(0.25)) {
         const dates = new Set<string>();
         for (let i = r.int(1, 4); i > 0; i--) {
@@ -849,6 +857,7 @@ class Seeder {
       }
     }
     for (const part of chunk(slots)) await this.db.insert(availabilitySlots).values(part);
+    for (const part of chunk(busySlots)) await this.db.insert(availabilityBusySlots).values(part);
     for (const part of chunk(busy)) await this.db.insert(availabilityBusyDates).values(part);
   }
 

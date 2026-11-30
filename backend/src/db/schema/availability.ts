@@ -17,6 +17,18 @@ export const availabilitySlots = mysqlTable(
   (t) => [primaryKey({ columns: [t.userId, t.weekday, t.startMin] })],
 );
 
+/** Зайняті інтервали тижня: не перетинаються з вільними (`availability_slots`). */
+export const availabilityBusySlots = mysqlTable(
+  'availability_busy_slots',
+  {
+    userId: userRef(),
+    weekday: tinyint('weekday').notNull(),
+    startMin: smallint('start_min').notNull(),
+    endMin: smallint('end_min').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.weekday, t.startMin] })],
+);
+
 export const availabilityBusyDates = mysqlTable(
   'availability_busy_dates',
   {

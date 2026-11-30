@@ -8,6 +8,7 @@ import { issueCalendarFeed, renderCalendarFeed } from '../../src/calendar/calend
 import {
   authIdentities,
   availabilityBusyDates,
+  availabilityBusySlots,
   availabilitySlots,
   calendarFeeds,
   calendarImportBusy,
@@ -92,6 +93,9 @@ async function hero(nickname = 'Hero') {
   await db.insert(userProfiles).values({ userId: u.id, bio: 'secret bio', city: 'Київ' });
   await db.insert(availabilitySlots).values({ userId: u.id, weekday: 1, startMin: 0, endMin: 60 });
   await db.insert(availabilityBusyDates).values({ userId: u.id, date: '2030-01-01' });
+  await db
+    .insert(availabilityBusySlots)
+    .values({ userId: u.id, weekday: 2, startMin: 0, endMin: 60 });
   await db.insert(notificationPrefs).values({
     userId: u.id,
     telegram: {},
@@ -175,6 +179,7 @@ describe('POST /api/me/delete (and the old DELETE /api/me) — soft deletion', (
         userProfiles,
         availabilitySlots,
         availabilityBusyDates,
+        availabilityBusySlots,
         calendarImports,
         calendarImportBusy,
         hiddenProfileGames,
@@ -576,6 +581,7 @@ describe('what others see', () => {
       userProfiles,
       availabilitySlots,
       availabilityBusyDates,
+      availabilityBusySlots,
       calendarFeeds,
     ] as const) {
       expect(await db.select().from(t).where(eq(t.userId, u.id))).toHaveLength(0);

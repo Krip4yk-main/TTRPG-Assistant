@@ -3,6 +3,7 @@ import { and, asc, eq, gt } from 'drizzle-orm';
 import { toZoned, zonedToUtc, type GameDto, type SessionDto } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
+  availabilityBusySlots,
   availabilitySlots,
   events,
   games,
@@ -654,11 +655,28 @@ describe('GET /api/sessions/:id/window-slots', () => {
     expect(statusOf(0, a)).toBe('can');
     expect(statusOf(0, b)).toBe('can');
     // 19:30–22:30: b уже не вміщається; a — до 20:30–23:30 включно.
-    expect(statusOf(1, b)).toBe('cannot');
+    expect(statusOf(1, b)).toBe('unknown');
     expect(statusOf(3, a)).toBe('can');
     // 21:00–00:00 — поза слотом a (до 23:30).
-    expect(statusOf(4, a)).toBe('cannot');
-    expect(dto.slots[4]).toMatchObject({ can: 0, cannot: 2, unknown: 1 });
+    expect(statusOf(4, a)).toBe('unknown');
+    expect(dto.slots[4]).toMatchObject({ can: 0, cannot: 0, unknown: 3 });
+    // Зайняте b 22:00–23:00: 19:00–22:00 лише торкається, далі — «не може».
+    await db.insert(availabilityBusySlots).values({
+      userId: b.id,
+      weekday: day.weekday,
+      startMin: 22 * 60,
+      endMin: 23 * 60,
+    });
+    const busy = await ok<typeof dto>(
+      call('get', `/api/sessions/${sessionId}/window-slots`, gm.cookie),
+    );
+    expect(busy.slots.map((s) => s.statuses.find((x) => x.userId === b.id)!.status)).toEqual([
+      'can',
+      'cannot',
+      'cannot',
+      'cannot',
+      'cannot',
+    ]);
   });
 
   it('window across the spring DST switch: slots in UTC ms, end not shifted', async () => {

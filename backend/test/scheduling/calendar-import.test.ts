@@ -10,6 +10,7 @@ import {
 } from '@nri/shared';
 import { createApp, type AppDeps } from '../../src/app.js';
 import {
+  availabilityBusySlots,
   availabilitySlots,
   calendarImportBusy,
   calendarImports,
@@ -485,7 +486,7 @@ describe('imported busy in the finder and the reminder', () => {
     };
   };
 
-  it('a member with only an imported calendar is «can» except where busy', async () => {
+  it('a member with only an imported calendar is «cannot» where busy and «unknown» elsewhere', async () => {
     const gm = await userWithAge(30, 'gm');
     const p = await userWithAge(25, 'p');
     const first = kyivAt(2);
@@ -522,7 +523,7 @@ describe('imported busy in the finder and the reminder', () => {
     await connect(p.id, NOW);
     const after = await computeCommonTimes(deps, game!, window, { now: NOW });
     expect(after.participants.find((x) => x.userId === p.id)!.hasCalendar).toBe(true);
-    expect(st(after)).toMatchObject({ status: 'can', weeksCan: 3 });
+    expect(st(after)).toMatchObject({ status: 'unknown', weeksCan: 0 });
     const one = after.oneOff.find((c) => c.startsAt === first.start.toISOString());
     if (one) expect(one.statuses.find((s) => s.userId === p.id)!.status).toBe('cannot');
   });
@@ -556,5 +557,64 @@ describe('imported busy in the finder and the reminder', () => {
     const byUser = new Map(rows.map((r) => [r.userId, r.payload]));
     expect(byUser.get(p.id)).toMatchObject({ gameId, hasImport: true });
     expect(byUser.get(q.id)).not.toHaveProperty('hasImport');
+  });
+
+  it('a busy slot is calendar data: no reminder', async () => {
+    const gm = await userWithAge(30, 'gm');
+    const p = await userWithAge(25, 'p');
+    const first = kyivAt(2);
+    const gameId = await createGame(
+      gm.cookie,
+      { startsAt: first.start.toISOString(), weekdays: [first.z.weekday] },
+      true,
+    );
+    const a = await call('post', `/api/games/${gameId}/applications`, p.cookie, {
+      warningsAccepted: true,
+      answers: [],
+    });
+    await call('post', `/api/applications/${a.body.id}/approve`, gm.cookie);
+    await db
+      .insert(availabilityBusySlots)
+      .values({ userId: p.id, weekday: 0, startMin: 540, endMin: 600 });
+    expect(await runCalendarReminders(deps, new Date(Date.now() + 25 * HOUR))).toEqual([]);
+  });
+
+  it('our own exported sessions are not imported back; others on the same file are', async () => {
+    const p = await userWithAge(25, 'p');
+    const host = new URL(deps.env.PUBLIC_BASE_URL).hostname;
+    const at = (d: number) => new Date(Math.floor(Date.now() / 1000) * 1000 + d * DAY);
+    const own = (uid: string, d: number) =>
+      ev(at(d), new Date(at(d).getTime() + HOUR)).replace(/UID:[^\r]+/, `UID:${uid}`);
+    nextFetch = async () =>
+      cal(own(`session-7@${host}`, 1), own('session-7@evil.example', 2), own('session-x', 3));
+    await connect(p.id);
+    const rows = await db.select().from(calendarImportBusy);
+    expect(rows.map((r) => r.startsAt.getTime()).sort()).toEqual([
+      at(2).getTime(),
+      at(3).getTime(),
+    ]);
+  });
+
+  it('import-busy: own intervals only, no titles; off once the import is broken or removed', async () => {
+    const u = await userWithAge(25, 'u');
+    const other = await userWithAge(25, 'other');
+    const start = new Date(Math.floor(Date.now() / 1000) * 1000 + DAY);
+    nextFetch = async () => cal(ev(start, new Date(start.getTime() + HOUR)));
+    await connect(u.id);
+    const range = `from=${new Date().toISOString()}&to=${new Date(Date.now() + 7 * DAY).toISOString()}`;
+    const path = `/api/me/calendar/import-busy?${range}`;
+    const res = await call('get', path, u.cookie);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body).toEqual([
+      { start: start.toISOString(), end: new Date(start.getTime() + HOUR).toISOString() },
+    ]);
+    expect((await call('get', '/api/me/availability', u.cookie)).body.imported).toBe(true);
+    expect((await call('get', path, other.cookie)).body).toEqual([]);
+    expect((await call('get', path)).status).toBe(401);
+    expect((await call('get', '/api/me/calendar/import-busy', u.cookie)).status).toBe(400);
+    await db.update(calendarImports).set({ brokenAt: new Date() });
+    expect((await call('get', path, u.cookie)).body).toEqual([]);
+    expect((await call('get', '/api/me/availability', u.cookie)).body.imported).toBe(false);
   });
 });

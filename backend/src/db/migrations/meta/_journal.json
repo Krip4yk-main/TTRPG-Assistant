@@ -484,6 +484,13 @@
       "when": 1796021737472,
       "tag": "0068_plan39_erase_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "5",
+      "when": 1796047665171,
+      "tag": "0069_plan43_busy_slots",
+      "breakpoints": true
     }
   ]
 }
