@@ -133,6 +133,15 @@ const sessionsOf = (gameId: number) =>
     .where(eq(gameSessions.gameId, gameId))
     .orderBy(asc(gameSessions.startsAt));
 
+describe('banned people', () => {
+  it('get no event notifications', async () => {
+    const { gm, gameId, p1, p2 } = await party();
+    await db.update(users).set({ isBanned: true }).where(eq(users.id, p1.id));
+    await ok(call('post', `/api/games/${gameId}/start`, gm.cookie));
+    expect(await notifiedOf('game.started')).toEqual([p2.id]);
+  });
+});
+
 describe('recipients: applications', () => {
   it('created/withdrawn → GM; approved/rejected → applicant; never the actor', async () => {
     const gm = await userWithAge(30, 'Майстер');

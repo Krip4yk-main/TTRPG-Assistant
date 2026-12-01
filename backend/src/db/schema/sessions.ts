@@ -64,6 +64,7 @@ export const gameSessions = mysqlTable(
     uniqueIndex('game_sessions_game_id_rule_starts_at_uq').on(t.gameId, t.ruleStartsAt),
     index('game_sessions_game_id_starts_at_idx').on(t.gameId, t.startsAt),
     index('game_sessions_status_starts_at_idx').on(t.status, t.startsAt),
+    index('game_sessions_status_updated_at_idx').on(t.status, t.updatedAt),
   ],
 );
 

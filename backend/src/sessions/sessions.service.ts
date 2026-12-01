@@ -121,6 +121,18 @@ async function loadForViewer(deps: AppDeps, userId: number, gameId: number): Pro
   return g;
 }
 
+/** Коли активний учасник вступив у гру; майстер — `null`. */
+async function joinedAtOf(deps: AppDeps, g: GameRow, userId: number): Promise<Date | null> {
+  if (g.gmUserId === userId) return null;
+  const [m] = await deps.db
+    .select({ at: gameMembers.joinedAt })
+    .from(gameMembers)
+    .where(
+      and(eq(gameMembers.gameId, g.id), eq(gameMembers.userId, userId), isNull(gameMembers.leftAt)),
+    );
+  return m?.at ?? null;
+}
+
 /** DTO сесій для глядача, що вже пройшов `loadForViewer`. */
 async function viewerDtos(
   deps: AppDeps,
@@ -128,7 +140,7 @@ async function viewerDtos(
   g: GameRow,
   rows: SessionRow[],
 ): Promise<SessionDto[]> {
-  const [views, seen] = await Promise.all([
+  const [views, seen, joinedAt] = await Promise.all([
     rsvpViews(
       deps,
       userId,
@@ -136,9 +148,15 @@ async function viewerDtos(
       rows.map((r) => r.id),
     ),
     seenFor(deps, userId, 'session', rows),
+    joinedAtOf(deps, g, userId),
   ]);
   const xCard = xCardFor(g, userId);
-  return rows.map((r) => toSessionDto(r, seen.get(r.id) ?? 'new', rsvpOf(views, r.id), xCard));
+  return rows.map((r) => {
+    const state = seen.get(r.id) ?? 'new';
+    // Сесія, що була до вступу, для нового учасника не «нова».
+    const old = state === 'new' && joinedAt !== null && r.startsAt < joinedAt;
+    return toSessionDto(r, old ? 'seen' : state, rsvpOf(views, r.id), xCard);
+  });
 }
 
 /** Рядок «раніше» за позицію (порядок `starts_at`, `id` за спаданням — стійкий за рівного часу). */

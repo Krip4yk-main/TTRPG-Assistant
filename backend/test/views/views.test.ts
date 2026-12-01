@@ -172,6 +172,21 @@ describe('seen: sessions', () => {
     expect(list.length).toBeGreaterThan(0);
     expect(new Set(list.map((s) => s.seen))).toEqual(new Set(['new']));
     const first = list[0]!.id;
+    // Сесія, що була до вступу, — не «нова».
+    const at = new Date(Date.now() - 3 * 86_400_000);
+    const [old] = await db
+      .insert(gameSessions)
+      .values({
+        gameId,
+        startsAt: at,
+        durationMinutes: 60,
+        origin: 'manual',
+        status: 'done',
+        doneAt: at,
+      })
+      .$returningId();
+    expect((await sessionsOf(gameId, p)).find((s) => s.id === old!.id)!.seen).toBe('seen');
+    await db.delete(gameSessions).where(eq(gameSessions.id, old!.id));
     expect(
       (
         await views(

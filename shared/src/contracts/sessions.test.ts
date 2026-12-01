@@ -46,6 +46,7 @@ describe('session contracts', () => {
   });
   it('cancel requires a reason of at most 300 characters', () => {
     expect(cancelSessionInputSchema.safeParse({ reason: ' ' }).success).toBe(false);
+    expect(cancelSessionInputSchema.safeParse({ reason: ' rule_changed ' }).success).toBe(false);
     expect(cancelSessionInputSchema.safeParse({ reason: 'a'.repeat(301) }).success).toBe(false);
     expect(cancelSessionInputSchema.parse({ reason: ' хвороба ' }).reason).toBe('хвороба');
   });

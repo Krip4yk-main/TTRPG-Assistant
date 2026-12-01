@@ -28,6 +28,7 @@ import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 import { PROFILE_GAME_STATUSES, listProfileGames } from '../games/games.service.js';
 import type { Viewer } from '../games/games.visibility.js';
+import { haveCrossedPaths } from '../moderation/complaints.service.js';
 import { NO_RATINGS } from '../ratings/ratings.aggregate.js';
 import { userRatings } from '../ratings/ratings.service.js';
 
@@ -150,6 +151,9 @@ export async function getPublicProfile(
     status: u.status,
     ...(u.isBanned ? { blocked: true as const } : {}),
     ...((await isBlockedBy(deps, viewer, u.id)) ? { blockedByMe: true as const } : {}),
+    ...(viewer && viewer.userId !== u.id
+      ? { canComplain: await haveCrossedPaths(deps.db, viewer.userId, u.id) }
+      : {}),
     ratings: await userRatings(deps, u.id),
   };
   if (visible.bio && row.bio !== null) dto.bio = row.bio;

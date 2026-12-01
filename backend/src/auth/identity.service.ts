@@ -35,9 +35,9 @@ export async function insertUserWithPublicId(
 
 /**
  * Надгробок ідентичності (відв'язування чи видалення акаунта) з посиланням на користувача:
- * бан користувача позначає всі його надгробки (`markUserTombstones`). Повтор для тієї ж
- * ідентичності: позначка бану не знімається (`GREATEST`), а банований надгробок лишається за
- * забаненим власником — інакше розбан іншого акаунта зняв би чужий бан.
+ * бан користувача позначає всі його надгробки (`markUserTombstones`). Рядок — на пару
+ * ідентичність і користувач: той самий спосіб входу в різних людей — різні надгробки, бан будь-кого з
+ * них діє. Повтор: позначка бану не знімається (`GREATEST`).
  */
 export async function upsertTombstone(
   tx: Db | Tx,
@@ -55,13 +55,8 @@ export async function upsertTombstone(
       userId,
       isBanned,
     })
-    // Порядок присвоєнь важливий: MySQL обчислює їх зліва направо, тож `user_id` бачить
-    // ще старе `is_banned`.
     .onDuplicateKeyUpdate({
-      set: {
-        userId: sql`IF(${identityTombstones.isBanned} = 1, ${identityTombstones.userId}, ${userId})`,
-        isBanned: sql`GREATEST(${identityTombstones.isBanned}, ${banned})`,
-      },
+      set: { isBanned: sql`GREATEST(${identityTombstones.isBanned}, ${banned})` },
     });
 }
 
@@ -79,10 +74,11 @@ export async function markUserTombstones(
 
 async function assertNotBanned({ env, db }: Deps, identity: VerifiedIdentity): Promise<void> {
   const [t] = await db
-    .select({ isBanned: identityTombstones.isBanned })
+    .select({ id: identityTombstones.id })
     .from(identityTombstones)
     .where(
       and(
+        eq(identityTombstones.isBanned, true),
         eq(identityTombstones.provider, identity.provider),
         eq(
           identityTombstones.subjectHash,
@@ -90,7 +86,7 @@ async function assertNotBanned({ env, db }: Deps, identity: VerifiedIdentity): P
         ),
       ),
     );
-  if (t?.isBanned) throw new AppError(403, 'IDENTITY_BANNED');
+  if (t) throw new AppError(403, 'IDENTITY_BANNED');
 }
 
 async function findOwner(db: Deps['db'], identity: VerifiedIdentity): Promise<number | null> {

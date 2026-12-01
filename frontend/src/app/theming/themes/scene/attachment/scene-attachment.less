@@ -16,6 +16,8 @@
   display: none;
 }
 
+// Фокус із клавіатури: кільце не ховається під панеллю.
+:host(:has(:focus-visible)),
 :host(.front) {
   z-index: 5;
 }

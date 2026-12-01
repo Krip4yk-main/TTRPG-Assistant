@@ -119,9 +119,24 @@ export const rescheduleSessionInputSchema = z
   .strict();
 export type RescheduleSessionInput = z.input<typeof rescheduleSessionInputSchema>;
 
-/** Тіло `POST /api/sessions/:id/cancel`. */
+/** Причини автоскасування (`cancelReason` — код, а не текст майстра). */
+export const SYSTEM_CANCEL_REASONS = [
+  'game_finished',
+  'game_cancelled',
+  'rule_changed',
+  'campaign_paused',
+] as const;
+
+/** Тіло `POST /api/sessions/:id/cancel`. Код системної причини — не текст: його не приймаємо. */
 export const cancelSessionInputSchema = z
-  .object({ reason: z.string().trim().min(1).max(SESSION_CANCEL_REASON_MAX) })
+  .object({
+    reason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(SESSION_CANCEL_REASON_MAX)
+      .refine((r) => !(SYSTEM_CANCEL_REASONS as readonly string[]).includes(r)),
+  })
   .strict();
 export type CancelSessionInput = z.input<typeof cancelSessionInputSchema>;
 

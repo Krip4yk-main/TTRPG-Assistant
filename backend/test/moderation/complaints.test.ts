@@ -103,6 +103,28 @@ describe('POST /api/complaints — who may complain about a person', () => {
     );
   });
 
+  it('the same complaint is not accepted twice while open; the profile tells who may complain', async () => {
+    const gm = await user('Майстер');
+    const a = await user('Alpha');
+    const stranger = await user('Stranger');
+    const gameId = await fx.game(gm.id);
+    await fx.member(gameId, a.id, ago(10));
+    const body = { targetUserId: gm.publicId, reason: 'harassment' };
+    const twice = await Promise.all([complain(a.cookie, body), complain(a.cookie, body)]);
+    expect(twice.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect((await complain(a.cookie, body)).body.error.code).toBe('COMPLAINT_DUPLICATE');
+    expect((await complain(a.cookie, { ...body, reason: 'other' })).status).toBe(201);
+    await db.update(complaints).set({ status: 'dismissed' });
+    expect((await complain(a.cookie, body)).status).toBe(201);
+
+    const can = async (cookie?: string) =>
+      (await call('get', `/api/users/${gm.publicId}`, cookie)).body.canComplain;
+    expect(await can(a.cookie)).toBe(true);
+    expect(await can(stranger.cookie)).toBe(false);
+    expect(await can()).toBeUndefined();
+    expect(await can(gm.cookie)).toBeUndefined();
+  });
+
   it('member ↔ GM of a shared game (either direction, incl. former member) → 201', async () => {
     const gm = await user('Майстер');
     const a = await user('Alpha');

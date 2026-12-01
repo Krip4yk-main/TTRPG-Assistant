@@ -88,11 +88,22 @@ export class NoteEditor implements OnInit {
   private inFlight = false;
   private destroyed = false;
   private readonly onPageHide = () => this.flushOnPageHide();
+  /**
+   * Сторінка з кешу «назад»: версія могла застаріти (зокрема через власне збереження з
+   * `flushOnPageHide`) — перечитуємо; свій незбережений текст відновлює його копія.
+   */
+  private readonly onPageShow = (e: PageTransitionEvent) => {
+    if (!e.persisted || this.inFlight || this.conflict()) return;
+    if (this.status() === 'gone' || this.status() === 'loading') return;
+    if (this.body() === this.savedBody || this.readDraft() !== null) this.retryLoad();
+  };
 
   constructor() {
     window.addEventListener('pagehide', this.onPageHide);
+    window.addEventListener('pageshow', this.onPageShow);
     inject(DestroyRef).onDestroy(() => {
       window.removeEventListener('pagehide', this.onPageHide);
+      window.removeEventListener('pageshow', this.onPageShow);
       this.destroyed = true;
       this.clearDraftTimer();
       if (this.conflict()) this.keepDraft();

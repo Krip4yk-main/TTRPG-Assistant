@@ -24,6 +24,7 @@ import {
   EARLIER_SESSIONS_PAGE,
   EARLIER_SESSIONS_PAGE_MAX,
   SESSION_RATING_WINDOW_DAYS,
+  SYSTEM_CANCEL_REASONS,
   X_CARD_COOLDOWN_SEC,
   xCardWindow,
   earlierSessionsCursor,
@@ -101,14 +102,6 @@ const SESSION_RATING_WINDOW_MS = SESSION_RATING_WINDOW_DAYS * 24 * 60 * 60 * 100
 
 /** Як часто оновлюється «зараз» (межа майбутніх і минулих, «очікує завершення»), мс. */
 const CLOCK_MS = 60_000;
-
-/** Причини автоскасування сесій бекендом (`cancel_reason` — код, а не текст майстра). */
-const SYSTEM_CANCEL_REASONS = [
-  'game_finished',
-  'game_cancelled',
-  'rule_changed',
-  'campaign_paused',
-] as const;
 
 const DIALOG_OPTIONS = {
   autoFocus: 'first-tabbable',

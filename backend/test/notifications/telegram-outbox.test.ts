@@ -572,6 +572,27 @@ describe('quiet hours (Task 5)', () => {
     expectImmediate(await enqueueAt(u, eight), eight);
   });
 
+  it('a backlog is not delivered in quiet hours: held to their end; urgent goes', async () => {
+    const u = await recipient();
+    const evening = at('2026-12-01T20:00:00Z'); // 22:00 Київ — ще не тихо
+    const usual = await enqueueAt(u, evening);
+    const soon = await enqueueAt(u, evening, 'session.reminder', {
+      gameId: 1,
+      gameTitle: 'Гра',
+      startsAt: '2026-12-01T22:30:00Z',
+    });
+    await db.update(telegramOutbox).set({ createdAt: evening });
+    // Бот лежав і піднявся о 23:30.
+    const night = at('2026-12-01T21:30:00Z');
+    const got = await claimOutbox({ db }, { limit: 10 }, night);
+    expect(got.map((x) => x.id)).toEqual([soon.id]);
+    const [held] = await db.select().from(telegramOutbox).where(eq(telegramOutbox.id, usual.id));
+    expect(held).toMatchObject({ attempts: 0, status: 'pending' });
+    expect(held!.nextTryAt.toISOString()).toBe('2026-12-02T06:00:00.000Z');
+    const morning = await claimOutbox({ db }, { limit: 10 }, at('2026-12-02T06:01:00Z'));
+    expect(morning.map((x) => x.id)).toContain(usual.id);
+  });
+
   it('12:00 Kyiv → at once', async () => {
     const u = await recipient();
     const noon = at('2026-12-02T10:00:00Z');

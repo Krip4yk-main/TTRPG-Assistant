@@ -22,8 +22,11 @@ export interface ComputedRating {
   units: number;
 }
 
-/** Значення в БД — 2 знаки після коми. */
-const round2 = (x: number) => Math.round(x * 100) / 100;
+/**
+ * Значення в БД — 2 знаки після коми, без округлення вгору: інакше показане (1 знак) округлялося б
+ * двічі (4,846 → 4,85 → 4,9). Доданок — похибка двійкового дробу (4,85 · 100 = 484,99…).
+ */
+const trunc2 = (x: number) => Math.floor(x * 100 + 1e-6) / 100;
 /** Значення в DTO — 1 знак після коми. */
 export const round1 = (x: number) => Math.round(x * 10) / 10;
 
@@ -62,9 +65,9 @@ export function computeRating(rows: AggregateRow[]): ComputedRating {
     }
   }
   const criteria: ComputedRating['criteria'] = {};
-  for (const [k, vs] of perCriterion) criteria[k] = { avg: round2(mean(vs)), units: vs.length };
+  for (const [k, vs] of perCriterion) criteria[k] = { avg: trunc2(mean(vs)), units: vs.length };
   return {
-    overall: overallUnits.length ? round2(mean(overallUnits)) : null,
+    overall: overallUnits.length ? trunc2(mean(overallUnits)) : null,
     overallUnits: overallUnits.length,
     criteria,
     units: units.size,

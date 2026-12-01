@@ -244,6 +244,7 @@ async function planEventNotifications(db: DbLike, batch: EventRow[]): Promise<Ne
     .select({
       id: users.id,
       status: users.status,
+      isBanned: users.isBanned,
       publicId: users.publicId,
       nickname: users.nickname,
     })
@@ -259,17 +260,20 @@ async function planEventNotifications(db: DbLike, batch: EventRow[]): Promise<Ne
   return planned.flatMap(({ ev, rule, game, p, actorId, recipients }) => {
     const params = paramsFor(ev, game, p, sessionStarts);
     params.actor = actorOf(actorId);
-    return recipients
-      .filter((u) => userById.get(u)?.status === 'active')
-      .map((userId): NewNotification => ({
-        eventId: ev.id,
-        userId,
-        type: ev.type as NotificationType,
-        category: rule.category,
-        params,
-        entityType: ev.entityType,
-        entityId: ev.entityId,
-      }));
+    return (
+      recipients
+        // Заблокованому події не йдуть: про саме блокування він дізнається окремо.
+        .filter((u) => userById.get(u)?.status === 'active' && !userById.get(u)!.isBanned)
+        .map((userId): NewNotification => ({
+          eventId: ev.id,
+          userId,
+          type: ev.type as NotificationType,
+          category: rule.category,
+          params,
+          entityType: ev.entityType,
+          entityId: ev.entityId,
+        }))
+    );
   });
 }
 

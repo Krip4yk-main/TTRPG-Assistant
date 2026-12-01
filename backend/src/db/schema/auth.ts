@@ -73,7 +73,13 @@ export const identityTombstones = mysqlTable(
       .default(sql`CURRENT_TIMESTAMP`),
   },
   (t) => [
-    uniqueIndex('identity_tombstones_provider_hash_uq').on(t.provider, t.subjectHash),
+    // Рядок на кожного, чий це був спосіб входу: інакше бан першого власника губився б, коли
+    // той самий спосіб прив'язав і відв'язав хтось інший.
+    uniqueIndex('identity_tombstones_provider_hash_user_uq').on(
+      t.provider,
+      t.subjectHash,
+      t.userId,
+    ),
     index('identity_tombstones_user_id_idx').on(t.userId),
   ],
 );

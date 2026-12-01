@@ -44,11 +44,20 @@ describe('computeRating (pure)', () => {
       row(2, 1, 5),
       row(3, 1, 3, { preparation: 2 }),
     ]);
-    expect(r.overall).toBe(3.67); // (3 + 5 + 3) / 3
+    expect(r.overall).toBe(3.66); // (3 + 5 + 3) / 3, без округлення вгору
     expect(r.criteria).toEqual({
       preparation: { avg: 3, units: 2 }, // (4 + 2) / 2
       safety: { avg: 4, units: 1 },
     });
+  });
+
+  it('the shown value is rounded once', () => {
+    // 4,846…: з подвійним округленням було б 4,85 → 4,9.
+    const rows = Array.from({ length: 13 }, (_, i) => row(i, 1, i < 11 ? 5 : 4));
+    const r = computeRating(rows);
+    expect(toPublishedDto(r)!.overall).toBe(4.8);
+    const exact = Array.from({ length: 20 }, (_, i) => row(i, 1, i < 17 ? 5 : 4));
+    expect(computeRating(exact).overall).toBe(4.85);
   });
 
   it('no rows → no units', () => {

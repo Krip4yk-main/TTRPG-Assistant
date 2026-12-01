@@ -9,7 +9,13 @@ import {
   sessions,
   users,
 } from '../../src/db/schema/index.js';
-import { linkIdentity, resolveLogin, subjectHash } from '../../src/auth/identity.service.js';
+import {
+  linkIdentity,
+  markUserTombstones,
+  resolveLogin,
+  subjectHash,
+  upsertTombstone,
+} from '../../src/auth/identity.service.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 import { sign, TEST_BOT_TOKEN as TOKEN } from './telegram-sign.js';
 
@@ -71,6 +77,25 @@ describe('resolveLogin', () => {
       code: 'IDENTITY_BANNED',
     });
     expect(await db.select().from(users)).toHaveLength(0);
+  });
+
+  it('the ban of an earlier owner holds after another account linked the same identity', async () => {
+    const a = await createUser(db);
+    const b = await createUser(db);
+    for (const u of [a, b]) {
+      await upsertTombstone(db, env.IDENTITY_PEPPER, u.id, false, ident('302'));
+    }
+    await markUserTombstones(db, a.id, true);
+    await expect(resolveLogin(deps, ident('302'))).rejects.toMatchObject({
+      code: 'IDENTITY_BANNED',
+    });
+    // Розбан іншого нічого не знімає; свій — знімає.
+    await markUserTombstones(db, b.id, false);
+    await expect(resolveLogin(deps, ident('302'))).rejects.toMatchObject({
+      code: 'IDENTITY_BANNED',
+    });
+    await markUserTombstones(db, a.id, false);
+    expect((await resolveLogin(deps, ident('302'))).isNew).toBe(true);
   });
 
   it('non-banned tombstone does not block', async () => {

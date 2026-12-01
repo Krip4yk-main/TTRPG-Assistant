@@ -67,7 +67,8 @@ export async function haveCrossedPaths(
 /**
  * `POST /api/complaints`. На людину — лише за `haveCrossedPaths`; на гру — будь-хто, кому гра
  * видима (неопублікована чужа → 404), крім її майстра. На себе / свою гру / без перетину —
- * 403 `COMPLAINT_NOT_ALLOWED`; невідома, видалена чи незавершена реєстрація цілі → 404.
+ * 403 `COMPLAINT_NOT_ALLOWED`; така сама (ціль і причина) ще не розглянута — 409
+ * `COMPLAINT_DUPLICATE`; невідома, видалена чи незавершена реєстрація цілі → 404.
  */
 export async function submitComplaint(
   deps: Pick<AppDeps, 'db'>,
@@ -103,17 +104,36 @@ export async function submitComplaint(
     if (isHiddenFromNonGm(g)) throw new AppError(404, 'NOT_FOUND');
     targetGameId = g.id;
   }
-  const [res] = await deps.db
-    .insert(complaints)
-    .values({
-      reporterId,
-      targetUserId,
-      targetGameId,
-      reason: input.reason,
-      message: input.message,
-    })
-    .$returningId();
-  return { id: res!.id };
+  return deps.db.transaction(async (tx) => {
+    // Рядок автора серіалізує його скарги: подвійне натискання не дасть двох.
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, reporterId)).for('update');
+    const [open] = await tx
+      .select({ id: complaints.id })
+      .from(complaints)
+      .where(
+        and(
+          eq(complaints.reporterId, reporterId),
+          targetUserId !== null
+            ? eq(complaints.targetUserId, targetUserId)
+            : eq(complaints.targetGameId, targetGameId!),
+          eq(complaints.reason, input.reason),
+          eq(complaints.status, 'new'),
+        ),
+      )
+      .limit(1);
+    if (open) throw new AppError(409, 'COMPLAINT_DUPLICATE');
+    const [res] = await tx
+      .insert(complaints)
+      .values({
+        reporterId,
+        targetUserId,
+        targetGameId,
+        reason: input.reason,
+        message: input.message,
+      })
+      .$returningId();
+    return { id: res!.id };
+  });
 }
 
 // ---------- видимість для персоналу ----------

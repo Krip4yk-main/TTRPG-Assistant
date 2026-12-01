@@ -193,6 +193,21 @@ export async function revokeSession(
 
 /** Лише очищає Redis-кеш сесій користувача (рядки БД лишаються). */
 export async function evictUserSessionCache({ redis }: Deps, userId: number): Promise<void> {
+  // Без скидання заблокований лишався б із кешованим доступом до кінця TTL — збій Redis повторюємо.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await evictOnce(redis, userId);
+    } catch (err) {
+      if (attempt >= EVICT_ATTEMPTS) throw err;
+      await new Promise((r) => setTimeout(r, EVICT_RETRY_MS * attempt));
+    }
+  }
+}
+
+const EVICT_ATTEMPTS = 3;
+const EVICT_RETRY_MS = 200;
+
+async function evictOnce(redis: Deps['redis'], userId: number): Promise<void> {
   const hashes = await redis.smembers(userSetKey(userId));
   const keys = hashes.flatMap((h) => [sessKey(h), slideKey(h)]);
   if (keys.length) await redis.del(...keys);

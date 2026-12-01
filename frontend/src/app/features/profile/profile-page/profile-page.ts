@@ -84,11 +84,16 @@ export class ProfilePage {
   });
   protected readonly deleted = computed(() => this.profile()?.status === 'deleted');
   /**
-   * «Поскаржитися» — активному користувачеві на чужий профіль; чи є право (спільна історія),
-   * вирішує бекенд (403 `COMPLAINT_NOT_ALLOWED` показується в діалозі).
+   * «Поскаржитися» — активному користувачеві на чужий профіль, якщо є спільна історія
+   * (`canComplain`; старий сервер поля не має — вирішує відповідь на саму скаргу).
    */
   protected readonly canComplain = computed(
-    () => this.auth.isActive() && !!this.profile() && !this.isMe() && !this.deleted(),
+    () =>
+      this.auth.isActive() &&
+      !!this.profile() &&
+      this.profile()?.canComplain !== false &&
+      !this.isMe() &&
+      !this.deleted(),
   );
   /** Повідомлення після скарги чи блокування (ключ i18n). */
   protected readonly notice = signal<{ key: string; name?: string; error?: boolean } | null>(null);

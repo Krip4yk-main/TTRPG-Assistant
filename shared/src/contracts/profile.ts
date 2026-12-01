@@ -76,6 +76,8 @@ export interface PublicProfileDto {
   blocked?: true;
   /** Глядач сам заблокував цю людину (лише йому; зворотного — «вас заблоковано» — немає). */
   blockedByMe?: true;
+  /** Глядач може поскаржитись на цю людину (є спільна історія); гостю й собі — поля немає. */
+  canComplain?: boolean;
   nickname?: string | null;
   avatarUrl?: string | null;
   bio?: string;

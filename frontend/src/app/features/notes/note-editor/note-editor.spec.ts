@@ -339,6 +339,20 @@ describe('NoteEditor', () => {
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 
+  it('back from the bfcache reloads the note; an ordinary pageshow does not', async () => {
+    await create(note('Текст', 4));
+    const show = (persisted: boolean) => {
+      const e = new Event('pageshow');
+      Object.defineProperty(e, 'persisted', { value: persisted });
+      window.dispatchEvent(e);
+    };
+    const load = vi.spyOn(source, 'load');
+    show(false);
+    expect(load).not.toHaveBeenCalled();
+    show(true);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it('pagehide sends the pending change with keepalive and the CSRF header', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')

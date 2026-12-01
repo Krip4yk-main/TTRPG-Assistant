@@ -202,7 +202,12 @@
         </p>
       } @else {
         <p role="status" [id]="'poll-pending-' + p.id">
-          {{ 'scheduling.poll.newSession.text' | translate }}
+          {{
+            (gameKind() === 'campaign'
+              ? 'scheduling.poll.newSession.text'
+              : 'scheduling.poll.newSession.textOneshot'
+            ) | translate
+          }}
         </p>
       }
       <div class="pending-actions">
@@ -216,7 +221,9 @@
           {{
             (pend.kind === 'weekdays'
               ? 'scheduling.poll.weekdays.confirm'
-              : 'scheduling.poll.newSession.confirm'
+              : gameKind() === 'campaign'
+                ? 'scheduling.poll.newSession.confirm'
+                : 'scheduling.poll.newSession.confirmOneshot'
             ) | translate
           }}
         </button>

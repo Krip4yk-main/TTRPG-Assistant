@@ -30,6 +30,12 @@ import { isAlwaysUrgent, isUrgent, quietHoursEnd } from './quiet-hours.js';
 
 type DbLike = Db | Tx;
 
+/**
+ * Рядок, що чекав на видачу довше (бот лежав, повтори), у тихі години одержувача відкладається до
+ * їхнього кінця: свіжі відкладено ще при постановці.
+ */
+const QUIET_RECHECK_AFTER_MS = 15 * 60_000;
+
 /** Мінімум рядка сповіщення, потрібний для постановки в Telegram-чергу. */
 export type OutboxSource = {
   id: number;
@@ -301,6 +307,7 @@ export async function claimOutbox(
           subject: authIdentities.subject,
           uiTheme: users.uiTheme,
           role: users.role,
+          timeZone: users.timezone,
         })
         .from(authIdentities)
         .innerJoin(users, eq(users.id, authIdentities.userId))
@@ -324,7 +331,17 @@ export async function claimOutbox(
       const outdated = linked.filter(
         (r) => isWipeNotice(r.params) && !wipeDates.has(r.notificationId),
       );
-      const live = linked.filter((r) => !outdated.includes(r));
+      const deferred = await deferQuiet(
+        tx,
+        linked.filter(
+          (r) =>
+            !isWipeNotice(r.params) &&
+            now.getTime() - r.createdAt.getTime() > QUIET_RECHECK_AFTER_MS,
+        ),
+        new Map(idents.map((i) => [i.userId, i.timeZone])),
+        now,
+      );
+      const live = linked.filter((r) => !outdated.includes(r) && !deferred.has(r.id));
       const orphaned = rows.filter((r) => chatOf.get(r.userId) !== r.chatId);
       if (orphaned.length > 0) {
         await tx
@@ -386,6 +403,38 @@ export async function claimOutbox(
     },
     { isolationLevel: 'read committed' },
   );
+}
+
+/** Відкладає рядки, чиї одержувачі зараз у тихих годинах (крім термінових); повертає їхні id. */
+async function deferQuiet(
+  tx: Tx,
+  rows: (typeof telegramOutbox.$inferSelect)[],
+  zoneOf: ReadonlyMap<number, string>,
+  now: Date,
+): Promise<Set<number>> {
+  const out = new Set<number>();
+  if (rows.length === 0) return out;
+  const prefs = await tx
+    .select({
+      userId: notificationPrefs.userId,
+      enabled: notificationPrefs.quietHoursEnabled,
+      start: notificationPrefs.quietHoursStart,
+      end: notificationPrefs.quietHoursEnd,
+    })
+    .from(notificationPrefs)
+    .where(inArray(notificationPrefs.userId, [...new Set(rows.map((r) => r.userId))]));
+  const quietOf = new Map(prefs.map(({ userId, ...q }) => [userId, q]));
+  for (const r of rows) {
+    const end = quietHoursEnd(
+      now,
+      quietOf.get(r.userId) ?? defaultQuietHours(),
+      zoneOf.get(r.userId) ?? 'Europe/Kyiv',
+    );
+    if (end === null || isUrgent(r.kind, r.params, now, end)) continue;
+    out.add(r.id);
+    await tx.update(telegramOutbox).set({ nextTryAt: end }).where(eq(telegramOutbox.id, r.id));
+  }
+  return out;
 }
 
 async function existsOr404(db: Db, id: number): Promise<void> {
