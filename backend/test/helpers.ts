@@ -83,6 +83,8 @@ const TABLES = [
   'saved_searches',
   'sponsors',
   'tester_reports',
+  'guest_reports',
+  'game_takedowns',
   'calendar_feeds',
   'calendar_import_busy',
   'calendar_imports',

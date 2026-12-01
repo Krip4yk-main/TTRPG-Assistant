@@ -7,7 +7,7 @@
     "prestart": "npm run config",
     "start": "ng serve",
     "dev": "npm run start",
-    "prebuild": "npm run config",
+    "prebuild": "npm run config && node scripts/gen-licenses.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "pretest": "npm run config",

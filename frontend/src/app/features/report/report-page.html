@@ -1,0 +1,78 @@
+<section class="nri-page report">
+  <div class="nri-card">
+    <h1>{{ 'report.title' | translate }}</h1>
+    <div aria-live="polite">
+      @if (sent()) {
+        <p class="nri-notice sent">{{ 'report.sent' | translate }}</p>
+        <a mat-stroked-button routerLink="/">{{ 'report.home' | translate }}</a>
+      }
+    </div>
+    @if (!sent()) {
+      <p>{{ 'report.intro' | translate }}</p>
+      <p class="nri-muted">
+        {{ 'report.privacy' | translate }}
+        <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>
+      </p>
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'report.reason' | translate }}</mat-label>
+          <mat-select formControlName="reason" required>
+            @for (r of reasons; track r) {
+              <mat-option [value]="r">{{ 'report.reasons.' + r | translate }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.reason.invalid) {
+            <mat-error>{{ 'moderation.complain.reasonRequired' | translate }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'report.page' | translate }}</mat-label>
+          <input matInput formControlName="pageUrl" required autocomplete="off" />
+          <mat-hint>{{ 'report.pageHint' | translate }}</mat-hint>
+          @if (form.controls.pageUrl.invalid) {
+            <mat-error>{{ 'report.required' | translate }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'report.message' | translate }}</mat-label>
+          <textarea
+            matInput
+            rows="6"
+            formControlName="message"
+            required
+            [attr.maxlength]="max"
+          ></textarea>
+          @if (form.controls.reason.value === 'copyright') {
+            <mat-hint>{{ 'report.copyrightHint' | translate }}</mat-hint>
+          }
+          @if (form.controls.message.invalid) {
+            <mat-error>{{ 'report.messageShort' | translate }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'report.contact' | translate }}</mat-label>
+          <input matInput formControlName="contact" required autocomplete="email" />
+          <mat-hint>{{ 'report.contactHint' | translate }}</mat-hint>
+          @if (form.controls.contact.invalid) {
+            <mat-error>{{ 'report.required' | translate }}</mat-error>
+          }
+        </mat-form-field>
+        <input
+          class="trap"
+          formControlName="website"
+          tabindex="-1"
+          autocomplete="off"
+          aria-hidden="true"
+        />
+        <div aria-live="assertive">
+          @if (error(); as key) {
+            <p class="nri-alert" role="alert">{{ key | translate }}</p>
+          }
+        </div>
+        <button mat-flat-button type="submit" class="send" [disabled]="busy()">
+          {{ 'report.send' | translate }}
+        </button>
+      </form>
+    }
+  </div>
+</section>

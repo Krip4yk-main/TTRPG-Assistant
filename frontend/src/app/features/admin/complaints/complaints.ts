@@ -5,11 +5,18 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { ComplaintDto, ComplaintStatus, SanctionType } from '@nri/shared';
+import type {
+  ComplaintDto,
+  ComplaintStatus,
+  GameContentDto,
+  GameContentPart,
+  SanctionType,
+} from '@nri/shared';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { AdminApi } from '../../../core/moderation/admin.api';
 import { canActOn, roleAtLeast } from '../../../core/auth/roles';
 import { AdminDatePipe } from '../admin-date.pipe';
+import { ComplaintDue } from '../complaint-due/complaint-due';
 import { DialogConflict } from '../dialog-conflict';
 import { openSanctionDialog, openTextDialog } from '../dialogs';
 import { Paged } from '../paged';
@@ -34,6 +41,7 @@ type Filter = ComplaintStatus | 'all';
     AdminDatePipe,
     AdminPager,
     AdminUserRef,
+    ComplaintDue,
   ],
   templateUrl: './complaints.html',
   styleUrls: ['../admin-list.less', './complaints.less'],
@@ -109,6 +117,41 @@ export class AdminComplaints {
       submit: (sanction) => this.api.actionComplaint(c.id, sanction),
     });
     await this.settle(saved);
+  }
+
+  /** Прибрати обкладинку чи опис гри (причину побачить майстер) або повернути. */
+  protected async changeContent(
+    c: ComplaintDto,
+    part: GameContentPart,
+    action: 'remove' | 'restore',
+  ): Promise<void> {
+    const g = c.targetGame;
+    if (!g) return;
+    const key = `admin.complaints.content.${action}`;
+    const saved = await openTextDialog<GameContentDto>(this.dialog, {
+      title: `${key}.${part}`,
+      text: `${key}.text`,
+      label: 'admin.complaints.content.reason',
+      required: action === 'remove',
+      noInput: action === 'restore',
+      confirm: `${key}.confirm`,
+      submit: (reason) =>
+        action === 'remove'
+          ? this.api.removeGameContent(g.id, part, reason!)
+          : this.api.restoreGameContent(g.id, part),
+    });
+    if (!saved) return;
+    if (saved instanceof DialogConflict) {
+      this.notice.set(`errors.${saved.code}`);
+      await this.list.reload();
+      return;
+    }
+    this.notice.set(null);
+    for (const other of this.items()) {
+      if (other.targetGame?.id === g.id) {
+        this.list.replace({ ...other, targetGame: { ...other.targetGame, content: saved } });
+      }
+    }
   }
 
   /** Результат діалогу: оновлена скарга — на місце; 409 — повідомлення й перечитування. */

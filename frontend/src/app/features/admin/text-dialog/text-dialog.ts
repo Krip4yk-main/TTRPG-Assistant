@@ -27,6 +27,8 @@ export interface TextDialogData {
   label: string;
   /** Причина обов'язкова (інакше — необов'язкова примітка). */
   required: boolean;
+  /** Лише підтвердження, без поля. */
+  noInput?: boolean;
   confirm: string;
   danger?: boolean;
   /** Запит із текстом (порожній після trim → `undefined`); помилки — у діалозі. */

@@ -21,6 +21,12 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./complaints/complaints').then((m) => m.AdminComplaints),
       },
       {
+        path: 'reports',
+        title: 'titles.admin',
+        loadComponent: () =>
+          import('./guest-reports/guest-reports').then((m) => m.AdminGuestReports),
+      },
+      {
         path: 'users',
         title: 'titles.admin',
         loadComponent: () => import('./users/users').then((m) => m.AdminUsers),

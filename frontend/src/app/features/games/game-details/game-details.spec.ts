@@ -361,6 +361,7 @@ describe('GameDetails', () => {
             questions: ['Досвід?'],
             safety: null,
             blockedPlayer: false,
+            minorPaid: false,
           },
         }),
       );

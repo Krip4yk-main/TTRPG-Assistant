@@ -29,6 +29,9 @@
           'admin.complaints.status.' + c.status | translate
         }}</span>
         <span class="nri-muted">{{ c.createdAt | adminDate }}</span>
+        @if (c.status === 'new') {
+          <nri-complaint-due [reason]="c.reason" [createdAt]="c.createdAt" />
+        }
       </div>
       <dl class="meta">
         <div>
@@ -62,6 +65,20 @@
         <p class="text">{{ c.message }}</p>
       } @else {
         <p class="nri-muted">{{ 'admin.complaints.noMessage' | translate }}</p>
+      }
+      @if (c.targetGame?.content; as content) {
+        <div class="actions content-actions">
+          @for (part of content.present; track part) {
+            <button mat-button type="button" (click)="changeContent(c, part, 'remove')">
+              {{ 'admin.complaints.content.remove.' + part | translate }}
+            </button>
+          }
+          @for (part of content.removed; track part) {
+            <button mat-button type="button" (click)="changeContent(c, part, 'restore')">
+              {{ 'admin.complaints.content.restore.' + part | translate }}
+            </button>
+          }
+        </div>
       }
       @if (c.status === 'new') {
         <div class="actions">

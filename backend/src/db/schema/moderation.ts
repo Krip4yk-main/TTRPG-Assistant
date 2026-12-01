@@ -9,6 +9,7 @@ import {
   json,
   mysqlEnum,
   mysqlTable,
+  text,
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core';
@@ -16,6 +17,9 @@ import type { AnyMySqlColumn } from 'drizzle-orm/mysql-core';
 import type {
   ComplaintReason,
   ComplaintStatus,
+  GameContentPart,
+  GuestReportReason,
+  GuestReportStatus,
   SanctionAppealStatus,
   SanctionType,
 } from '@nri/shared';
@@ -30,7 +34,18 @@ const COMPLAINT_REASONS = [
   'agreement_violation',
   'inappropriate_content',
   'other',
+  'minor_threat',
+  'copyright',
 ] as const satisfies ComplaintReason[];
+const CONTENT_PARTS = ['cover', 'description'] as const satisfies GameContentPart[];
+const GUEST_REASONS = [
+  'copyright',
+  'minor_threat',
+  'inappropriate_content',
+  'privacy',
+  'other',
+] as const satisfies GuestReportReason[];
+const GUEST_STATUSES = ['new', 'processed'] as const satisfies GuestReportStatus[];
 const COMPLAINT_STATUSES = ['new', 'dismissed', 'actioned'] as const satisfies ComplaintStatus[];
 const SANCTION_TYPES = [
   'warning',
@@ -182,4 +197,44 @@ export const moderationDigestLog = mysqlTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('moderation_digest_log_user_date_uq').on(t.userId, t.digestDate)],
+);
+
+/**
+ * Що персонал прибрав із гри за скаргою: саме значення — щоб повернути й не дати додати те саме.
+ * `restored_at` NULL — досі прибрано.
+ */
+export const gameTakedowns = mysqlTable(
+  'game_takedowns',
+  {
+    id: id('id').autoincrement().primaryKey(),
+    gameId: id('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    part: mysqlEnum('part', CONTENT_PARTS).notNull(),
+    value: text('value').notNull(),
+    reason: varchar('reason', { length: 2000 }).notNull(),
+    removedBy: staffRef('removed_by'),
+    createdAt: createdAt(),
+    restoredAt: datetime('restored_at', { fsp: 3 }),
+    restoredBy: staffRef('restored_by'),
+  },
+  (t) => [index('game_takedowns_game_idx').on(t.gameId, t.part)],
+);
+
+/** Звернення без акаунта (форма /report). */
+export const guestReports = mysqlTable(
+  'guest_reports',
+  {
+    id: id('id').autoincrement().primaryKey(),
+    reason: mysqlEnum('reason', GUEST_REASONS).notNull(),
+    pageUrl: varchar('page_url', { length: 512 }).notNull(),
+    message: varchar('message', { length: 2000 }).notNull(),
+    contact: varchar('contact', { length: 255 }).notNull(),
+    status: mysqlEnum('status', GUEST_STATUSES).notNull().default('new'),
+    processedBy: staffRef('processed_by'),
+    processedAt: datetime('processed_at', { fsp: 3 }),
+    note: varchar('note', { length: 2000 }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('guest_reports_status_id_idx').on(t.status, t.id)],
 );

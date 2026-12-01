@@ -48,6 +48,14 @@ function restrictedView(g: Pick<GameDto, 'id' | 'title' | 'gm' | 'ageRating'>): 
   };
 }
 
+/** Позначку «акаунт заблоковано» бачать лише ті, хто ввійшов. */
+function forGuest<T extends Pick<GameDto, 'gm'>>(g: T, viewer: Viewer): T {
+  if (viewer || !g.gm.blocked) return g;
+  const gm = { ...g.gm };
+  delete gm.blocked;
+  return { ...g, gm };
+}
+
 function isRestrictedFor(
   g: Pick<GameDto, 'ageRating'>,
   gmUserId: number,
@@ -80,6 +88,7 @@ export function toGameView(
   const isGm = viewer?.userId === gmUserId;
   if (isHiddenFromNonGm(game) && !isGm) return null;
   if (isGm) return game;
+  game = forGuest(game, viewer);
   if (isRestrictedFor(game, gmUserId, viewer, now)) return restrictedView(game);
   const pub: Partial<GameDto> = { ...game };
   for (const f of GAME_GM_FIELDS) delete pub[f];
@@ -95,5 +104,6 @@ export function toCardView(
   viewer: Viewer,
   now: Date = new Date(),
 ): GameCardDto | RestrictedGameDto {
+  card = forGuest(card, viewer);
   return isRestrictedFor(card, gmUserId, viewer, now) ? restrictedView(card) : card;
 }

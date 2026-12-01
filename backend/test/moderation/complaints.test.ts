@@ -297,7 +297,11 @@ describe('GET /api/admin/complaints — staff queue visibility', () => {
       createdAt: expect.any(String),
     });
     expect(game.targetUser).toBeNull();
-    expect(game.targetGame).toEqual({ id: w.gameId, title: 'Гра' });
+    expect(game.targetGame).toEqual({
+      id: w.gameId,
+      title: 'Гра',
+      content: { present: [], removed: [] },
+    });
   });
 
   it('status filter and cursor pagination', async () => {

@@ -282,6 +282,18 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     view.icon = 'link';
   } else if (n.type === 'tour.reminder') {
     view.icon = 'school';
+  } else if (n.type === 'account.erase_soon') {
+    view.until = p.eraseAt ? formatDateTime(p.eraseAt, timeZone) : null;
+    view.icon = 'person_off';
+  } else if (n.type === 'complaint.urgent') {
+    view.key = `notifications.complaint.urgent${p.guest ? '_guest' : ''}`;
+    view.icon = 'priority_high';
+  } else if (n.type === 'report.guest') {
+    view.icon = 'flag';
+  } else if (n.type === 'game.content_removed' || n.type === 'game.content_restored') {
+    if (p.part) view.key = `notifications.${n.type}_${p.part}`;
+    if (reason) view.reason = { code: null, text: reason };
+    view.icon = n.type === 'game.content_removed' ? 'hide_source' : 'restore_page';
   } else if (n.type === 'tester.report') {
     // Звіт тестувальника (dev-сервер) — веде до «Звітів тестерів» в адмінці.
     view.icon = 'bug_report';

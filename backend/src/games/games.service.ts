@@ -85,6 +85,7 @@ import { enqueuePlayAgain } from '../chronicle/play-again.service.js';
 import { AppError } from '../http/errors.js';
 import { evictSitemap } from '../seo/sitemap-cache.js';
 import { assertImageUrl } from '../http/image-url.js';
+import { assertNotTakenDown } from '../moderation/game-content.js';
 import { toCardView, toGameView, viewerAge, type Viewer } from './games.visibility.js';
 import { deadGameIdsOf, sessionAnchors, stalenessOf, keepUpdatedAt } from './dead-games/rules.js';
 import {
@@ -728,6 +729,7 @@ export async function updateGame(
     // Чернетка: ні заборони, ні тривог (повна перевірка — при публікації).
     const changedTexts = row.status === 'draft' ? [] : changedGameFields(columns(next), row);
     if (row.status !== 'draft') assertGameTexts(columns(next), row);
+    await assertNotTakenDown(tx, id, next);
     // Змінився лише дизайн сторінки чи показ у пошуку — для учасників гра не «оновлена».
     const quietOnly = (Object.keys(next) as (keyof GameInput)[]).every(
       (k) => k === 'uiTheme' || k === 'unlisted' || isDeepStrictEqual(next[k], current[k]),

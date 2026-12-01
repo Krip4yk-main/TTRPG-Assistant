@@ -1,0 +1,18 @@
+<section class="nri-card" aria-labelledby="staff-terms-title">
+  <h2 id="staff-terms-title">{{ 'admin.staffTerms.title' | translate }}</h2>
+  <p>{{ 'admin.staffTerms.intro' | translate }}</p>
+  <ul>
+    @for (p of points; track p) {
+      <li>{{ 'admin.staffTerms.' + p | translate }}</li>
+    }
+  </ul>
+  <p class="nri-muted">{{ 'admin.staffTerms.record' | translate }}</p>
+  <div aria-live="assertive">
+    @if (error(); as key) {
+      <p class="nri-alert" role="alert">{{ key | translate }}</p>
+    }
+  </div>
+  <button mat-flat-button type="button" class="accept" [disabled]="busy()" (click)="accept()">
+    {{ 'admin.staffTerms.accept' | translate }}
+  </button>
+</section>

@@ -3,6 +3,8 @@ import { ERROR_CODES } from '../errors.js';
 import {
   appealDecisionSchema,
   COMPLAINT_REASONS,
+  URGENT_COMPLAINT_REASONS,
+  guestReportInputSchema,
   complaintInputSchema,
   complaintsQuerySchema,
   ownerTransferSchema,
@@ -25,8 +27,11 @@ describe('moderation constants', () => {
       'no_show',
       'agreement_violation',
       'inappropriate_content',
+      'minor_threat',
+      'copyright',
       'other',
     ]);
+    expect(URGENT_COMPLAINT_REASONS).toEqual(['minor_threat', 'copyright']);
     expect(SANCTION_TYPES).toEqual([
       'warning',
       'application_limit',
@@ -148,4 +153,24 @@ describe('complaintsQuerySchema', () => {
     expect(complaintsQuerySchema.safeParse({ limit: '51' }).success).toBe(false);
     expect(complaintsQuerySchema.safeParse({ cursor: 'x' }).success).toBe(false);
   });
+});
+
+it('guest report: everything is required, unknown fields are refused', () => {
+  const ok = {
+    reason: 'copyright',
+    pageUrl: ' https://x.example/games/1 ',
+    message: 'Це моя картинка',
+    contact: 'a@b.example',
+  };
+  expect(guestReportInputSchema.parse(ok).pageUrl).toBe('https://x.example/games/1');
+  for (const patch of [
+    { reason: 'scam' },
+    { pageUrl: ' ' },
+    { message: 'мало' },
+    { contact: '' },
+    { message: 'x'.repeat(2001) },
+    { extra: 1 },
+  ]) {
+    expect(guestReportInputSchema.safeParse({ ...ok, ...patch }).success).toBe(false);
+  }
 });

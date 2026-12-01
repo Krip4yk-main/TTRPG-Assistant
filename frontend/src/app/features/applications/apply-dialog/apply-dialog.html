@@ -7,6 +7,10 @@
       }}</nri-block-mark>
     }
 
+    @if (data.minorPaid) {
+      <p class="nri-notice minor-paid">{{ 'games.applications.apply.minorPaid' | translate }}</p>
+    }
+
     @if (hasWarnings) {
       <fieldset class="section">
         <legend>{{ 'games.applications.apply.warningsTitle' | translate }}</legend>

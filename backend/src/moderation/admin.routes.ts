@@ -4,6 +4,7 @@ import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import { appealMySanction, decideAppeal, listAppeals } from './appeals.service.js';
 import type { StaffViewer } from './complaints.service.js';
+import { removeGameContent, restoreGameContent } from './game-content.js';
 import { requireStaff } from './permissions.js';
 import { cancelRating, hideRatingText, listRatings } from './ratings-moderation.js';
 import { adminUserCard, changeRole, searchUsers, transferOwner } from './roles.service.js';
@@ -49,6 +50,13 @@ export function adminRouter(deps: AppDeps): Router {
   });
   router.post('/ratings/:id/cancel', ...mod, async (req, res) => {
     res.json(await cancelRating(deps, req.user!.userId, idOf(req), req.body));
+  });
+
+  router.post('/games/:id/content/remove', ...mod, async (req, res) => {
+    res.json(await removeGameContent(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.post('/games/:id/content/restore', ...mod, async (req, res) => {
+    res.json(await restoreGameContent(deps, req.user!.userId, idOf(req), req.body));
   });
 
   router.get('/users', ...mod, async (req, res) => {

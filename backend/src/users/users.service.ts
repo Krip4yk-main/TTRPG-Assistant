@@ -151,7 +151,7 @@ export async function getMe(deps: Pick<AppDeps, 'db'>, userId: number): Promise<
       othersDesign: u.uiOthersDesign,
     },
     myLimits: u.myLimits,
-    ...(await legalState(db, userId)),
+    ...(await legalState(db, userId, u.role)),
     defaultView: u.defaultView,
   };
 }

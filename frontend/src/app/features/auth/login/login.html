@@ -19,6 +19,12 @@
       <p class="nri-alert" role="alert">{{ key | translate }}</p>
     }
 
+    <p class="nri-muted legal">
+      {{ 'legal.login' | translate }}
+      <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>,
+      <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
+    </p>
+
     <div class="providers">
       @if (telegramOidc()) {
         <a mat-flat-button class="telegram-oidc" [href]="telegramUrl()">{{
@@ -50,12 +56,6 @@
         <p class="nri-muted">{{ 'login.noProviders' | translate }}</p>
       }
     </div>
-
-    <p class="nri-muted legal">
-      {{ 'legal.login' | translate }}
-      <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>,
-      <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
-    </p>
 
     @if (devLoginEnabled()) {
       <form class="dev-login" [formGroup]="devForm" (ngSubmit)="devLogin()" novalidate>

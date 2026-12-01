@@ -288,6 +288,17 @@
                 {{ 'games.details.withdraw' | translate }}
               </button>
             }
+            @if (!signedIn()) {
+              <a
+                mat-button
+                class="report nri-text-button-flush"
+                routerLink="/report"
+                [queryParams]="{ page: '/games/' + g.id }"
+              >
+                <mat-icon aria-hidden="true">flag</mat-icon>
+                {{ 'moderation.complain.button' | translate }}
+              </a>
+            }
             @if (canComplain()) {
               <button
                 mat-button
@@ -410,6 +421,16 @@
               <div>
                 <dt>{{ 'games.form.address' | translate }}</dt>
                 <dd>{{ g.address }}</dd>
+              </div>
+            }
+            @if (g.format !== 'online') {
+              <div>
+                <dt>{{ 'games.details.safetyTitle' | translate }}</dt>
+                <dd>
+                  <a routerLink="/terms" fragment="safety" target="_blank">{{
+                    'games.details.safetyLink' | translate
+                  }}</a>
+                </dd>
               </div>
             }
             <div>

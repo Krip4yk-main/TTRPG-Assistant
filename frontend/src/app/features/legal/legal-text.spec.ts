@@ -15,6 +15,8 @@ const PAGES = [
   '/settings/notifications',
   '/achievements',
   '/looking',
+  '/report',
+  '/about',
 ];
 
 describe('правові тексти', () => {

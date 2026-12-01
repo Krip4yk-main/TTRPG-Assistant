@@ -17,7 +17,21 @@ type ConfigEnv = Pick<
   | 'DISCORD_CLIENT_ID'
   | 'DISCORD_CLIENT_SECRET'
   | 'PUBLIC_CONTACT_EMAIL'
+  | 'LEGAL_OWNER_NAME'
+  | 'LEGAL_OWNER_ADDRESS'
+  | 'LEGAL_OWNER_PHONE'
 >;
+
+/** Реквізити, яких бракує (закон вимагає їх на сайті): у журнал при старті прод-сервера. */
+export function missingLegalEnv(env: ConfigEnv): string[] {
+  const keys = [
+    'LEGAL_OWNER_NAME',
+    'LEGAL_OWNER_ADDRESS',
+    'LEGAL_OWNER_PHONE',
+    'PUBLIC_CONTACT_EMAIL',
+  ] as const;
+  return keys.filter((k) => !env[k]);
+}
 
 /**
  * Публічні налаштування для фронтенду, виведені з `.env` бекенду. Лише те, що й так видно на
@@ -39,6 +53,11 @@ export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
     unlistedGames: true,
     gamesChannelUrl: channelUrl(env),
     contactEmail: env.PUBLIC_CONTACT_EMAIL ?? null,
+    owner: {
+      name: env.LEGAL_OWNER_NAME ?? null,
+      address: env.LEGAL_OWNER_ADDRESS ?? null,
+      phone: env.LEGAL_OWNER_PHONE ?? null,
+    },
   };
 }
 

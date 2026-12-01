@@ -150,7 +150,8 @@ export async function getPublicProfile(
     nickname: u.nickname,
     avatarUrl: u.avatarUrl,
     status: u.status,
-    ...(u.isBanned ? { blocked: true as const } : {}),
+    // Гостям і пошуковим системам позначку не показуємо.
+    ...(u.isBanned && viewer ? { blocked: true as const } : {}),
     ...((await isBlockedBy(deps, viewer, u.id)) ? { blockedByMe: true as const } : {}),
     ...(viewer && viewer.userId !== u.id
       ? { canComplain: await haveCrossedPaths(deps.db, viewer.userId, u.id) }

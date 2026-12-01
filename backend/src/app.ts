@@ -60,6 +60,7 @@ import { gameRatingsRouter, myRatingsRouter } from './ratings/ratings.routes.js'
 import { adminComplaintsRouter, complaintsRouter } from './moderation/complaints.routes.js';
 import { adminSanctionsRouter, mySanctionsRouter } from './moderation/sanctions.routes.js';
 import { adminRouter, mySanctionAppealsRouter } from './moderation/admin.routes.js';
+import { adminGuestReportsRouter, guestReportsRouter } from './moderation/guest-reports.js';
 import { adminLogRouter } from './moderation/log.routes.js';
 import {
   adminDeadGamesRouter,
@@ -140,6 +141,7 @@ export function createApp(deps: AppDeps): express.Express {
   // Відгуки: на dev — гості теж, ліміт з IP до сесії; поза dev — лише користувачі (ліміт нижче).
   const devFeedback = env.DEPLOY_ENV === 'dev';
   if (devFeedback) app.post('/api/tester-reports', limits.testerReport);
+  app.post('/api/reports', limits.guestReport);
   app.use('/api', limits.general);
   // Нотатки до 200 000 символів (кирилиця ≈ 400 КБ): окремий ліміт, змонтований ДО глобального
   // (body-parser пропускає вже розібране тіло).
@@ -155,6 +157,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.patch('/api/admin/sponsors/:id', limits.imageCheck);
   if (!devFeedback) app.post('/api/tester-reports', limits.feedback);
   app.post('/api/text-check', limits.textCheck);
+  app.get('/api/me/export', limits.dataExport);
 
   const auth = requireAuth(deps);
   app.use('/api/auth', authRouter(deps));
@@ -202,6 +205,8 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/polls', pollsRouter(deps));
   app.use('/api/complaints', complaintsRouter(deps));
   app.use('/api/admin/complaints', adminComplaintsRouter(deps));
+  app.use('/api/reports', guestReportsRouter(deps));
+  app.use('/api/admin/reports', adminGuestReportsRouter(deps));
   app.use('/api/admin/log', adminLogRouter(deps));
   app.use('/api/admin/text-alerts', adminTextAlertsRouter(deps));
   app.use('/api/text-check', textCheckRouter(deps));

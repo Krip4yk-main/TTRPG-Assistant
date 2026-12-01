@@ -47,6 +47,11 @@ describe('notification contracts', () => {
       'tester.report',
       'staff.telegram_required',
       'tour.reminder',
+      'account.erase_soon',
+      'complaint.urgent',
+      'report.guest',
+      'game.content_removed',
+      'game.content_restored',
       'search.digest',
       'achievement.earned',
       'game.play_again',
@@ -200,6 +205,11 @@ describe('notificationLink', () => {
     expect(notificationLink('tester.report', {})).toBe('/admin/tester-reports');
     expect(notificationLink('staff.telegram_required', {})).toBe('/account');
     expect(notificationLink('tour.reminder', {})).toBe('/account#tour');
+    expect(notificationLink('account.erase_soon', {})).toBe('/login');
+    expect(notificationLink('complaint.urgent', {})).toBe('/admin/complaints');
+    expect(notificationLink('complaint.urgent', { guest: true })).toBe('/admin/reports');
+    expect(notificationLink('report.guest', {})).toBe('/admin/reports');
+    expect(notificationLink('game.content_removed', { gameId: 5 })).toBe('/games/5');
     expect(notificationLink('complaint.resolved', { gameId: 5 })).toBe('/');
     expect(notificationLink('sanction.imposed', { sanctionType: 'warning' })).toBe('/my-sanctions');
     expect(notificationLink('sanction.lifted', { sanctionType: 'global_ban' })).toBe(

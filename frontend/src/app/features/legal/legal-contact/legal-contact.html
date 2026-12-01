@@ -1,6 +1,16 @@
 <dl class="contact">
   <dt>{{ 'legal.owner' | translate }}</dt>
-  <dd>{{ owner }}</dd>
+  <dd>{{ owner() }}</dd>
+  @if (address(); as value) {
+    <dt>{{ 'legal.address' | translate }}</dt>
+    <dd class="address">{{ value }}</dd>
+  }
+  @if (phone(); as value) {
+    <dt>{{ 'legal.phone' | translate }}</dt>
+    <dd class="phone">
+      <a [href]="phoneHref()">{{ value }}</a>
+    </dd>
+  }
   <dt>{{ 'legal.contact' | translate }}</dt>
   <dd>
     @if (email(); as address) {

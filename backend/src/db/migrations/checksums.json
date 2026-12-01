@@ -75,5 +75,6 @@
   "0073_plan46_regulars.sql": "4cfd35692035a8cdd4367d7f506d6287e5f3e074ab1a88acdc3fdf068a8f3825",
   "0074_plan47_chronicle.sql": "46631bba0a18dca6f1fb8f87e44e9edfdea5bfdbc105b71a10fa6ccf73f6328c",
   "0075_plan48_players.sql": "99bab9f8fdc864a212c0b82d5f9d1a94f859eb0723eb7cdd715f274b05475627",
-  "0076_wild_dark_beast.sql": "4385e8dc862819c315837767fabc8947a0efa27c0ca3ca9d4db63ef0b4903a19"
+  "0076_wild_dark_beast.sql": "4385e8dc862819c315837767fabc8947a0efa27c0ca3ca9d4db63ef0b4903a19",
+  "0077_plan52_legal.sql": "f57fb8e2fc13671372b53bd9f08ba470a0b8ff808396cecddc0a409c87c83fe7"
 }

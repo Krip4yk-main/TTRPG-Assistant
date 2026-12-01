@@ -1,14 +1,16 @@
-import { and, count, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, lt, not, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import {
   complaintActionSchema,
   complaintDismissSchema,
   complaintInputSchema,
   complaintsQuerySchema,
+  URGENT_COMPLAINT_REASONS,
   type AdminPageDto,
   type ComplaintCreatedDto,
   type ComplaintDto,
   type ComplaintStatus,
+  type GameContentDto,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -22,6 +24,8 @@ import {
   emitNotificationsNew,
   type NotificationRow,
 } from '../notifications/notifications.service.js';
+import { gameContents } from './game-content.js';
+import { notifyStaff } from './guest-reports.js';
 import { writeLog } from './log.js';
 import { assertCan, ROLE_RANK, type Role } from './permissions.js';
 import { actorRole, imposeSanctionTx } from './sanctions.service.js';
@@ -85,13 +89,14 @@ export async function haveCrossedPaths(
  * `COMPLAINT_DUPLICATE`; невідома, видалена чи незавершена реєстрація цілі → 404.
  */
 export async function submitComplaint(
-  deps: Pick<AppDeps, 'db'>,
+  deps: Pick<AppDeps, 'db' | 'env' | 'realtime'>,
   reporterId: number,
   body: unknown,
 ): Promise<ComplaintCreatedDto> {
   const input = complaintInputSchema.parse(body);
   let targetUserId: number | null = null;
   let targetGameId: number | null = null;
+  let subject: number;
   if (input.targetUserId !== undefined) {
     const [t] = await deps.db
       .select({ id: users.id, status: users.status })
@@ -103,6 +108,7 @@ export async function submitComplaint(
       throw new AppError(403, 'COMPLAINT_NOT_ALLOWED');
     }
     targetUserId = t.id;
+    subject = t.id;
   } else {
     const [g] = await deps.db
       .select({
@@ -117,9 +123,11 @@ export async function submitComplaint(
     if (g.gmUserId === reporterId) throw new AppError(403, 'COMPLAINT_NOT_ALLOWED');
     if (isHiddenFromNonGm(g)) throw new AppError(404, 'NOT_FOUND');
     targetGameId = g.id;
+    subject = g.gmUserId;
   }
+  const urgent = URGENT_COMPLAINT_REASONS.includes(input.reason);
   // Зустрічні скарги двох людей одна на одну можуть зачекати одна на одну (FK цілі) — повторюємо.
-  return retryDeadlock(() =>
+  const done = await retryDeadlock(() =>
     deps.db.transaction(async (tx) => {
       // Рядок автора серіалізує його скарги: подвійне натискання не дасть двох.
       await tx.select({ id: users.id }).from(users).where(eq(users.id, reporterId)).for('update');
@@ -148,9 +156,20 @@ export async function submitComplaint(
           message: input.message,
         })
         .$returningId();
-      return { id: res!.id };
+      if (!urgent) return { id: res!.id, rows: [] };
+      // Термінова: сповіщення тим, хто її бачить у черзі.
+      const [s] = await tx.select({ role: users.role }).from(users).where(eq(users.id, subject));
+      const rows = await notifyStaff(
+        deps,
+        tx,
+        ROLES.filter((r) => r !== 'user' && complaintVisibleTo(r, s!.role)),
+        { type: 'complaint.urgent', params: { complaintReason: input.reason } },
+      );
+      return { id: res!.id, rows };
     }),
   );
+  emitNotificationsNew(deps, done.rows);
+  return { id: done.id };
 }
 
 // ---------- видимість для персоналу ----------
@@ -224,13 +243,19 @@ function isSubject(r: Row, viewerId: number): boolean {
  * Скарга для персоналу; `showReporter: false` — без скаржника (картка цілі для модератора, Task
  * 4). Ціль ніколи не отримує ці дані: усі маршрути — лише для персоналу.
  */
-export function toComplaintDto(r: Row, opts: { showReporter: boolean }): ComplaintDto {
+export function toComplaintDto(
+  r: Row,
+  opts: { showReporter: boolean; content?: GameContentDto },
+): ComplaintDto {
   const c = r.c;
   return {
     id: c.id,
     reporter: opts.showReporter ? r.reporter : null,
     targetUser: c.targetUserId !== null && r.target ? r.target : null,
-    targetGame: c.targetGameId !== null && r.game ? r.game : null,
+    targetGame:
+      c.targetGameId !== null && r.game
+        ? { ...r.game, ...(opts.content ? { content: opts.content } : {}) }
+        : null,
     reason: c.reason,
     message: c.message,
     status: c.status,
@@ -241,7 +266,10 @@ export function toComplaintDto(r: Row, opts: { showReporter: boolean }): Complai
   };
 }
 
-/** `GET /api/admin/complaints?status=&cursor=&limit=` — новіші першими, лише видимі ролі. */
+/**
+ * `GET /api/admin/complaints?status=&cursor=&limit=` — лише видимі ролі, новіші першими; серед
+ * нових — спершу термінові.
+ */
 export async function listComplaints(
   deps: Pick<AppDeps, 'db'>,
   viewer: StaffViewer,
@@ -249,21 +277,52 @@ export async function listComplaints(
 ): Promise<AdminPageDto<ComplaintDto>> {
   assertCan(viewer.role, 'complaints.review');
   const { status, cursor, limit } = complaintsQuerySchema.parse(query);
+  const urgentFirst = status === 'new';
+  const isUrgent = inArray(complaints.reason, URGENT_COMPLAINT_REASONS);
   const rows = await baseQuery(deps.db)
     .where(
       and(
         visibleWhere(viewer.role),
         status ? eq(complaints.status, status) : undefined,
-        cursor !== undefined ? lt(complaints.id, cursor) : undefined,
+        cursor !== undefined
+          ? await afterCursor(deps.db, cursor, urgentFirst, isUrgent)
+          : undefined,
       ),
     )
-    .orderBy(desc(complaints.id))
+    .orderBy(...(urgentFirst ? [desc(isUrgent)] : []), desc(complaints.id))
     .limit(limit + 1);
   const page = rows.slice(0, limit);
+  const content = await gameContents(
+    deps.db,
+    page.flatMap((r) => r.c.targetGameId ?? []),
+  );
   return {
-    items: page.map((r) => toComplaintDto(r, { showReporter: !isSubject(r, viewer.userId) })),
+    items: page.map((r) =>
+      toComplaintDto(r, {
+        showReporter: !isSubject(r, viewer.userId),
+        content: content.get(r.c.targetGameId ?? 0),
+      }),
+    ),
     nextCursor: rows.length > limit ? page[page.length - 1]!.c.id : null,
   };
+}
+
+/** Далі за курсором: серед термінових перших — спершу решта термінових, тоді звичайні. */
+async function afterCursor(
+  db: DbLike,
+  cursor: number,
+  urgentFirst: boolean,
+  isUrgent: SQL,
+): Promise<SQL | undefined> {
+  if (!urgentFirst) return lt(complaints.id, cursor);
+  const [at] = await db
+    .select({ reason: complaints.reason })
+    .from(complaints)
+    .where(eq(complaints.id, cursor));
+  const wasUrgent = at !== undefined && URGENT_COMPLAINT_REASONS.includes(at.reason);
+  return wasUrgent
+    ? or(not(isUrgent), lt(complaints.id, cursor))
+    : and(not(isUrgent), lt(complaints.id, cursor));
 }
 
 /** Кількість скарг зі статусом `status`, видимих ролі `viewer` (щоденне зведення). */

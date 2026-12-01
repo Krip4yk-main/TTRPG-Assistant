@@ -89,6 +89,9 @@ export const DEV_LOGIN_CODE_WINDOW_SEC = 15 * 60;
 export const TEXT_CHECK_LIMIT = 60;
 export const TEXT_CHECK_WINDOW_SEC = 300;
 
+export const GUEST_REPORTS_PER_HOUR = 5;
+export const DATA_EXPORTS_PER_HOUR = 5;
+
 export const IMAGE_CHECK_MAX = 20;
 export const IMAGE_CHECK_WINDOW_SEC = 3600;
 
@@ -170,6 +173,17 @@ export function rateLimiters(env: Env, redis: Redis) {
       // Redis лежить — ліміт пропускаємо: авторизований запит має отримати 200 зі станом
       // (зокрема `redis: down`), а не 500 від сховища ліміту.
       { skipSuccessfulRequests: true, passOnStoreError: true },
+    ),
+    /** Звернення без акаунта: ≤ 5 на годину з однієї IP. */
+    guestReport: limiter(redis, 'guestreport', 3600, GUEST_REPORTS_PER_HOUR),
+    /** «Завантажити мої дані»: ≤ 5 на годину на користувача. Монтується після сесії. */
+    dataExport: limiter(
+      redis,
+      'export',
+      3600,
+      DATA_EXPORTS_PER_HOUR,
+      (req) => !req.user,
+      (req) => `u:${req.user!.userId}`,
     ),
     /** Звіти на dev: ≤ 10 на годину з однієї IP (гості теж надсилають). */
     testerReport: limiter(redis, 'tester', 3600, TESTER_REPORTS_PER_HOUR),

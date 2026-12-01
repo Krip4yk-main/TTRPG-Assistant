@@ -137,6 +137,14 @@ const schema = z
       .optional(),
     /** Публічний email для звернень (сторінки умов і політики); не задано — форма «Відгук». */
     PUBLIC_CONTACT_EMAIL: z.email().max(254).optional(),
+    /** Реквізити власника для умов, політики й «Контактів»: повне ім'я, адреса, телефон. */
+    LEGAL_OWNER_NAME: z.string().trim().min(1).max(160).optional(),
+    LEGAL_OWNER_ADDRESS: z.string().trim().min(1).max(255).optional(),
+    LEGAL_OWNER_PHONE: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ()-]{7,24}$/)
+      .optional(),
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
     DISCORD_CLIENT_ID: optional,

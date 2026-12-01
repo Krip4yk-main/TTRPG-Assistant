@@ -207,6 +207,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/about/about').then((m) => m.About),
   },
   {
+    path: 'report',
+    title: 'titles.report',
+    loadComponent: () => import('./features/report/report-page').then((m) => m.ReportPage),
+  },
+  {
     path: 'privacy',
     title: 'titles.privacy',
     data: { doc: 'privacy' },

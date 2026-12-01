@@ -140,6 +140,10 @@ export function renderNotification(
       : t('notify.sanction.types.unknown'),
     until: formatWhen(params.endsAt ?? undefined, tz) ?? t('notify.unknownTime'),
     wipe: formatWhen(params.wipeAt, tz) ?? t('notify.unknownTime'),
+    erase: formatWhen(params.eraseAt, tz) ?? t('notify.unknownTime'),
+    complaint: params.complaintReason
+      ? (lookup(dict, `notify.complaintReasons.${params.complaintReason}`) ?? '')
+      : '',
   };
 
   const parts: string[] = [];
@@ -158,6 +162,10 @@ export function renderNotification(
       if (m && lookup(dict, `${key}_${m}`) !== undefined) key = `${key}_${m}`;
     }
     // Безстрокова санкція — без «до …».
+    if (kind === 'complaint.urgent' && params.guest) key = 'notify.complaint.urgent_guest';
+    if ((kind === 'game.content_removed' || kind === 'game.content_restored') && params.part) {
+      key = `notify.${kind}_${params.part}`;
+    }
     if (kind === 'sanction.imposed' && !params.endsAt) key = 'notify.sanction.imposed_permanent';
     // Бан давній, нове лише попередження про стирання даних.
     if (kind === 'sanction.imposed' && params.reminder) key = 'notify.sanction.imposed_reminder';
@@ -256,7 +264,12 @@ export function renderNotification(
     // Запрошення/нагадування оцінити: строк — окремим рядком (без дедлайну — без рядка).
     const closes = kind.startsWith('rating.') ? formatWhen(params.closesAt, tz) : null;
     if (closes) parts.push(t('notify.rating.until', { closes }));
-    const withReason = ['session.cancelled', 'sanction.imposed', 'appeal.decided'];
+    const withReason = [
+      'session.cancelled',
+      'sanction.imposed',
+      'appeal.decided',
+      'game.content_removed',
+    ];
     if (withReason.includes(kind) && params.reason) {
       parts.push(t('notify.reason', { reason: params.reason }));
     }

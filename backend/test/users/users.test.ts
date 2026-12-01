@@ -121,6 +121,7 @@ describe('GET /api/me', () => {
       uiPrefs: DEFAULT_UI_PREFS,
       myLimits: [],
       limitsConsent: false,
+      staffPending: false,
       legalPending: ['terms', 'privacy'],
       defaultView: 'player',
     });

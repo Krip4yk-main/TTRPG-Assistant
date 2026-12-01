@@ -18,6 +18,7 @@ import { clearSessionCookie } from '../auth/session.service.js';
 import { authIdentities } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { TG_LINK_PREFIX } from '../internal/internal.routes.js';
+import { exportMyData } from './export.service.js';
 import { acceptLegal } from './legal.service.js';
 import {
   changeAvatar,
@@ -79,6 +80,13 @@ export function usersRouter(deps: AppDeps): Router {
   router.put('/avatar', auth, requireActive, async (req, res) => {
     const input = updateAvatarSchema.parse(req.body);
     res.json(await changeAvatar(deps, req.user!.userId, input));
+  });
+
+  router.get('/export', auth, requireActive, async (req, res) => {
+    const data = await exportMyData(deps, req.user!.userId);
+    res.set('Cache-Control', 'no-store');
+    res.attachment(`nri-data-${data.exportedAt.slice(0, 10)}.json`);
+    res.type('application/json').send(JSON.stringify(data, null, 2));
   });
 
   router.post('/legal', auth, requireActive, async (req, res) => {

@@ -114,6 +114,29 @@ export class AccountSettings {
   /** `?error=CODE` після невдалої прив'язки Google чи Discord. */
   readonly error = input<string>();
 
+  protected readonly exporting = signal(false);
+  protected readonly exportError = signal<string | null>(null);
+
+  protected async exportData(): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    this.exportError.set(null);
+    try {
+      const url = URL.createObjectURL(await firstValueFrom(this.api.exportData()));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'nri-my-data.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url));
+    } catch (err) {
+      // Тіло помилки — Blob: код не прочитати, розрізняємо лише «забагато спроб».
+      const status = (err as { status?: number }).status;
+      this.exportError.set(status === 429 ? 'errors.RATE_LIMITED' : 'errors.INTERNAL');
+    } finally {
+      this.exporting.set(false);
+    }
+  }
+
   protected readonly me = this.auth.me;
   protected readonly identities = computed(() => this.me()?.identities ?? []);
   protected readonly hasTelegram = computed(() => this.has('telegram'));

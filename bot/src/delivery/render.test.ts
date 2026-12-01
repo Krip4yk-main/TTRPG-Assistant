@@ -36,6 +36,9 @@ describe('renderNotification', () => {
     'tester.report',
     'staff.telegram_required',
     'tour.reminder',
+    'account.erase_soon',
+    'complaint.urgent',
+    'report.guest',
     // Без однієї гри: перелік нових.
     'search.digest',
     // Без гри: здобуті ачівки.

@@ -27,6 +27,8 @@ import type {
   ComplaintDto,
   ComplaintStatus,
   DeadGameKind,
+  GameContentDto,
+  GameContentPart,
   ModerationLogDto,
   OwnerTransferInput,
   SanctionAppealStatus,
@@ -68,6 +70,17 @@ export class AdminApi {
     return this.http.get<AdminPageDto<ComplaintDto>>('/api/admin/complaints', {
       params: params({ status, cursor }),
     });
+  }
+
+  removeGameContent(id: number, part: GameContentPart, reason: string): Observable<GameContentDto> {
+    return this.http.post<GameContentDto>(`/api/admin/games/${id}/content/remove`, {
+      part,
+      reason,
+    });
+  }
+
+  restoreGameContent(id: number, part: GameContentPart): Observable<GameContentDto> {
+    return this.http.post<GameContentDto>(`/api/admin/games/${id}/content/restore`, { part });
   }
 
   dismissComplaint(id: number, note?: string): Observable<ComplaintDto> {

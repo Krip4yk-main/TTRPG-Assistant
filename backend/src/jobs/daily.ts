@@ -17,6 +17,7 @@ import {
   eraseDeactivated,
   purgeModeration,
   purgeReports,
+  warnDeactivated,
   purgeTombstones,
   purgeUnreadNotifications,
 } from './retention.js';
@@ -242,6 +243,7 @@ export async function runDaily(deps: AppDeps, now = new Date()): Promise<void> {
     ['purgeTombstones', () => purgeTombstones(deps, now)],
     ['purgeUnreadNotifications', () => purgeUnreadNotifications(deps, now)],
     ['purgeReports', () => purgeReports(deps, now)],
+    ['warnDeactivated', () => warnDeactivated(deps, now)],
     ['eraseDeactivated', () => eraseDeactivated(deps, now)],
     ['clearDeletedGmContacts', () => clearDeletedGmContacts(deps.db)],
     ['anonymiseErasedAuthors', () => anonymiseErasedAuthors(deps)],

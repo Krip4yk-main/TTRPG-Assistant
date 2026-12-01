@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { GameTermField, PauseReason } from './games.js';
 import type { PollCloseReason, PollKind } from './polls.js';
-import type { SanctionType } from './moderation.js';
+import type { ComplaintReason, GameContentPart, SanctionType } from './moderation.js';
 
 /** Категорії сповіщень; Telegram вмикається/вимикається для кожної окремо. */
 export const NOTIFICATION_CATEGORIES = [
@@ -81,7 +81,10 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * `game.play_again` (не з подій) — майстер опублікував копію гри, яку людина хотіла зіграти ще
  * (`gameId` — нова гра, `actor` — майстер). `game.invited` (не з подій) — майстер (`actor`) запросив
  * людину зі списку «Шукають гру». `tour.reminder` (не з подій, лише на сайті) — навчання не
- * пройдено: відмова чи покинутий показ; раз назавжди. Текст —
+ * пройдено: відмова чи покинутий показ; раз назавжди. `account.erase_soon` — деактивований акаунт
+ * ось-ось зітреться (`eraseAt`): єдине, що йде деактивованому. `complaint.urgent` — персоналу,
+ * термінова скарга; `report.guest` — звернення без акаунта. `game.content_removed` /
+ * `game.content_restored` — майстру: персонал прибрав чи повернув `part` (`reason`). Текст —
  * `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
@@ -138,6 +141,11 @@ export const NOTIFICATION_TYPES = [
   'year.recap',
   'game.invited',
   'tour.reminder',
+  'account.erase_soon',
+  'complaint.urgent',
+  'report.guest',
+  'game.content_removed',
+  'game.content_restored',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -146,6 +154,7 @@ export const SITE_ONLY_TYPES: readonly NotificationType[] = [
   'tester.report',
   'staff.telegram_required',
   'tour.reminder',
+  'report.guest',
 ];
 
 /** Дозволені офсети нагадувань, хвилини до початку сесії: 15 хв, 1 год, 3 год, 24 год, 48 год. */
@@ -243,6 +252,14 @@ export interface NotificationParams {
   more?: boolean;
   /** Здобуті ачівки (`achievement.earned`): ключі каталогу, раніші першими. */
   achievements?: string[];
+  /** Коли деактивований акаунт буде стерто (`account.erase_soon`, ISO UTC). */
+  eraseAt?: string;
+  /** Частина гри, яку прибрано чи повернуто (`game.content_*`). */
+  part?: GameContentPart;
+  /** Причина термінової скарги (`complaint.urgent`). */
+  complaintReason?: ComplaintReason;
+  /** `complaint.urgent` — звернення без акаунта. */
+  guest?: true;
   /** Рік підсумків (`year.recap`). */
   year?: number;
   /** Перші ачівки людини (`achievement.earned`) — за все зігране раніше. */
@@ -417,6 +434,9 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   // Персонал без Telegram — до налаштувань акаунта (там прив'язується Telegram).
   if (type === 'staff.telegram_required') return '/account';
   if (type === 'tour.reminder') return '/account#tour';
+  if (type === 'account.erase_soon') return '/login';
+  if (type === 'report.guest') return '/admin/reports';
+  if (type === 'complaint.urgent') return p.guest ? '/admin/reports' : '/admin/complaints';
   // Санкції — сторінка «Обмеження акаунта» (фронтенд, Task 5).
   if (type === 'sanction.imposed' || type === 'sanction.lifted' || type === 'appeal.decided') {
     return '/my-sanctions';

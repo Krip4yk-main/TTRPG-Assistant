@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
   DEACTIVATED_KEEP_DAYS,
+  ERASE_WARN_DAYS,
   MODERATION_KEEP_DAYS,
   REPORT_KEEP_DAYS,
   TOMBSTONE_KEEP_DAYS,
@@ -16,6 +17,7 @@ import {
   notifications,
   sanctionAppeals,
   sanctions,
+  telegramOutbox,
   testerReports,
   users,
 } from '../../src/db/schema/index.js';
@@ -25,8 +27,14 @@ import {
   purgeReports,
   purgeTombstones,
   purgeUnreadNotifications,
+  warnDeactivated,
 } from '../../src/jobs/retention.js';
 import { runDaily } from '../../src/jobs/daily.js';
+import {
+  claimOutbox,
+  enqueueTelegram,
+  type OutboxSource,
+} from '../../src/notifications/telegram-outbox.js';
 import { restoreAccount } from '../../src/users/restore.service.js';
 import { deleteAccount } from '../../src/users/users.service.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
@@ -65,11 +73,57 @@ describe('deactivated accounts', () => {
   }
   const row = async (id: number) => (await db.select().from(users).where(eq(users.id, id)))[0]!;
 
+  it('warned a week before in Telegram, though deactivated; not erased without it', async () => {
+    const id = await deactivated(DEACTIVATED_KEEP_DAYS - ERASE_WARN_DAYS);
+    const early = await deactivated(DEACTIVATED_KEEP_DAYS - ERASE_WARN_DAYS - 1);
+    await db.insert(authIdentities).values({ userId: id, provider: 'telegram', subject: '777' });
+    expect(await warnDeactivated(deps, NOW)).toBe(1);
+    expect(await warnDeactivated(deps, NOW)).toBe(0);
+    const [n] = await db.select().from(notifications).where(eq(notifications.userId, id));
+    expect(n).toMatchObject({
+      type: 'account.erase_soon',
+      payload: { eraseAt: new Date(NOW.getTime() + ERASE_WARN_DAYS * DAY).toISOString() },
+    });
+    expect(await db.select().from(notifications).where(eq(notifications.userId, early))).toEqual(
+      [],
+    );
+    await db.update(telegramOutbox).set({ createdAt: NOW });
+    const items = await claimOutbox(deps, {}, NOW);
+    expect(items.map((i) => [i.chatId, i.kind])).toEqual([['777', 'account.erase_soon']]);
+    expect(await eraseDeactivated(deps, new Date(NOW.getTime() + 6 * DAY))).toBe(0);
+    expect(await eraseDeactivated(deps, new Date(NOW.getTime() + 7 * DAY))).toBe(1);
+  });
+
+  it('other messages never go to a deactivated account; restoring drops the warning', async () => {
+    const id = await deactivated(DEACTIVATED_KEEP_DAYS);
+    await db.insert(authIdentities).values({ userId: id, provider: 'telegram', subject: '778' });
+    const [res] = await db
+      .insert(notifications)
+      .values({ userId: id, type: 'game.started', category: 'games', payload: {} })
+      .$returningId();
+    const rows = await db.select().from(notifications).where(eq(notifications.id, res!.id));
+    expect(await enqueueTelegram(db, rows as OutboxSource[], NOW)).toBe(0);
+    await warnDeactivated(deps, NOW);
+    await restoreAccount(deps, {
+      userId: id,
+      deletedAt: (await row(id)).deletedAt!.getTime(),
+      consume: () => Promise.resolve(true),
+    });
+    await db.update(telegramOutbox).set({ createdAt: NOW });
+    expect(await claimOutbox(deps, {}, NOW)).toEqual([]);
+    expect(
+      (await db.select().from(notifications).where(eq(notifications.userId, id))).map(
+        (x) => x.type,
+      ),
+    ).toEqual(['game.started']);
+  });
+
   it('erased after three years, not a day earlier; the rest is left alone', async () => {
     const old = await deactivated(DEACTIVATED_KEEP_DAYS);
     const fresh = await deactivated(DEACTIVATED_KEEP_DAYS - 1);
     const banned = await deactivated(DEACTIVATED_KEEP_DAYS + 9, { isBanned: true });
     const live = await person({ createdAt: daysAgo(9000) });
+    await warnDeactivated(deps, daysAgo(ERASE_WARN_DAYS));
     expect(await eraseDeactivated(deps, NOW)).toBe(1);
     expect(await row(old)).toMatchObject({ birthDate: null, deletedNickname: null });
     expect(await db.select().from(authIdentities).where(eq(authIdentities.userId, old))).toEqual(
@@ -84,6 +138,7 @@ describe('deactivated accounts', () => {
     const id = await deactivated(DEACTIVATED_KEEP_DAYS + 1);
     await deactivated(DEACTIVATED_KEEP_DAYS + 1);
     await deactivated(DEACTIVATED_KEEP_DAYS + 1);
+    await warnDeactivated(deps, daysAgo(ERASE_WARN_DAYS));
     await restoreAccount(deps, {
       userId: id,
       deletedAt: (await row(id)).deletedAt!.getTime(),
@@ -218,6 +273,7 @@ it('the daily job runs them', async () => {
     .update(users)
     .set({ deletedAt: daysAgo(DEACTIVATED_KEEP_DAYS + 1) })
     .where(eq(users.id, u.id));
+  await runDaily(deps, daysAgo(ERASE_WARN_DAYS));
   await runDaily(deps, NOW);
   const [after] = await db.select().from(users).where(eq(users.id, u.id));
   expect(after!.birthDate).toBeNull();

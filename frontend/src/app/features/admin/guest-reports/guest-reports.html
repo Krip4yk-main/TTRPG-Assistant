@@ -1,0 +1,70 @@
+<div class="toolbar">
+  <mat-button-toggle-group
+    class="filter nri-wrap-toggles"
+    hideSingleSelectionIndicator
+    [value]="filter()"
+    (change)="setFilter($event.value)"
+    [attr.aria-label]="'admin.filter' | translate"
+  >
+    @for (f of filters; track f) {
+      <mat-button-toggle [value]="f">{{
+        'admin.testerReports.filter.' + f | translate
+      }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+</div>
+
+<div class="notice-area" aria-live="polite">
+  @if (notice(); as key) {
+    <p class="nri-notice">{{ key | translate }}</p>
+  }
+</div>
+
+<ul class="list">
+  @for (r of list.items(); track r.id) {
+    <li class="nri-card item" [attr.data-report]="r.id">
+      <div class="item-head">
+        <h2>{{ 'report.reasons.' + r.reason | translate }}</h2>
+        <span class="status" [attr.data-status]="r.status">{{
+          'admin.testerReports.status.' + r.status | translate
+        }}</span>
+        <span class="nri-muted">{{ r.createdAt | adminDate }}</span>
+        @if (r.status === 'new') {
+          <nri-complaint-due [reason]="r.reason" [createdAt]="r.createdAt" />
+        }
+      </div>
+      <p class="text">{{ r.message }}</p>
+      <dl class="meta">
+        <div>
+          <dt>{{ 'report.page' | translate }}</dt>
+          <dd class="text">{{ r.pageUrl }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'report.contact' | translate }}</dt>
+          <dd class="text contact">{{ r.contact }}</dd>
+        </div>
+        @if (r.status === 'processed') {
+          <div>
+            <dt>{{ 'admin.testerReports.processed' | translate }}</dt>
+            <dd>
+              <nri-admin-user-ref [user]="r.processedBy" />
+              <span class="nri-muted">{{ r.processedAt | adminDate }}</span>
+              @if (r.note) {
+                <p class="text">{{ r.note }}</p>
+              }
+            </dd>
+          </div>
+        }
+      </dl>
+      @if (r.status === 'new') {
+        <div class="actions">
+          <button mat-flat-button type="button" class="process" (click)="process(r)">
+            <mat-icon aria-hidden="true">done</mat-icon>
+            {{ 'admin.reports.process' | translate }}
+          </button>
+        </div>
+      }
+    </li>
+  }
+</ul>
+<nri-admin-pager [list]="list" />

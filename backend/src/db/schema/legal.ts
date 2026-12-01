@@ -11,7 +11,7 @@ import type { LegalDoc } from '@nri/shared';
 import { users } from './users.js';
 
 // drizzle-kit не вміє вантажити ESM-пакет @nri/shared: значення — тут, збіг — через `satisfies`.
-const LEGAL_DOC_KEYS = ['terms', 'privacy', 'limits'] as const satisfies LegalDoc[];
+const LEGAL_DOC_KEYS = ['terms', 'privacy', 'limits', 'staff'] as const satisfies LegalDoc[];
 
 /**
  * Хто яку редакцію правового тексту прийняв (План 38); `limits` — згода на «Мої межі», її

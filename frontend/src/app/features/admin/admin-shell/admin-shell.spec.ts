@@ -62,6 +62,7 @@ describe('AdminShell', () => {
   it('a moderator sees complaints, users, appeals, ratings, texts and dead games — no roles, catalog, sponsors or log', async () => {
     expect(await tabsFor('moderator')).toEqual([
       'complaints',
+      'reports',
       'users',
       'appeals',
       'ratings',
@@ -75,6 +76,7 @@ describe('AdminShell', () => {
     async (role) => {
       expect(await tabsFor(role)).toEqual([
         'complaints',
+        'reports',
         'users',
         'appeals',
         'ratings',

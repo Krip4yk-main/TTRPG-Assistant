@@ -14,8 +14,11 @@ import { LEGAL_OWNER } from '../legal-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LegalContact {
-  protected readonly owner = LEGAL_OWNER;
   private readonly config = inject(PublicConfigStore);
+  protected readonly owner = computed(() => this.config.owner()?.name ?? LEGAL_OWNER);
+  protected readonly address = computed(() => this.config.owner()?.address ?? null);
+  protected readonly phone = computed(() => this.config.owner()?.phone ?? null);
+  protected readonly phoneHref = computed(() => `tel:${this.phone()?.replace(/[^+\d]/g, '')}`);
   protected readonly email = this.config.contactEmail;
   /** Доки налаштування вантажаться, запасного контакту не показуємо. */
   protected readonly known = computed(() => this.config.loaded() || this.config.failed());

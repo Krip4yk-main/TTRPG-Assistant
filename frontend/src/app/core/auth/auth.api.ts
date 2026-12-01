@@ -87,6 +87,11 @@ export class AuthApi {
     return this.http.put<MeDto>('/api/me/limits', { limits, ...(consent ? { consent } : {}) });
   }
 
+  /** «Завантажити мої дані» (JSON). */
+  exportData(): Observable<Blob> {
+    return this.http.get('/api/me/export', { responseType: 'blob' });
+  }
+
   /** Прийняти чинну редакцію умов чи політики. */
   acceptLegal(input: AcceptLegalInput): Observable<MeDto> {
     return this.http.post<MeDto>('/api/me/legal', input);

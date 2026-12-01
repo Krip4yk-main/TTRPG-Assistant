@@ -358,6 +358,22 @@
       <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
       <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>
     </p>
+    <h3>{{ 'account.export.title' | translate }}</h3>
+    <p class="nri-muted">{{ 'account.export.hint' | translate }}</p>
+    <button
+      mat-stroked-button
+      type="button"
+      class="export-data"
+      [disabled]="exporting()"
+      (click)="exportData()"
+    >
+      {{ 'account.export.button' | translate }}
+    </button>
+    <div aria-live="polite">
+      @if (exportError(); as key) {
+        <p class="nri-alert" role="alert">{{ key | translate }}</p>
+      }
+    </div>
   </section>
 
   <!-- Небезпечна зона -->

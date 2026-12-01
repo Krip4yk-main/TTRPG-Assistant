@@ -21,6 +21,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   isRestrictedGame,
+  ageOn,
   localDate,
   oneshotPhase,
   windowEnd,
@@ -206,6 +207,11 @@ export class GameDetails {
   private seq = 0;
 
   protected readonly signedIn = this.auth.isAuthenticated;
+  /** Немає 18 (за поясом людини). */
+  private readonly isMinor = computed(() => {
+    const me = this.auth.me();
+    return !!me?.birthDate && ageOn(me.birthDate, localDate(new Date(), me.timezone)) < 18;
+  });
 
   protected readonly restricted = computed<RestrictedGameDto | null>(() => {
     const g = this.view();
@@ -853,6 +859,7 @@ export class GameDetails {
         questions: g.applicationQuestions,
         safety: this.safety(),
         blockedPlayer: !!g.blockedPlayer,
+        minorPaid: !!g.priceUah && this.isMinor(),
       };
       const ref = this.dialog.open<ApplyDialog, ApplyDialogData, ApplyDialogResult>(ApplyDialog, {
         data,

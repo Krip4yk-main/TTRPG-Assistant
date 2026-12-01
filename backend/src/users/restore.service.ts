@@ -1,10 +1,10 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { DEACTIVATED_KEEP_DAYS, type RestorableAccountDto } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import { revokeAllUserSessions, revokeTokenHashes } from '../auth/session.service.js';
 import { retryDeadlock } from '../db/errors.js';
-import { calendarFeeds, sessions, users } from '../db/schema/index.js';
+import { calendarFeeds, sessions, users, notifications } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
 import { AppError } from '../http/errors.js';
 import { cancelPendingOutbox } from '../notifications/telegram-outbox.js';
@@ -106,6 +106,10 @@ export async function restoreAccount(
       await tx.delete(sessions).where(eq(sessions.userId, userId));
       await tx.delete(calendarFeeds).where(eq(calendarFeeds.userId, userId));
       await cancelPendingOutbox(tx, userId, 'unlinked');
+      // Попередження про стирання вже не про цей акаунт.
+      await tx
+        .delete(notifications)
+        .where(and(eq(notifications.userId, userId), eq(notifications.type, 'account.erase_soon')));
       await recomputeAvatar(tx, userId);
       await markRatingDeadlines(tx, userId, now);
       await consumeOrAbort(access);

@@ -7,6 +7,7 @@ import {
   type AcceptLegalInput,
   type LegalDoc,
   type MeDto,
+  type UserRole,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -52,11 +53,13 @@ async function currentAcceptances(q: DbLike, userId: number): Promise<Set<LegalD
 export async function legalState(
   q: DbLike,
   userId: number,
-): Promise<Required<Pick<MeDto, 'legalPending' | 'limitsConsent'>>> {
+  role: UserRole,
+): Promise<Required<Pick<MeDto, 'legalPending' | 'limitsConsent' | 'staffPending'>>> {
   const accepted = await currentAcceptances(q, userId);
   return {
     legalPending: ACCEPTED_LEGAL_DOCS.filter((d) => !accepted.has(d)),
     limitsConsent: accepted.has('limits'),
+    staffPending: role !== 'user' && !accepted.has('staff'),
   };
 }
 

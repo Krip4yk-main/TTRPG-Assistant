@@ -16,7 +16,8 @@ export type LogTargetType =
   | 'game'
   | 'game_system'
   | 'sponsor'
-  | 'text_alert';
+  | 'text_alert'
+  | 'guest_report';
 
 export interface LogEntry {
   /** `null` — система (задача строків тощо). */

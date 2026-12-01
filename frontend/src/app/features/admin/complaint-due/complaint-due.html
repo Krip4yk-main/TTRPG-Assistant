@@ -1,0 +1,6 @@
+@if (due(); as at) {
+  <strong class="due" [class.late]="late()">{{
+    (late() ? 'admin.complaints.late' : 'admin.complaints.due')
+      | translate: { date: at | adminDate }
+  }}</strong>
+}

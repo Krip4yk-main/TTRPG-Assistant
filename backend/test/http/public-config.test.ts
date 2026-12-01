@@ -32,6 +32,7 @@ describe('GET /api/public-config', () => {
       unlistedGames: true,
       gamesChannelUrl: null,
       contactEmail: null,
+      owner: { name: null, address: null, phone: null },
     });
   });
 
@@ -53,6 +54,7 @@ describe('GET /api/public-config', () => {
       unlistedGames: true,
       gamesChannelUrl: null,
       contactEmail: null,
+      owner: { name: null, address: null, phone: null },
     });
   });
 
@@ -77,6 +79,22 @@ describe('GET /api/public-config', () => {
     );
   });
 
+  it('shows the owner details from .env; a malformed phone stops the start', async () => {
+    const res = await request(
+      await appWith({
+        LEGAL_OWNER_NAME: 'Test Owner',
+        LEGAL_OWNER_ADDRESS: 'Test street, 1',
+        LEGAL_OWNER_PHONE: '+380 00 000 00 00',
+      }),
+    ).get('/api/public-config');
+    expect(publicConfigSchema.parse(res.body).owner).toEqual({
+      name: 'Test Owner',
+      address: 'Test street, 1',
+      phone: '+380 00 000 00 00',
+    });
+    await expect(appWith({ LEGAL_OWNER_PHONE: 'call me' })).rejects.toThrow('LEGAL_OWNER_PHONE');
+  });
+
   it('needs both parts of a provider (id+secret, username+token)', async () => {
     const app = await appWith({
       TELEGRAM_BOT_USERNAME: 'nri_test_bot',
@@ -92,6 +110,7 @@ describe('GET /api/public-config', () => {
       unlistedGames: true,
       gamesChannelUrl: null,
       contactEmail: null,
+      owner: { name: null, address: null, phone: null },
     });
   });
 
@@ -118,6 +137,7 @@ describe('GET /api/public-config', () => {
       'contactEmail',
       'gamesChannelEnabled',
       'gamesChannelUrl',
+      'owner',
       'providers',
       'telegramBotUsername',
       'telegramOidc',

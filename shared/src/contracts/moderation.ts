@@ -2,6 +2,8 @@ import { z } from 'zod';
 import type { UserRole } from './me.js';
 import type { RatingCriterion, RatingKind, RatingRole } from './ratings.js';
 
+export const MODERATION_TEXT_MAX = 2000;
+
 /** Причини скарг (порядок — як у формі). */
 export const COMPLAINT_REASONS = [
   'scam',
@@ -9,9 +11,77 @@ export const COMPLAINT_REASONS = [
   'no_show',
   'agreement_violation',
   'inappropriate_content',
+  'minor_threat',
+  'copyright',
   'other',
 ] as const;
 export type ComplaintReason = (typeof COMPLAINT_REASONS)[number];
+
+/** Розглядаються першими: строк відповіді — години від подання. */
+export const COMPLAINT_DUE_HOURS: Partial<Record<ComplaintReason, number>> = {
+  minor_threat: 24,
+  copyright: 24,
+};
+export const URGENT_COMPLAINT_REASONS = Object.keys(COMPLAINT_DUE_HOURS) as ComplaintReason[];
+
+/** Що персонал може прибрати з гри за скаргою (і повернути). */
+export const GAME_CONTENT_PARTS = ['cover', 'description'] as const;
+export type GameContentPart = (typeof GAME_CONTENT_PARTS)[number];
+
+/** `POST /api/admin/games/:id/content/remove`; повернення — `/restore` без причини. */
+export const gameContentRemoveSchema = z
+  .object({ part: z.enum(GAME_CONTENT_PARTS), reason: z.string().trim().min(1).max(2000) })
+  .strict();
+export type GameContentRemoveInput = z.input<typeof gameContentRemoveSchema>;
+export const gameContentRestoreSchema = z.object({ part: z.enum(GAME_CONTENT_PARTS) }).strict();
+export type GameContentRestoreInput = z.input<typeof gameContentRestoreSchema>;
+
+/** Що є в грі зараз і що прибрано персоналом. */
+export interface GameContentDto {
+  present: GameContentPart[];
+  removed: GameContentPart[];
+}
+
+/** Причини звернень без акаунта. */
+export const GUEST_REPORT_REASONS = [
+  'copyright',
+  'minor_threat',
+  'inappropriate_content',
+  'privacy',
+  'other',
+] as const;
+export type GuestReportReason = (typeof GUEST_REPORT_REASONS)[number];
+export const GUEST_REPORT_STATUSES = ['new', 'processed'] as const;
+export type GuestReportStatus = (typeof GUEST_REPORT_STATUSES)[number];
+export const GUEST_REPORT_CONTACT_MAX = 255;
+export const GUEST_REPORT_URL_MAX = 512;
+
+/** `POST /api/reports` (без входу): `website` — приманка для ботів, людина її не бачить. */
+export const guestReportInputSchema = z
+  .object({
+    reason: z.enum(GUEST_REPORT_REASONS),
+    pageUrl: z.string().trim().min(1).max(GUEST_REPORT_URL_MAX),
+    message: z.string().trim().min(10).max(MODERATION_TEXT_MAX),
+    contact: z.string().trim().min(3).max(GUEST_REPORT_CONTACT_MAX),
+    website: z.string().max(200).optional(),
+  })
+  .strict();
+export type GuestReportInput = z.input<typeof guestReportInputSchema>;
+
+/** Query `GET /api/admin/reports`: новіші першими. */
+export const guestReportsQuerySchema = z.object({
+  status: z.preprocess((v) => (v === '' ? undefined : v), z.enum(GUEST_REPORT_STATUSES).optional()),
+  cursor: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+/** `POST /api/admin/reports/:id/process`. */
+export const guestReportProcessSchema = z
+  .object({ note: z.string().trim().max(MODERATION_TEXT_MAX).optional() })
+  .strict();
 
 /** `new` — нерозглянута; `dismissed` — відхилена; `actioned` — вжито заходів (є санкція). */
 export const COMPLAINT_STATUSES = ['new', 'dismissed', 'actioned'] as const;
@@ -58,8 +128,6 @@ export type RatingModerationState = (typeof RATING_MODERATION_STATES)[number];
 /** Ролі, які можна призначити через `PUT /api/admin/users/:publicId/role` (власника — лише передачею). */
 export const ASSIGNABLE_ROLES = ['user', 'moderator', 'admin'] as const satisfies UserRole[];
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
-
-export const MODERATION_TEXT_MAX = 2000;
 
 /** Обов'язковий текст ≤ 2000 після trim. */
 const requiredText = z.string().trim().min(1).max(MODERATION_TEXT_MAX);
@@ -176,7 +244,7 @@ export interface ComplaintDto {
   id: number;
   reporter: ModerationUserRefDto | null;
   targetUser: ModerationUserRefDto | null;
-  targetGame: { id: number; title: string } | null;
+  targetGame: { id: number; title: string; content?: GameContentDto } | null;
   reason: ComplaintReason;
   message: string;
   status: ComplaintStatus;
@@ -184,6 +252,20 @@ export interface ComplaintDto {
   /** ISO 8601 UTC. */
   resolvedAt: string | null;
   sanctionId: number | null;
+  createdAt: string;
+}
+
+/** Звернення без акаунта для персоналу. */
+export interface GuestReportDto {
+  id: number;
+  reason: GuestReportReason;
+  pageUrl: string;
+  message: string;
+  contact: string;
+  status: GuestReportStatus;
+  processedBy: ModerationUserRefDto | null;
+  processedAt: string | null;
+  note: string | null;
   createdAt: string;
 }
 

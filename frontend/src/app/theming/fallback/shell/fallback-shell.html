@@ -124,6 +124,7 @@
     >
     <a routerLink="/terms">{{ 'shell.terms' | translate }}</a>
     <a routerLink="/privacy">{{ 'shell.privacy' | translate }}</a>
+    <a routerLink="/terms" fragment="contacts">{{ 'shell.contacts' | translate }}</a>
     @if (channelUrl(); as url) {
       <a [href]="url" target="_blank" rel="noopener noreferrer">{{
         'shell.channel' | translate

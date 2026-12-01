@@ -5,6 +5,8 @@ export const LEGAL_DOCS = {
   terms: '2026-12-01',
   privacy: '2026-12-01',
   limits: '2026-11-29',
+  /** Нерозголошення для персоналу (приймають із роллю модератора й вище). */
+  staff: '2026-12-01',
 } as const;
 export type LegalDoc = keyof typeof LEGAL_DOCS;
 
@@ -19,7 +21,9 @@ export const acceptedLegalSchema = z.object({ terms: version, privacy: version }
 export type AcceptedLegal = z.infer<typeof acceptedLegalSchema>;
 
 /** `POST /api/me/legal` → `MeDto`. Версія має бути чинною. */
-export const acceptLegalSchema = z.object({ doc: z.enum(ACCEPTED_LEGAL_DOCS), version }).strict();
+export const acceptLegalSchema = z
+  .object({ doc: z.enum([...ACCEPTED_LEGAL_DOCS, 'staff']), version })
+  .strict();
 export type AcceptLegalInput = z.infer<typeof acceptLegalSchema>;
 
 /** Версія згоди в `PUT /api/me/limits`. */

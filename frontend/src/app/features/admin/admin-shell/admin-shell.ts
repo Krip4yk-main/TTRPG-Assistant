@@ -5,6 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { UserRole } from '@nri/shared';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { roleAtLeast } from '../../../core/auth/roles';
+import { StaffTerms } from '../staff-terms/staff-terms';
 
 interface AdminTab {
   path: string;
@@ -14,6 +15,7 @@ interface AdminTab {
 
 const TABS: readonly AdminTab[] = [
   { path: 'complaints', label: 'admin.tabs.complaints', min: 'moderator' },
+  { path: 'reports', label: 'admin.tabs.reports', min: 'moderator' },
   { path: 'users', label: 'admin.tabs.users', min: 'moderator' },
   { path: 'appeals', label: 'admin.tabs.appeals', min: 'moderator' },
   { path: 'ratings', label: 'admin.tabs.ratings', min: 'moderator' },
@@ -29,13 +31,15 @@ const TABS: readonly AdminTab[] = [
 /** Каркас розділу «Адмінка»: заголовок і вкладки за роллю (навігація маршрутами). */
 @Component({
   selector: 'nri-admin-shell',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatTabsModule, TranslatePipe],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatTabsModule, StaffTerms, TranslatePipe],
   templateUrl: './admin-shell.html',
   styleUrl: './admin-shell.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminShell {
   private readonly auth = inject(AuthStore);
+  /** Спершу — нерозголошення. */
+  protected readonly pending = computed(() => this.auth.me()?.staffPending === true);
   protected readonly tabs = computed(() => {
     const role = this.auth.me()?.role;
     return TABS.filter((t) => roleAtLeast(role, t.min));

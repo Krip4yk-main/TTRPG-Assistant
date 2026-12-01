@@ -98,6 +98,9 @@ export function buttonsFor(
 /** Каже дату незворотного стирання даних (План 38): категорію не вимкнути, за добу не застаріває. */
 const isWipeNotice = (p: OutboxSource['payload']): boolean => p.wipeAt !== undefined;
 
+/** Деактивований акаунт ось-ось зітреться: єдине, що йде деактивованому. */
+const isEraseNotice = (kind: string): boolean => kind === 'account.erase_soon';
+
 /** Попередження про стирання: тимчасові збої не остаточні — щогодини тиждень, далі раз на добу. */
 const WIPE_RETRY_MAX_MS = 60 * 60_000;
 const WIPE_RETRY_DAILY_AFTER_MS = 7 * DAY_MS;
@@ -132,17 +135,15 @@ export async function enqueueTelegram(
       userId: authIdentities.userId,
       subject: authIdentities.subject,
       timeZone: users.timezone,
+      status: users.status,
     })
     .from(authIdentities)
     .innerJoin(users, eq(users.id, authIdentities.userId))
-    .where(
-      and(
-        eq(authIdentities.provider, 'telegram'),
-        inArray(authIdentities.userId, userIds),
-        // Ідентичність видаленого акаунта лишається, але писати йому не можна.
-        ne(users.status, 'deleted'),
-      ),
-    );
+    .where(and(eq(authIdentities.provider, 'telegram'), inArray(authIdentities.userId, userIds)));
+  // Ідентичність видаленого акаунта лишається, але писати йому не можна — крім попередження про
+  // стирання.
+  const deleted = new Set(idents.filter((i) => i.status === 'deleted').map((i) => i.userId));
+  rows = rows.filter((r) => !deleted.has(r.userId) || isEraseNotice(r.type));
   if (idents.length === 0) return 0;
   const chatOf = new Map(idents.map((i) => [i.userId, i.subject]));
   const zoneOf = new Map(idents.map((i) => [i.userId, i.timeZone]));
@@ -198,7 +199,7 @@ export async function enqueueTelegram(
     const chatId = chatOf.get(r.userId);
     if (chatId === undefined) return [];
     const on = (prefsOf.get(r.userId) ?? defaults)[r.category] !== false;
-    if (!on && !isWipeNotice(r.payload)) return [];
+    if (!on && !isWipeNotice(r.payload) && !isEraseNotice(r.type)) return [];
     const quietEnd = quietEndOf.get(r.userId) ?? null;
     const urgent = quietEnd !== null && isUrgent(r.type, r.payload, now, quietEnd);
     return [
@@ -308,6 +309,7 @@ export async function claimOutbox(
           uiTheme: users.uiTheme,
           role: users.role,
           timeZone: users.timezone,
+          status: users.status,
         })
         .from(authIdentities)
         .innerJoin(users, eq(users.id, authIdentities.userId))
@@ -315,13 +317,15 @@ export async function claimOutbox(
           and(
             eq(authIdentities.provider, 'telegram'),
             inArray(authIdentities.userId, [...new Set(rows.map((r) => r.userId))]),
-            ne(users.status, 'deleted'),
           ),
         );
+      const deleted = new Set(idents.filter((i) => i.status === 'deleted').map((i) => i.userId));
+      const mayWrite = (r: { userId: number; kind: string }) =>
+        !deleted.has(r.userId) || isEraseNotice(r.kind);
       const chatOf = new Map(idents.map((i) => [i.userId, i.subject]));
       // Голос тексту — дизайн одержувача саме зараз (порожній чи невідомий — дефолт).
       const themeOf = new Map(idents.map((i) => [i.userId, resolveTheme(i.uiTheme, i.role)]));
-      const linked = rows.filter((r) => chatOf.get(r.userId) === r.chatId);
+      const linked = rows.filter((r) => chatOf.get(r.userId) === r.chatId && mayWrite(r));
       // Дата стирання — від цієї видачі; бан уже знято чи попередження замінено — не видаємо.
       const wipeDates = await currentWipeDates(
         tx,
@@ -342,7 +346,7 @@ export async function claimOutbox(
         now,
       );
       const live = linked.filter((r) => !outdated.includes(r) && !deferred.has(r.id));
-      const orphaned = rows.filter((r) => chatOf.get(r.userId) !== r.chatId);
+      const orphaned = rows.filter((r) => chatOf.get(r.userId) !== r.chatId || !mayWrite(r));
       if (orphaned.length > 0) {
         await tx
           .update(telegramOutbox)

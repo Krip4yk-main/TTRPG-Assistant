@@ -4,25 +4,27 @@
     @if (data.text) {
       <p class="explain">{{ data.text | translate: data.params }}</p>
     }
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ data.label | translate }}</mat-label>
-      <textarea
-        matInput
-        class="text"
-        rows="4"
-        [required]="data.required"
-        formControlName="text"
-        [attr.maxlength]="max"
-      ></textarea>
-      <mat-hint align="end">{{
-        'moderation.counter' | translate: { count: length(), max: max }
-      }}</mat-hint>
-      @if (text.hasError('required')) {
-        <mat-error>{{ 'admin.reasonRequired' | translate }}</mat-error>
-      } @else if (text.hasError('maxlength')) {
-        <mat-error>{{ 'moderation.tooLong' | translate: { max: max } }}</mat-error>
-      }
-    </mat-form-field>
+    @if (!data.noInput) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ data.label | translate }}</mat-label>
+        <textarea
+          matInput
+          class="text"
+          rows="4"
+          [required]="data.required"
+          formControlName="text"
+          [attr.maxlength]="max"
+        ></textarea>
+        <mat-hint align="end">{{
+          'moderation.counter' | translate: { count: length(), max: max }
+        }}</mat-hint>
+        @if (text.hasError('required')) {
+          <mat-error>{{ 'admin.reasonRequired' | translate }}</mat-error>
+        } @else if (text.hasError('maxlength')) {
+          <mat-error>{{ 'moderation.tooLong' | translate: { max: max } }}</mat-error>
+        }
+      </mat-form-field>
+    }
 
     <div aria-live="assertive">
       @if (error(); as key) {

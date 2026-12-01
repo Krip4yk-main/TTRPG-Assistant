@@ -22,5 +22,13 @@ export const publicConfigSchema = z.object({
   gamesChannelUrl: z.string().min(1).nullable().optional(),
   /** Публічний email для звернень (План 38); `null` — не задано, немає — старий бекенд. */
   contactEmail: z.email().nullable().optional(),
+  /** Реквізити власника; `null` — не задано, немає — старий бекенд. */
+  owner: z
+    .object({
+      name: z.string().min(1).nullable(),
+      address: z.string().min(1).nullable(),
+      phone: z.string().min(1).nullable(),
+    })
+    .optional(),
 });
 export type PublicConfigDto = z.infer<typeof publicConfigSchema>;

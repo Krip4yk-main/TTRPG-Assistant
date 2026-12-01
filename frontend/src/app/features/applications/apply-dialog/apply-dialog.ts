@@ -60,6 +60,8 @@ export interface ApplyDialogData {
   questions: string[];
   /** Безпека гри (інструменти, межі, завіси); нічого не заповнено — `null`/немає. */
   safety?: SafetyView | null;
+  /** Платна гра, а людині немає 18: нагадати про згоду батьків. */
+  minorPaid?: boolean;
   /** У грі є заблокований глядачем гравець (без імені). */
   blockedPlayer?: boolean;
 }

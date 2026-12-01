@@ -540,6 +540,13 @@
       "when": 1796137979872,
       "tag": "0076_wild_dark_beast",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "5",
+      "when": 1796150218822,
+      "tag": "0077_plan52_legal",
+      "breakpoints": true
     }
   ]
 }

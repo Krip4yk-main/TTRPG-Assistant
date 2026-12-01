@@ -12,3 +12,5 @@ export const TOMBSTONE_KEEP_DAYS = 365;
 export const UNREAD_NOTIFICATION_KEEP_DAYS = 365;
 /** Відгуки про сервіс. */
 export const REPORT_KEEP_DAYS = 2 * 365;
+/** За стільки днів до автостирання деактивованого акаунта — попередження в Telegram. */
+export const ERASE_WARN_DAYS = 7;

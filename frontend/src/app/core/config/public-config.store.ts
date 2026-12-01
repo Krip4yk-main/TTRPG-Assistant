@@ -9,6 +9,8 @@ const EMPTY: PublicConfigDto = {
   providers: { telegram: false, google: false, discord: false },
 };
 
+const textOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 
 /**
@@ -40,6 +42,11 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
     unlistedGames: r?.unlistedGames === true,
     gamesChannelUrl: typeof url === 'string' && /^https:\/\//.test(url) ? url : null,
     contactEmail: typeof email === 'string' && /^[^\s@?&]+@[^\s@?&]+$/.test(email) ? email : null,
+    owner: {
+      name: textOrNull(r?.owner?.name),
+      address: textOrNull(r?.owner?.address),
+      phone: textOrNull(r?.owner?.phone),
+    },
   };
 }
 
@@ -76,6 +83,8 @@ export class PublicConfigStore {
 
   /** Публічний email для звернень (умови, політика); `null` — не задано. */
   readonly contactEmail = computed(() => this.state().contactEmail ?? null);
+  /** Реквізити власника з налаштувань сервера. */
+  readonly owner = computed(() => this.state().owner ?? null);
 
   /** Дочікується успішного завантаження (повторює спробу, якщо попередня не вдалась). */
   ensureLoaded(): Promise<void> {
