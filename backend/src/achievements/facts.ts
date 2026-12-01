@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, lte, min, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, lte, min, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
   authIdentities,
@@ -10,23 +10,38 @@ import {
   testerReports,
   users,
 } from '../db/schema/index.js';
-import { countedSessions, type KeptWordFact, type SessionFact, type UserFacts } from './rules.js';
+import {
+  countedSessions,
+  type KeptWordFact,
+  type Qualified,
+  type SessionFact,
+  type UserFacts,
+} from './rules.js';
 
 const DAY = 86_400_000;
 /** Акаунт рахується серед «різних людей» лише старшим за стільки. */
 export const QUALIFY_AGE_MS = 7 * DAY;
 
+/**
+ * Сесія без жодної позначки присутності, закрита пізніше, ніж за стільки після кінця, не
+ * зараховується: так закривають покинуті ігри, у які могли й не зіграти.
+ */
+const UNMARKED_CLOSE_MS = 14 * DAY;
+
 export interface FactsBatch {
   facts: Map<number, UserFacts>;
-  qualified: (userId: number) => boolean;
+  qualified: Qualified;
 }
 
 interface GameSessionRow {
   id: number;
   gameId: number;
   startsAt: Date;
+  /** Справжній кінець: запланований або раніший, якщо майстер завершив раніше. */
   endsAt: Date;
   hasSummary: boolean;
+  doneAt: Date;
+  plannedEnd: Date;
 }
 
 /** Ігри, у яких ці люди ведуть чи колись були учасниками. */
@@ -66,6 +81,7 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
         gameId: gameSessions.gameId,
         startsAt: gameSessions.startsAt,
         durationMinutes: gameSessions.durationMinutes,
+        doneAt: gameSessions.doneAt,
         hasSummary: sql<number>`(${gameSessions.summary} is not null and ${gameSessions.summary} <> '')`,
       })
       .from(gameSessions)
@@ -88,14 +104,21 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
       .where(inArray(gameMembers.gameId, [...gameIds])),
   ]);
   const rows: GameSessionRow[] = sessions
-    .map((s) => ({
-      id: s.id,
-      gameId: s.gameId,
-      startsAt: s.startsAt,
-      endsAt: new Date(s.startsAt.getTime() + s.durationMinutes * 60_000),
-      hasSummary: Boolean(Number(s.hasSummary)),
-    }))
-    .filter((s) => s.endsAt <= now);
+    .map((s) => {
+      const plannedEnd = new Date(s.startsAt.getTime() + s.durationMinutes * 60_000);
+      const doneAt = s.doneAt ?? plannedEnd;
+      return {
+        id: s.id,
+        gameId: s.gameId,
+        startsAt: s.startsAt,
+        endsAt: doneAt < plannedEnd ? doneAt : plannedEnd,
+        hasSummary: Boolean(Number(s.hasSummary)),
+        doneAt,
+        plannedEnd,
+      };
+    })
+    // Завершена ще до початку (гру закрили раніше, ніж зіграли) — не проведена.
+    .filter((s) => s.doneAt >= s.startsAt && s.endsAt <= now);
   const ids = rows.map((s) => s.id);
   const [attendance, rsvp] = ids.length
     ? await Promise.all([
@@ -112,16 +135,25 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
     : [[], []];
   const key = (s: number, u: number) => `${s}:${u}`;
   const marked = new Map(attendance.map((a) => [key(a.sessionId, a.userId), a.present]));
+  const withMarks = new Set(attendance.map((a) => a.sessionId));
   const answers = new Map(rsvp.map((r) => [key(r.sessionId, r.userId), r.status]));
   const membersOf = new Map<number, typeof members>();
   for (const m of members) membersOf.set(m.gameId, [...(membersOf.get(m.gameId) ?? []), m]);
 
-  const built = rows.map((s) => {
-    // Учасники на час сесії (повторний вступ — кілька рядків тієї самої людини).
+  const played = rows.filter(
+    (s) => withMarks.has(s.id) || s.doneAt.getTime() - s.plannedEnd.getTime() <= UNMARKED_CLOSE_MS,
+  );
+  const built = played.map((s) => {
+    // За столом: позначені майстром, а без позначки — лише ті, хто був у грі від початку до
+    // кінця сесії (повторний вступ — кілька рядків тієї самої людини).
     const atTable = [
       ...new Set(
         (membersOf.get(s.gameId) ?? [])
-          .filter((m) => m.joinedAt < s.endsAt && (m.leftAt === null || m.leftAt > s.startsAt))
+          .filter(
+            (m) =>
+              marked.has(key(s.id, m.userId)) ||
+              (m.joinedAt <= s.startsAt && (m.leftAt === null || m.leftAt >= s.endsAt)),
+          )
           .map((m) => m.userId),
       ),
     ];
@@ -190,14 +222,14 @@ export async function loadFacts(
   ]);
   const byId = new Map(people.map((p) => [p.id, p]));
   const linked = new Set(identities.map((i) => i.userId));
-  const qualified = (id: number): boolean => {
+  const qualified: Qualified = (id, at) => {
     const p = byId.get(id);
     return (
       p !== undefined &&
       p.status === 'active' &&
       !p.isBanned &&
       linked.has(id) &&
-      now.getTime() - p.createdAt.getTime() >= QUALIFY_AGE_MS
+      at.getTime() - p.createdAt.getTime() >= QUALIFY_AGE_MS
     );
   };
   const testerAt = new Map(tester.map((t) => [t.userId, t.at]));
@@ -215,11 +247,25 @@ export async function loadFacts(
       const answered = data!.answers.get(data!.key(s.id, id));
       const mark = data!.marked.get(data!.key(s.id, id));
       if (!isGm && answered === 'going' && mark !== undefined) {
-        keptWord.push({ startsAt: s.startsAt, endsAt: s.endsAt, present: mark });
+        keptWord.push({
+          sessionId: s.id,
+          startsAt: s.startsAt,
+          endsAt: s.endsAt,
+          present: mark,
+        });
       }
       if (!isGm && !s.players.includes(id)) continue;
+      // У кампанії до кінця: учасник у мить завершення, навіть якщо вийшов пізніше.
+      const ended = g.finishedAt;
       const stayed =
-        isGm || (data!.membersOf.get(s.gameId) ?? []).some((m) => m.userId === id && !m.leftAt);
+        isGm ||
+        (data!.membersOf.get(s.gameId) ?? []).some(
+          (m) =>
+            m.userId === id &&
+            ended !== null &&
+            m.joinedAt <= ended &&
+            (m.leftAt === null || m.leftAt >= ended),
+        );
       sessions.push({
         sessionId: s.id,
         startsAt: s.startsAt,
@@ -282,7 +328,10 @@ async function loadNewcomers(
       .filter((s) => s.players.includes(u) || all.games.get(s.gameId)!.gmId === u)
       .map((s) => ({ ...s, sessionId: s.id }) as unknown as SessionFact);
     const first = countedSessions({ sessions: mine, timezone: tz.get(u) ?? 'UTC' })[0];
-    if (first) out.set(first.sessionId, [...(out.get(first.sessionId) ?? []), u]);
+    // Перша сесія, яку людина вела сама, нікого новачком не робить.
+    if (first?.players.includes(u)) {
+      out.set(first.sessionId, [...(out.get(first.sessionId) ?? []), u]);
+    }
   }
   return out;
 }
@@ -292,22 +341,22 @@ async function loadNewcomers(
  * ігор, автори опрацьованих відгуків.
  */
 export async function touchedUsers(db: Db, since: Date): Promise<number[]> {
-  const [gameRows, reporters] = await Promise.all([
+  const [bySession, byGame, reporters] = await Promise.all([
     db
       .selectDistinct({ id: games.id, gmId: games.gmUserId })
+      .from(gameSessions)
+      .innerJoin(games, eq(games.id, gameSessions.gameId))
+      .where(and(eq(gameSessions.status, 'done'), gte(gameSessions.updatedAt, since))),
+    db
+      .select({ id: games.id, gmId: games.gmUserId })
       .from(games)
-      .leftJoin(gameSessions, eq(gameSessions.gameId, games.id))
-      .where(
-        or(
-          and(eq(gameSessions.status, 'done'), sql`${gameSessions.updatedAt} >= ${since}`),
-          sql`${games.finishedAt} >= ${since}`,
-        ),
-      ),
+      .where(gte(games.finishedAt, since)),
     db
       .selectDistinct({ id: testerReports.reporterId })
       .from(testerReports)
-      .where(sql`${testerReports.processedAt} >= ${since}`),
+      .where(gte(testerReports.processedAt, since)),
   ]);
+  const gameRows = [...bySession, ...byGame];
   const members = gameRows.length
     ? await db
         .selectDistinct({ id: gameMembers.userId })

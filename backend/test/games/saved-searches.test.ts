@@ -158,8 +158,8 @@ describe('категорія «Нові ігри» вимкнена за зам�
     };
     const res = await call('put', '/api/me/notification-prefs', player.cookie, old);
     expect(res.status).toBe(200);
-    expect(res.body.site).toEqual({ schedule: false, discovery: true });
-    expect(res.body.telegram).toEqual({ ...old.telegram, discovery: true });
+    expect(res.body.site).toEqual({ schedule: false, discovery: true, achievements: true });
+    expect(res.body.telegram).toEqual({ ...old.telegram, discovery: true, achievements: false });
   });
 });
 
@@ -266,7 +266,7 @@ describe('збережені фільтри', () => {
       discovery: { site: true, telegram: true },
     });
     const prefs = await prefsOf(player);
-    expect(prefs.site).toEqual({ schedule: false, discovery: true });
+    expect(prefs.site).toEqual({ schedule: false, discovery: true, achievements: true });
     expect(prefs.telegram).toMatchObject({ games: false, sessions: true, discovery: true });
     expect(prefs).toMatchObject({ reminderOffsets: [15], quietHours: { start: '22:00' } });
     // Telegram вимкнено окремо — новий фільтр його не вмикає.

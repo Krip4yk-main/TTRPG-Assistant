@@ -183,7 +183,7 @@ export const PRIVACY_TEXT: LegalText = {
               'До збереження чи виходу з акаунта',
             ],
             [
-              'nri.textAlerts.closed…, nri.moments.acceptedNotice',
+              'nri.textAlerts.closed…, nri.moments.acceptedNotice, nri.moments.achievements',
               'Закриті попередження й показані анімації (сховище браузера)',
               'Доки ви не очистите сховище',
             ],

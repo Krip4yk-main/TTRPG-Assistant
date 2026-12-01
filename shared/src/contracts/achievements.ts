@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { ACHIEVEMENT_PINS_MAX } from '../achievements/catalog.js';
+import { MODERATION_TEXT_MAX } from './moderation.js';
 
 /** Здобута ачівка. Невідомий клієнту ключ (новіший сервер) — пропускається. */
 export interface AchievementDto {
   key: string;
-  /** ISO UTC. */
-  earnedAt: string;
+  /** ISO UTC; іншим людям — лише день (південь UTC), для років — поля немає. */
+  earnedAt?: string;
   /** Частка людей, що мають ачівку, у відсотках (0–100); замало людей — поля немає. */
   rarity?: number;
 }
@@ -65,5 +66,5 @@ export interface AdminAchievementDto {
 
 /** `POST /api/admin/users/:publicId/achievements/:key/revoke`. */
 export const achievementRevokeSchema = z
-  .object({ reason: z.string().trim().min(1).max(500) })
+  .object({ reason: z.string().trim().min(1).max(MODERATION_TEXT_MAX) })
   .strict();

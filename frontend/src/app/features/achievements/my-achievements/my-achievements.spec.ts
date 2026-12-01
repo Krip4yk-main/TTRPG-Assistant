@@ -43,7 +43,10 @@ describe('MyAchievements', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideTranslateService(),
-        { provide: ThemeService, useValue: { preloadEffect: vi.fn(), playEffect: play } },
+        {
+          provide: ThemeService,
+          useValue: { preloadEffect: vi.fn(), playEffect: play, effectEnabled: () => true },
+        },
         {
           provide: SocketService,
           useValue: {
@@ -106,18 +109,18 @@ describe('MyAchievements', () => {
     pin('first_session').click();
     put({ pins: ['first_session'] }, data({ pins: ['first_session'] }));
     await settle();
-    expect(pin('first_session').getAttribute('aria-pressed')).toBe('true');
+    expect(pin('first_session').getAttribute('aria-label')).toContain('achievements.unpin');
     pin('first_session').click();
     put({ pins: [] }, data());
     await settle();
-    expect(pin('first_session').getAttribute('aria-pressed')).toBe('false');
+    expect(pin('first_session').getAttribute('aria-label')).toContain('achievements.pin');
   });
 
   it('a full showcase says so and sends nothing', async () => {
     await open(data({ pins: ['a', 'b', 'c', 'd', 'e'] }));
     el().querySelector<HTMLButtonElement>('[data-achievement="first_session"] .pin')!.click();
     await settle();
-    expect(el().querySelector('.message')!.textContent).toContain('achievements.pinsFull');
+    expect(el().querySelector('.full')!.textContent).toContain('achievements.pinsFull');
   });
 
   it('frames: only opened ones; chosen and removed', async () => {

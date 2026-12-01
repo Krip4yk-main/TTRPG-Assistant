@@ -7,6 +7,7 @@ import {
   achievementRevokeSchema,
   achievementSettingsSchema,
   shownAchievements,
+  toZoned,
   type AchievementDto,
   type AdminAchievementDto,
   type MyAchievementsDto,
@@ -29,6 +30,7 @@ type ReadDeps = Pick<AppDeps, 'db' | 'redis'>;
 
 const RARITY_KEY = 'achievements:rarity';
 const RARITY_TTL_SEC = 3600;
+const PROGRESS_TTL_SEC = 600;
 /** Менше людей із хоч однією зарахованою сесією — рідкість не показуємо. */
 export const RARITY_MIN_PEOPLE = 20;
 
@@ -41,23 +43,22 @@ async function rarity(deps: ReadDeps): Promise<Record<string, number>> {
     eq(users.status, 'active'),
     eq(users.isBanned, false),
   );
-  const [perKey, [base]] = await Promise.all([
+  const base = deps.db
+    .selectDistinct({ id: userAchievements.userId })
+    .from(userAchievements)
+    .innerJoin(users, eq(users.id, userAchievements.userId))
+    .where(and(live, inArray(userAchievements.key, ['first_session', 'gm_first'])))
+    .as('base');
+  const [perKey, [people]] = await Promise.all([
     deps.db
       .select({ key: userAchievements.key, n: count() })
       .from(userAchievements)
-      .innerJoin(users, eq(users.id, userAchievements.userId))
-      .where(live)
+      .innerJoin(base, eq(base.id, userAchievements.userId))
+      .where(isNull(userAchievements.revokedAt))
       .groupBy(userAchievements.key),
-    deps.db.select({ n: count() }).from(
-      deps.db
-        .selectDistinct({ id: userAchievements.userId })
-        .from(userAchievements)
-        .innerJoin(users, eq(users.id, userAchievements.userId))
-        .where(and(live, inArray(userAchievements.key, ['first_session', 'gm_first'])))
-        .as('base'),
-    ),
+    deps.db.select({ n: count() }).from(base),
   ]);
-  const total = base?.n ?? 0;
+  const total = people?.n ?? 0;
   const out: Record<string, number> = {};
   if (total >= RARITY_MIN_PEOPLE) {
     for (const r of perKey) out[r.key] = Math.min(100, Math.round((r.n / total) * 1000) / 10);
@@ -80,8 +81,21 @@ async function loadSettings(db: Db, userId: number): Promise<SettingsRow> {
   return s ?? { visible: true, pins: [], frame: null };
 }
 
-/** Здобуті й не відкликані, новіші першими; з групи — найвищий ступінь. */
-async function loadEarned(deps: ReadDeps, userId: number): Promise<AchievementDto[]> {
+/**
+ * Здобуті й не відкликані, новіші першими; з групи — найвищий ступінь. Іншим (`own` — ні) — лише
+ * день у поясі людини, а для років — без дати: точний час видав би дату реєстрації чи сесію, яку
+ * прибрано з профілю.
+ */
+async function loadEarned(deps: ReadDeps, userId: number, own: boolean): Promise<AchievementDto[]> {
+  const [u] = own
+    ? []
+    : await deps.db.select({ tz: users.timezone }).from(users).where(eq(users.id, userId));
+  const shownAt = (key: string, at: Date) => {
+    if (own) return { earnedAt: at.toISOString() };
+    if (achievementDef(key)?.group) return {};
+    const z = toZoned(at, u?.tz ?? 'UTC');
+    return { earnedAt: new Date(Date.UTC(z.year, z.month - 1, z.day, 12)).toISOString() };
+  };
   const [rows, rare] = await Promise.all([
     deps.db
       .select({ key: userAchievements.key, earnedAt: userAchievements.earnedAt })
@@ -93,7 +107,7 @@ async function loadEarned(deps: ReadDeps, userId: number): Promise<AchievementDt
   return shownAchievements(
     rows.map((r) => ({
       key: r.key,
-      earnedAt: r.earnedAt.toISOString(),
+      ...shownAt(r.key, r.earnedAt),
       ...(rare[r.key] === undefined ? {} : { rarity: rare[r.key] }),
     })),
   );
@@ -103,8 +117,15 @@ async function loadEarned(deps: ReadDeps, userId: number): Promise<AchievementDt
 const validFrame = (frame: string | null, earned: readonly AchievementDto[]): string | null =>
   frame && ACHIEVEMENT_FRAMES.includes(frame) && earned.some((e) => e.key === frame) ? frame : null;
 
-const validPins = (pins: readonly string[], earned: readonly AchievementDto[]) =>
-  pins.flatMap((p) => earned.filter((e) => e.key === p));
+/** Здобуте за ключем вітрини; нижчий ступінь групи — її найвищий здобутий. */
+const pinned = (pin: string, earned: readonly AchievementDto[]) => {
+  const group = achievementDef(pin)?.group;
+  return earned.find((e) => e.key === pin || (group && achievementDef(e.key)?.group === group));
+};
+
+const validPins = (pins: readonly string[], earned: readonly AchievementDto[]) => [
+  ...new Set(pins.flatMap((p) => pinned(p, earned) ?? [])),
+];
 
 /** Чи видно ачівки цьому глядачеві: усім, якщо не сховано; власнику й персоналу — завжди. */
 async function access(
@@ -129,7 +150,7 @@ export async function profileAchievements(
   const s = await loadSettings(deps.db, userId);
   const seen = await access(deps.db, userId, s.visible, viewer);
   if (seen === 'no') return undefined;
-  const earned = await loadEarned(deps, userId);
+  const earned = await loadEarned(deps, userId, viewer?.userId === userId);
   const chosen = validPins(s.pins, earned);
   const frame = validFrame(s.frame, earned);
   return {
@@ -155,7 +176,23 @@ export async function userAchievementsList(
   if ((await access(deps.db, u.id, s.visible, viewer)) === 'no') {
     throw new AppError(404, 'NOT_FOUND');
   }
-  return { items: await loadEarned(deps, u.id) };
+  return { items: await loadEarned(deps, u.id, viewer?.userId === u.id) };
+}
+
+/** Прогрес рахується з усіх сесій людини, тож тримається в Redis кілька хвилин. */
+async function progressOf(
+  deps: ReadDeps,
+  userId: number,
+  now: Date,
+): Promise<Record<string, number>> {
+  const key = `achievements:progress:${userId}`;
+  const cached = await deps.redis.get(key).catch(() => null);
+  if (cached) return JSON.parse(cached) as Record<string, number>;
+  const { facts, qualified } = await loadFacts(deps.db, [userId], now);
+  const f = facts.get(userId);
+  const have = f ? Object.fromEntries(evaluate(f, now, qualified).have) : {};
+  await deps.redis.set(key, JSON.stringify(have), 'EX', PROGRESS_TTL_SEC).catch(() => null);
+  return have;
 }
 
 /** `GET /api/me/achievements`: здобуті й прогрес решти (без прихованих). */
@@ -164,17 +201,15 @@ export async function myAchievements(
   userId: number,
   now = new Date(),
 ): Promise<MyAchievementsDto> {
-  const [items, s, { facts, qualified }, rows] = await Promise.all([
-    loadEarned(deps, userId),
+  const [items, s, have, rows] = await Promise.all([
+    loadEarned(deps, userId, true),
     loadSettings(deps.db, userId),
-    loadFacts(deps.db, [userId], now),
+    progressOf(deps, userId, now),
     deps.db
       .select({ key: userAchievements.key })
       .from(userAchievements)
       .where(eq(userAchievements.userId, userId)),
   ]);
-  const f = facts.get(userId);
-  const have = f ? evaluate(f, now, qualified).have : new Map<string, number>();
   // Відкликані не здобудуться знову — їх у прогресі немає.
   const done = new Set(rows.map((r) => r.key));
   const nextYear = ACHIEVEMENTS.find((a) => a.group === 'years' && !done.has(a.key))?.key;
@@ -182,7 +217,7 @@ export async function myAchievements(
     items,
     progress: ACHIEVEMENTS.filter(
       (a) => !done.has(a.key) && !a.hidden && (!a.group || a.key === nextYear),
-    ).map((a) => ({ key: a.key, have: Math.min(have.get(a.key) ?? 0, a.target) })),
+    ).map((a) => ({ key: a.key, have: Math.min(have[a.key] ?? 0, a.target) })),
     pins: validPins(s.pins, items).map((p) => p.key),
     frame: validFrame(s.frame, items),
     visible: s.visible,
@@ -196,11 +231,10 @@ export async function updateAchievementSettings(
   body: unknown,
 ): Promise<MyAchievementsDto> {
   const patch = achievementSettingsSchema.parse(body);
-  const earned = new Set((await loadEarned(deps, userId)).map((e) => e.key));
-  if (patch.pins?.some((p) => !earned.has(p))) throw new AppError(400, 'VALIDATION');
-  if (patch.frame && (!ACHIEVEMENT_FRAMES.includes(patch.frame) || !earned.has(patch.frame))) {
-    throw new AppError(400, 'VALIDATION');
-  }
+  const earned = await loadEarned(deps, userId, true);
+  if (patch.pins?.some((p) => !pinned(p, earned))) throw new AppError(400, 'VALIDATION');
+  if (patch.pins) patch.pins = validPins(patch.pins, earned).map((e) => e.key);
+  if (patch.frame && !validFrame(patch.frame, earned)) throw new AppError(400, 'VALIDATION');
   const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
   if (Object.keys(set).length) {
     await deps.db.transaction(async (tx) => {

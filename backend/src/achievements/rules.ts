@@ -36,8 +36,18 @@ export interface SessionFact {
   hasSummary: boolean;
 }
 
-/** Відповідь «буду» з явною позначкою присутності (для «Слово тримає»). */
+/**
+ * Чи рахується людина серед «різних людей» на мить `at`: живий акаунт зі способом входу, старший
+ * за тиждень.
+ */
+export type Qualified = (userId: number, at: Date) => boolean;
+
+/**
+ * Відповідь «буду» з явною позначкою присутності (для «Слово тримає»). Без позначки сесія серії
+ * не рве й не подовжує: це не провина людини.
+ */
 export interface KeptWordFact {
+  sessionId: number;
   startsAt: Date;
   endsAt: Date;
   present: boolean;
@@ -101,7 +111,7 @@ export function activeYears(registeredAt: Date, at: readonly Date[], now: Date):
   }
 }
 
-export function evaluate(f: UserFacts, now: Date, qualified: (userId: number) => boolean): Earned {
+export function evaluate(f: UserFacts, now: Date, qualified: Qualified): Earned {
   const earned = new Map<string, Date>();
   const have = new Map<string, number>();
   const give = (key: string, at: Date | undefined | null) => {
@@ -145,15 +155,16 @@ export function evaluate(f: UserFacts, now: Date, qualified: (userId: number) =>
   nth('systems_8', systems, 8);
   nth(
     'gms_5',
-    firsts(played, (s) => (qualified(s.gmId) ? [s.gmId] : [])),
+    firsts(played, (s) => (qualified(s.gmId, s.startsAt) ? [s.gmId] : [])),
     5,
   );
-  const people = firsts(led, (s) => s.players.filter(qualified));
+  const people = firsts(led, (s) => s.players.filter((u) => qualified(u, s.startsAt)));
   nth('gm_players_10', people, 10);
   nth('gm_players_30', people, 30);
   nth(
     'gm_newcomers_5',
-    firsts(led, (s) => (f.newcomers.get(s.sessionId) ?? []).filter(qualified)),
+    // Новачок щойно зареєстрований, тож вік акаунта — на зараз.
+    firsts(led, (s) => (f.newcomers.get(s.sessionId) ?? []).filter((u) => qualified(u, now))),
     5,
   );
   nth('gm_summaries_10', ends(led.filter((s) => s.hasSummary)), 10);
@@ -199,7 +210,10 @@ export function evaluate(f: UserFacts, now: Date, qualified: (userId: number) =>
 
   let run = 0;
   let best = 0;
+  // Подовжує серію лише зарахована сесія (достатньо гравців, не більше двох на добу).
+  const countedIds = new Set(counted.map((s) => s.sessionId));
   for (const k of [...f.keptWord].sort(byTime)) {
+    if (k.present && !countedIds.has(k.sessionId)) continue;
     run = k.present ? run + 1 : 0;
     best = Math.max(best, run);
     if (run >= 10) give('kept_word_10', k.endsAt);

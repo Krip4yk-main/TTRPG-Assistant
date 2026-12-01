@@ -58,7 +58,7 @@ describe('catalog', () => {
     expect(ACHIEVEMENTS.every((a) => a.key.length <= 40)).toBe(true);
   });
   it('every achievement has a picture on the site, and there are no extra ones', () => {
-    const dir = new URL('../../../frontend/public/achievements/', import.meta.url);
+    const dir = new URL('../../../frontend/public/achievement-marks/', import.meta.url);
     const need = new Set(ACHIEVEMENTS.map((a) => `${a.icon}.svg`));
     expect(new Set(readdirSync(dir))).toEqual(need);
   });
@@ -177,17 +177,28 @@ describe('campaigns', () => {
 });
 
 describe('word, table, date, tester', () => {
-  const word = (n: number, missAt = -1) =>
-    Array.from({ length: n }, (_, i) => ({
-      startsAt: at(i),
-      endsAt: at(i, 21),
-      present: i !== missAt,
-    }));
+  /** Відповіді «буду» на сесії; `missAt` — не прийшов (її серед зіграних немає). */
+  const word = (n: number, missAt = -1, p: (i: number) => Partial<SessionFact> = () => ({})) => {
+    const all = many(n, p);
+    return {
+      sessions: all.filter((_, i) => i !== missAt),
+      keptWord: all.map((x, i) => ({
+        sessionId: x.sessionId,
+        startsAt: x.startsAt,
+        endsAt: x.endsAt,
+        present: i !== missAt,
+      })),
+    };
+  };
   it('ten in a row; a miss starts over', () => {
-    expect(run({ keptWord: word(10) }).earned.get('kept_word_10')).toEqual(at(9, 21));
-    expect(keys({ keptWord: word(10, 5) })).not.toContain('kept_word_10');
-    expect(run({ keptWord: word(10, 5) }).have.get('kept_word_10')).toBe(4);
-    expect(keys({ keptWord: word(16, 5) })).toContain('kept_word_10');
+    expect(run(word(10)).earned.get('kept_word_10')).toEqual(at(9, 21));
+    expect(keys(word(10, 5))).not.toContain('kept_word_10');
+    expect(run(word(10, 5)).have.get('kept_word_10')).toBe(4);
+    expect(keys(word(16, 5))).toContain('kept_word_10');
+  });
+  it('only counted sessions make the streak', () => {
+    expect(keys(word(10, -1, () => ({ players: [1] })))).not.toContain('kept_word_10');
+    expect(keys(word(10, -1, (i) => ({ startsAt: at(0, i) })))).not.toContain('kept_word_10');
   });
   it('full table needs everyone and four players', () => {
     expect(keys({ sessions: [s(0, { allPresent: true, players: [1, 2, 3, 4] })] })).toContain(

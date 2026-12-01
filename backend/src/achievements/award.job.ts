@@ -58,6 +58,13 @@ export async function awardUsers(
         if (fresh.length === 0) continue;
         const keys: string[] = [];
         await deps.db.transaction(async (tx) => {
+          // Людину могли стерти чи заблокувати, доки збиралися факти.
+          const [u] = await tx
+            .select({ status: users.status, isBanned: users.isBanned })
+            .from(users)
+            .where(eq(users.id, userId))
+            .for('share');
+          if (u?.status !== 'active' || u.isBanned) return;
           for (const [key, earnedAt] of fresh) {
             const [r] = await tx
               .insert(userAchievements)

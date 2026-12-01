@@ -160,6 +160,37 @@ describe('award', () => {
     expect(await keysOf(a)).toContain('first_session');
   });
 
+  it('not played: finished before the start, or an abandoned unmarked game closed much later', async () => {
+    const { a, gameId } = await table(0);
+    const early = await fx.done(gameId, ago(5));
+    await db
+      .update(gameSessions)
+      .set({ doneAt: ago(7) })
+      .where(eq(gameSessions.id, early));
+    const dead = await fx.done(gameId, ago(40));
+    await db
+      .update(gameSessions)
+      .set({ doneAt: ago(1) })
+      .where(eq(gameSessions.id, dead));
+    await runDailyAchievements(deps, NOW);
+    expect(await keysOf(a)).toEqual([]);
+  });
+
+  it('finished early: counts at once; joined after that or left before — not at the table', async () => {
+    const { a, b, gameId } = await table(0);
+    const late = await person('late');
+    const kicked = await person('kicked');
+    const start = at(NOW.getTime() - 2 * 3_600_000);
+    const id = await fx.done(gameId, at(start.getTime() + 4 * 3_600_000));
+    const end = at(start.getTime() + 3_600_000);
+    await db.update(gameSessions).set({ doneAt: end }).where(eq(gameSessions.id, id));
+    await fx.member(gameId, late.id, at(end.getTime() + 60_000));
+    await fx.member(gameId, kicked.id, ago(50), at(start.getTime() + 300_000), 'kicked');
+    await runDailyAchievements(deps, NOW);
+    for (const u of [a, b]) expect(await keysOf(u)).toContain('first_session');
+    for (const u of [late, kicked]) expect(await keysOf(u)).toEqual([]);
+  });
+
   it('newcomers: only people whose very first session is at this table', async () => {
     const { gm, a, b, gameId } = await table(1);
     const other = await person('otherGm');
@@ -193,10 +224,11 @@ describe('award', () => {
       ps.map((p) => p.id),
     );
     const spoil: (() => Promise<unknown>)[] = [
+      // Молодший за тиждень на мить сесії, хоч зараз і старший.
       () =>
         db
           .update(users)
-          .set({ createdAt: ago(3) })
+          .set({ createdAt: ago(12) })
           .where(eq(users.id, ps[0]!.id)),
       () =>
         db
@@ -295,6 +327,8 @@ describe('API', () => {
     expect(open.pinned.length).toBeLessThanOrEqual(5);
     expect(open).not.toHaveProperty('hidden');
     expect(open.pinned[0]).not.toHaveProperty('rarity'); // замало людей
+    // Іншим — лише день, без точного часу.
+    for (const p of open.pinned) expect(p.earnedAt).toMatch(/T12:00:00/);
 
     const put = await call('put', '/api/me/achievements/settings', a.cookie, { visible: false });
     expect(put.status).toBe(200);
@@ -345,6 +379,15 @@ describe('API', () => {
     }
     const { items } = (await call('get', '/api/me/achievements', a.cookie)).body;
     expect(items.map((i: { key: string }) => i.key)).toEqual(['years_3']);
+    // Вітрина веде за найвищим ступенем; іншим дати року не видно (вона — дата реєстрації).
+    await db.insert(achievementSettings).values({ userId: a.id, pins: ['years_1'] });
+    const { pinned } = (await call('get', `/api/users/${a.publicId}`)).body.achievements;
+    expect(pinned.map((p: { key: string }) => p.key)).toEqual(['years_3']);
+    expect(pinned[0]).not.toHaveProperty('earnedAt');
+    const put = await call('put', '/api/me/achievements/settings', a.cookie, {
+      pins: ['years_2', 'years_3'],
+    });
+    expect(put.body.pins).toEqual(['years_3']);
   });
 
   it('rarity: the share among people who played, shown from 20 people', async () => {

@@ -69,7 +69,7 @@
           <div class="message" aria-live="polite">
             @if (message(); as m) {
               <p [class.nri-alert]="m.error" [class.nri-notice]="!m.error">
-                {{ m.key | translate: { max } }}
+                {{ m.key | translate }}
               </p>
             }
           </div>
@@ -94,7 +94,6 @@
                       type="button"
                       class="pin"
                       disabledInteractive
-                      [attr.aria-pressed]="pins().has(a.key)"
                       [attr.aria-label]="
                         (pins().has(a.key) ? 'achievements.unpin' : 'achievements.pin')
                           | translate: { name: text(a.key).nameKey | translate }
@@ -110,6 +109,11 @@
                           | translate
                       }}
                     </button>
+                    @if (full() === a.key) {
+                      <p class="nri-alert full" role="alert">
+                        {{ 'achievements.pinsFull' | translate: { max } }}
+                      </p>
+                    }
                   </nri-achievement-card>
                 </li>
               }

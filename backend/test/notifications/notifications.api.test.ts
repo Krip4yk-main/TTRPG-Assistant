@@ -194,8 +194,9 @@ describe('/api/me/notification-prefs', () => {
         moderation: true,
         schedule: true,
         discovery: false,
+        achievements: false,
       },
-      site: { schedule: true, discovery: false },
+      site: { schedule: true, discovery: false, achievements: true },
       reminderOffsets: [1440, 60],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
     });
@@ -206,8 +207,8 @@ describe('/api/me/notification-prefs', () => {
     expect(put.status).toBe(200);
     // Старий клієнт без `schedule`/`site`: вони лишаються збереженими (за замовчуванням — увімкнено).
     expect(put.body).toEqual({
-      telegram: { ...telegram, schedule: true, discovery: false },
-      site: { schedule: true, discovery: false },
+      telegram: { ...telegram, schedule: true, discovery: false, achievements: false },
+      site: { schedule: true, discovery: false, achievements: true },
       reminderOffsets: [2880, 15],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
     });
@@ -233,8 +234,15 @@ describe('/api/me/notification-prefs', () => {
       .values({ userId: u.id, telegram: legacy, reminderOffsets: [60] });
     const res = await call('get', '/api/me/notification-prefs', u.cookie);
     expect(res.body).toEqual({
-      telegram: { ...legacy, ratings: true, moderation: true, schedule: true, discovery: false },
-      site: { schedule: true, discovery: false },
+      telegram: {
+        ...legacy,
+        ratings: true,
+        moderation: true,
+        schedule: true,
+        discovery: false,
+        achievements: false,
+      },
+      site: { schedule: true, discovery: false, achievements: true },
       reminderOffsets: [60],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
     });
@@ -285,13 +293,13 @@ describe('/api/me/notification-prefs', () => {
     });
     expect(off.status).toBe(200);
     expect(off.body.telegram.schedule).toBe(false);
-    expect(off.body.site).toEqual({ schedule: false, discovery: false });
+    expect(off.body.site).toEqual({ schedule: false, discovery: false, achievements: true });
     const legacy = await call('put', '/api/me/notification-prefs', u.cookie, {
       telegram,
       reminderOffsets: [60],
     });
     expect(legacy.body.telegram.schedule).toBe(false);
-    expect(legacy.body.site).toEqual({ schedule: false, discovery: false });
+    expect(legacy.body.site).toEqual({ schedule: false, discovery: false, achievements: true });
     for (const site of [{ schedule: 'no' }, { games: false }, {}]) {
       const bad = await call('put', '/api/me/notification-prefs', u.cookie, {
         telegram,

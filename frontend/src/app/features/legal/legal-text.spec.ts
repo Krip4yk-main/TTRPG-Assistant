@@ -7,7 +7,14 @@ const lines = (b: LegalBlock): readonly string[] =>
   b === 'contact' ? [] : 'p' in b ? [b.p] : 'ul' in b ? b.ul : b.table.flat();
 const all = (t: LegalText) => [t.intro, ...t.sections.flatMap((s) => s.blocks.flatMap(lines))];
 const TEXTS = { privacy: PRIVACY_TEXT, terms: TERMS_TEXT };
-const PAGES = ['/privacy', '/terms', '/account', '/profile/edit', '/settings/notifications'];
+const PAGES = [
+  '/privacy',
+  '/terms',
+  '/account',
+  '/profile/edit',
+  '/settings/notifications',
+  '/achievements',
+];
 
 describe('правові тексти', () => {
   it('описують чинну редакцію (нова версія — новий текст)', () => {

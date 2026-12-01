@@ -53,6 +53,7 @@ export class AdminUserAchievements {
   private async load(id: string): Promise<void> {
     const seq = ++this.seq;
     this.rows.set([]);
+    this.error.set(false);
     try {
       const rows = await firstValueFrom(this.api.achievements(id));
       if (seq === this.seq) this.show(rows);
@@ -76,7 +77,8 @@ export class AdminUserAchievements {
       confirm: 'admin.users.achievements.revoke',
       submit: (reason) => this.api.revokeAchievement(id, key, reason ?? ''),
     });
-    if (!saved || saved instanceof DialogConflict) return;
+    // Доки діалог був відкритий, картка могла перейти до іншої людини.
+    if (!saved || saved instanceof DialogConflict || id !== this.publicId()) return;
     this.show(saved);
   }
 
@@ -84,10 +86,12 @@ export class AdminUserAchievements {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set(false);
+    const id = this.publicId();
     try {
-      this.show(await firstValueFrom(this.api.restoreAchievement(this.publicId(), key)));
+      const rows = await firstValueFrom(this.api.restoreAchievement(id, key));
+      if (id === this.publicId()) this.show(rows);
     } catch {
-      this.error.set(true);
+      if (id === this.publicId()) this.error.set(true);
     } finally {
       this.busy.set(false);
     }

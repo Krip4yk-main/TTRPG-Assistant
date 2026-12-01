@@ -65,6 +65,8 @@ export class MyAchievements {
   protected readonly data = signal<MyAchievementsDto | null>(null);
   protected readonly saving = signal(false);
   protected readonly message = signal<{ key: string; error: boolean } | null>(null);
+  /** Ачівка, для якої у вітрині вже немає місця: пояснення — біля її кнопки. */
+  protected readonly full = signal<string | null>(null);
   protected readonly publicId = computed(() => this.auth.me()?.publicId ?? '');
 
   protected readonly earned = computed(() => shownAchievements(this.data()?.items ?? []));
@@ -116,7 +118,8 @@ export class MyAchievements {
         const mark = this.host.nativeElement.querySelector<HTMLElement>(
           `[data-achievement="${fresh}"] .nri-mark`,
         );
-        if (!mark) return;
+        // Без сцени (вимкнено анімації) сторінку не рухаємо.
+        if (!mark || !this.themes.effectEnabled('achievement')) return;
         mark.scrollIntoView?.({ block: 'center' });
         void this.themes.playEffect('achievement', mark, undefined, this.cancel.signal);
       },
@@ -128,7 +131,7 @@ export class MyAchievements {
     const pins = this.data()?.pins ?? [];
     const next = pins.includes(key) ? pins.filter((p) => p !== key) : [...pins, key];
     if (next.length > ACHIEVEMENT_PINS_MAX) {
-      this.message.set({ key: 'achievements.pinsFull', error: true });
+      this.full.set(key);
       return;
     }
     void this.save({ pins: next });
@@ -146,6 +149,7 @@ export class MyAchievements {
     if (this.saving()) return;
     this.saving.set(true);
     this.message.set(null);
+    this.full.set(null);
     try {
       this.data.set(await firstValueFrom(this.api.saveSettings(patch)));
       this.message.set({ key: 'achievements.saved', error: false });
