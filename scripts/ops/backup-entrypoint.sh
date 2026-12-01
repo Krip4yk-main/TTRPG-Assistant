@@ -4,6 +4,7 @@
 #                  перевірка відновлення щонеділі о 04:30 UTC.
 #   backup         — разовий бекап зараз.
 #   restore-check  — разова перевірка відновлення зараз.
+#   logs-prune     — щодобова чистка архіву логів (`logs-prune once` — разово).
 set -euo pipefail
 
 BIN_DIR="$(dirname "$0")"
@@ -59,5 +60,6 @@ case "${1:-schedule}" in
   schedule) schedule ;;
   backup) exec "$BIN_DIR/backup.sh" ;;
   restore-check) exec "$BIN_DIR/restore-check.sh" ;;
-  *) die "unknown command: $1 (use: schedule | backup | restore-check)" ;;
+  logs-prune) exec "$BIN_DIR/logs-prune.sh" "${2:-}" ;;
+  *) die "unknown command: $1 (use: schedule | backup | restore-check | logs-prune)" ;;
 esac

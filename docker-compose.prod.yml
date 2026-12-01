@@ -182,7 +182,7 @@ services:
         condition: service_healthy
 
   # Збирач логів (План 23): контейнери -> Axiom + щодобовий архів у R2/B2. Лише за профілем logs:
-  #   docker compose -f docker-compose.prod.yml --profile logs up -d vector
+  #   docker compose -f docker-compose.prod.yml --profile logs up -d vector logs-prune
   # Потребує AXIOM_* і LOG_ARCHIVE_* у кореневому .env (обидві групи); compose їх не перевіряє (рахує змінні й без профілю), порожні зупинить сам Vector при завантаженні конфігу.
   # Docker-сокет змонтовано для читання списку/логів контейнерів: це фактично доступ до Docker на
   # хості, тому образ закріплено тегом. Див. docs/ops/logging.md. Збирач не збирає власні логи.
@@ -213,6 +213,28 @@ services:
       options:
         max-size: 10m
         max-file: '5'
+
+  # Архів логів живе 180 днів (політика приватності): раз на добу видаляє старіші файли. Той самий
+  # профіль і ключі, що й у vector; ключу потрібне право видаляти об'єкти.
+  logs-prune:
+    <<: [*restart, *logging]
+    image: ttrpg-backup
+    profiles: [logs]
+    build:
+      context: .
+      dockerfile: scripts/ops/Dockerfile.backup
+      args: *version-args
+    init: true
+    command: ['logs-prune']
+    environment:
+      LOG_ARCHIVE_BUCKET: ${LOG_ARCHIVE_BUCKET:-}
+      LOG_ARCHIVE_ENDPOINT: ${LOG_ARCHIVE_ENDPOINT:-}
+      LOG_ARCHIVE_REGION: ${LOG_ARCHIVE_REGION:-auto}
+      LOG_ARCHIVE_ACCESS_KEY_ID: ${LOG_ARCHIVE_ACCESS_KEY_ID:-}
+      LOG_ARCHIVE_SECRET_ACCESS_KEY: ${LOG_ARCHIVE_SECRET_ACCESS_KEY:-}
+      LOG_ARCHIVE_PREFIX: ${LOG_ARCHIVE_PREFIX:-logs}
+    tmpfs:
+      - /tmp:size=16m
 
 volumes:
   mysql_data:

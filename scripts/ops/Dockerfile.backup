@@ -7,7 +7,7 @@ FROM rclone/rclone:1.69 AS rclone
 
 FROM mysql:8.4
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
-COPY scripts/ops/backup-lib.sh scripts/ops/backup.sh scripts/ops/restore-check.sh scripts/ops/backup-entrypoint.sh /opt/backup/
+COPY scripts/ops/backup-lib.sh scripts/ops/backup.sh scripts/ops/restore-check.sh scripts/ops/backup-entrypoint.sh scripts/ops/logs-prune.sh /opt/backup/
 # Знімаємо можливі CRLF (checkout на Windows) і робимо скрипти виконуваними.
 RUN sed -i 's/\r$//' /opt/backup/*.sh \
   && chmod 0755 /opt/backup/*.sh \

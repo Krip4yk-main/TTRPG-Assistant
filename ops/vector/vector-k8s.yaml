@@ -1,5 +1,5 @@
 # Збирач логів (План 23) для Kubernetes (DaemonSet; розгортає Кейн): поди НРІ -> Axiom (пошук ~30 днів)
-# і щодобовий архів у R2/B2 (назавжди). Ті самі перетворення й приймачі, що в vector.yaml (docker-compose);
+# і щодобовий архів у R2/B2 (180 днів). Ті самі перетворення й приймачі, що в vector.yaml (docker-compose);
 # відрізняється лише джерело: логи подів з kubelet (/var/log/pods) через kubernetes_logs.
 # Потрібні: DaemonSet з образом timberio/vector (тег — як у docker-compose.prod.yml), hostPath /var/log
 # (лише читання; на Docker-runtime ще /var/lib/docker/containers) і hostPath /var/lib/vector для

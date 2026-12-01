@@ -5,7 +5,7 @@
 - **Ротація:** усі сервіси в `docker-compose*.yml` мають `json-file` з `max-size: 10m`, `max-file: 5` (до 50 МБ на сервіс).
 - **Збирач (необов'язковий):** [Vector](https://vector.dev) під compose-профілем `logs` читає логи контейнерів із міткою `nri.logs=true`, розбирає JSON-рядки (не-JSON лишає як `message`), додає `service` і `env` (`DEPLOY_ENV`), якщо їх нема, і відправляє:
   1. в **Axiom** (безкоштовний план, пошук ~30 днів);
-  2. в **архів R2/B2** (S3-API): `<LOG_ARCHIVE_PREFIX>/date=РРРР-ММ-ДД/*.log.gz`, файли формуються щогодини (або по 64 МБ), зберігаються 6 місяців: **у бакеті налаштуйте правило життєвого циклу** (R2: Settings → Object lifecycle rules → Delete after 180 days; B2: Lifecycle Settings) — так обіцяє політика приватності.
+  2. в **архів R2/B2** (S3-API): `<LOG_ARCHIVE_PREFIX>/date=РРРР-ММ-ДД/*.log.gz`, файли формуються щогодини (або по 64 МБ), зберігаються 180 днів (так обіцяє політика приватності): у compose їх чистить сервіс `logs-prune`, у кластері — правило життєвого циклу бакета (R2: Settings → Object lifecycle rules → Delete after 180 days; B2: Lifecycle Settings). Ключу `logs-prune` потрібне право видаляти; на B2 видалене лишається прихованою версією, тож там додайте «Keep only the last version».
      Обидва приймачі мають дисковий буфер (512 МБ, том `vector_data`), тож коротка недоступність не втрачає логи.
 
 ## Що логується і чого ніколи
@@ -53,7 +53,7 @@ docker compose -f docker-compose.prod.yml logs backend | grep '"level":"error"'
 
 Поля першого рівня: `level`, `service`, `env`, `msg`/`message`, `reqId`, `userId`, `route`, `status`, `durationMs`, `err`.
 
-**Архів** (R2/B2, назавжди). Структура: `<LOG_ARCHIVE_PREFIX>/date=РРРР-ММ-ДД/<час>-<uuid>.log.gz`, NDJSON (по рядку на подію), файли — щогодини або по 64 МБ. Скачати й прошукати добу (будь-який S3-клієнт, напр. `aws` CLI з endpoint бакета):
+**Архів** (R2/B2, 180 днів). Структура: `<LOG_ARCHIVE_PREFIX>/date=РРРР-ММ-ДД/<час>-<uuid>.log.gz`, NDJSON (по рядку на подію), файли — щогодини або по 64 МБ. Скачати й прошукати добу (будь-який S3-клієнт, напр. `aws` CLI з endpoint бакета):
 
 ```bash
 export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # ключі архіву з .env
@@ -68,7 +68,7 @@ zcat ./logs-day/*.log.gz | jq -c 'select(.level=="error")'
 
 1. Створіть датасет і API-токен Axiom лише з правом Ingest; бакет R2/B2 і ключ запису (бакет можна той самий, що для бекапів: префікс `logs/` не перетинається з `nri/`).
 2. Додайте змінні в `.env` (див. «Увімкнення»). Для застосунків ключі необов'язкові: без них вони пишуть у stdout, як і раніше.
-3. `docker compose -f docker-compose.prod.yml --profile logs up -d vector`; перевірка — `docker compose ... logs vector` і свіжий рядок в Axiom за хвилину.
+3. `docker compose -f docker-compose.prod.yml --profile logs up -d vector logs-prune`; перевірка — `docker compose ... logs vector` і свіжий рядок в Axiom за хвилину.
 
 ## Ліміти безкоштовного плану Axiom
 
@@ -85,7 +85,7 @@ zcat ./logs-day/*.log.gz | jq -c 'select(.level=="error")'
 ## Увімкнення
 
 1. У кореневому `.env` задайте **усі** змінні (шаблони — `.env*.template`): `AXIOM_TOKEN` (API-токен лише з правом Ingest на датасет), `AXIOM_DATASET`, `LOG_ARCHIVE_BUCKET`, `LOG_ARCHIVE_ENDPOINT`, `LOG_ARCHIVE_ACCESS_KEY_ID`, `LOG_ARCHIVE_SECRET_ACCESS_KEY`; необов'язково `AXIOM_URL`, `LOG_ARCHIVE_REGION` (R2 — `auto`; B2 — реальний регіон бакета, напр. `us-west-004`, не `auto`), `LOG_ARCHIVE_PREFIX` (за замовчуванням `logs`, щоб не змішуватись із `nri/` бекапів; бакет можна той самий).
-2. `docker compose -f docker-compose.prod.yml --profile logs up -d vector`.
+2. `docker compose -f docker-compose.prod.yml --profile logs up -d vector logs-prune`.
 
 Без `--profile logs` збирач не запускається, і ключі не потрібні. Незадані або порожні обов'язкові змінні зупиняють Vector при завантаженні конфігу з повідомленням `<ім'я> required`.
 

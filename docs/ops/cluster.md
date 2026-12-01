@@ -147,7 +147,7 @@ node --import tsx src/db/migrate.ts
 
 ## Логи
 
-Застосунки пишуть JSON у stdout; що саме логується й які секрети редагуються — [logging.md](logging.md). Збір в Axiom (пошук ~30 днів) і архів R2/B2 (назавжди) необов'язкові: без ключів застосунки працюють як раніше.
+Застосунки пишуть JSON у stdout; що саме логується й які секрети редагуються — [logging.md](logging.md). Збір в Axiom (пошук ~30 днів) і архів R2/B2 (180 днів — правило життєвого циклу бакета) необов'язкові: без ключів застосунки працюють як раніше.
 
 - **Ротація — на kubelet:** `containerLogMaxSize` / `containerLogMaxFiles` у конфігу kubelet. Налаштування `json-file` (10m × 5) з наших compose-файлів у кластері не діють.
 - **Збирач — Vector як DaemonSet** (образ `timberio/vector`, тег — як у `docker-compose.prod.yml`), конфіг — [`ops/vector/vector-k8s.yaml`](../../ops/vector/vector-k8s.yaml) (змонтуйте як `/etc/vector/vector.yaml`). Джерело `kubernetes_logs`, Docker-сокет не потрібен; hostPath `/var/log` (лише читання) для логів подів. На вузлах із Docker-runtime `/var/log/pods` — симлінки в `/var/lib/docker/containers`: змонтуйте й цей каталог лише для читання (на containerd не потрібно).
