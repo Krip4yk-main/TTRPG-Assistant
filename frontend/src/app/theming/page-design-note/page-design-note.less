@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--nri-space-sm);
+  gap: 0 var(--nri-space-md);
   margin: 0;
   font-size: 0.9rem;
 }
@@ -12,6 +12,11 @@ mat-icon {
   width: 20px;
   height: 20px;
   font-size: 20px;
+}
+
+/* Підпис кнопки, перенесеної на другий рядок, — на лінії тексту. */
+button {
+  margin-inline-start: -12px;
 }
 
 @media (pointer: coarse) {

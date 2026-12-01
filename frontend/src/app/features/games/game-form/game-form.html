@@ -153,7 +153,7 @@
         <div class="field">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'games.form.uiTheme' | translate }}</mat-label>
-            <mat-select formControlName="uiTheme">
+            <mat-select formControlName="uiTheme" canSelectNullableOptions>
               <mat-option [value]="null">{{ 'games.form.uiThemeNone' | translate }}</mat-option>
               @for (d of designs; track d.id) {
                 <mat-option [value]="d.id">{{ d.labelKey | translate }}</mat-option>
