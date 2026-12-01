@@ -9,6 +9,7 @@ export interface TextAlertLink {
 /** Де змінити текст тривоги; відгук уже не змінити — веде на гру. `null` — гри немає. */
 export function textAlertLink(a: MyTextAlertDto): TextAlertLink | null {
   if (a.source === 'nickname') return { path: ['/account'], fragment: 'nickname' };
+  if (a.field === 'looking') return { path: ['/looking'] };
   if (a.source === 'profile') return { path: ['/profile/edit'], fragment: 'bio' };
   if (!a.game) return null;
   return a.source === 'game'

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   PLAYER_REQUEST_DAYS,
   playerRequestInputSchema,
@@ -7,31 +7,38 @@ import {
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import {
+  gameBans,
   gameInvites,
   games,
   gameSystems,
   genres,
+  gmBlacklist,
   playerRequests,
   users,
 } from '../db/schema/index.js';
 import { acceptsApplications } from './open-game.js';
 import { AppError } from '../http/errors.js';
+import { lookingTarget, syncTextAlerts } from '../text-guard/alerts.js';
 import { assertPublicText } from '../text-guard/texts.js';
 import { assertLiveUser } from '../users/live-account.js';
 
 type Deps = Pick<AppDeps, 'db'>;
 const DAY = 86_400_000;
 
+/** Заявка неможлива: блокування в будь-який бік чи бан у грі (людині — просто «набір закрито»). */
+const closedFor = (userId: number) =>
+  sql<number>`(exists (select 1 from ${gmBlacklist} where (${gmBlacklist.gmUserId} = ${games.gmUserId} and ${gmBlacklist.userId} = ${userId}) or (${gmBlacklist.gmUserId} = ${userId} and ${gmBlacklist.userId} = ${games.gmUserId})) or exists (select 1 from ${gameBans} where ${gameBans.gameId} = ${games.id} and ${gameBans.userId} = ${userId}))`;
+
 async function myInvites(deps: Deps, userId: number): Promise<GameInviteDto[]> {
   const rows = await deps.db
-    .select({ invite: gameInvites, game: games, gm: users })
+    .select({ invite: gameInvites, game: games, gm: users, closed: closedFor(userId) })
     .from(gameInvites)
     .innerJoin(games, eq(games.id, gameInvites.gameId))
     .innerJoin(users, eq(users.id, games.gmUserId))
     .where(eq(gameInvites.userId, userId))
     .orderBy(desc(gameInvites.createdAt), desc(gameInvites.gameId))
     .limit(50);
-  return rows.map(({ invite, game, gm }) => {
+  return rows.map(({ invite, game, gm, closed }) => {
     const gone = gm.status === 'deleted';
     return {
       gameId: game.id,
@@ -43,7 +50,7 @@ async function myInvites(deps: Deps, userId: number): Promise<GameInviteDto[]> {
       },
       status: invite.status,
       createdAt: invite.createdAt.toISOString(),
-      open: acceptsApplications(game) && !gone,
+      open: acceptsApplications(game) && !gone && !Number(closed),
       gameStatus: game.status,
     };
   });
@@ -98,7 +105,7 @@ export async function saveRequest(
       .select({ about: playerRequests.about })
       .from(playerRequests)
       .where(eq(playerRequests.userId, userId));
-    assertPublicText('bio', input.about, before?.about);
+    assertPublicText('looking', input.about, before?.about);
     const set = {
       ...input,
       city,
@@ -111,6 +118,7 @@ export async function saveRequest(
       .values({ userId, ...set })
       .onDuplicateKeyUpdate({ set });
   });
+  await syncTextAlerts(deps, lookingTarget(userId));
   return myRequest(deps, userId);
 }
 
@@ -124,5 +132,6 @@ export async function pauseRequest(deps: Deps, userId: number): Promise<MyPlayer
 
 export async function removeRequest(deps: Deps, userId: number): Promise<MyPlayerRequestDto> {
   await deps.db.delete(playerRequests).where(eq(playerRequests.userId, userId));
+  await syncTextAlerts(deps, lookingTarget(userId));
   return myRequest(deps, userId);
 }

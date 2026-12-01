@@ -9,7 +9,14 @@ import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
 import { retryDeadlock } from '../db/errors.js';
-import { games, ratings, textAlerts, userProfiles, users } from '../db/schema/index.js';
+import {
+  games,
+  playerRequests,
+  ratings,
+  textAlerts,
+  userProfiles,
+  users,
+} from '../db/schema/index.js';
 import { logger } from '../lib/logger.js';
 import { checkField, gameTexts, joinParts, snapshot, textHash, type Parts } from './texts.js';
 
@@ -52,7 +59,12 @@ async function currentTexts(tx: Tx, t: AlertTarget): Promise<Texts | null> {
         .from(userProfiles)
         .where(eq(userProfiles.userId, t.entityId))
         .for('share');
-      return { bio: one(p ? publicBio(p) : null) };
+      const [r] = await tx
+        .select({ about: playerRequests.about })
+        .from(playerRequests)
+        .where(eq(playerRequests.userId, t.entityId))
+        .for('share');
+      return { bio: one(p ? publicBio(p) : null), looking: one(r?.about) };
     }
     case 'game': {
       const [g] = await tx
@@ -217,6 +229,14 @@ export const profileTarget = (userId: number): AlertTarget => ({
   source: 'profile',
   entityId: userId,
   fields: ['bio'],
+});
+
+/** Тривоги за текстом запиту «Шукаю гру». */
+export const lookingTarget = (userId: number): AlertTarget => ({
+  userId,
+  source: 'profile',
+  entityId: userId,
+  fields: ['looking'],
 });
 
 /** Тривоги за всіма текстами гри (публікація). */

@@ -17,8 +17,8 @@ export const GAME_TEXT_FIELDS = [
 ] as const;
 export type GameTextField = (typeof GAME_TEXT_FIELDS)[number];
 
-/** Поле, що спрацювало: нік, опис профілю, текст відгуку або поле гри. */
-export type TextAlertField = 'nickname' | 'bio' | 'comment' | GameTextField;
+/** Поле, що спрацювало: нік, опис профілю, запит «Шукаю гру», текст відгуку або поле гри. */
+export type TextAlertField = 'nickname' | 'bio' | 'looking' | 'comment' | GameTextField;
 
 /** `details` помилки `TEXT_LANGUAGE` (422): яке поле не пройшло перевірку. */
 export interface TextLanguageDetails {

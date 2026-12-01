@@ -38,7 +38,8 @@ const ROLES = Object.keys(ROLE_RANK) as Role[];
 /**
  * Чи `reporterId` перетинався з `targetId`: спільна гра (обидва учасники, будь-коли, зокрема
  * колишні), майстер ↔ учасник (зокрема колишній), ціль подавала заявку на гру `reporterId`, або
- * `reporterId` подавав заявку на гру цілі (будь-який статус заявки).
+ * `reporterId` подавав заявку на гру цілі (будь-який статус заявки); запрошення на гру; майстер із
+ * набором бачить запит цілі «Шукаю гру».
  */
 export async function haveCrossedPaths(
   db: DbLike,
@@ -64,6 +65,14 @@ export async function haveCrossedPaths(
       OR EXISTS (
         SELECT 1 FROM game_invites i JOIN games g ON g.id = i.game_id
         WHERE (i.user_id = ${t} AND g.gm_user_id = ${r}) OR (i.user_id = ${r} AND g.gm_user_id = ${t})
+      )
+      OR (
+        EXISTS (SELECT 1 FROM player_requests q WHERE q.user_id = ${t} AND q.paused = 0 AND q.expires_at > ${new Date()})
+        AND EXISTS (SELECT 1 FROM games g WHERE g.gm_user_id = ${r} AND g.status = 'recruiting')
+        AND NOT EXISTS (
+          SELECT 1 FROM gm_blacklist b
+          WHERE (b.gm_user_id = ${r} AND b.user_id = ${t}) OR (b.gm_user_id = ${t} AND b.user_id = ${r})
+        )
       )
   `)) as unknown as [{ ok: number }[]];
   return rows.length > 0;

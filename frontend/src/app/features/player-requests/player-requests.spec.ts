@@ -282,6 +282,17 @@ describe('PlayersPage', () => {
     expect(el.textContent).toContain('players.empty');
   });
 
+  it('an old bookmark of a closed game — the first of the others', async () => {
+    const f = create(PlayersPage, { gameId: '9' });
+    await f.whenStable();
+    http.expectOne('/api/catalog').flush(CATALOG);
+    http.expectOne('/api/players?gameId=9').flush(...failure('NOT_FOUND', 404));
+    await settle(f);
+    http.expectOne('/api/players').flush(list());
+    await settle(f);
+    expect(el.querySelectorAll('.player')).toHaveLength(1);
+  });
+
   it.each([
     ['PLAYERS_NO_OPEN_GAME', 'players.noGame'],
     ['INTERNAL', 'players.loadError'],

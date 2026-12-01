@@ -13,6 +13,7 @@ import {
   gmBlacklist,
   notifications,
   playerRequests,
+  textAlerts,
   users,
 } from '../../src/db/schema/index.js';
 import { eraseAccount } from '../../src/users/users.service.js';
@@ -172,7 +173,7 @@ describe('the list', () => {
     await look(best, { systemIds: [sys!.id], format: 'offline', city: 'київ' });
     await look(any);
     await look(wrong, { format: 'online' });
-    await look(teen, { format: 'offline', city: 'Київ' });
+    await look(teen, { format: 'offline', city: 'Львів' });
     for (let weekday = 0; weekday < 7; weekday++) {
       await db
         .insert(availabilitySlots)
@@ -193,6 +194,8 @@ describe('the list', () => {
     });
     expect(players[0].city).toBe('київ');
     expect(players[1].city).toBeNull();
+    // Збіг — за форматом, а не за схованим містом.
+    expect(players[1].match.format).toBe(true);
     expect(players[2].match).toMatchObject({ system: null, format: null, time: 'unknown' });
     expect(players[3].match.format).toBe(false);
     expect(JSON.stringify(players)).not.toContain('birth');
@@ -247,6 +250,39 @@ describe('invites', () => {
     });
     const [, other] = (await call('get', `/api/games/${id}/applications`, gm.cookie)).body;
     expect(other).not.toHaveProperty('invited');
+  });
+
+  it('a dead game invites nobody; a declined one later applied is not «invited»; blocked — closed', async () => {
+    const { gm, id, p } = await ready();
+    await db.update(games).set({ deadAt: new Date() }).where(eq(games.id, id));
+    expect((await invite(gm, p, id)).body.error.code).toBe('APPLICATION_CLOSED');
+    await db.update(games).set({ deadAt: null }).where(eq(games.id, id));
+    await invite(gm, p, id);
+    await call('delete', `/api/games/${id}/invite`, p.cookie);
+    await call('post', `/api/games/${id}/applications`, p.cookie, {
+      warningsAccepted: true,
+      answers: [],
+    });
+    const [row] = (await call('get', `/api/games/${id}/applications`, gm.cookie)).body;
+    expect(row).not.toHaveProperty('invited');
+    const mine = async () => (await call('get', '/api/me/looking', p.cookie)).body.invites[0];
+    expect((await mine()).open).toBe(true);
+    await db.insert(gmBlacklist).values({ gmUserId: gm.id, userId: p.id });
+    expect((await mine()).open).toBe(false);
+  });
+
+  it('a GM with an open game may complain about a listed player; a suspicious text raises an alert', async () => {
+    const { gm, p } = await ready();
+    const body = { targetUserId: p.publicId, reason: 'other' };
+    const other = await userWithAge(30, 'Без_ігор');
+    expect((await call('post', '/api/complaints', other.cookie, body)).status).toBe(403);
+    expect((await call('post', '/api/complaints', gm.cookie, body)).status).toBe(201);
+    await look(p, { about: 'ищу игру, хочу поиграть с хорошими людьми, пишите мне в личку' });
+    const alerts = await db.select().from(textAlerts);
+    expect(alerts.map((a) => a.field)).toEqual(['looking']);
+    await call('delete', '/api/me/looking', p.cookie);
+    const [gone] = await db.select().from(textAlerts);
+    expect(gone!.supersededAt).not.toBeNull();
   });
 
   it('a foreign game, a closed one, the daily limit', async () => {

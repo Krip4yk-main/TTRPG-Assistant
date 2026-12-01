@@ -15,7 +15,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { PlayerCandidateDto, PlayersDto } from '@nri/shared';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, throwError } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { PlayerRequestsApi } from '../../../core/player-requests/player-requests.api';
@@ -79,9 +79,17 @@ export class PlayersPage {
     if (!this.data()) this.state.set('loading');
     this.message.set(null);
     this.catalog.load().catch(() => undefined);
+    const wanted = /^[1-9]\d{0,8}$/.test(raw ?? '') ? Number(raw) : null;
     try {
       const data = await firstValueFrom(
-        this.api.players(/^[1-9]\d{0,8}$/.test(raw ?? '') ? Number(raw) : null),
+        this.api.players(wanted).pipe(
+          // Набір цієї гри вже закрито (стара закладка) — перша з решти.
+          catchError((err: unknown) =>
+            wanted !== null && toApiError(err).code === 'NOT_FOUND'
+              ? this.api.players(null)
+              : throwError(() => err),
+          ),
+        ),
       );
       if (seq !== this.seq) return;
       this.data.set(data);
@@ -96,17 +104,17 @@ export class PlayersPage {
   protected async invite(p: PlayerCandidateDto): Promise<void> {
     const gameId = this.data()?.gameId;
     if (!gameId || this.busy()) return;
-    const seq = this.seq;
+    const current = () => this.data()?.gameId === gameId;
     const name = p.player.nickname ?? '';
     this.busy.set(true);
     this.message.set(null);
     try {
       await firstValueFrom(this.api.invite(p.player.publicId, gameId));
-      if (seq !== this.seq) return;
+      if (!current()) return;
       this.mark(p, 1);
       this.message.set({ key: 'players.invited', name, error: false });
     } catch (err) {
-      if (seq !== this.seq) return;
+      if (!current()) return;
       const { code } = toApiError(err);
       // Вже запрошено з іншої вкладки.
       if (code === 'INVITE_EXISTS') this.mark(p, 0);

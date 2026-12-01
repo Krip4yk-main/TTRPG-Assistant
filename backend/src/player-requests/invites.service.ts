@@ -21,6 +21,7 @@ import {
   playerRequests,
   users,
 } from '../db/schema/index.js';
+import { listedGamePredicate } from '../games/games.search.js';
 import { acceptsApplications } from './open-game.js';
 import { AppError } from '../http/errors.js';
 import {
@@ -60,7 +61,11 @@ export async function invitePlayer(
     deps.db.transaction(async (tx) => {
       const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for('share');
       if (!game || game.gmUserId !== gmId) throw new AppError(404, 'NOT_FOUND');
-      if (game.status !== 'recruiting' || !acceptsApplications(game)) {
+      const [listed] = await tx
+        .select({ id: games.id })
+        .from(games)
+        .where(and(eq(games.id, gameId), listedGamePredicate(now)));
+      if (game.status !== 'recruiting' || !listed || !acceptsApplications(game, now)) {
         throw new AppError(409, 'APPLICATION_CLOSED');
       }
       // Рядок майстра серіалізує його запрошення: межа на добу рахується чесно.
@@ -74,7 +79,9 @@ export async function invitePlayer(
         .select({ user: users, request: playerRequests })
         .from(users)
         .innerJoin(playerRequests, eq(playerRequests.userId, users.id))
-        .where(eq(users.publicId, publicId));
+        .where(eq(users.publicId, publicId))
+        // Стирання чи пауза, що саме тривають: дочекатись і звірити вже нове.
+        .for('share');
       if (!u || u.user.id === gmId) throw no();
       const { user, request } = u;
       if (user.status !== 'active' || user.isBanned) throw no();
@@ -172,7 +179,7 @@ export async function declineInvite(
   return myInvite(deps, userId, gameId);
 }
 
-/** Подано заявку: запрошення (якщо є) прийнято. `true` — заявка за запрошенням. */
+/** Подано заявку: запрошення (якщо є) прийнято. `true` — воно чекало саме на цю заявку. */
 export async function acceptInvite(
   tx: Tx,
   gameId: number,
@@ -183,10 +190,10 @@ export async function acceptInvite(
     .select({ status: gameInvites.status })
     .from(gameInvites)
     .where(and(eq(gameInvites.gameId, gameId), eq(gameInvites.userId, userId)));
-  if (!row) return false;
+  if (!row || row.status === 'accepted') return false;
   await tx
     .update(gameInvites)
     .set({ status: 'accepted', decidedAt: now })
     .where(and(eq(gameInvites.gameId, gameId), eq(gameInvites.userId, userId)));
-  return true;
+  return row.status === 'pending';
 }

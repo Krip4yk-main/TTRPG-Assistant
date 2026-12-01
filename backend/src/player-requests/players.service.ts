@@ -141,7 +141,9 @@ export async function listPlayers(
   );
   const players = fit
     .map(({ r, u, invite }, i): { dto: PlayerCandidateDto; score: number; i: number } => {
-      const match = matchOf(r, game, time.get(u.id) ?? 'unknown');
+      // Схованого міста немає і в збігу: за ним його можна було б угадати.
+      const city = (ageOf(u) ?? 0) >= PLAYER_REQUEST_CITY_AGE ? r.city : null;
+      const match = matchOf({ ...r, city }, game, time.get(u.id) ?? 'unknown');
       return {
         i,
         score: scoreOf(match),
@@ -150,7 +152,7 @@ export async function listPlayers(
           systemIds: r.systemIds,
           genreIds: r.genreIds,
           format: r.format,
-          city: (ageOf(u) ?? 0) >= PLAYER_REQUEST_CITY_AGE ? r.city : null,
+          city,
           kind: r.kind,
           language: r.language,
           freeOnly: r.freeOnly,
@@ -210,6 +212,16 @@ function scoreOf(m: PlayerMatch): number {
   );
 }
 
+function byUser<T extends { userId: number }>(rows: readonly T[]): Map<number, T[]> {
+  const out = new Map<number, T[]>();
+  for (const r of rows) {
+    const list = out.get(r.userId);
+    if (list) list.push(r);
+    else out.set(r.userId, [r]);
+  }
+  return out;
+}
+
 /** Чи вільні люди в час гри найближчі 4 тижні — одним набором запитів. */
 async function timeFits(
   deps: Deps,
@@ -237,14 +249,19 @@ async function timeFits(
     new Date(Math.max(now.getTime(), game.startsAt.getTime()) + FIT_DAYS * DAY),
   );
   if (occ.length === 0) return out;
-  const week = (rows: typeof slots, id: number) =>
-    rows
-      .filter((s) => s.userId === id)
-      .map((s) => ({ weekday: s.weekday as Weekday, startMin: s.startMin, endMin: s.endMin }));
+  const slotsOf = byUser(slots);
+  const busyOf = byUser(busy);
+  const datesOf = byUser(dates);
+  const week = (rows: typeof slots | undefined) =>
+    (rows ?? []).map((s) => ({
+      weekday: s.weekday as Weekday,
+      startMin: s.startMin,
+      endMin: s.endMin,
+    }));
   for (const p of people) {
-    const free = week(slots, p.id);
-    const busySlots = subtractSlots(week(busy, p.id), free);
-    const busyDates = dates.filter((d) => d.userId === p.id).map((d) => d.date);
+    const free = week(slotsOf.get(p.id));
+    const busySlots = subtractSlots(week(busyOf.get(p.id)), free);
+    const busyDates = (datesOf.get(p.id) ?? []).map((d) => d.date);
     if (free.length === 0 && busySlots.length === 0 && busyDates.length === 0) continue;
     const a = { timezone: p.timezone, slots: free, busySlots, busyDates };
     const strict = availabilityFit(occ, a).fit;

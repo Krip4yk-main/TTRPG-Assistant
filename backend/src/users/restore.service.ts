@@ -10,7 +10,12 @@ import { AppError } from '../http/errors.js';
 import { cancelPendingOutbox } from '../notifications/telegram-outbox.js';
 import { markRatingDeadlines } from '../ratings/ratings.reminders.js';
 import { evictSitemap } from '../seo/sitemap-cache.js';
-import { nicknameTarget, profileTarget, syncTextAlerts } from '../text-guard/alerts.js';
+import {
+  lookingTarget,
+  nicknameTarget,
+  profileTarget,
+  syncTextAlerts,
+} from '../text-guard/alerts.js';
 import { recomputeAvatar } from './avatar.js';
 import { assertNicknameNotReserved, writeNicknameOrFallback } from './nickname.js';
 import { isRestorable } from './restorable.js';
@@ -113,5 +118,6 @@ export async function restoreAccount(
   // Відновлення не забороняється: лише тривоги за ніком і описом, які знову видно.
   await syncTextAlerts(deps, nicknameTarget(userId));
   await syncTextAlerts(deps, profileTarget(userId));
+  await syncTextAlerts(deps, lookingTarget(userId));
   return { nicknameChanged: done.nicknameChanged };
 }

@@ -170,7 +170,7 @@
                   {{ 'games.details.applications' | translate }}
                 </a>
               }
-              @if (accepting()) {
+              @if (g.status === 'recruiting' && accepting()) {
                 <a
                   mat-stroked-button
                   class="players-link"

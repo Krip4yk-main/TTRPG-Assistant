@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { toZoned } from '@nri/shared';
 import { sessionsOfUser } from '../achievements/facts.js';
 import type { AppDeps } from '../app.js';
@@ -41,7 +41,8 @@ export async function runYearRecap(deps: Deps, now = new Date()): Promise<number
         sql`(exists (select 1 from ${gameSessions} join ${games} on ${games.id} = ${gameSessions.gameId} where ${done} and ${games.gmUserId} = ${users.id}) or exists (select 1 from ${gameSessions} join ${gameMembers} on ${gameMembers.gameId} = ${gameSessions.gameId} where ${done} and ${gameMembers.userId} = ${users.id}))`,
       ),
     )
-    .orderBy(asc(users.id))
+    // Щогодини інший порядок: ті, хто ще не грав, не займають усю пачку.
+    .orderBy(sql`crc32(concat(${users.id}, ':', ${now.getTime()}))`)
     .limit(BATCH);
   let sent = 0;
   for (const { id: userId, timezone } of people) {
@@ -49,13 +50,14 @@ export async function runYearRecap(deps: Deps, now = new Date()): Promise<number
       const played = (await sessionsOfUser(deps.db, userId, now)).some(
         (s) => toZoned(s.startsAt, timezone).year === year,
       );
+      // Ще не грав (лише склад гри): сесію можуть відмітити до кінця року.
+      if (!played) continue;
       const note = await deps.db.transaction(async (tx) => {
         const [res] = await tx
           .update(users)
           .set({ recapYear: year })
           .where(and(eq(users.id, userId), or(isNull(users.recapYear), lt(users.recapYear, year))));
-        // Не грав (лише склад гри) — позначка теж: наступної години не перераховуємо.
-        if (res.affectedRows === 0 || !played) return null;
+        if (res.affectedRows === 0) return null;
         return createOptionalNotification(deps, tx, {
           userId,
           type: 'year.recap',
