@@ -1,12 +1,15 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.js';
+import { announcePlayAgain, PLAY_AGAIN_JOB } from '../../src/chronicle/play-again.service.js';
 import { runYearRecap } from '../../src/chronicle/year-recap.job.js';
 import {
   games,
   gameMembers,
   gameSessions,
+  gameBans,
   gmBlacklist,
+  jobs,
   notifications,
   playAgain,
   sessionRsvp,
@@ -133,7 +136,13 @@ describe('chronicle', () => {
     await userWithAge(25, 'Новачок');
     expect(await runYearRecap(deps, utc('2026-12-19T10:20:00Z'))).toBe(0);
     expect(await runYearRecap(deps, utc('2026-12-21T10:20:00Z'))).toBe(3);
+    // Видалене сповіщення вдруге не приходить.
+    const [first] = await db.select().from(notifications);
+    await db.delete(notifications).where(eq(notifications.id, first!.id));
     expect(await runYearRecap(deps, utc('2026-12-22T10:20:00Z'))).toBe(0);
+    await db.update(users).set({ recapYear: null });
+    await db.delete(notifications);
+    expect(await runYearRecap(deps, utc('2026-12-22T10:20:00Z'))).toBe(3);
     const [n] = await db.select().from(notifications).where(eq(notifications.userId, a.id));
     expect(n).toMatchObject({
       type: 'year.recap',
@@ -176,6 +185,11 @@ describe('play again', () => {
     await db.insert(gmBlacklist).values({ gmUserId: a.id, userId: gm.id });
     expect((await view(gm)).wishers).toEqual([]);
     await db.delete(gmBlacklist);
+    // Бан у грі — ні бажання, ні показу.
+    await db.insert(gameBans).values({ gameId, userId: a.id });
+    expect((await view(gm)).wishers).toEqual([]);
+    expect((await view(a)).canWish).toBe(false);
+    await db.delete(gameBans);
     await call('delete', path(gameId), a.cookie);
     expect((await view(gm)).wishers).toEqual([]);
 
@@ -200,6 +214,10 @@ describe('play again', () => {
       expect(p.status).toBe(200);
       const r = await call('post', `/api/games/${copy.id}/publish`, gm.cookie);
       expect(r.status).toBe(200);
+      const [job] = await db.select().from(jobs).where(eq(jobs.type, PLAY_AGAIN_JOB));
+      expect(job!.payload).toEqual({ gameId: copy.id });
+      await db.delete(jobs);
+      await Promise.all([announcePlayAgain(deps, copy.id), announcePlayAgain(deps, copy.id)]);
       return copy.id as number;
     };
     const told = async () =>
@@ -214,6 +232,13 @@ describe('play again', () => {
       [a.id, adult],
       [young.id, open],
     ]);
+    // Здійснене бажання — не «хочу ще»; натиснути знову можна.
+    const mine = async () => (await call('get', path(gameId), a.cookie)).body.wished;
+    expect(await mine()).toBe(false);
+    await call('put', path(gameId), a.cookie);
+    expect(await mine()).toBe(true);
+    await db.update(games).set({ closedByAdmin: true }).where(eq(games.id, gameId));
+    expect((await call('get', path(gameId), a.cookie)).status).toBe(404);
   });
 
   it('erasing removes wishes', async () => {

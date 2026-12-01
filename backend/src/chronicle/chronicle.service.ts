@@ -151,6 +151,9 @@ export async function chronicle(
   };
 }
 
+const systemKey = (s: ChronicleSessionDto) =>
+  s.system ? `#${s.system.id}` : (s.systemOther ?? '').trim().toLowerCase();
+
 function recapOf(
   year: number,
   userId: number,
@@ -178,9 +181,13 @@ function recapOf(
     minutes: sessions.reduce((n, s) => n + s.minutes, 0),
     games: new Set(sessions.map((s) => s.gameId)).size,
     people: people.size,
-    systems: tally((s) => s.system?.name ?? s.systemOther ?? '')
-      .filter(([name]) => name !== '')
-      .map(([name, n]) => ({ name, sessions: n })),
+    // Вільна назва системи — без різниці в регістрі й пробілах; показуємо перше написання.
+    systems: tally(systemKey)
+      .filter(([key]) => key !== '')
+      .map(([key, n]) => {
+        const s = sessions.find((x) => systemKey(x) === key)!;
+        return { name: s.system?.name ?? s.systemOther!.trim(), sessions: n };
+      }),
     topGame: top
       ? {
           gameId: top[0],

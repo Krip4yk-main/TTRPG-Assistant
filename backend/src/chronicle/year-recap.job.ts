@@ -1,76 +1,77 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { toZoned } from '@nri/shared';
+import { sessionsOfUser } from '../achievements/facts.js';
 import type { AppDeps } from '../app.js';
-import { notifications, users } from '../db/schema/index.js';
+import { gameMembers, games, gameSessions, users } from '../db/schema/index.js';
 import { logger } from '../lib/logger.js';
 import {
   createOptionalNotification,
   emitNotificationsNew,
 } from '../notifications/notifications.service.js';
-import { chronicle } from './chronicle.service.js';
 
 export const YEAR_RECAP_JOB = 'chronicle.year';
-export const YEAR_RECAP_AT_UTC = '10:20';
+export const YEAR_RECAP_EVERY_MS = 3_600_000;
 /** Від цього дня грудня (за Києвом) і до кінця року — по одному на людину. */
 const FROM_DAY = 20;
-const BATCH = 100;
+/** Людей за один запуск: джоб не має тримати воркер довго, решта — за годину. */
+const BATCH = 200;
+const DAY = 86_400_000;
 
 type Deps = Pick<AppDeps, 'db' | 'env'> & Partial<Pick<AppDeps, 'realtime'>>;
 
-/** «Ваш рік готовий» — раз на рік людям, у яких за рік є хоч одна сесія. Повтор нічого не дублює. */
+/**
+ * «Ваш рік готовий» — раз на рік людям, у яких за рік є хоч одна сесія. Позначка (`recap_year`)
+ * ставиться разом зі сповіщенням умовним оновленням: видалене сповіщення чи паралельний запуск
+ * другого не дасть. Хто вимкнув категорію — лише позначка.
+ */
 export async function runYearRecap(deps: Deps, now = new Date()): Promise<number> {
   const { year, month, day } = toZoned(now, 'Europe/Kyiv');
   if (month !== 12 || day < FROM_DAY) return 0;
-  let last = 0;
+  // Запас у добу на пояси; точний рік — у поясі людини.
+  const from = new Date(Date.UTC(year, 0, 1) - DAY);
+  const done = and(eq(gameSessions.status, 'done'), sql`${gameSessions.startsAt} >= ${from}`);
+  const people = await deps.db
+    .select({ id: users.id, timezone: users.timezone })
+    .from(users)
+    .where(
+      and(
+        eq(users.status, 'active'),
+        eq(users.isBanned, false),
+        or(isNull(users.recapYear), lt(users.recapYear, year)),
+        sql`(exists (select 1 from ${gameSessions} join ${games} on ${games.id} = ${gameSessions.gameId} where ${done} and ${games.gmUserId} = ${users.id}) or exists (select 1 from ${gameSessions} join ${gameMembers} on ${gameMembers.gameId} = ${gameSessions.gameId} where ${done} and ${gameMembers.userId} = ${users.id}))`,
+      ),
+    )
+    .orderBy(asc(users.id))
+    .limit(BATCH);
   let sent = 0;
-  for (;;) {
-    const ids = (
-      await deps.db
-        .select({ id: users.id })
-        .from(users)
-        .where(
-          and(sql`${users.id} > ${last}`, eq(users.status, 'active'), eq(users.isBanned, false)),
-        )
-        .orderBy(users.id)
-        .limit(BATCH)
-    ).map((u) => u.id);
-    if (ids.length === 0) return sent;
-    last = ids[ids.length - 1]!;
-    const done = new Set(
-      (
-        await deps.db
-          .select({ userId: notifications.userId })
-          .from(notifications)
-          .where(
-            and(
-              inArray(notifications.userId, ids),
-              eq(notifications.type, 'year.recap'),
-              sql`json_extract(${notifications.payload}, '$.year') = ${year}`,
-            ),
-          )
-      ).map((r) => r.userId),
-    );
-    for (const userId of ids) {
-      if (done.has(userId)) continue;
-      try {
-        if (!(await chronicle(deps, userId, year, now)).recap) continue;
-        const n = await deps.db.transaction((tx) =>
-          createOptionalNotification(deps, tx, {
-            userId,
-            type: 'year.recap',
-            category: 'achievements',
-            params: { year },
-            entityType: 'user',
-            entityId: userId,
-          }),
-        );
-        if (n) {
-          emitNotificationsNew(deps, [n]);
-          sent++;
-        }
-      } catch (err) {
-        logger.error({ err }, `year recap: user ${userId} failed`);
+  for (const { id: userId, timezone } of people) {
+    try {
+      const played = (await sessionsOfUser(deps.db, userId, now)).some(
+        (s) => toZoned(s.startsAt, timezone).year === year,
+      );
+      const note = await deps.db.transaction(async (tx) => {
+        const [res] = await tx
+          .update(users)
+          .set({ recapYear: year })
+          .where(and(eq(users.id, userId), or(isNull(users.recapYear), lt(users.recapYear, year))));
+        // Не грав (лише склад гри) — позначка теж: наступної години не перераховуємо.
+        if (res.affectedRows === 0 || !played) return null;
+        return createOptionalNotification(deps, tx, {
+          userId,
+          type: 'year.recap',
+          category: 'achievements',
+          params: { year },
+          entityType: 'user',
+          entityId: userId,
+        });
+      });
+      if (note) {
+        emitNotificationsNew(deps, [note]);
+        sent++;
       }
+    } catch (err) {
+      logger.error({ err }, `year recap: user ${userId} failed`);
     }
   }
+  return sent;
 }

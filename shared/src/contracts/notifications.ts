@@ -79,7 +79,8 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * `more`). Ачівки (не з подій, `achievements`): `achievement.earned` — здобуті за один прохід
  * (`achievements` — ключі каталогу), `year.recap` — готові підсумки року (`year`).
  * `game.play_again` (не з подій) — майстер опублікував копію гри, яку людина хотіла зіграти ще
- * (`gameId` — нова гра, `actor` — майстер). Текст —
+ * (`gameId` — нова гра, `actor` — майстер). `game.invited` (не з подій) — майстер (`actor`) запросив
+ * людину зі списку «Шукають гру». Текст —
  * `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
@@ -134,6 +135,7 @@ export const NOTIFICATION_TYPES = [
   'achievement.earned',
   'game.play_again',
   'year.recap',
+  'game.invited',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -406,6 +408,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   }
   if (type === 'complaint.resolved') return '/';
   if (type === 'achievement.earned') return '/achievements';
+  if (type === 'game.invited') return p.gameId ? `/games/${p.gameId}` : '/looking';
   if (type === 'year.recap') return p.year ? `/chronicle?year=${p.year}` : '/chronicle';
   if (type === 'tester.report') return '/admin/tester-reports';
   // Персонал без Telegram — до налаштувань акаунта (там прив'язується Telegram).

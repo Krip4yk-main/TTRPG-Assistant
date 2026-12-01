@@ -155,6 +155,8 @@ export interface MyApplicationDto extends ApplicationDto {
 /** `GET /api/games/:id/applications` (майстер): вік заявника не розкривається. */
 export interface GameApplicationDto extends ApplicationDto {
   applicant: GameGmDto;
+  /** Заявка за запрошенням майстра. */
+  invited?: true;
   meetsAgeRating: boolean;
   /** Стан перегляду заявки майстром. */
   seen: SeenState;

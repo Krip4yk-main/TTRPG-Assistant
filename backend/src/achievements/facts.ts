@@ -60,13 +60,17 @@ async function gameIdsOf(db: Db, userIds: readonly number[]): Promise<number[]> 
 }
 
 /** Сесії, де людина була (гравцем чи майстром), за тим самим правилом присутності. */
-export async function sessionsOfUser(db: Db, userId: number, now: Date) {
-  const gameIds = await gameIdsOf(db, [userId]);
+export async function sessionsOfUser(db: Db, userId: number, now: Date, onlyGame?: number) {
+  const all = await gameIdsOf(db, [userId]);
+  const gameIds = onlyGame === undefined ? all : all.filter((g) => g === onlyGame);
   if (gameIds.length === 0) return [];
   const data = await loadSessions(db, gameIds, now);
-  return data.sessions
-    .map((s) => ({ ...s, game: data.games.get(s.gameId)! }))
-    .filter((s) => s.game.gmId === userId || s.players.includes(userId));
+  return (
+    data.sessions
+      .map((s) => ({ ...s, game: data.games.get(s.gameId)! }))
+      // Майстер без жодного гравця за столом нічого не провів.
+      .filter((s) => (s.game.gmId === userId ? s.players.length > 0 : s.players.includes(userId)))
+  );
 }
 
 /** Проведені сесії ігор із присутніми гравцями (фіксована кількість запитів). */

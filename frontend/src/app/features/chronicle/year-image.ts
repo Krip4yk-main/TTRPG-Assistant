@@ -73,6 +73,16 @@ export function drawYearImage(
   text(texts.site, PAD, H - 76, `600 34px ${headingFont}`, muted);
 }
 
+/** Грані шрифтів, якими малюємо: сторінка могла їх ще не завантажити. Не довше 2 с. */
+export async function loadFonts(fonts: readonly string[]): Promise<void> {
+  const faces = document.fonts as FontFaceSet | undefined;
+  if (!faces?.load) return;
+  const ready = Promise.all(fonts.map((f) => faces.load(f, 'Мій 0123456789'))).catch(
+    () => undefined,
+  );
+  await Promise.race([ready, new Promise((r) => setTimeout(r, 2000))]);
+}
+
 /** Зберегти полотно файлом; `false` — браузер не зміг. */
 export function saveCanvas(canvas: HTMLCanvasElement, name: string): Promise<boolean> {
   return new Promise((resolve) => {

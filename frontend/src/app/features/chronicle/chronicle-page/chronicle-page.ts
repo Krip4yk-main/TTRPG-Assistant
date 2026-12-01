@@ -20,7 +20,7 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { ChronicleApi } from '../../../core/chronicle/chronicle.api';
 import { formatHours } from '../../../core/i18n/duration';
 import { AchievementMark } from '../../achievements/achievement-mark/achievement-mark';
-import { drawYearImage, saveCanvas } from '../year-image';
+import { drawYearImage, loadFonts, saveCanvas } from '../year-image';
 
 interface MonthGroup {
   key: string;
@@ -52,6 +52,7 @@ export class ChroniclePage {
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly data = signal<ChronicleDto | null>(null);
+  protected readonly busy = signal(false);
   protected readonly imageError = signal(false);
   private seq = 0;
 
@@ -121,9 +122,11 @@ export class ChroniclePage {
 
   private async load(raw: string | undefined): Promise<void> {
     const seq = ++this.seq;
-    this.state.set('loading');
+    // Перемикання року лишає сторінку (і фокус) на місці.
+    if (this.data()) this.busy.set(true);
+    else this.state.set('loading');
     this.imageError.set(false);
-    const year = /^\d{4}$/.test(raw ?? '') ? Number(raw) : null;
+    const year = /^2[01]\d{2}$/.test(raw ?? '') ? Number(raw) : null;
     try {
       const data = await firstValueFrom(this.api.load(year));
       if (seq !== this.seq) return;
@@ -131,6 +134,8 @@ export class ChroniclePage {
       this.state.set('ready');
     } catch {
       if (seq === this.seq) this.state.set('error');
+    } finally {
+      if (seq === this.seq) this.busy.set(false);
     }
   }
 
@@ -140,6 +145,8 @@ export class ChroniclePage {
     const style = getComputedStyle(this.host.nativeElement);
     const heading = this.host.nativeElement.querySelector('h1');
     const canvas = document.createElement('canvas');
+    const font = heading ? getComputedStyle(heading).fontFamily : style.fontFamily;
+    await loadFonts([`700 84px ${font}`, `600 44px ${font}`, `400 32px ${style.fontFamily}`]);
     const t = (key: string, params?: object) => this.translate.instant(key, params) as string;
     drawYearImage(
       canvas,
@@ -152,7 +159,7 @@ export class ChroniclePage {
         months: this.months().map((m) => m.short.slice(0, 3)),
       },
       style,
-      heading ? getComputedStyle(heading).fontFamily : style.fontFamily,
+      font,
     );
     this.imageError.set(!(await saveCanvas(canvas, `nri-${recap.year}.png`)));
   }

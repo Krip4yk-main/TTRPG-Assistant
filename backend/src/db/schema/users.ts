@@ -60,6 +60,8 @@ export const users = mysqlTable('users', {
   uiSendAnimation: boolean('ui_send_animation').notNull().default(true),
   /** Показувати іншим профіль у своєму дизайні. */
   uiShareDesign: boolean('ui_share_design').notNull().default(true),
+  /** За який рік уже сповіщено про підсумки (`year.recap`). */
+  recapYear: int('recap_year'),
   /** Показувати чужі сторінки в їхньому дизайні. */
   uiOthersDesign: boolean('ui_others_design').notNull().default(true),
   /** «Вид за замовчуванням» (`ViewMode`): з яким видом відкривається нова вкладка. */

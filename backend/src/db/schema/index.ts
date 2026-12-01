@@ -87,3 +87,4 @@ export const schema = {
   ...savedSearches,
 };
 export * from './play-again.js';
+export * from './player-requests.js';

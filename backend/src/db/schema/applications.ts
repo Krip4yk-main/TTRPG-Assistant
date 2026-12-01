@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   datetime,
   foreignKey,
   index,
@@ -74,6 +75,8 @@ export const gameApplications = mysqlTable(
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
     decidedAt: datetime('decided_at'),
+    /** Подана за запрошенням майстра (`game_invites`). */
+    invited: boolean('invited').notNull().default(false),
     decidedBy: id('decided_by').references(() => users.id, { onDelete: 'set null' }),
     /** Коли майстру нагадали про заявку без рішення (`applications.housekeeping`); один раз. */
     remindedAt: datetime('reminded_at'),

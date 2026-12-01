@@ -35,6 +35,7 @@ import { logEvent } from '../events/events.service.js';
 import { emitNotificationsNew } from '../notifications/notifications.service.js';
 import { loadGames, toCardDto, viewerById } from '../games/games.service.js';
 import { isHiddenFromNonGm, toCardView, viewerAge } from '../games/games.visibility.js';
+import { acceptInvite } from '../player-requests/invites.service.js';
 import { AppError } from '../http/errors.js';
 import { insertBlock, lockUser, type Tx } from './applications.rules.js';
 import {
@@ -345,6 +346,7 @@ export async function createApplication(
       if (input.answers.length !== questions.length || input.answers.some((a) => a === '')) {
         throw new AppError(400, 'ANSWERS_REQUIRED');
       }
+      const invited = await acceptInvite(tx, gameId, userId, now);
       // Дубль активної заявки ловить унікальний `active_key` (ER_DUP_ENTRY → 409 нижче).
       const [res] = await tx
         .insert(gameApplications)
@@ -356,6 +358,7 @@ export async function createApplication(
           questions,
           constraints: input.constraints.map((text) => ({ id: constraintId(), text })),
           warningsAcceptedAt: now,
+          invited,
         })
         .$returningId();
       return res!.id;
@@ -813,6 +816,7 @@ export async function listGameApplications(
     seen: seen.get(r.app.id) ?? ('new' as const),
     ...toDto(r.app, responses.get(r.app.id), memberships.get(r.app.id)),
     applicant: { publicId: r.publicId, nickname: r.nickname, avatarUrl: r.avatarUrl },
+    ...(r.app.invited ? { invited: true as const } : {}),
     meetsAgeRating: meetsAgeRating(
       viewerAge(
         {

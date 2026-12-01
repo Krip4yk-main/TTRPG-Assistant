@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
+import { gameId } from '../games/games.routes.js';
 import { chronicle } from './chronicle.service.js';
 import { playAgainView, setPlayAgain } from './play-again.service.js';
 
@@ -21,15 +22,14 @@ export function chronicleRouter(deps: AppDeps): Router {
 export function playAgainRouter(deps: AppDeps): Router {
   const router = Router();
   const auth = [requireAuth(deps), requireActive];
-  const idOf = (raw: unknown) => Number(raw);
   router.get('/:id/play-again', ...auth, async (req, res) => {
-    res.json(await playAgainView(deps, req.user!.userId, idOf(req.params.id)));
+    res.json(await playAgainView(deps, req.user!.userId, gameId(req.params.id)));
   });
   router.put('/:id/play-again', ...auth, async (req, res) => {
-    res.json(await setPlayAgain(deps, req.user!.userId, idOf(req.params.id), true));
+    res.json(await setPlayAgain(deps, req.user!.userId, gameId(req.params.id), true));
   });
   router.delete('/:id/play-again', ...auth, async (req, res) => {
-    res.json(await setPlayAgain(deps, req.user!.userId, idOf(req.params.id), false));
+    res.json(await setPlayAgain(deps, req.user!.userId, gameId(req.params.id), false));
   });
   return router;
 }

@@ -20,6 +20,11 @@ import {
   userAchievementsRouter,
 } from './achievements/achievements.routes.js';
 import { chronicleRouter, playAgainRouter } from './chronicle/chronicle.routes.js';
+import {
+  gameInviteRouter,
+  lookingRouter,
+  playersRouter,
+} from './player-requests/player-requests.routes.js';
 import { adminCatalogRouter } from './catalog/catalog.admin.routes.js';
 import { adminSponsorsRouter, publicSponsorsRouter } from './sponsors/sponsors.routes.js';
 import {
@@ -175,6 +180,9 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/me/achievements', myAchievementsRouter(deps));
   app.use('/api/me/chronicle', chronicleRouter(deps));
   app.use('/api/games', playAgainRouter(deps));
+  app.use('/api/games', gameInviteRouter(deps));
+  app.use('/api/me/looking', lookingRouter(deps));
+  app.use('/api/players', playersRouter(deps));
   app.use('/api/me', calendarRouter(deps));
   app.use('/api/me', usersRouter(deps));
   app.use('/api/users', userAchievementsRouter(deps));

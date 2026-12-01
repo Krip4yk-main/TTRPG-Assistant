@@ -73,5 +73,6 @@
   "0071_plan44b_fixes.sql": "328d6f0b7f49691dd101edc6f1f3aa6a2c3e84434bec947cd0ddd62ff0e792ee",
   "0072_plan45_page_design.sql": "1c7cec94d1168b8061b6f2777780cbf167cf97b1693bd08b23afffd238948e04",
   "0073_plan46_regulars.sql": "4cfd35692035a8cdd4367d7f506d6287e5f3e074ab1a88acdc3fdf068a8f3825",
-  "0074_plan47_chronicle.sql": "46631bba0a18dca6f1fb8f87e44e9edfdea5bfdbc105b71a10fa6ccf73f6328c"
+  "0074_plan47_chronicle.sql": "46631bba0a18dca6f1fb8f87e44e9edfdea5bfdbc105b71a10fa6ccf73f6328c",
+  "0075_plan48_players.sql": "99bab9f8fdc864a212c0b82d5f9d1a94f859eb0723eb7cdd715f274b05475627"
 }

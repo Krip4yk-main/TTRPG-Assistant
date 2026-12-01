@@ -61,6 +61,10 @@ export async function haveCrossedPaths(
         SELECT 1 FROM game_applications ap JOIN games g ON g.id = ap.game_id
         WHERE (ap.user_id = ${t} AND g.gm_user_id = ${r}) OR (ap.user_id = ${r} AND g.gm_user_id = ${t})
       )
+      OR EXISTS (
+        SELECT 1 FROM game_invites i JOIN games g ON g.id = i.game_id
+        WHERE (i.user_id = ${t} AND g.gm_user_id = ${r}) OR (i.user_id = ${r} AND g.gm_user_id = ${t})
+      )
   `)) as unknown as [{ ok: number }[]];
   return rows.length > 0;
 }

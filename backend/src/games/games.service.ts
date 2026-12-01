@@ -81,7 +81,7 @@ import {
   RULE_CHANGED_REASON,
 } from '../sessions/materialize.js';
 import { assertNoSanction, isPaid } from '../moderation/sanctions.enforce.js';
-import { announcePlayAgain } from '../chronicle/play-again.service.js';
+import { enqueuePlayAgain } from '../chronicle/play-again.service.js';
 import { AppError } from '../http/errors.js';
 import { assertImageUrl } from '../http/image-url.js';
 import { toCardView, toGameView, viewerAge, type Viewer } from './games.visibility.js';
@@ -632,7 +632,8 @@ export async function cloneGame(deps: AppDeps, userId: number, id: number): Prom
         gmUserId: userId,
         timezone: tz,
         status: 'draft',
-        clonedFrom: id,
+        // Копія неопублікованої копії — від того самого джерела.
+        clonedFrom: source.publishedAt === null ? (source.clonedFrom ?? id) : id,
       })
       .$returningId();
     const gameId = res!.id;
@@ -1214,6 +1215,7 @@ export async function applyTransition(
         // Чернетку не перевіряли: усі тексти — на свіжому рядку (він уже під X-блокуванням).
         const [fresh] = await tx.select().from(games).where(eq(games.id, id)).for('update');
         assertGameTexts(fresh!);
+        if (row.clonedFrom !== null) await enqueuePlayAgain(tx, id);
       }
       // Публікація й старт зсувають вікно сесій (рядок гри вже під X-блокуванням).
       if (action === 'publish' || action === 'start') {
@@ -1254,7 +1256,6 @@ export async function applyTransition(
     },
   });
   if (action === 'publish') await syncTextAlerts(deps, wholeGameTarget(userId, id));
-  if (action === 'publish') await announcePlayAgain(deps, id, now);
   await logCancelled(db, cancelled, 'application.cancelled_game');
   for (const sessionId of doneSessionIds) {
     await logEvent(db, {

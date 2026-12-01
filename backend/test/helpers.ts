@@ -125,6 +125,8 @@ const TABLES = [
   'user_achievements',
   'achievement_settings',
   'play_again',
+  'player_requests',
+  'game_invites',
   'availability_busy_dates',
   'availability_busy_slots',
   'availability_slots',
