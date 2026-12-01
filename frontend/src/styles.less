@@ -131,6 +131,15 @@ a,
   padding: var(--nri-space-sm) var(--nri-space-md);
   border-radius: var(--nri-radius-sm);
   margin: 0 0 var(--nri-space-md);
+
+  // Текст і дія поруч («Не вдалося… / Спробувати ще раз»).
+  &:has(> span + .mat-mdc-button-base) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nri-space-sm) var(--nri-space-md);
+  }
 }
 
 // Вкладки (mat-tab-nav-bar), що переносяться в кілька рядків замість прокрутки стрілками:

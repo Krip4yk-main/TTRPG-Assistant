@@ -22,6 +22,7 @@ import { TextAlertsBanner } from '../../../../features/text-alerts/text-alerts-b
 import { LegalBanner } from '../../../../features/legal/legal-banner/legal-banner';
 import { TourOffer } from '../../../../features/tour/tour-offer/tour-offer';
 import { AppVersion } from '../../../../shared/app-version/app-version';
+import { AvatarFace } from '../../../../shared/avatar-face/avatar-face';
 import { ReportMenu } from '../../../../shared/tester-report/report-menu';
 import { PublicConfigStore } from '../../../../core/config/public-config.store';
 import { TesterReport } from '../../../../shared/tester-report/tester-report';
@@ -36,6 +37,7 @@ import type { ShellSlot } from '../../../slots';
 @Component({
   selector: 'nri-qb-shell',
   imports: [
+    AvatarFace,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,

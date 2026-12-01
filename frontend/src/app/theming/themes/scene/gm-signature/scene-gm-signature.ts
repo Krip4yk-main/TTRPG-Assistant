@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { GmSignatureVm } from '../../../../core/games/game-card.vm';
+import { AvatarFace } from '../../../../shared/avatar-face/avatar-face';
 import { BlockedBadge } from '../../../../shared/blocked-badge/blocked-badge';
 import { GmRating } from '../../../../features/ratings/gm-rating/gm-rating';
 import type { GmSignatureSlot } from '../../../slots';
@@ -15,7 +16,7 @@ import { formatRating } from '../../../../core/ratings/rating-format';
  */
 @Component({
   selector: 'nri-sc-gm-signature',
-  imports: [RouterLink, TranslatePipe, BlockedBadge, GmRating, TruncateTooltip],
+  imports: [AvatarFace, RouterLink, TranslatePipe, BlockedBadge, GmRating, TruncateTooltip],
   templateUrl: './scene-gm-signature.html',
   styleUrl: './scene-gm-signature.less',
   changeDetection: ChangeDetectionStrategy.OnPush,

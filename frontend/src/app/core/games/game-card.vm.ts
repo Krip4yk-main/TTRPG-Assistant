@@ -34,6 +34,7 @@ export interface GmSignatureVm {
   publicId: string;
   /** `null` — акаунт видалено. */
   nickname: string | null;
+  avatarUrl?: string | null;
   blocked: boolean;
   /** Загальний рейтинг; `null` — ще немає. */
   rating: number | null;
@@ -118,6 +119,7 @@ export function toGameCardVm(
   const gm = (rating: number | null, showRating: boolean, regulars = false): GmSignatureVm => ({
     publicId: game.gm.publicId,
     nickname: game.gm.nickname,
+    avatarUrl: game.gm.avatarUrl,
     blocked: game.gm.blocked === true,
     rating,
     regulars,

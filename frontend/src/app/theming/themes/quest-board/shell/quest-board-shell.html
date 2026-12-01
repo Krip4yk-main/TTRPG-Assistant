@@ -142,11 +142,7 @@
       [matMenuTriggerFor]="accountMenu"
       [attr.aria-label]="'shell.accountMenu' | translate"
     >
-      @if (initial(); as letter) {
-        <span aria-hidden="true">{{ letter }}</span>
-      } @else {
-        <mat-icon aria-hidden="true">person</mat-icon>
-      }
+      <nri-avatar-face [url]="me.avatarUrl" [letter]="initial()" />
     </button>
     <mat-menu #accountMenu="matMenu" xPosition="before">
       <div class="menu-header" role="presentation">
