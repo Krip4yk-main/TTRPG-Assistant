@@ -81,6 +81,7 @@ import {
   CHANNEL_RECONCILE_JOB,
   reconcileChannelPosts,
 } from '../telegram-channel/channel.service.js';
+import { runYearRecap, YEAR_RECAP_AT_UTC, YEAR_RECAP_JOB } from '../chronicle/year-recap.job.js';
 import { DAILY_AT_UTC, DAILY_JOB, runDaily } from './daily.js';
 import { registerHandler, registerRecurring } from './registry.js';
 
@@ -196,6 +197,12 @@ export function registerJobs(): void {
     await runDailyAchievements(deps);
   });
   registerRecurring(ACHIEVEMENTS_DAILY_JOB, { dailyAtUtc: ACHIEVEMENTS_DAILY_AT_UTC });
+
+  // Підсумки року: від 20 грудня раз на людину; ідемпотентно (сповіщення з роком уже є).
+  registerHandler(YEAR_RECAP_JOB, async (deps) => {
+    await runYearRecap(deps);
+  });
+  registerRecurring(YEAR_RECAP_JOB, { dailyAtUtc: YEAR_RECAP_AT_UTC });
 
   // Персонал без Telegram: одне сповіщення «прив'яжи Telegram» назавжди (умовний UPDATE).
   registerHandler(STAFF_TELEGRAM_JOB, async (deps, _payload, job) => {

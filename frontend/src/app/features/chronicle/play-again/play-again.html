@@ -1,0 +1,47 @@
+@if (data(); as d) {
+  @if (d.wishers; as wishers) {
+    <section class="nri-card again" aria-labelledby="play-again-title">
+      <h2 id="play-again-title">{{ 'playAgain.title' | translate }}</h2>
+      @if (wishers.length) {
+        <p>{{ 'playAgain.wishers' | translate }}</p>
+        <ul class="people">
+          @for (p of wishers; track p.publicId) {
+            <li>
+              <a [routerLink]="['/users', p.publicId]">{{ p.nickname }}</a>
+            </li>
+          }
+        </ul>
+      }
+      <p class="nri-muted">
+        {{ (wishers.length ? 'playAgain.gmHint' : 'playAgain.gmEmpty') | translate }}
+      </p>
+      <button mat-flat-button type="button" class="again-clone" (click)="clone.emit()">
+        <mat-icon aria-hidden="true">replay</mat-icon>
+        {{ 'playAgain.clone' | translate }}
+      </button>
+    </section>
+  } @else if (d.canWish) {
+    <section class="nri-card again" aria-labelledby="play-again-title">
+      <h2 id="play-again-title">{{ 'playAgain.title' | translate }}</h2>
+      <p class="nri-muted">{{ 'playAgain.hint' | translate }}</p>
+      <button
+        mat-stroked-button
+        type="button"
+        class="wish"
+        disabledInteractive
+        [disabled]="busy()"
+        [class.nri-btn-selected]="d.wished"
+        [attr.aria-pressed]="d.wished"
+        (click)="toggle()"
+      >
+        <mat-icon aria-hidden="true">{{ d.wished ? 'check' : 'replay' }}</mat-icon>
+        {{ 'playAgain.wish' | translate }}
+      </button>
+      <div aria-live="polite">
+        @if (message(); as m) {
+          <p class="result" [class.nri-alert]="m.error">{{ m.key | translate }}</p>
+        }
+      </div>
+    </section>
+  }
+}

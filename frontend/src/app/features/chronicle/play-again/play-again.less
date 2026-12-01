@@ -1,0 +1,27 @@
+.again {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs) var(--nri-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (pointer: coarse) {
+  .wish,
+  .again-clone {
+    min-height: 44px;
+  }
+}

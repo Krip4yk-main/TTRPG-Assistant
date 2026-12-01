@@ -1,0 +1,148 @@
+<section class="nri-page chronicle">
+  <header>
+    <h1>{{ 'chronicle.title' | translate }}</h1>
+    <p class="nri-muted lead">{{ 'chronicle.lead' | translate }}</p>
+  </header>
+  @switch (state()) {
+    @case ('loading') {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    }
+    @case ('error') {
+      <div class="nri-alert" role="alert">
+        <span>{{ 'chronicle.loadError' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="retry()">
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        @if (d.years.length > 1) {
+          <nav class="years" [attr.aria-label]="'chronicle.years' | translate">
+            @for (y of d.years; track y) {
+              <a
+                mat-stroked-button
+                [routerLink]="[]"
+                [queryParams]="{ year: y }"
+                [class.nri-btn-selected]="y === d.year"
+                [attr.aria-current]="y === d.year ? 'page' : null"
+                >{{ y }}</a
+              >
+            }
+          </nav>
+        }
+        @if (recap(); as r) {
+          <section class="nri-card recap" aria-labelledby="recap-title">
+            <div class="recap-head">
+              <h2 id="recap-title">{{ 'chronicle.recap' | translate: { year: r.year } }}</h2>
+              <button mat-stroked-button type="button" class="download" (click)="download()">
+                <mat-icon aria-hidden="true">download</mat-icon>
+                {{ 'chronicle.image.download' | translate }}
+              </button>
+            </div>
+            <p class="nri-muted hint">{{ 'chronicle.image.hint' | translate }}</p>
+            @if (imageError()) {
+              <p class="nri-alert" role="alert">{{ 'chronicle.image.error' | translate }}</p>
+            }
+            <dl class="facts">
+              @for (f of facts(); track f.key) {
+                <div class="fact" [attr.data-fact]="f.key">
+                  <dd>{{ f.value }}</dd>
+                  <dt class="nri-muted">{{ f.labelKey | translate }}</dt>
+                </div>
+              }
+            </dl>
+            <ol class="months" [attr.aria-label]="'chronicle.byMonth' | translate">
+              @for (m of months(); track $index) {
+                <li>
+                  <span class="cdk-visually-hidden">{{ m.long }}: {{ m.n }}</span>
+                  <span class="count" aria-hidden="true">{{ m.n || '' }}</span>
+                  <span class="bar" aria-hidden="true" [class.none]="m.n === 0"
+                    ><span [style.block-size.%]="m.share"></span
+                  ></span>
+                  <span class="name nri-muted" aria-hidden="true">{{ m.short.slice(0, 3) }}</span>
+                </li>
+              }
+            </ol>
+            @if (r.topGame; as top) {
+              <p class="line">
+                {{ 'chronicle.topGame' | translate: { n: top.sessions } }}
+                <a [routerLink]="['/games', top.gameId]">{{ top.title }}</a>
+              </p>
+            }
+            @if (r.systems.length) {
+              <ul class="systems" [attr.aria-label]="'chronicle.systems' | translate">
+                @for (s of r.systems.slice(0, 6); track s.name) {
+                  <li>{{ s.name }} · {{ s.sessions }}</li>
+                }
+              </ul>
+            }
+            @if (r.achievements.length) {
+              <ul class="marks" [attr.aria-label]="'achievements.title' | translate">
+                @for (key of r.achievements; track key) {
+                  <li>
+                    <nri-achievement-mark [key]="key" />
+                    <span>{{ text(key).nameKey | translate: text(key).params }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+          @for (g of groups(); track g.key) {
+            <section class="month" [attr.aria-label]="g.label">
+              <h2>{{ g.label }}</h2>
+              <ol class="entries">
+                @for (s of g.sessions; track s.id) {
+                  <li class="nri-card entry" [attr.data-session]="s.id">
+                    <p class="nri-muted when">
+                      {{ s.day }} · {{ 'chronicle.roles.' + s.role | translate }}
+                    </p>
+                    <h3>
+                      <a [routerLink]="['/games', s.gameId]">{{ s.title }}</a>
+                    </h3>
+                    <p class="nri-muted about">
+                      <span>{{ s.system?.name ?? s.systemOther }}</span>
+                      <span>{{ 'games.format.' + s.format | translate }}</span>
+                      <span>{{ 'chronicle.hours' | translate: { hours: hours(s.minutes) } }}</span>
+                      <span>{{ playersKey(s.players) | translate: { n: s.players } }}</span>
+                      @if (s.gm; as gm) {
+                        <span>
+                          {{ 'search.card.gm' | translate }}:
+                          @if (gm.nickname) {
+                            <a [routerLink]="['/users', gm.publicId]">{{ gm.nickname }}</a>
+                          } @else {
+                            {{ 'user.deleted' | translate }}
+                          }
+                        </span>
+                      }
+                    </p>
+                    @if (s.summary) {
+                      <p class="summary">{{ s.summary }}</p>
+                    }
+                    @if (s.achievements.length) {
+                      <ul class="marks small">
+                        @for (key of s.achievements; track key) {
+                          <li>
+                            <nri-achievement-mark [key]="key" />
+                            <span>{{ text(key).nameKey | translate: text(key).params }}</span>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </li>
+                }
+              </ol>
+            </section>
+          }
+        } @else {
+          <div class="nri-notice empty">
+            <p>{{ (d.years.length ? 'chronicle.emptyYear' : 'chronicle.empty') | translate }}</p>
+            @if (!d.years.length) {
+              <a mat-flat-button routerLink="/">{{ 'chronicle.find' | translate }}</a>
+            }
+          </div>
+        }
+      }
+    }
+  }
+</section>

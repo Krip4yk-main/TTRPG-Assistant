@@ -48,6 +48,8 @@ describe('notification contracts', () => {
       'staff.telegram_required',
       'search.digest',
       'achievement.earned',
+      'game.play_again',
+      'year.recap',
     ];
     for (const t of NOTIFICATION_TYPES) {
       if (!notFromEvents.includes(t) && !t.startsWith('rating.')) expect(EVENT_TYPES).toContain(t);

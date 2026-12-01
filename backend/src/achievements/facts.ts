@@ -59,6 +59,16 @@ async function gameIdsOf(db: Db, userIds: readonly number[]): Promise<number[]> 
   return [...new Set([...led, ...joined].map((r) => r.id))];
 }
 
+/** Сесії, де людина була (гравцем чи майстром), за тим самим правилом присутності. */
+export async function sessionsOfUser(db: Db, userId: number, now: Date) {
+  const gameIds = await gameIdsOf(db, [userId]);
+  if (gameIds.length === 0) return [];
+  const data = await loadSessions(db, gameIds, now);
+  return data.sessions
+    .map((s) => ({ ...s, game: data.games.get(s.gameId)! }))
+    .filter((s) => s.game.gmId === userId || s.players.includes(userId));
+}
+
 /** Проведені сесії ігор із присутніми гравцями (фіксована кількість запитів). */
 async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
   const [gameRows, sessions, members] = await Promise.all([

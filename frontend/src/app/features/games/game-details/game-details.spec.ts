@@ -223,6 +223,7 @@ describe('GameDetails', () => {
     // Блоки «Вийшли» й «Заблоковані» майстра перевіряє members-panel.spec.ts.
     http.match((r) => r.url.endsWith('/bans')).forEach((r) => r.flush([]));
     http.match((r) => r.url.endsWith('/members/left')).forEach((r) => r.flush([]));
+    http.match((r) => r.url.endsWith('/play-again')).forEach((r) => r.flush(null));
     http.verify();
   });
 

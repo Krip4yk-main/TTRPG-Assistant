@@ -77,7 +77,9 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * Telegram, один раз назавжди: прив'язати Telegram (без параметрів, лише на сайті). Нові ігри (не
  * з подій, `discovery`): `search.digest` — щоденне зведення за збереженими фільтрами (`games`,
  * `more`). Ачівки (не з подій, `achievements`): `achievement.earned` — здобуті за один прохід
- * (`achievements` — ключі каталогу). Текст —
+ * (`achievements` — ключі каталогу), `year.recap` — готові підсумки року (`year`).
+ * `game.play_again` (не з подій) — майстер опублікував копію гри, яку людина хотіла зіграти ще
+ * (`gameId` — нова гра, `actor` — майстер). Текст —
  * `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
@@ -130,6 +132,8 @@ export const NOTIFICATION_TYPES = [
   'staff.telegram_required',
   'search.digest',
   'achievement.earned',
+  'game.play_again',
+  'year.recap',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -234,6 +238,8 @@ export interface NotificationParams {
   more?: boolean;
   /** Здобуті ачівки (`achievement.earned`): ключі каталогу, раніші першими. */
   achievements?: string[];
+  /** Рік підсумків (`year.recap`). */
+  year?: number;
   /** Перші ачівки людини (`achievement.earned`) — за все зігране раніше. */
   firstAchievements?: true;
   /** Початок підсумку сесії з «…», якщо обрізано (`session.summary`). */
@@ -400,6 +406,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   }
   if (type === 'complaint.resolved') return '/';
   if (type === 'achievement.earned') return '/achievements';
+  if (type === 'year.recap') return p.year ? `/chronicle?year=${p.year}` : '/chronicle';
   if (type === 'tester.report') return '/admin/tester-reports';
   // Персонал без Telegram — до налаштувань акаунта (там прив'язується Telegram).
   if (type === 'staff.telegram_required') return '/account';

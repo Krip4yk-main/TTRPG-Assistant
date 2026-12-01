@@ -131,6 +131,7 @@ export function renderNotification(
     offset: offsetPhrase(params.offsetMin, t),
     ratee: params.ratee?.nickname || t('notify.someone'),
     count: String(params.achievements?.length ?? params.count ?? 0),
+    year: String(params.year ?? ''),
     complaints: unitPhrase('complaints', params.count, t),
     appeals: unitPhrase('appeals', params.appeals, t),
     texts: unitPhrase('texts', params.texts, t),

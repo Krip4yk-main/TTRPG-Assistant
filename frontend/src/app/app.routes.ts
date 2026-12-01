@@ -160,6 +160,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'chronicle',
+    canActivate: [activeGuard],
+    title: 'titles.chronicle',
+    loadComponent: () =>
+      import('./features/chronicle/chronicle-page/chronicle-page').then((m) => m.ChroniclePage),
+  },
+  {
     path: 'profile/edit',
     canActivate: [activeGuard],
     title: 'titles.profileEdit',

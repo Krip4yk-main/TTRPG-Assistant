@@ -52,6 +52,7 @@ import {
 } from '../../../core/i18n/dates';
 import { PageDesign } from '../../../theming/page-design';
 import { PageDesignNote } from '../../../theming/page-design-note/page-design-note';
+import { PlayAgain } from '../../chronicle/play-again/play-again';
 import { BlockMark } from '../../../shared/block-mark/block-mark';
 import { WarningChip } from '../../../shared/warning-chip/warning-chip';
 import { SafetySummary } from '../safety/safety-summary';
@@ -146,6 +147,7 @@ type FullGame = PublicGameDto &
     PollsPanel,
     GameShare,
     PageDesignNote,
+    PlayAgain,
   ],
   templateUrl: './game-details.html',
   styleUrl: './game-details.less',
@@ -153,7 +155,7 @@ type FullGame = PublicGameDto &
 })
 export class GameDetails {
   private readonly api = inject(GamesApi);
-  private readonly auth = inject(AuthStore);
+  protected readonly auth = inject(AuthStore);
   private readonly catalog = inject(CatalogStore);
   private readonly seo = inject(SeoService);
   private readonly applications = inject(ApplicationsApi);

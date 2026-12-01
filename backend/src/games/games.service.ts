@@ -81,6 +81,7 @@ import {
   RULE_CHANGED_REASON,
 } from '../sessions/materialize.js';
 import { assertNoSanction, isPaid } from '../moderation/sanctions.enforce.js';
+import { announcePlayAgain } from '../chronicle/play-again.service.js';
 import { AppError } from '../http/errors.js';
 import { assertImageUrl } from '../http/image-url.js';
 import { toCardView, toGameView, viewerAge, type Viewer } from './games.visibility.js';
@@ -626,7 +627,13 @@ export async function cloneGame(deps: AppDeps, userId: number, id: number): Prom
   const copyId = await db.transaction(async (tx) => {
     const [res] = await tx
       .insert(games)
-      .values({ ...columns(input), gmUserId: userId, timezone: tz, status: 'draft' })
+      .values({
+        ...columns(input),
+        gmUserId: userId,
+        timezone: tz,
+        status: 'draft',
+        clonedFrom: id,
+      })
       .$returningId();
     const gameId = res!.id;
     await writeCatalogRefs(tx, gameId, input);
@@ -1247,6 +1254,7 @@ export async function applyTransition(
     },
   });
   if (action === 'publish') await syncTextAlerts(deps, wholeGameTarget(userId, id));
+  if (action === 'publish') await announcePlayAgain(deps, id, now);
   await logCancelled(db, cancelled, 'application.cancelled_game');
   for (const sessionId of doneSessionIds) {
     await logEvent(db, {

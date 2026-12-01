@@ -130,6 +130,8 @@ export const games = mysqlTable(
     showInChannel: boolean('show_in_channel').notNull().default(false),
     /** Дизайн сторінки гри (`ThemeId`); NULL — як у глядача. */
     uiTheme: varchar('ui_theme', { length: 32 }).$type<ThemeId>(),
+    /** Копія якої гри («Зіграти ще» сповіщає тих, хто цього хотів). */
+    clonedFrom: id('cloned_from'),
     publishedAt: datetime('published_at'),
     startedAt: datetime('started_at'),
     finishedAt: datetime('finished_at'),

@@ -519,6 +519,13 @@
       "when": 1796129435012,
       "tag": "0073_plan46_regulars",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "5",
+      "when": 1796130291607,
+      "tag": "0074_plan47_chronicle",
+      "breakpoints": true
     }
   ]
 }

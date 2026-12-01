@@ -39,6 +39,7 @@ describe('renderNotification', () => {
     'search.digest',
     // Без гри: здобуті ачівки.
     'achievement.earned',
+    'year.recap',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 
@@ -48,6 +49,12 @@ describe('renderNotification', () => {
     expect(one.text).toContain(`${SITE}achievements`);
     const many = render('achievement.earned', { achievements: ['a', 'b', 'c'] });
     expect(many.text).toContain('нові ачівки: 3');
+  });
+
+  it('year.recap: the year and a link', () => {
+    const r = render('year.recap', { year: 2026 });
+    expect(r.text).toContain('2026');
+    expect(r.text).toContain(`${SITE}chronicle?year=2026`);
   });
 
   it.each(gameTypes)('%s: has a real template, game title and site link', (kind) => {

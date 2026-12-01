@@ -308,6 +308,9 @@
             }
           </div>
 
+          @if (g.status === 'finished' && auth.isActive()) {
+            <nri-play-again [gameId]="g.id" (clone)="clone()" />
+          }
           @if (pauseInfo(); as p) {
             <nri-pause-panel
               class="pause-panel nri-card"

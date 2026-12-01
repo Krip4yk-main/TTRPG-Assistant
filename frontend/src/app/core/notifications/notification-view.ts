@@ -267,6 +267,10 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
       view.achievements = keys.map((k) => achievementText(k.key).nameKey);
     }
   }
+  if (n.type === 'year.recap') {
+    view.count = p.year ?? 0;
+    view.icon = 'menu_book';
+  }
   // Розклад: календарні нагадування й «не буду» — власні значки замість загального.
   if (n.type === 'calendar.empty' || n.type === 'calendar.import_broken') {
     view.icon = n.type === 'calendar.empty' ? 'edit_calendar' : 'sync_problem';

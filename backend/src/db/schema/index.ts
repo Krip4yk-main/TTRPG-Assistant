@@ -86,3 +86,4 @@ export const schema = {
   ...achievements,
   ...savedSearches,
 };
+export * from './play-again.js';
