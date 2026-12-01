@@ -1,6 +1,7 @@
 import { and, eq, exists, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import {
   PROFILE_PRIVACY_KEYS,
+  resolveTheme,
   type ProfileDto,
   type ProfilePrivacy,
   type PublicProfileDto,
@@ -153,6 +154,9 @@ export async function getPublicProfile(
     ...((await isBlockedBy(deps, viewer, u.id)) ? { blockedByMe: true as const } : {}),
     ...(viewer && viewer.userId !== u.id
       ? { canComplain: await haveCrossedPaths(deps.db, viewer.userId, u.id) }
+      : {}),
+    ...(u.uiTheme && u.uiShareDesign && !u.isBanned
+      ? { design: resolveTheme(u.uiTheme, u.role) }
       : {}),
     ratings: await userRatings(deps, u.id),
   };

@@ -25,7 +25,7 @@ import {
   deleteAccount,
   eraseAccount,
 } from '../../src/users/users.service.js';
-import { ageOn, LEGAL_DOCS, localDate } from '@nri/shared';
+import { ageOn, DEFAULT_UI_PREFS, LEGAL_DOCS, localDate } from '@nri/shared';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 
 const deps = await testDeps();
@@ -118,7 +118,7 @@ describe('GET /api/me', () => {
         'solar-garden',
         'painted-city',
       ],
-      uiPrefs: { tearAnimation: true, sendAnimation: true },
+      uiPrefs: DEFAULT_UI_PREFS,
       myLimits: [],
       limitsConsent: false,
       legalPending: ['terms', 'privacy'],
@@ -362,14 +362,14 @@ describe('PATCH /api/me/ui-prefs', () => {
   it('saves tearAnimation; /api/me returns it (default true)', async () => {
     const u = await createUser(db, { nickname: 'Prefs' });
     const cookie = await login(u.id);
-    expect((await call('get', '/api/me', cookie)).body.uiPrefs).toEqual({
+    expect((await call('get', '/api/me', cookie)).body.uiPrefs).toMatchObject({
       tearAnimation: true,
       sendAnimation: true,
     });
     const res = await call('patch', '/api/me/ui-prefs', cookie, { tearAnimation: false });
     expect(res.status).toBe(200);
-    expect(res.body.uiPrefs).toEqual({ tearAnimation: false, sendAnimation: true });
-    expect((await call('get', '/api/me', cookie)).body.uiPrefs).toEqual({
+    expect(res.body.uiPrefs).toMatchObject({ tearAnimation: false, sendAnimation: true });
+    expect((await call('get', '/api/me', cookie)).body.uiPrefs).toMatchObject({
       tearAnimation: false,
       sendAnimation: true,
     });
@@ -382,8 +382,8 @@ describe('PATCH /api/me/ui-prefs', () => {
     const cookie = await login(u.id);
     const res = await call('patch', '/api/me/ui-prefs', cookie, { sendAnimation: false });
     expect(res.status).toBe(200);
-    expect(res.body.uiPrefs).toEqual({ tearAnimation: true, sendAnimation: false });
-    expect((await call('get', '/api/me', cookie)).body.uiPrefs).toEqual({
+    expect(res.body.uiPrefs).toMatchObject({ tearAnimation: true, sendAnimation: false });
+    expect((await call('get', '/api/me', cookie)).body.uiPrefs).toMatchObject({
       tearAnimation: true,
       sendAnimation: false,
     });
@@ -393,7 +393,7 @@ describe('PATCH /api/me/ui-prefs', () => {
       tearAnimation: false,
       sendAnimation: true,
     });
-    expect(both.body.uiPrefs).toEqual({ tearAnimation: false, sendAnimation: true });
+    expect(both.body.uiPrefs).toMatchObject({ tearAnimation: false, sendAnimation: true });
   });
 
   it('strict body: empty, non-boolean or extra keys → 400', async () => {

@@ -23,6 +23,8 @@ import { blockErrorKey, liftBlock } from '../../../core/members/block-error';
 import { MembersApi } from '../../../core/members/members.api';
 import { ProfileApi } from '../../../core/profile/profile.api';
 import { SeoService } from '../../../core/seo/seo.service';
+import { PageDesign } from '../../../theming/page-design';
+import { PageDesignNote } from '../../../theming/page-design-note/page-design-note';
 import { UserName } from '../../../shared/user-name/user-name';
 import { ProfileAchievements } from '../../achievements/profile-achievements/profile-achievements';
 import { GameCard } from '../../search/game-card/game-card';
@@ -53,6 +55,7 @@ import {
     RatingSummary,
     BlockedBadge,
     ProfileAchievements,
+    PageDesignNote,
   ],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.less',
@@ -131,6 +134,12 @@ export class ProfilePage {
 
   constructor() {
     void this.catalog.load();
+    const design = inject(PageDesign);
+    effect(() => {
+      // Поки дані вантажаться — як було: перехід до іншої людини знімає дизайн сам (`PageDesign`).
+      const p = this.profile();
+      if (p) untracked(() => design.offer(p.design));
+    });
     effect(() => {
       const id = this.publicId();
       untracked(() => void this.load(id));

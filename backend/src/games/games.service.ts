@@ -19,6 +19,7 @@ import {
   expandOccurrences,
   GAME_LOCKED_AFTER_PUBLISH,
   gameInputSchema,
+  THEME_IDS,
   gamePatchSchema,
   isRestrictedGame,
   meetsAgeRating,
@@ -390,6 +391,7 @@ export function toInput(row: GameRow, refs: CatalogRefs): GameInput {
     lines: { warningIds: refs.lineWarningIds, custom: row.linesCustom },
     veils: { warningIds: refs.veilWarningIds, custom: row.veilsCustom },
     showInChannel: row.showInChannel,
+    uiTheme: THEME_IDS.find((t) => t === row.uiTheme) ?? null,
   };
 }
 

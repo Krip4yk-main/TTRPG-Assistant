@@ -141,7 +141,13 @@ export async function getMe(deps: Pick<AppDeps, 'db'>, userId: number): Promise<
     identities: identities.map(({ provider, displayName }) => ({ provider, displayName })),
     uiTheme: resolveTheme(u.uiTheme, u.role),
     availableThemes: availableThemes(u.role),
-    uiPrefs: { tearAnimation: u.qbTearAnimation, sendAnimation: u.uiSendAnimation },
+    uiPrefs: {
+      tearAnimation: u.qbTearAnimation,
+      sendAnimation: u.uiSendAnimation,
+      shareDesign: u.uiShareDesign,
+      othersDesign: u.uiOthersDesign,
+      suggestGameDesign: u.uiSuggestGameDesign,
+    },
     myLimits: u.myLimits,
     ...(await legalState(db, userId)),
     defaultView: u.defaultView,
@@ -350,7 +356,13 @@ export async function changeUiPrefs(
 ): Promise<MeDto> {
   const [res] = await deps.db
     .update(users)
-    .set({ qbTearAnimation: prefs.tearAnimation, uiSendAnimation: prefs.sendAnimation })
+    .set({
+      qbTearAnimation: prefs.tearAnimation,
+      uiSendAnimation: prefs.sendAnimation,
+      uiShareDesign: prefs.shareDesign,
+      uiOthersDesign: prefs.othersDesign,
+      uiSuggestGameDesign: prefs.suggestGameDesign,
+    })
     .where(liveUser(userId));
   assertUpdated(res);
   pingMeChanged(deps, userId, 'appearance');

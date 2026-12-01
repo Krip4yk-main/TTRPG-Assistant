@@ -74,10 +74,39 @@ export interface UiPrefsDto {
   tearAnimation: boolean;
   /** «Магіпанк»: надіслана заявка складається в конверт, запечатується й відлітає. */
   sendAnimation: boolean;
+  /** Показувати іншим мій профіль у моєму дизайні (якщо дизайн обрано). Старий сервер — поля немає. */
+  shareDesign?: boolean;
+  /** Показувати чужі профілі й сторінки ігор у їхньому дизайні. */
+  othersDesign?: boolean;
+  /** Пропонувати дизайн сторінки гри за жанром у формі гри. */
+  suggestGameDesign?: boolean;
 }
 
 /** Налаштування вигляду для гостя (і до завантаження профілю). */
-export const DEFAULT_UI_PREFS: UiPrefsDto = { tearAnimation: true, sendAnimation: true };
+export const DEFAULT_UI_PREFS: UiPrefsDto = {
+  tearAnimation: true,
+  sendAnimation: true,
+  shareDesign: true,
+  othersDesign: true,
+  suggestGameDesign: true,
+};
+
+/** Дизайн, що пасує до жанру (slug каталогу) — лише пропозиція майстрові у формі гри. */
+const GENRE_DESIGNS: Readonly<Record<string, ThemeId>> = {
+  fantasy: 'quest-board',
+  'dark-fantasy': 'dungeon',
+  horror: 'gothic-gloom',
+  cyberpunk: 'night-city',
+  scifi: 'holo-market',
+  postapoc: 'painted-city',
+  steampunk: 'brass-steam',
+  noir: 'neon-signs',
+  historical: 'quest-board',
+  superhero: 'neon-signs',
+  comedy: 'solar-garden',
+};
+
+export const designForGenre = (slug: string): ThemeId | null => GENRE_DESIGNS[slug] ?? null;
 
 /**
  * `PATCH /api/me/ui-prefs` → `MeDto` (схема — `theme-schema.ts`): лише змінені налаштування

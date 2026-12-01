@@ -136,10 +136,29 @@ export class ThemeService {
   /** Налаштування вигляду з профілю; гість — за замовчуванням (анімації ввімкнені). */
   readonly uiPrefs = computed<UiPrefsDto>(() => this.auth.me()?.uiPrefs ?? DEFAULT_UI_PREFS);
 
-  private readonly effective = computed<ThemeId>(() => {
+  /** Власний дизайн: акаунта, а в гостя — його вибір. */
+  readonly own = computed<ThemeId>(() => {
     const me = this.auth.me();
     return me ? effectiveTheme(me) : this.guestChoice();
   });
+
+  /**
+   * Дизайн відкритої сторінки (профіль людини, гра), який задав її власник (`PageDesign`). Діє
+   * лише поверх: вибір гостя й акаунта не міняє й нікуди не зберігається.
+   */
+  private readonly page = signal<ThemeId | null>(null);
+  private readonly pageOff = signal(readPageDesignOff());
+  /** Дизайн сторінки, якщо він інший за власний і глядач не вимкнув показ в акаунті. */
+  readonly pageDesign = computed<ThemeId | null>(() => {
+    const id = this.page();
+    return id && id !== this.own() && this.uiPrefs().othersDesign !== false ? id : null;
+  });
+  /** Глядач повернув свій дизайн (до закриття вкладки). */
+  readonly pageDesignOff = this.pageOff.asReadonly();
+
+  private readonly effective = computed<ThemeId>(() =>
+    this.pageOff() ? this.own() : (this.pageDesign() ?? this.own()),
+  );
 
   constructor() {
     // Вхід, вихід, зміна ролі чи вибору в іншій вкладці — дизайн іде за станом акаунта.
@@ -185,6 +204,22 @@ export class ThemeService {
       .subscribe((me) => {
         if (this.auth.isActive()) this.auth.setMe(me);
       });
+  }
+
+  /** Дизайн відкритої сторінки; `null` — сторінка без нього. Кличе лише `PageDesign`. */
+  setPageDesign(id: ThemeId | null): void {
+    this.page.set(id);
+  }
+
+  /** Показувати сторінки у своєму дизайні чи в їхньому — до закриття вкладки. */
+  setPageDesignOff(off: boolean): void {
+    this.pageOff.set(off);
+    try {
+      if (off) sessionStorage.setItem(PAGE_DESIGN_OFF_KEY, '1');
+      else sessionStorage.removeItem(PAGE_DESIGN_OFF_KEY);
+    } catch {
+      // Сховище недоступне — вибір діє до перезавантаження.
+    }
   }
 
   /** Ініціалізатор застосунку (після `AuthStore.load()`): дизайн і слоти — до першого рендера. */
@@ -298,13 +333,15 @@ export class ThemeService {
       } catch {
         // Сховище недоступне — вибір діє до перезавантаження.
       }
+      // На сторінці в чужому дизайні перемикач гостя повертає його власний.
+      if (this.pageDesign()) this.setPageDesignOff(true);
       this.guestChoice.set(guest);
       await this.apply(guest);
       return;
     }
     const body: UpdateThemeRequest = { theme: id };
-    const me = await this.write(this.http.patch<MeDto>('/api/me/theme', body));
-    await this.apply(effectiveTheme(me));
+    await this.write(this.http.patch<MeDto>('/api/me/theme', body));
+    await this.apply(this.effective());
   }
 
   /** Зберегти змінені налаштування вигляду в профілі (усі пристрої); решта — як були. */
@@ -454,6 +491,8 @@ export class ThemeService {
     this.doc.querySelector('meta[name="color-scheme"]')?.setAttribute('content', def.colorScheme);
     this.current.set(id);
     this.loaded.set(slots);
+    // Чужий дизайн сторінки — не вибір глядача: підказка для старту лишається власною.
+    if (id !== this.own()) return;
     try {
       localStorage.setItem(THEME_STORAGE_KEY, id);
       localStorage.setItem(THEME_VERSION_STORAGE_KEY, runtimeConfig.themeStyleVersion);
@@ -540,6 +579,17 @@ function bundlePath(href: string | null): string {
 
 function partition<T>(items: T[], test: (item: T) => boolean): [T[], T[]] {
   return [items.filter(test), items.filter((i) => !test(i))];
+}
+
+/** Глядач у цій вкладці дивиться сторінки у своєму дизайні. */
+export const PAGE_DESIGN_OFF_KEY = 'nri.pageDesign.off';
+
+function readPageDesignOff(): boolean {
+  try {
+    return sessionStorage.getItem(PAGE_DESIGN_OFF_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 /** Збережений вибір гостя (недоступне сховище чи чужий id — за замовчуванням). */

@@ -149,6 +149,34 @@
             <p class="field-error" role="alert">{{ key | translate }}</p>
           }
         </div>
+
+        <div class="field">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'games.form.uiTheme' | translate }}</mat-label>
+            <mat-select formControlName="uiTheme">
+              <mat-option [value]="null">{{ 'games.form.uiThemeNone' | translate }}</mat-option>
+              @for (d of designs; track d.id) {
+                <mat-option [value]="d.id">{{ d.labelKey | translate }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ 'games.form.uiThemeHint' | translate }}</mat-hint>
+          </mat-form-field>
+          @if (suggestedDesign(); as s) {
+            <p class="design-suggestion">
+              <span>{{
+                'games.form.uiThemeSuggest'
+                  | translate
+                    : { genre: 'genres.' + s.genre | translate, name: s.labelKey | translate }
+              }}</span>
+              <button mat-stroked-button type="button" (click)="useSuggestedDesign(s.id)">
+                {{ 'games.form.uiThemeUse' | translate }}
+              </button>
+              <button mat-button type="button" (click)="stopSuggesting()">
+                {{ 'games.form.uiThemeStop' | translate }}
+              </button>
+            </p>
+          }
+        </div>
       </fieldset>
 
       <!-- Формат і місце -->

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { THEME_IDS, type ThemeId } from './theme.js';
 import type { AgeRating } from '../age.js';
 import { availabilityInputSchema } from './availability.js';
 import { toZoned, type Weekday } from '../schedule/tz.js';
@@ -224,6 +225,8 @@ const shape = {
   veils: safetyListSchema,
   /** Згода майстра показати гру в публічному Telegram-каналі (План 34). */
   showInChannel: z.boolean(),
+  /** Дизайн сторінки гри, який задав майстер; `null` — як у глядача. */
+  uiTheme: z.enum(THEME_IDS).nullable(),
 };
 
 const gameObject = z.object(shape).strict();
@@ -254,14 +257,17 @@ const GAME_DEFAULTS = {
   lines: emptySafetyList(),
   veils: emptySafetyList(),
   showInChannel: false,
+  uiTheme: null,
 } as const satisfies Partial<z.output<typeof gameObject>>;
 
 /**
  * Нормалізовані поля гри (вихід `gameInputSchema`). `showInChannel` необов'язкове: клієнт шле його
- * лише бекенду, що його знає (`PublicConfigDto.gamesChannelEnabled`).
+ * лише бекенду, що його знає (`PublicConfigDto.gamesChannelEnabled`). `uiTheme` — так само: старий
+ * бекенд поля не знає.
  */
-export type GameInput = Omit<z.output<typeof gameObject>, 'showInChannel'> & {
+export type GameInput = Omit<z.output<typeof gameObject>, 'showInChannel' | 'uiTheme'> & {
   showInChannel?: boolean;
+  uiTheme?: ThemeId | null;
 };
 
 /**

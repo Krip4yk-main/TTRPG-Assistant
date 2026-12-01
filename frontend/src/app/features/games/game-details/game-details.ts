@@ -50,6 +50,8 @@ import {
   viewerTimeZone,
   weeklyInZone,
 } from '../../../core/i18n/dates';
+import { PageDesign } from '../../../theming/page-design';
+import { PageDesignNote } from '../../../theming/page-design-note/page-design-note';
 import { BlockMark } from '../../../shared/block-mark/block-mark';
 import { WarningChip } from '../../../shared/warning-chip/warning-chip';
 import { SafetySummary } from '../safety/safety-summary';
@@ -143,6 +145,7 @@ type FullGame = PublicGameDto &
     ChannelPostPanel,
     PollsPanel,
     GameShare,
+    PageDesignNote,
   ],
   templateUrl: './game-details.html',
   styleUrl: './game-details.less',
@@ -427,6 +430,11 @@ export class GameDetails {
 
   constructor() {
     void this.catalog.load();
+    const design = inject(PageDesign);
+    effect(() => {
+      const g = this.game();
+      if (g) untracked(() => design.offer(g.uiTheme));
+    });
     effect(() => {
       const id = Number(this.id());
       void this.load(id);

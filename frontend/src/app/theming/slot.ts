@@ -1,9 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
+  Injector,
   input,
   inputBinding,
   output,
@@ -12,6 +14,7 @@ import {
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
+import { ChildrenOutletContexts, PRIMARY_OUTLET } from '@angular/router';
 import { FALLBACK_SLOTS } from './fallback/fallback-slots';
 import { SLOT_OUTPUTS, type SlotName, type SlotOutputEvent } from './slots';
 import { ThemeService } from './theme.service';
@@ -32,6 +35,8 @@ import { ThemeService } from './theme.service';
 })
 export class Slot {
   private readonly theme = inject(ThemeService);
+  private readonly pages = inject(ChildrenOutletContexts);
+  private readonly injector = inject(Injector);
   private readonly outlet = viewChild.required('outlet', { read: ViewContainerRef });
 
   readonly name = input.required<SlotName>();
@@ -53,7 +58,9 @@ export class Slot {
       const names = this.inputNames();
       const outlet = this.outlet();
       untracked(() => {
+        const putBack = name === 'shell' ? this.takePage() : null;
         outlet.clear();
+        putBack?.();
         outlet.createComponent(type, {
           bindings: [
             ...(names ? names.split('|') : []).map((key) =>
@@ -66,5 +73,28 @@ export class Slot {
         });
       });
     });
+  }
+
+  /**
+   * Каркас змінюється разом із дизайном, а відкрита сторінка лишається тією самою: виймаємо її з
+   * `<router-outlet>` старого каркаса, новий вставить її замість створення заново (як
+   * `RouteReuseStrategy`). Інакше сторінка завантажувалась би ще раз і губила введене.
+   */
+  private takePage(): (() => void) | null {
+    const context = this.pages.getContext(PRIMARY_OUTLET);
+    if (!context?.outlet?.isActivated) return null;
+    const view = globalThis.scrollY;
+    const page = context.outlet.detach();
+    return () => {
+      // Після знищення старого каркаса: воно скидає `attachRef`.
+      context.attachRef = page;
+      afterNextRender(
+        () => {
+          if (context.outlet?.isActivated) context.attachRef = null;
+          if (view > 0) globalThis.scrollTo({ top: view, behavior: 'instant' });
+        },
+        { injector: this.injector },
+      );
+    };
   }
 }

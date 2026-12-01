@@ -29,6 +29,7 @@ import type {
   PauseReason,
   Recurrence,
   SafetyTool,
+  ThemeId,
   Weekday,
 } from '@nri/shared';
 import { contentWarnings, gameSystems, genres } from './catalog.js';
@@ -127,6 +128,8 @@ export const games = mysqlTable(
     showWhenFull: boolean('show_when_full').notNull().default(false),
     /** Згода майстра показати гру в публічному Telegram-каналі (План 34). */
     showInChannel: boolean('show_in_channel').notNull().default(false),
+    /** Дизайн сторінки гри (`ThemeId`); NULL — як у глядача. */
+    uiTheme: varchar('ui_theme', { length: 32 }).$type<ThemeId>(),
     publishedAt: datetime('published_at'),
     startedAt: datetime('started_at'),
     finishedAt: datetime('finished_at'),

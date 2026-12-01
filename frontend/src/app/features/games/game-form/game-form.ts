@@ -54,6 +54,9 @@ import {
   RECURRENCES,
   type Recurrence,
   SAFETY_TOOLS,
+  THEME_IDS,
+  type ThemeId,
+  designForGenre,
   type SafetyList,
   type SafetyTool,
   emptySafetyList,
@@ -95,6 +98,8 @@ import {
   removeGameDraft,
   writeGameDraft,
 } from '../../../core/games/game-draft-storage';
+import { THEME_REGISTRY } from '../../../theming/theme.registry';
+import { ThemeService } from '../../../theming/theme.service';
 import { formatHours } from '../../../core/i18n/duration';
 
 type SystemChoice = number | 'other' | null;
@@ -191,6 +196,7 @@ const CONTROL_SECTION: Record<string, Section> = {
   systemOther: 'main',
   genreId: 'main',
   coverUrl: 'main',
+  uiTheme: 'main',
   format: 'place',
   city: 'place',
   address: 'place',
@@ -413,6 +419,8 @@ export class GameForm {
     language: new FormControl<GameLanguage>('uk', { nonNullable: true }),
     requirements: new FormControl('', { nonNullable: true }),
     coverUrl: new FormControl('', { nonNullable: true }),
+    /** Дизайн сторінки гри; `null` — як у глядача. */
+    uiTheme: new FormControl<ThemeId | null>(null),
     contentWarningIds: new FormControl<number[]>([], { nonNullable: true }),
     customWarnings: new FormArray<FormControl<string>>([]),
     safetyTools: new FormControl<SafetyTool[]>([], { nonNullable: true }),
@@ -427,6 +435,8 @@ export class GameForm {
     showInChannel: new FormControl(false, { nonNullable: true }),
   });
   protected readonly c = this.form.controls;
+  private readonly registry = inject(THEME_REGISTRY);
+  private readonly themes = inject(ThemeService);
   protected readonly newCustomWarning = new FormControl('', { nonNullable: true });
   /** «Максимум гравців»: помилку min > max видно, щойно змінили будь-яке з двох полів. */
   protected readonly playersErrorState: ErrorStateMatcher = {
@@ -438,6 +448,29 @@ export class GameForm {
 
   /** Початкові значення — для скидання форми при зміні `id`. */
   private readonly defaults = this.form.getRawValue();
+  protected readonly designs = Object.values(this.registry);
+  /** Пропозиція дизайну за жанром: лише поки дизайн не вибрано й пропозицій не вимкнено. */
+  protected readonly suggestedDesign = computed(() => {
+    const v = this.value();
+    if (v.uiTheme !== null || this.closed()) return null;
+    if (this.noSuggestions() || this.themes.uiPrefs().suggestGameDesign === false) return null;
+    const genre = this.catalog()?.genres.find((g) => g.id === v.genreId)?.slug;
+    const id = genre ? designForGenre(genre) : null;
+    return genre && id ? { genre, id, labelKey: this.registry[id].labelKey } : null;
+  });
+  private readonly noSuggestions = signal(false);
+
+  protected useSuggestedDesign(id: ThemeId): void {
+    this.c.uiTheme.setValue(id);
+    this.c.uiTheme.markAsDirty();
+  }
+
+  /** Більше не пропонувати (зберігається в «Вигляді»; збій — до закриття форми). */
+  protected stopSuggesting(): void {
+    this.noSuggestions.set(true);
+    this.themes.saveUiPrefs({ suggestGameDesign: false }).catch(() => undefined);
+  }
+
   private prefilling = false;
   private marked: AbstractControl[] = [];
   private loadSeq = 0;
@@ -831,6 +864,9 @@ export class GameForm {
     if (!ok) return null;
     // Схема додає типове `showInChannel: false`; без каналу старий бекенд поля не знає — не шлемо.
     if (!this.channelEnabled()) delete (result.data as { showInChannel?: boolean }).showInChannel;
+    // Незмінений дизайн не шлемо: старий бекенд поля не знає.
+    const data = result.data as { uiTheme?: ThemeId | null };
+    if ((data.uiTheme ?? null) === (this.game()?.uiTheme ?? null)) delete data.uiTheme;
     return result.data;
   }
 
@@ -923,6 +959,7 @@ export class GameForm {
       language: v.language,
       requirements: v.requirements,
       coverUrl: v.coverUrl.trim() || null,
+      uiTheme: v.uiTheme,
       channelLinks: v.channelLinks satisfies ChannelLink[],
       applicationQuestions: v.applicationQuestions,
       customWarnings: v.customWarnings,
@@ -1013,6 +1050,7 @@ export class GameForm {
       language: g.language,
       requirements: g.requirements ?? '',
       coverUrl: g.coverUrl ?? '',
+      uiTheme: g.uiTheme ?? null,
       contentWarningIds: [...g.contentWarningIds],
       safetyTools: [...g.safetyTools],
       lines: { warningIds: [...g.lines.warningIds], custom: [...g.lines.custom] },
@@ -1132,6 +1170,7 @@ export class GameForm {
     set(c.startWindowMinutes, values['startWindowMinutes'], nullableNumber);
     set(c.weekdays, values['weekdays'], isNumberArray);
     set(c.contentWarningIds, values['contentWarningIds'], isNumberArray);
+    set(c.uiTheme, values['uiTheme'], (x) => x === null || THEME_IDS.some((t) => t === x));
     set(c.showWhenFull, values['showWhenFull'], (x) => typeof x === 'boolean');
     // Чернетки, збережені до Плану 34, цього ключа не мають — лишається типове значення.
     set(c.showInChannel, values['showInChannel'], (x) => typeof x === 'boolean');

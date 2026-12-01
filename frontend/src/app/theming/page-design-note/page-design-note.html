@@ -1,0 +1,11 @@
+@if (label(); as key) {
+  <p class="note nri-muted">
+    <mat-icon aria-hidden="true">palette</mat-icon>
+    <span>{{
+      (off() ? 'pageDesign.available' : 'pageDesign.shown') | translate: { name: key | translate }
+    }}</span>
+    <button mat-button type="button" (click)="toggle()">
+      {{ (off() ? 'pageDesign.show' : 'pageDesign.mine') | translate }}
+    </button>
+  </p>
+}

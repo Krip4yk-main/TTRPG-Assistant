@@ -86,6 +86,29 @@ describe('ThemePicker («Вигляд»)', () => {
     expect(tearSwitch(el)?.getAttribute('aria-checked')).toBe('true');
   });
 
+  it('спільні перемикачі дизайнів — лише коли їх знає сервер', async () => {
+    const themes = fakeThemes(['quest-board']);
+    const fixture = await render(themes);
+    const el: HTMLElement = fixture.nativeElement;
+    const sw = (key: string) =>
+      el.querySelector<HTMLButtonElement>(`[data-option="${key}"] button[role="switch"]`);
+    expect(sw('othersDesign')).toBeNull();
+    themes.uiPrefs.set({
+      tearAnimation: true,
+      sendAnimation: true,
+      shareDesign: true,
+      othersDesign: false,
+      suggestGameDesign: true,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(sw('shareDesign')!.getAttribute('aria-checked')).toBe('true');
+    expect(sw('othersDesign')!.getAttribute('aria-checked')).toBe('false');
+    sw('shareDesign')!.click();
+    await fixture.whenStable();
+    expect(themes.saveUiPrefs).toHaveBeenCalledWith({ shareDesign: false });
+  });
+
   it('перемикач анімації зберігає налаштування в профілі', async () => {
     const themes = fakeThemes(['quest-board']);
     const fixture = await render(themes);

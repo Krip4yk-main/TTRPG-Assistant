@@ -1,3 +1,4 @@
+import type { ThemeId } from './theme.js';
 import { z } from 'zod';
 import type { ProfileAchievementsDto } from './achievements.js';
 import type { GameCardDto, RestrictedGameDto } from './games.js';
@@ -78,6 +79,8 @@ export interface PublicProfileDto {
   blockedByMe?: true;
   /** Глядач може поскаржитись на цю людину (є спільна історія); гостю й собі — поля немає. */
   canComplain?: boolean;
+  /** Дизайн, у якому людина показує свій профіль; не обрано чи вимкнено — поля немає. */
+  design?: ThemeId;
   nickname?: string | null;
   avatarUrl?: string | null;
   bio?: string;

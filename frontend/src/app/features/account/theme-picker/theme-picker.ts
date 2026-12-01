@@ -7,6 +7,8 @@ import { toApiError } from '../../../core/api/api-error';
 import { THEME_REGISTRY } from '../../../theming/theme.registry';
 import { ThemeService } from '../../../theming/theme.service';
 
+const COMMON_OPTIONS = ['shareDesign', 'othersDesign', 'suggestGameDesign'] as const;
+
 /**
  * Розділ «Вигляд» налаштувань акаунта: картки доступних дизайнів (мініатюра й назва) — коли є
  * з чого вибирати, і власні налаштування чинного дизайну — перемикачі (для «Дошки» — анімація
@@ -39,7 +41,13 @@ export class ThemePicker {
   protected readonly designOptions = computed(
     () => this.registry[this.themes.theme()].options ?? [],
   );
-  protected readonly visible = computed(() => this.picker() || this.designOptions().length > 0);
+  /** Спільні налаштування дизайнів (старий сервер їх не знає — не показуємо). */
+  protected readonly commonOptions = computed(() =>
+    COMMON_OPTIONS.filter((key) => this.prefs()[key] !== undefined),
+  );
+  protected readonly visible = computed(
+    () => this.picker() || this.designOptions().length > 0 || this.commonOptions().length > 0,
+  );
   protected readonly prefs = computed(() => this.themes.uiPrefs());
   protected readonly prefsBusy = signal(false);
   protected readonly selected = computed(() => this.pending() ?? this.themes.theme());
@@ -62,7 +70,7 @@ export class ThemePicker {
       const { code } = toApiError(err);
       if (code !== 'UNAUTHENTICATED') this.errorKey.set(`errors.${code}`);
       // Перемикач уже переключився під пальцем — повертаємо збережений стан.
-      toggle.checked = this.prefs()[key];
+      toggle.checked = this.prefs()[key] ?? true;
     } finally {
       this.prefsBusy.set(false);
     }

@@ -20,6 +20,6 @@ describe('updateUiPrefsSchema', () => {
   });
 
   it('guests get the animations on', () => {
-    expect(DEFAULT_UI_PREFS).toEqual({ tearAnimation: true, sendAnimation: true });
+    expect(Object.values(DEFAULT_UI_PREFS)).toEqual([true, true, true, true, true]);
   });
 });

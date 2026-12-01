@@ -224,6 +224,49 @@ describe('GameForm', () => {
     expect(selectedText('genreId')).toContain('genres.horror');
   });
 
+  it('suggests a design by the genre and chooses nothing itself; an unchanged one is not sent', async () => {
+    await setup();
+    expect(el.querySelector('.design-suggestion')).toBeNull();
+    await fillValid();
+    expect(el.querySelector('.design-suggestion')).not.toBeNull();
+    await submit();
+    const req = http.expectOne('/api/games');
+    expect(req.request.body).not.toHaveProperty('uiTheme');
+    req.flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+    await settle();
+    q<HTMLButtonElement>('.design-suggestion button').click();
+    await settle();
+    expect(fixture.componentInstance['c'].uiTheme.value).toBe('night-city');
+    expect(el.querySelector('.design-suggestion')).toBeNull();
+    await submit();
+    const chosen = http.expectOne('/api/games');
+    expect(chosen.request.body.uiTheme).toBe('night-city');
+    chosen.flush(game());
+    await settle();
+  });
+
+  it('«do not suggest» is saved and hides the suggestion', async () => {
+    await setup();
+    await choose('genreId', 'genres.horror');
+    [...el.querySelectorAll<HTMLButtonElement>('.design-suggestion button')].at(-1)!.click();
+    await settle();
+    http.expectOne('/api/me/ui-prefs').flush(me);
+    await settle();
+    expect(el.querySelector('.design-suggestion')).toBeNull();
+  });
+
+  it('a chosen design goes to the server; clearing it sends null', async () => {
+    await setup(5, game({ status: 'draft', startsAt: null, uiTheme: 'dungeon' }));
+    expect(fixture.componentInstance['c'].uiTheme.value).toBe('dungeon');
+    fixture.componentInstance['c'].uiTheme.setValue(null);
+    await settle();
+    await submit();
+    const req = http.expectOne('/api/games/5');
+    expect(req.request.body.uiTheme).toBeNull();
+    req.flush(game({ status: 'draft', uiTheme: null }));
+    await settle();
+  });
+
   it('"Other" system reveals the system name field', async () => {
     await setup();
     expect(el.querySelector('input[formcontrolname="systemOther"]')).toBeNull();

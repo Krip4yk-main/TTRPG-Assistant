@@ -26,6 +26,7 @@
             <p class="nri-muted">{{ 'profile.page.deletedHint' | translate }}</p>
           </div>
         } @else {
+          <nri-page-design-note />
           <header class="nri-card head">
             <span class="avatar-box nri-avatar-frame" [attr.data-frame]="frame()">
               @if (p.avatarUrl && brokenAvatar() !== p.avatarUrl) {

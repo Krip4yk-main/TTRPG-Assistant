@@ -26,11 +26,11 @@
         }
       </ul>
     }
-    @for (key of designOptions(); track key) {
+    @for (key of [...designOptions(), ...commonOptions()]; track key) {
       <div class="design-option">
         <mat-slide-toggle
           #toggle
-          [checked]="prefs()[key]"
+          [checked]="prefs()[key] ?? true"
           [disabled]="prefsBusy()"
           disabledInteractive
           [attr.data-option]="key"
