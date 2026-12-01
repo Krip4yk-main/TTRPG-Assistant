@@ -105,6 +105,24 @@ const ENTER: Record<AchievementMotion, { frames: Keyframe[]; ms: number; easing?
 /** Скільки іскор розлітається після появи. */
 const SPARKS = 10;
 
+/**
+ * Сторінка ще домальовується (шрифт, плашка) і знак може зсунутись — спалах іде за ним. Міряємо
+ * предка: сам знак рухається анімацією.
+ */
+function follow(source: HTMLElement, { root, box }: EffectStage): void {
+  const anchor = source.parentElement;
+  const view = source.ownerDocument.defaultView;
+  if (!anchor || !view) return;
+  const from = anchor.getBoundingClientRect();
+  const tick = () => {
+    if (!root.isConnected) return;
+    const now = anchor.getBoundingClientRect();
+    box.style.transform = `translate(${now.left - from.left}px, ${now.top - from.top}px)`;
+    view.requestAnimationFrame(tick);
+  };
+  view.requestAnimationFrame(tick);
+}
+
 function burst({ add, play, rect }: EffectStage, from: number): void {
   const size = Math.min(rect.width, rect.height);
   const ring = add('nri-ach-ring');
@@ -116,6 +134,7 @@ function burst({ add, play, rect }: EffectStage, from: number): void {
     ],
     [from, from + 700],
     'ease-out',
+    'none',
   );
   for (let i = 0; i < SPARKS; i++) {
     const a = (i / SPARKS) * Math.PI * 2;
@@ -134,6 +153,7 @@ function burst({ add, play, rect }: EffectStage, from: number): void {
       ],
       [from, from + 800],
       'ease-out',
+      'none',
     );
   }
 }
@@ -148,6 +168,7 @@ export function achievementScene(motion: AchievementMotion): ThemeEffect {
       const enter = ENTER[motion];
       stage.play(source, enter.frames, [0, enter.ms], enter.easing ?? 'ease-out', 'backwards');
       burst(stage, Math.round(enter.ms * 0.75));
+      follow(source, stage);
     });
   };
 }

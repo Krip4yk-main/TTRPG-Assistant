@@ -33,6 +33,8 @@ describe('achievementScene', () => {
     Element.prototype.animate = animate as unknown as typeof original;
     await achievementScene(motion)(source, new AbortController().signal, (k) => k);
     expect(anims.some((a) => a.target === source)).toBe(true);
+    // Кільце й іскри не застигають до й після спалаху (у стилях вони прозорі).
+    for (const a of anims) if (a.target !== source) expect(a.options.fill).toBe('none');
     const end = Math.max(
       ...anims.map((a) => Number(a.options.delay ?? 0) + Number(a.options.duration ?? 0)),
     );
