@@ -68,7 +68,7 @@ export async function haveCrossedPaths(
       )
       OR (
         EXISTS (SELECT 1 FROM player_requests q WHERE q.user_id = ${t} AND q.paused = 0 AND q.expires_at > ${new Date()})
-        AND EXISTS (SELECT 1 FROM games g WHERE g.gm_user_id = ${r} AND g.status = 'recruiting')
+        AND EXISTS (SELECT 1 FROM games g WHERE g.gm_user_id = ${r} AND g.status = 'recruiting' AND g.unlisted = 0)
         AND NOT EXISTS (
           SELECT 1 FROM gm_blacklist b
           WHERE (b.gm_user_id = ${r} AND b.user_id = ${t}) OR (b.gm_user_id = ${t} AND b.user_id = ${r})

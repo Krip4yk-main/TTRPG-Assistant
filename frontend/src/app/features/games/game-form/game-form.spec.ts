@@ -119,6 +119,8 @@ function game(overrides: Partial<GameDto> = {}): GameDto {
 const open = vi.fn();
 /** Канал нових ігор налаштовано на бекенді (`gamesChannelEnabled`). */
 const channelOn = signal(false);
+/** Сервер знає «Приховати із загального пошуку». */
+const unlistedOn = signal(false);
 const loadConfig = vi.fn(() => Promise.resolve());
 
 describe('GameForm', () => {
@@ -162,7 +164,11 @@ describe('GameForm', () => {
         { provide: MatDialog, useValue: { open } },
         {
           provide: PublicConfigStore,
-          useValue: { gamesChannelEnabled: channelOn.asReadonly(), ensureLoaded: loadConfig },
+          useValue: {
+            gamesChannelEnabled: channelOn.asReadonly(),
+            unlistedGames: unlistedOn.asReadonly(),
+            ensureLoaded: loadConfig,
+          },
         },
         {
           provide: SocketService,
@@ -196,6 +202,7 @@ describe('GameForm', () => {
   beforeEach(() => {
     open.mockReset();
     channelOn.set(false);
+    unlistedOn.set(false);
     loadConfig.mockClear();
     localStorage.clear();
   });
@@ -1218,6 +1225,55 @@ describe('GameForm', () => {
       await type('input[formcontrolname="title"]', 'Назва');
       await debounce();
       expect(titleInput().value).toBe('Назва');
+    });
+  });
+
+  describe('hide from the general search (Plan 49)', () => {
+    const box = () => el.querySelector<HTMLInputElement>('.unlisted input[type="checkbox"]');
+
+    it('an old server: no checkbox and no field sent', async () => {
+      await setup();
+      expect(box()).toBeNull();
+      await fillValid();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect('unlisted' in (req.request.body as object)).toBe(false);
+      req.flush(game());
+      await settle();
+    });
+
+    it('off by default; hiding is sent and takes the channel consent away', async () => {
+      unlistedOn.set(true);
+      channelOn.set(true);
+      await setup();
+      expect(box()!.checked).toBe(false);
+      expect(el.querySelector('.channel-consent')).not.toBeNull();
+      box()!.click();
+      await settle();
+      expect(el.querySelector('.channel-consent')).toBeNull();
+      expect(el.textContent).toContain('games.form.unlisted.showWhenFull');
+      expect(el.textContent).not.toContain('games.form.unlisted.channel');
+      await fillValid();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect(req.request.body).toMatchObject({ unlisted: true, showInChannel: false });
+      req.flush(game());
+      await settle();
+    });
+
+    it('prefills a hidden game, says the channel waits, sends showing it again', async () => {
+      unlistedOn.set(true);
+      channelOn.set(true);
+      await setup(5, game({ id: 5, unlisted: true, showInChannel: true }));
+      expect(box()!.checked).toBe(true);
+      expect(el.textContent).toContain('games.form.unlisted.channel');
+      box()!.click();
+      await settle();
+      await submit();
+      const req = http.expectOne('/api/games/5');
+      expect(req.request.body).toMatchObject({ unlisted: false, showInChannel: true });
+      req.flush(game({ id: 5 }));
+      await settle();
     });
   });
 

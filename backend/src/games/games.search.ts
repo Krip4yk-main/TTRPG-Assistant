@@ -232,11 +232,11 @@ export function openGamePredicate(now: Date): SQL {
 }
 
 /**
- * Гра в публічних списках (пошук, sitemap): актуальна й не «мертва». «Мертва» гра лишається
- * доступною за посиланням, учасникам і в профілі майстра.
+ * Гра в публічних списках (пошук, sitemap): актуальна, не «мертва» й не прихована майстром
+ * (`unlisted`). Така гра лишається доступною за посиланням, учасникам і в профілі майстра.
  */
 export function listedGamePredicate(now: Date): SQL {
-  return and(openGamePredicate(now), isNull(games.deadAt))!;
+  return and(openGamePredicate(now), isNull(games.deadAt), eq(games.unlisted, false))!;
 }
 
 /** Активні учасники (`left_at IS NULL`). */

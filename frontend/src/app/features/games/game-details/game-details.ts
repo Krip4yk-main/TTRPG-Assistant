@@ -978,7 +978,7 @@ export class GameDetails {
     }
   }
 
-  /** Назва гри у вкладці й превʼю; 16+/18+/21+, чернетки й скасовані — без індексації. */
+  /** Назва гри у вкладці й превʼю; 16+/18+/21+, приховані, чернетки й скасовані — без індексації. */
   private updateSeo(g: GameViewDto): void {
     if (isRestrictedGame(g)) {
       this.seo.set({ title: g.title, noindex: true });
@@ -988,7 +988,7 @@ export class GameDetails {
       title: g.title,
       description: g.description,
       image: g.coverUrl,
-      noindex: g.ageRating !== 'none' || NOINDEX_STATUSES.has(g.status),
+      noindex: g.ageRating !== 'none' || g.unlisted === true || NOINDEX_STATUSES.has(g.status),
     });
   }
 }

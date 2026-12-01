@@ -1428,6 +1428,46 @@ describe('GameDetails', () => {
     });
   });
 
+  describe('a game hidden from the search', () => {
+    const badge = () => el().querySelector('.badge.unlisted');
+
+    it('is not indexed; an outsider sees no badge', async () => {
+      await open(me, (r) => r.flush({ ...game, unlisted: true }));
+      expect(TestBed.inject(Meta).getTag("name='robots'")?.content).toBe('noindex');
+      expect(badge()).toBeNull();
+    });
+
+    it('the GM sees the badge, but no «players looking for a game»', async () => {
+      const own = { ...game, gm: { ...game.gm, publicId: me.publicId } };
+      for (const unlisted of [false, true]) {
+        TestBed.resetTestingModule();
+        await open(me, (r) => r.flush({ ...own, unlisted }));
+        http.expectOne('/api/games/7/members').flush([]);
+        http.expectOne('/api/games/7/sessions').flush([]);
+        flushNotesAndCalendar(true);
+        await settle();
+        expect(badge() !== null).toBe(unlisted);
+        expect(el().querySelector('.players-link') === null).toBe(unlisted);
+      }
+    });
+
+    it('a member sees the badge', async () => {
+      await open(me, (r) =>
+        r.flush({
+          ...game,
+          unlisted: true,
+          viewer: { relation: 'member', applicationId: null },
+        }),
+      );
+      expect(badge()!.textContent).toContain('games.unlisted');
+      http.expectOne('/api/games/7/members').flush([]);
+      http.expectOne('/api/games/7/sessions').flush([]);
+      http.expectOne('/api/me/applications').flush([]);
+      flushNotesAndCalendar(false);
+      await settle();
+    });
+  });
+
   it('an 18+ game is not indexed', async () => {
     await open(me, (r) => r.flush({ ...game, ageRating: '18+' }));
     expect(TestBed.inject(Meta).getTag("name='robots'")?.content).toBe('noindex');

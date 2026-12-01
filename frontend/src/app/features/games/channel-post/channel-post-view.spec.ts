@@ -123,6 +123,8 @@ describe('channelPostView', () => {
   it('nothing without the consent and a post, from an old server or without the channel', () => {
     expect(shown({ showInChannel: false })).toBeNull();
     expect(shown({ showInChannel: undefined, channelPost: undefined })).toBeNull();
+    expect(shown({ unlisted: true })).toBeNull();
+    expect(shown({ unlisted: true, ...post('posted') })).toBe('removing.other:soft');
     expect(shown({}, { channelEnabled: false })).toBeNull();
     expect(shown({}, { channelEnabled: null })).toBeNull();
   });

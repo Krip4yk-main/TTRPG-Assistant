@@ -90,6 +90,7 @@ describe('PublicConfigStore', () => {
     });
     await p;
     expect(store.gamesChannelEnabled()).toBe(false);
+    expect(store.unlistedGames()).toBe(false);
     expect(store.gamesChannelUrl()).toBeNull();
   });
 
@@ -99,10 +100,12 @@ describe('PublicConfigStore', () => {
       telegramBotUsername: null,
       providers: { telegram: false, google: false, discord: false },
       gamesChannelEnabled: true,
+      unlistedGames: true,
       gamesChannelUrl: 'https://t.me/nri_games',
     });
     await p;
     expect(store.gamesChannelEnabled()).toBe(true);
+    expect(store.unlistedGames()).toBe(true);
     expect(store.gamesChannelUrl()).toBe('https://t.me/nri_games');
   });
 

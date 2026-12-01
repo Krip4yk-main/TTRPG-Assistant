@@ -82,6 +82,8 @@ export interface MyGameItemVm {
   formatKey: string;
   city: string | null;
   kindKey: string;
+  /** Приховано із загального пошуку. */
+  unlisted: boolean;
   /** Рядок «система · формат · місто · тип». */
   systemLine: LinePart[];
   /** Найближча сесія в поясі глядача, або `null`. */
@@ -201,7 +203,9 @@ export function toMyGameItemVm(
     formatKey,
     city: game.city,
     kindKey,
+    unlisted: game.unlisted === true,
     systemLine: [
+      ...(game.unlisted ? [{ key: 'games.unlisted' }] : []),
       { text: systemName },
       { key: formatKey },
       ...(game.city ? [{ text: game.city }] : []),

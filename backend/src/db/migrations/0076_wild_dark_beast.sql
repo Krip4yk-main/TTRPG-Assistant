@@ -1,0 +1,1 @@
+ALTER TABLE `games` ADD `unlisted` boolean DEFAULT false NOT NULL;

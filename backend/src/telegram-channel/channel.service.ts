@@ -93,6 +93,9 @@ interface Desired {
   problem: 'links' | 'text' | null;
 }
 
+/** Чинна згода майстра: прихована із пошуку гра в каналі не показується. */
+const consentOf = (g: typeof games.$inferSelect): boolean => g.showInChannel && !g.unlisted;
+
 const NO_CATALOG_REFS = { contentWarningIds: [], lineWarningIds: [], veilWarningIds: [] };
 
 /** Що має бути в каналі для кожної гри зараз (ігор, яких немає, у відповіді немає). */
@@ -140,7 +143,7 @@ async function desiredPosts(deps: Deps, ids: number[], now: Date): Promise<Map<n
       {
         view: toGameView(dto, row.gmUserId, null, false, now),
         full: dto,
-        consent: row.showInChannel,
+        consent: consentOf(row),
         gmBlocked: gone.has(row.gmUserId) || (isPaid(row.priceUah) && noPaidGms.has(row.gmUserId)),
         dead: row.deadAt !== null,
         textBlocked,
@@ -150,7 +153,7 @@ async function desiredPosts(deps: Deps, ids: number[], now: Date): Promise<Map<n
     );
     out.set(row.id, {
       post,
-      consent: row.showInChannel,
+      consent: consentOf(row),
       gmUserId: row.gmUserId,
       problem:
         row.status === 'finished' || row.status === 'cancelled'
@@ -308,6 +311,7 @@ export async function reconcileChannelPosts(
         inArray(channelPosts.state, ['pending', 'posted']),
         or(
           eq(games.showInChannel, false),
+          eq(games.unlisted, true),
           eq(games.closedByAdmin, true),
           isNotNull(games.deadAt),
           ne(users.status, 'active'),
@@ -323,6 +327,7 @@ export async function reconcileChannelPosts(
     .where(
       and(
         eq(games.showInChannel, true),
+        eq(games.unlisted, false),
         RECRUITS,
         isNotNull(games.publishedAt),
         openGamePredicate(now),
@@ -339,7 +344,10 @@ export async function reconcileChannelPosts(
   const active = await round(
     and(
       or(RECRUITS, eq(games.status, 'paused')),
-      or(ne(channelPosts.state, 'removed'), and(eq(games.showInChannel, true), RECRUITS)),
+      or(
+        ne(channelPosts.state, 'removed'),
+        and(eq(games.showInChannel, true), eq(games.unlisted, false), RECRUITS),
+      ),
     ),
   );
   const closed = await round(and(CLOSED, ne(channelPosts.state, 'removed')));

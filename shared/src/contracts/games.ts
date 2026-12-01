@@ -225,6 +225,11 @@ const shape = {
   veils: safetyListSchema,
   /** Згода майстра показати гру в публічному Telegram-каналі (План 34). */
   showInChannel: z.boolean(),
+  /**
+   * Приховати із загального пошуку: гри немає в списках, каналі й пошукових системах; є за прямим
+   * посиланням, у профілі майстра й учасникам. Не секрет: посилання відкриває будь-хто.
+   */
+  unlisted: z.boolean(),
   /** Дизайн сторінки гри, який задав майстер; `null` — як у глядача. */
   uiTheme: z.enum(THEME_IDS).nullable(),
 };
@@ -257,16 +262,21 @@ const GAME_DEFAULTS = {
   lines: emptySafetyList(),
   veils: emptySafetyList(),
   showInChannel: false,
+  unlisted: false,
   uiTheme: null,
 } as const satisfies Partial<z.output<typeof gameObject>>;
 
 /**
  * Нормалізовані поля гри (вихід `gameInputSchema`). `showInChannel` необов'язкове: клієнт шле його
- * лише бекенду, що його знає (`PublicConfigDto.gamesChannelEnabled`). `uiTheme` — так само: старий
- * бекенд поля не знає.
+ * лише бекенду, що його знає (`PublicConfigDto.gamesChannelEnabled`). `unlisted` (`PublicConfigDto.unlistedGames`) і `uiTheme` —
+ * так само: старий бекенд полів не знає.
  */
-export type GameInput = Omit<z.output<typeof gameObject>, 'showInChannel' | 'uiTheme'> & {
+export type GameInput = Omit<
+  z.output<typeof gameObject>,
+  'showInChannel' | 'unlisted' | 'uiTheme'
+> & {
   showInChannel?: boolean;
+  unlisted?: boolean;
   uiTheme?: ThemeId | null;
 };
 
@@ -432,6 +442,8 @@ export interface MyGameCardDto extends GameCardDto {
   staleness: StalenessState;
   /** Позначено «підозрілою» (накладання сесій з іншою грою майстра). */
   suspicious: boolean;
+  /** Приховано із загального пошуку; старий бекенд ключа не знає. */
+  unlisted?: boolean;
 }
 
 /** Вид гри 16+/18+/21+ для гостя чи молодшого за вікову позначку — рівно ці ключі. */

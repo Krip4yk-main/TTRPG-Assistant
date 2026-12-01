@@ -5,7 +5,7 @@ export type ChannelPostGame = Pick<
   PublicGameDto,
   'status' | 'ageRating' | 'freeSlots' | 'closedByAdmin'
 > &
-  Partial<Pick<GameDto, 'showInChannel' | 'channelPost'>>;
+  Partial<Pick<GameDto, 'showInChannel' | 'unlisted' | 'channelPost'>>;
 
 export interface ChannelPostContext {
   /** Набір триває (статус і час ваншота). */
@@ -28,6 +28,9 @@ export interface ChannelPostView {
   canRemove: boolean;
 }
 
+/** Прихована з пошуку гра в каналі не показується, хай і зі згодою. */
+const consentOf = (g: ChannelPostGame) => g.showInChannel === true && g.unlisted !== true;
+
 type Text = [key: string, tone: ChannelPostView['tone']];
 
 /** Публічна назва каналу: тоді кожен наявний допис має посилання. */
@@ -46,7 +49,7 @@ function emptyText(g: ChannelPostGame, accepting: boolean): Text {
 
 function failedText(g: ChannelPostGame, ctx: ChannelPostContext): Text {
   const post = g.channelPost!;
-  const consent = g.showInChannel === true;
+  const consent = consentOf(g);
   if (post.reason === 'unknown') {
     if (!consent) return ['failed.unknownOff', 'alert'];
     return [isClosed(g) ? 'failed.unknownClosed' : 'failed.unknown', 'alert'];
@@ -75,7 +78,7 @@ function postText(g: ChannelPostGame, ctx: ChannelPostContext): Text {
       return [reason === 'limit' ? 'pending.limit' : 'pending.other', 'soft'];
     case 'posted':
       // Показ щойно вимкнено: прибирання ще не почалось.
-      return g.showInChannel === true ? ['posted', 'plain'] : ['removing.other', 'soft'];
+      return consentOf(g) ? ['posted', 'plain'] : ['removing.other', 'soft'];
     case 'removing':
       return [`removing.${texts}`, 'soft'];
     case 'blocked':
@@ -94,7 +97,7 @@ export function channelPostView(
   ctx: ChannelPostContext,
 ): ChannelPostView | null {
   const post = g.channelPost ?? null;
-  const consent = g.showInChannel === true;
+  const consent = consentOf(g);
   if (!post && (!consent || ctx.channelEnabled !== true)) return null;
   const [key, tone] = post ? postText(g, ctx) : emptyText(g, ctx.accepting);
   const unknown = post?.reason === 'unknown';

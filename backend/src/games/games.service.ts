@@ -83,6 +83,7 @@ import {
 import { assertNoSanction, isPaid } from '../moderation/sanctions.enforce.js';
 import { enqueuePlayAgain } from '../chronicle/play-again.service.js';
 import { AppError } from '../http/errors.js';
+import { evictSitemap } from '../seo/sitemap-cache.js';
 import { assertImageUrl } from '../http/image-url.js';
 import { toCardView, toGameView, viewerAge, type Viewer } from './games.visibility.js';
 import { deadGameIdsOf, sessionAnchors, stalenessOf, keepUpdatedAt } from './dead-games/rules.js';
@@ -397,6 +398,7 @@ export function toInput(row: GameRow, refs: CatalogRefs): GameInput {
     lines: { warningIds: refs.lineWarningIds, custom: row.linesCustom },
     veils: { warningIds: refs.veilWarningIds, custom: row.veilsCustom },
     showInChannel: row.showInChannel,
+    unlisted: row.unlisted,
     uiTheme: THEME_IDS.find((t) => t === row.uiTheme) ?? null,
   };
 }
@@ -717,13 +719,13 @@ export async function updateGame(
     // Чернетка: ні заборони, ні тривог (повна перевірка — при публікації).
     const changedTexts = row.status === 'draft' ? [] : changedGameFields(columns(next), row);
     if (row.status !== 'draft') assertGameTexts(columns(next), row);
-    // Змінився лише дизайн сторінки — для учасників гра не «оновлена».
-    const designOnly = (Object.keys(next) as (keyof GameInput)[]).every(
-      (k) => k === 'uiTheme' || isDeepStrictEqual(next[k], current[k]),
+    // Змінився лише дизайн сторінки чи показ у пошуку — для учасників гра не «оновлена».
+    const quietOnly = (Object.keys(next) as (keyof GameInput)[]).every(
+      (k) => k === 'uiTheme' || k === 'unlisted' || isDeepStrictEqual(next[k], current[k]),
     );
     await tx
       .update(games)
-      .set({ ...columns(next), ...(designOnly ? keepUpdatedAt : {}) })
+      .set({ ...columns(next), ...(quietOnly ? keepUpdatedAt : {}) })
       .where(eq(games.id, id));
     // Під X-блокуванням гри (затвердження бере FOR SHARE) кількість учасників не зміниться.
     if (next.maxPlayers < current.maxPlayers && next.maxPlayers < (await activeCount(tx, id))) {
@@ -758,6 +760,7 @@ export async function updateGame(
     },
   });
   await syncTextAlerts(deps, { userId, source: 'game', entityId: id, fields: changedTexts });
+  if (next.unlisted !== current.unlisted) await evictSitemap(deps);
   if (ruleChanged) await logRuleChanged(deps, userId, id, current, next);
   await logSessionsCancelled(db, userId, ruleCancelled, RULE_CHANGED_REASON);
   await markOwnChange(deps, userId, 'game', [id]);
@@ -1449,6 +1452,7 @@ export async function listMyGames(deps: AppDeps, userId: number): Promise<MyGame
     seen: seen.get(l.row.id) ?? 'new',
     staleness: stalenessOf(l.row, anchors.get(l.row.id), now),
     suspicious: l.row.suspiciousAt !== null,
+    unlisted: l.row.unlisted,
   }));
 }
 
@@ -1498,9 +1502,29 @@ export async function listProfileGames(
     .select({ id: gameMembers.gameId })
     .from(gameMembers)
     .where(eq(gameMembers.userId, userId));
+  // Прихована з пошуку гра в профілі гравця — лише йому, персоналу, майстрові й учасникам гри.
+  const viewerId = viewer?.userId ?? null;
+  const playerVisible = showHidden
+    ? visible
+    : and(
+        visible,
+        viewerId === null
+          ? eq(games.unlisted, false)
+          : or(
+              eq(games.unlisted, false),
+              eq(games.gmUserId, viewerId),
+              inArray(
+                games.id,
+                deps.db
+                  .select({ id: gameMembers.gameId })
+                  .from(gameMembers)
+                  .where(eq(gameMembers.userId, viewerId)),
+              ),
+            ),
+      );
   const [asGm, asPlayer] = await Promise.all([
     loadGames(deps, and(visible, eq(games.gmUserId, userId)), order),
-    loadGames(deps, and(visible, inArray(games.id, memberOf)), order),
+    loadGames(deps, and(playerVisible, inArray(games.id, memberOf)), order),
   ]);
   const view = (l: Loaded) => toCardView(toCardDto(l, now), l.row.gmUserId, viewer, now);
   return { asGm: asGm.map(view), asPlayer: asPlayer.map(view) };

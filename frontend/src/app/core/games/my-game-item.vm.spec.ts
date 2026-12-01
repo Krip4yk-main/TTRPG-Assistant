@@ -133,6 +133,13 @@ describe('toMyGameItemVm', () => {
     });
   });
 
+  it('a game hidden from the search says so first', () => {
+    expect(vm(card(1, 'recruiting')).unlisted).toBe(false);
+    const hidden = vm({ ...card(1, 'recruiting'), unlisted: true });
+    expect(hidden.unlisted).toBe(true);
+    expect(hidden.systemLine[0]).toEqual({ key: 'games.unlisted' });
+  });
+
   it('status, seen badge, meta and next session', () => {
     const v = vm(card(3, 'started'), 'updated');
     expect(v).toMatchObject({

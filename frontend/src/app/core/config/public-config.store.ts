@@ -37,6 +37,7 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
     // Вхід по OpenID (План 41): старий бекенд ключа не знає — віджет.
     telegramOidc: r?.telegramOidc === true,
     gamesChannelEnabled: r?.gamesChannelEnabled === true,
+    unlistedGames: r?.unlistedGames === true,
     gamesChannelUrl: typeof url === 'string' && /^https:\/\//.test(url) ? url : null,
     contactEmail: typeof email === 'string' && /^[^\s@?&]+@[^\s@?&]+$/.test(email) ? email : null,
   };
@@ -68,6 +69,8 @@ export class PublicConfigStore {
   readonly discordLogin = computed(() => this.state().providers.discord);
   /** Telegram-канал нових ігор налаштовано: майстер бачить галочку «Показати в каналі». */
   readonly gamesChannelEnabled = computed(() => this.state().gamesChannelEnabled === true);
+  /** Сервер знає «Приховати із загального пошуку» (старий — ні: поля не показуємо й не шлемо). */
+  readonly unlistedGames = computed(() => this.state().unlistedGames === true);
   /** Посилання на канал для підвалу й «Про проєкт»; `null` — немає. */
   readonly gamesChannelUrl = computed(() => this.state().gamesChannelUrl ?? null);
 

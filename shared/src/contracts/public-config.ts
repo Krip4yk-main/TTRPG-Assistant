@@ -16,6 +16,8 @@ export const publicConfigSchema = z.object({
   telegramOidc: z.boolean().optional(),
   /** Telegram-канал нових ігор налаштовано (немає — старий бекенд, вимкнено). */
   gamesChannelEnabled: z.boolean().optional(),
+  /** Бекенд знає поле гри `unlisted`. */
+  unlistedGames: z.boolean().optional(),
   /** Посилання на канал; `null` — вимкнено або посилання не задано. */
   gamesChannelUrl: z.string().min(1).nullable().optional(),
   /** Публічний email для звернень (План 38); `null` — не задано, немає — старий бекенд. */

@@ -15,6 +15,9 @@
     </p>
   }
   <p>
+    @if (game.unlisted) {
+      {{ 'games.unlisted' | translate }} ·
+    }
     {{ game.systemName }} · {{ game.formatKey | translate }}
     @if (game.city) {
       · {{ game.city }}

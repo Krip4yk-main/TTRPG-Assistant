@@ -29,6 +29,7 @@ describe('GET /api/public-config', () => {
       providers: { telegram: false, google: false, discord: false },
       telegramOidc: false,
       gamesChannelEnabled: false,
+      unlistedGames: true,
       gamesChannelUrl: null,
       contactEmail: null,
     });
@@ -49,6 +50,7 @@ describe('GET /api/public-config', () => {
       providers: { telegram: true, google: true, discord: true },
       telegramOidc: false,
       gamesChannelEnabled: false,
+      unlistedGames: true,
       gamesChannelUrl: null,
       contactEmail: null,
     });
@@ -87,6 +89,7 @@ describe('GET /api/public-config', () => {
       providers: { telegram: false, google: false, discord: false },
       telegramOidc: false,
       gamesChannelEnabled: false,
+      unlistedGames: true,
       gamesChannelUrl: null,
       contactEmail: null,
     });
@@ -118,6 +121,7 @@ describe('GET /api/public-config', () => {
       'providers',
       'telegramBotUsername',
       'telegramOidc',
+      'unlistedGames',
     ]);
     expect(Object.keys((res.body as { providers: object }).providers).sort()).toEqual([
       'discord',

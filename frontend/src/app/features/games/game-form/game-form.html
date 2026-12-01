@@ -496,10 +496,27 @@
         </div>
 
         <mat-checkbox formControlName="showWhenFull">{{
-          'games.form.showWhenFull' | translate
+          (value().unlisted ? 'games.form.unlisted.showWhenFull' : 'games.form.showWhenFull')
+            | translate
         }}</mat-checkbox>
 
-        @if (channelEnabled()) {
+        @if (unlistedKnown()) {
+          <div class="unlisted">
+            <mat-checkbox formControlName="unlisted" aria-describedby="unlisted-hint">{{
+              'games.form.unlisted.label' | translate
+            }}</mat-checkbox>
+            <div id="unlisted-hint" class="nri-muted hint">
+              <p>{{ 'games.form.unlisted.hint' | translate }}</p>
+            </div>
+            @if (value().unlisted && channelEnabled() && value().showInChannel) {
+              <p class="nri-muted hint" role="status">
+                {{ 'games.form.unlisted.channel' | translate }}
+              </p>
+            }
+          </div>
+        }
+
+        @if (channelEnabled() && !value().unlisted) {
           <div class="channel-consent">
             <mat-checkbox
               formControlName="showInChannel"

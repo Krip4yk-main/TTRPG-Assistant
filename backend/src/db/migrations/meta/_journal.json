@@ -533,6 +533,13 @@
       "when": 1796131659367,
       "tag": "0075_plan48_players",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "5",
+      "when": 1796137979872,
+      "tag": "0076_wild_dark_beast",
+      "breakpoints": true
     }
   ]
 }

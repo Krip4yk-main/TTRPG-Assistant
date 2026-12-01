@@ -262,8 +262,8 @@ export function ogRouter(deps: AppDeps): Router {
         type: 'website',
         description: truncateDescription(g.description) || undefined,
         image: g.coverUrl,
-        // «Мертва» гра: прев'ю посилання лишається, але без індексації.
-        noindex: g.deadAt !== null,
+        // «Мертва» чи прихована з пошуку гра: прев'ю посилання лишається, але без індексації.
+        noindex: g.deadAt !== null || g.unlisted,
       }),
     );
   });

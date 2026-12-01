@@ -36,6 +36,7 @@ export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
     },
     telegramOidc: !!env.TELEGRAM_CLIENT_ID && !!env.TELEGRAM_CLIENT_SECRET,
     gamesChannelEnabled: !!env.TELEGRAM_GAMES_CHANNEL_ID,
+    unlistedGames: true,
     gamesChannelUrl: channelUrl(env),
     contactEmail: env.PUBLIC_CONTACT_EMAIL ?? null,
   };

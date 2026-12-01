@@ -89,6 +89,9 @@
               @if (g.ageRating !== 'none') {
                 <span class="badge age">{{ 'games.ageRating.' + g.ageRating | translate }}</span>
               }
+              @if (g.unlisted && (isGm() || relation() === 'member')) {
+                <span class="badge unlisted">{{ 'games.unlisted' | translate }}</span>
+              }
             </div>
             <h1 tabindex="-1">{{ g.title }}</h1>
             <p class="nri-muted sub">
@@ -170,7 +173,7 @@
                   {{ 'games.details.applications' | translate }}
                 </a>
               }
-              @if (g.status === 'recruiting' && accepting()) {
+              @if (g.status === 'recruiting' && accepting() && !g.unlisted) {
                 <a
                   mat-stroked-button
                   class="players-link"
