@@ -80,6 +80,22 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'looking',
+    canActivate: [activeGuard],
+    data: playerPage('/my-games'),
+    title: 'titles.looking',
+    loadComponent: () =>
+      import('./features/player-requests/looking-page/looking-page').then((m) => m.LookingPage),
+  },
+  {
+    path: 'players',
+    canActivate: [activeGuard],
+    data: gmPage('/my-games'),
+    title: 'titles.players',
+    loadComponent: () =>
+      import('./features/player-requests/players-page/players-page').then((m) => m.PlayersPage),
+  },
+  {
     path: 'games/new',
     canActivate: [activeGuard],
     data: gmPage(),

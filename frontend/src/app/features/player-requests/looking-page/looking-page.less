@@ -1,0 +1,71 @@
+.looking,
+.wish,
+.invites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+}
+
+h1 {
+  margin: 0 0 var(--nri-space-sm);
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+.lead {
+  max-width: 70ch;
+  text-wrap: pretty;
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+  padding-top: var(--nri-space-sm);
+  border-top: 1px solid var(--nri-border);
+}
+
+.invite-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.invite-actions,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-sm);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--nri-space-md);
+}
+
+.about {
+  width: 100%;
+}
+
+@media (pointer: coarse) {
+  .actions button,
+  .invite-actions > * {
+    min-height: 44px;
+  }
+}

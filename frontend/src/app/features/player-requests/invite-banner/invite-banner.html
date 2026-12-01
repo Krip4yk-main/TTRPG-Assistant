@@ -1,0 +1,23 @@
+<div aria-live="polite">
+  @if (invite() === 'pending') {
+    <div class="nri-notice banner">
+      <mat-icon aria-hidden="true">mail</mat-icon>
+      <p>{{ 'looking.banner.text' | translate }}</p>
+      <button
+        mat-button
+        type="button"
+        class="decline"
+        disabledInteractive
+        [disabled]="busy()"
+        (click)="decline()"
+      >
+        {{ 'looking.invites.decline' | translate }}
+      </button>
+    </div>
+    @if (error()) {
+      <p class="nri-alert">{{ 'looking.banner.error' | translate }}</p>
+    }
+  } @else if (declined()) {
+    <p class="nri-notice">{{ 'looking.invites.declined' | translate }}</p>
+  }
+</div>

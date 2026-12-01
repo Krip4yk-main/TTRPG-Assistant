@@ -49,6 +49,10 @@
               <mat-icon aria-hidden="true">bookmarks</mat-icon>
               {{ 'search.saved.title' | translate }}
             </button>
+            <a mat-button class="looking-link" routerLink="/looking">
+              <mat-icon aria-hidden="true">waving_hand</mat-icon>
+              {{ 'looking.title' | translate }}
+            </a>
           } @else {
             <a mat-button class="save-login" routerLink="/login" [queryParams]="loginParams()">
               <mat-icon aria-hidden="true">bookmark_add</mat-icon>

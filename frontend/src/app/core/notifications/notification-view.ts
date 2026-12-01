@@ -25,6 +25,7 @@ export const ACCOUNT_DELETED_VARIANTS: readonly NotificationType[] = [
  * без «від Хтось» (`notifications.<type>_anonymous`).
  */
 export const ANONYMOUS_VARIANTS: readonly NotificationType[] = [
+  'game.invited',
   'application.created',
   'application.withdrawn',
   'application.pending_reminder',

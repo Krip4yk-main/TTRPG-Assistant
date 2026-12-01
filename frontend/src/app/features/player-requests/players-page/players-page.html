@@ -1,0 +1,112 @@
+<section class="nri-page players">
+  <header>
+    <h1>{{ 'players.title' | translate }}</h1>
+    <p class="nri-muted lead">{{ 'players.lead' | translate }}</p>
+  </header>
+  @switch (state()) {
+    @case ('loading') {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    }
+    @case ('error') {
+      <div class="nri-alert" role="alert">
+        <span>{{ 'players.loadError' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="retry()">
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    }
+    @case ('noGame') {
+      <div class="nri-card empty">
+        <p>{{ 'players.noGame' | translate }}</p>
+        <a mat-flat-button routerLink="/my-games">{{ 'titles.myGames' | translate }}</a>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <div class="bar">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="game">
+            <mat-label>{{ 'players.game' | translate }}</mat-label>
+            <mat-select name="game" [value]="d.gameId" (selectionChange)="pick($event.value)">
+              @for (g of d.games; track g.id) {
+                <mat-option [value]="g.id">{{ g.title }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <p class="nri-muted left">{{ 'players.left' | translate: { n: d.invitesLeft } }}</p>
+        </div>
+        <div class="message-area" aria-live="polite">
+          @if (message(); as m) {
+            <p [class.nri-alert]="m.error" [class.nri-notice]="!m.error">
+              {{ m.key | translate: { name: m.name } }}
+            </p>
+          }
+        </div>
+        @if (cards().length === 0) {
+          <div class="nri-card empty">
+            <p>{{ 'players.empty' | translate }}</p>
+          </div>
+        }
+        <ul class="list">
+          @for (c of cards(); track c.p.player.publicId) {
+            <li>
+              <article
+                class="nri-card player"
+                [attr.aria-labelledby]="'player-' + c.p.player.publicId"
+              >
+                <h2 [id]="'player-' + c.p.player.publicId">
+                  <a [routerLink]="['/users', c.p.player.publicId]">{{ c.p.player.nickname }}</a>
+                </h2>
+                @if (c.marks.length) {
+                  <ul class="marks" [attr.aria-label]="'players.matches' | translate">
+                    @for (m of c.marks; track m.key) {
+                      <li class="mark" [attr.data-mark]="m.mark">
+                        <mat-icon aria-hidden="true">{{ m.icon }}</mat-icon>
+                        <span>{{ 'players.match.' + m.key | translate }}</span>
+                        <span class="nri-visually-hidden">{{
+                          'players.mark.' + m.mark | translate
+                        }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (c.wants.length) {
+                  <p class="wants">
+                    <span class="nri-muted">{{ 'players.wants' | translate }}</span>
+                    @for (w of c.wants; track $index) {
+                      <span class="want">{{ w.text ?? (w.key | translate) }}</span>
+                    }
+                  </p>
+                } @else {
+                  <p class="nri-muted">{{ 'players.anything' | translate }}</p>
+                }
+                @if (c.p.about) {
+                  <p class="about">{{ c.p.about }}</p>
+                }
+                @if (c.p.invite; as invited) {
+                  <p class="nri-muted invite-state" [attr.data-status]="invited">
+                    {{ 'players.state.' + invited | translate }}
+                  </p>
+                } @else {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="invite"
+                    disabledInteractive
+                    [disabled]="busy() || d.invitesLeft === 0"
+                    [attr.aria-label]="
+                      'players.inviteAria' | translate: { name: c.p.player.nickname }
+                    "
+                    (click)="invite(c.p)"
+                  >
+                    <mat-icon aria-hidden="true">mail</mat-icon>
+                    {{ 'players.invite' | translate }}
+                  </button>
+                }
+              </article>
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</section>

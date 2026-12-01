@@ -98,6 +98,11 @@
                           'games.applications.gm.membership.' + a.membership | translate
                         }}</span>
                       }
+                      @if (a.invited) {
+                        <span class="membership" data-invited>{{
+                          'games.applications.gm.invited' | translate
+                        }}</span>
+                      }
                     </span>
                   </header>
                   <p class="nri-muted meta">

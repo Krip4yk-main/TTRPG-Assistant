@@ -170,6 +170,17 @@
                   {{ 'games.details.applications' | translate }}
                 </a>
               }
+              @if (accepting()) {
+                <a
+                  mat-stroked-button
+                  class="players-link"
+                  routerLink="/players"
+                  [queryParams]="{ gameId: g.id }"
+                >
+                  <mat-icon aria-hidden="true">person_search</mat-icon>
+                  {{ 'players.title' | translate }}
+                </a>
+              }
               @if (manageable()) {
                 @if (g.kind === 'campaign') {
                   <button
@@ -308,6 +319,9 @@
             }
           </div>
 
+          @if (canBeInvited()) {
+            <nri-invite-banner [gameId]="g.id" />
+          }
           @if (g.status === 'finished' && auth.isActive()) {
             <nri-play-again [gameId]="g.id" (clone)="clone()" />
           }

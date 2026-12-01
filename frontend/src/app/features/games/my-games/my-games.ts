@@ -36,6 +36,13 @@ import type { SlotLinkAction, SlotOutputEvent } from '../../../theming/slots';
 /** Дії заголовка сторінки. */
 const HEADER_ACTIONS: readonly SlotLinkAction[] = [
   {
+    id: 'players',
+    labelKey: 'players.title',
+    icon: 'person_search',
+    link: '/players',
+    primary: false,
+  },
+  {
     id: 'blacklist',
     labelKey: 'games.my.blacklist',
     icon: 'block',

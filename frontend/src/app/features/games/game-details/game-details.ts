@@ -53,6 +53,7 @@ import {
 import { PageDesign } from '../../../theming/page-design';
 import { PageDesignNote } from '../../../theming/page-design-note/page-design-note';
 import { PlayAgain } from '../../chronicle/play-again/play-again';
+import { InviteBanner } from '../../player-requests/invite-banner/invite-banner';
 import { BlockMark } from '../../../shared/block-mark/block-mark';
 import { WarningChip } from '../../../shared/warning-chip/warning-chip';
 import { SafetySummary } from '../safety/safety-summary';
@@ -147,6 +148,7 @@ type FullGame = PublicGameDto &
     PollsPanel,
     GameShare,
     PageDesignNote,
+    InviteBanner,
     PlayAgain,
   ],
   templateUrl: './game-details.html',
@@ -357,6 +359,11 @@ export class GameDetails {
     if (rel === 'blacklisted') return 'games.details.blacklistedHint';
     return this.accepting() ? null : this.closedKey();
   });
+
+  /** Хто може подати заявку — міг отримати й запрошення. */
+  protected readonly canBeInvited = computed(
+    () => this.auth.isActive() && !this.isGm() && this.relation() === 'none' && this.accepting(),
+  );
 
   protected readonly systemName = computed(() => {
     const g = this.game();

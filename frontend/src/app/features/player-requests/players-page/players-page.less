@@ -1,0 +1,120 @@
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+}
+
+h1 {
+  margin: 0 0 var(--nri-space-sm);
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+.lead {
+  max-width: 70ch;
+  text-wrap: pretty;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-sm) var(--nri-space-md);
+}
+
+.game {
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 480px;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: var(--nri-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+  box-sizing: border-box;
+  height: 100%;
+
+  h2 {
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mark,
+.want {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-md);
+  font-size: 0.875rem;
+}
+
+.mark mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+.mark[data-mark='yes'] {
+  border-color: currentcolor;
+  font-weight: 600;
+}
+
+.mark[data-mark='no'] {
+  border-style: dashed;
+}
+
+.wants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-xs);
+}
+
+.about {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.invite,
+.invite-state {
+  margin-top: auto;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+}
+
+@media (pointer: coarse) {
+  .invite {
+    min-height: 44px;
+  }
+}

@@ -224,6 +224,7 @@ describe('GameDetails', () => {
     http.match((r) => r.url.endsWith('/bans')).forEach((r) => r.flush([]));
     http.match((r) => r.url.endsWith('/members/left')).forEach((r) => r.flush([]));
     http.match((r) => r.url.endsWith('/play-again')).forEach((r) => r.flush(null));
+    http.match((r) => r.url.endsWith('/invite')).forEach((r) => r.flush({ invite: null }));
     http.verify();
   });
 
