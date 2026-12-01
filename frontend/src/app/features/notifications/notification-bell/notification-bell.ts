@@ -163,7 +163,11 @@ export class NotificationBell {
     effect(() => {
       if (!this.open()) untracked(() => this.cancelAccepted());
     });
-    inject(DestroyRef).onDestroy(() => this.cancelAccepted());
+    inject(DestroyRef).onDestroy(() => {
+      this.cancelAccepted();
+      // Каркас змінився разом із дизайном: панелі вже немає.
+      if (this.open()) this.store.setPanelOpen(false);
+    });
     // Стор закрив панель (вихід/зміна користувача) — закриваємо й тут.
     effect(() => {
       if (!this.store.panelOpen()) untracked(() => this.open.set(false));

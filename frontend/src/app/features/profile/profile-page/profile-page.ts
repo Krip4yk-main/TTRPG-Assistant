@@ -137,8 +137,8 @@ export class ProfilePage {
     const design = inject(PageDesign);
     effect(() => {
       // Поки дані вантажаться — як було: перехід до іншої людини знімає дизайн сам (`PageDesign`).
-      const p = this.profile();
-      if (p) untracked(() => design.offer(p.design));
+      const id = this.profile()?.design;
+      if (this.state() !== 'loading') untracked(() => design.offer(id));
     });
     effect(() => {
       const id = this.publicId();

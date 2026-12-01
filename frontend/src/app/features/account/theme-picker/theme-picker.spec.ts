@@ -18,6 +18,7 @@ function fakeThemes(available: ThemeId[], current: ThemeId = 'quest-board') {
   const uiPrefs = signal<UiPrefsDto>({ tearAnimation: true, sendAnimation: true });
   return {
     theme,
+    own: theme,
     available: signal(available),
     uiPrefs,
     select: vi.fn(async (id: ThemeId) => {

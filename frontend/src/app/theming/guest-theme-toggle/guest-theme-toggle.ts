@@ -99,7 +99,9 @@ export class GuestThemeToggle implements AfterViewInit {
   }
 
   protected pick(id: ThemeId, button: HTMLElement): void {
-    if (id === this.themes.guestTheme()) return;
+    // Обрана кнопка діє, коли сторінку показано в чужому дизайні: повертає власний.
+    const foreign = this.themes.pageDesign() !== null && !this.themes.pageDesignOff();
+    if (id === this.themes.guestTheme() && !foreign) return;
     // Інший дизайн — інший каркас: цей перемикач знищиться разом зі старою шапкою.
     if (this.doc.activeElement === button) this.focus.request();
     void this.themes.select(id);

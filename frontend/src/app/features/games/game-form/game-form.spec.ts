@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
+import { DEFAULT_UI_PREFS } from '@nri/shared';
 import type { CatalogDto, GameDto, MeDto } from '@nri/shared';
 import { GameForm } from './game-form';
 import uk from '../../../../assets/i18n/uk.json';
@@ -35,7 +36,7 @@ const me: MeDto = {
   locale: 'uk',
   uiTheme: 'quest-board',
   availableThemes: ['quest-board'],
-  uiPrefs: { tearAnimation: true, sendAnimation: true },
+  uiPrefs: DEFAULT_UI_PREFS,
   myLimits: [],
   defaultView: 'player',
   avatarSource: 'auto',
@@ -253,6 +254,22 @@ describe('GameForm', () => {
     http.expectOne('/api/me/ui-prefs').flush(me);
     await settle();
     expect(el.querySelector('.design-suggestion')).toBeNull();
+  });
+
+  it('an old server does not know designs: no field, no suggestion, nothing sent', async () => {
+    await setup(undefined, undefined, {
+      ...me,
+      uiPrefs: { tearAnimation: true, sendAnimation: true },
+    });
+    await fillValid();
+    expect(el.querySelector('[formcontrolname="uiTheme"]')).toBeNull();
+    expect(el.querySelector('.design-suggestion')).toBeNull();
+    fixture.componentInstance['c'].uiTheme.setValue('dungeon');
+    await submit();
+    const req = http.expectOne('/api/games');
+    expect(req.request.body).not.toHaveProperty('uiTheme');
+    req.flush(game());
+    await settle();
   });
 
   it('a chosen design goes to the server; clearing it sends null', async () => {

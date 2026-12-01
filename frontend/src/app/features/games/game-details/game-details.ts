@@ -432,8 +432,8 @@ export class GameDetails {
     void this.catalog.load();
     const design = inject(PageDesign);
     effect(() => {
-      const g = this.game();
-      if (g) untracked(() => design.offer(g.uiTheme));
+      const id = this.game()?.uiTheme;
+      if (this.state() !== 'loading') untracked(() => design.offer(id));
     });
     effect(() => {
       const id = Number(this.id());

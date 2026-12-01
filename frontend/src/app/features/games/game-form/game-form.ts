@@ -449,11 +449,15 @@ export class GameForm {
   /** Початкові значення — для скидання форми при зміні `id`. */
   private readonly defaults = this.form.getRawValue();
   protected readonly designs = Object.values(this.registry);
+  /** Сервер знає дизайн гри (старий — ні: поля не показуємо й не шлемо). */
+  protected readonly designsKnown = computed(
+    () => this.themes.uiPrefs().suggestGameDesign !== undefined,
+  );
   /** Пропозиція дизайну за жанром: лише поки дизайн не вибрано й пропозицій не вимкнено. */
   protected readonly suggestedDesign = computed(() => {
     const v = this.value();
     if (v.uiTheme !== null || this.closed()) return null;
-    if (this.noSuggestions() || this.themes.uiPrefs().suggestGameDesign === false) return null;
+    if (this.noSuggestions() || !this.themes.uiPrefs().suggestGameDesign) return null;
     const genre = this.catalog()?.genres.find((g) => g.id === v.genreId)?.slug;
     const id = genre ? designForGenre(genre) : null;
     return genre && id ? { genre, id, labelKey: this.registry[id].labelKey } : null;
@@ -866,7 +870,8 @@ export class GameForm {
     if (!this.channelEnabled()) delete (result.data as { showInChannel?: boolean }).showInChannel;
     // Незмінений дизайн не шлемо: старий бекенд поля не знає.
     const data = result.data as { uiTheme?: ThemeId | null };
-    if ((data.uiTheme ?? null) === (this.game()?.uiTheme ?? null)) delete data.uiTheme;
+    const same = (data.uiTheme ?? null) === (this.game()?.uiTheme ?? null);
+    if (same || !this.designsKnown()) delete data.uiTheme;
     return result.data;
   }
 

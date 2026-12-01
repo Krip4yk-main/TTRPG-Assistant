@@ -166,6 +166,13 @@ export class ThemeService {
       const id = this.effective();
       if (this.initialized) untracked(() => void this.apply(id));
     });
+    // Власний дизайн змінився, а показано й далі дизайн сторінки — підказку оновити однаково.
+    effect(() => {
+      const own = this.own();
+      untracked(() => {
+        if (this.initialized && (this.page() || this.current() === own)) this.rememberOwn();
+      });
+    });
 
     // Дизайн чи вигляд змінили в іншій сесії (вкладка, пристрій): пінг без даних — перечитуємо
     // `/api/me`, далі ефект вище застосовує дизайн, а `uiPrefs` оновлюються з профілю.
@@ -334,9 +341,9 @@ export class ThemeService {
         // Сховище недоступне — вибір діє до перезавантаження.
       }
       // На сторінці в чужому дизайні перемикач гостя повертає його власний.
-      if (this.pageDesign()) this.setPageDesignOff(true);
       this.guestChoice.set(guest);
-      await this.apply(guest);
+      if (this.pageDesign()) this.setPageDesignOff(true);
+      await this.apply(this.effective());
       return;
     }
     const body: UpdateThemeRequest = { theme: id };
@@ -491,10 +498,16 @@ export class ThemeService {
     this.doc.querySelector('meta[name="color-scheme"]')?.setAttribute('content', def.colorScheme);
     this.current.set(id);
     this.loaded.set(slots);
-    // Чужий дизайн сторінки — не вибір глядача: підказка для старту лишається власною.
-    if (id !== this.own()) return;
+    if (id === this.own()) this.rememberOwn();
+  }
+
+  /**
+   * Підказка для інлайн-скрипту наступного старту — власний дизайн (чужий дизайн сторінки — не
+   * вибір глядача).
+   */
+  private rememberOwn(): void {
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, id);
+      localStorage.setItem(THEME_STORAGE_KEY, this.own());
       localStorage.setItem(THEME_VERSION_STORAGE_KEY, runtimeConfig.themeStyleVersion);
     } catch {
       // Сховище недоступне (приватний режим) — лише без підказки для наступного старту.

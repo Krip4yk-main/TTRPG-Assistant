@@ -84,6 +84,9 @@ export class Slot {
     const context = this.pages.getContext(PRIMARY_OUTLET);
     if (!context?.outlet?.isActivated) return null;
     const view = globalThis.scrollY;
+    // Фокус у сторінці (поле, кнопка): виймання з DOM його знімає.
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && active.closest('main') ? active : null;
     const page = context.outlet.detach();
     return () => {
       // Після знищення старого каркаса: воно скидає `attachRef`.
@@ -91,6 +94,9 @@ export class Slot {
       afterNextRender(
         () => {
           if (context.outlet?.isActivated) context.attachRef = null;
+          if (focused?.isConnected && document.activeElement === document.body) {
+            focused.focus({ preventScroll: true });
+          }
           if (view > 0) globalThis.scrollTo({ top: view, behavior: 'instant' });
         },
         { injector: this.injector },

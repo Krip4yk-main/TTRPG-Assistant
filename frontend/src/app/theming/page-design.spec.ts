@@ -14,16 +14,17 @@ import type { ThemeSlots } from './slots';
 import { THEME_REGISTRY, THEMES, type ThemeDefinition } from './theme.registry';
 import { PAGE_DESIGN_OFF_KEY, THEME_STORAGE_KEY, ThemeService } from './theme.service';
 
+/* eslint-disable no-restricted-syntax -- приклади лише для цих тестів */
 @Component({
   imports: [RouterOutlet],
-  template: '<header>A</header><router-outlet />',
+  template: '<header>A</header><main><router-outlet /></main>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ShellA {}
 
 @Component({
   imports: [RouterOutlet],
-  template: '<header>B</header><router-outlet />',
+  template: '<header>B</header><main><router-outlet /></main>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ShellB {}
@@ -51,6 +52,7 @@ class Other {}
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class Host {}
+/* eslint-enable no-restricted-syntax */
 
 const slots = (shell: unknown) => ({ ...FALLBACK_SLOTS, shell }) as unknown as ThemeSlots;
 
@@ -213,6 +215,38 @@ describe('page design', () => {
     await stable();
     expect(themes.theme()).toBe('night-city');
     expect(themes.pageDesign()).toBeNull();
+  });
+
+  it('a page in a guest design: the guest choice wins, and the note agrees', async () => {
+    localStorage.setItem('nri.theme.guest', 'night-city');
+    await open(null);
+    await offer('night-city');
+    expect(themes.pageDesign()).toBeNull();
+    void themes.select('quest-board');
+    await stable();
+    expect(themes.theme()).toBe('quest-board');
+    expect(themes.pageDesign()).toBe('night-city');
+    expect(themes.pageDesignOff()).toBe(true);
+  });
+
+  it('focus in the page survives the shell change', async () => {
+    await open(user);
+    document.body.append(el);
+    const input = el.querySelector<HTMLInputElement>('.page')!;
+    input.focus();
+    expect(document.activeElement).toBe(input);
+    await offer('dungeon');
+    expect(shell()).toBe('B');
+    expect(document.activeElement).toBe(input);
+    el.remove();
+  });
+
+  it('the hint for the next start follows the own design under a page design', async () => {
+    await open(user);
+    await offer('dungeon');
+    TestBed.inject(AuthStore).setMe({ ...user, uiTheme: 'dungeon' });
+    await stable();
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dungeon');
   });
 
   it('the guest switch on such a page brings the guest design back', async () => {

@@ -38,9 +38,7 @@ export class ThemePicker {
   );
   protected readonly picker = computed(() => this.options().length > 1);
   /** Власні налаштування чинного дизайну. */
-  protected readonly designOptions = computed(
-    () => this.registry[this.themes.theme()].options ?? [],
-  );
+  protected readonly designOptions = computed(() => this.registry[this.themes.own()].options ?? []);
   /** Спільні налаштування дизайнів (старий сервер їх не знає — не показуємо). */
   protected readonly commonOptions = computed(() =>
     COMMON_OPTIONS.filter((key) => this.prefs()[key] !== undefined),
@@ -50,7 +48,7 @@ export class ThemePicker {
   );
   protected readonly prefs = computed(() => this.themes.uiPrefs());
   protected readonly prefsBusy = signal(false);
-  protected readonly selected = computed(() => this.pending() ?? this.themes.theme());
+  protected readonly selected = computed(() => this.pending() ?? this.themes.own());
   protected readonly busy = computed(() => this.pending() !== null);
   protected readonly errorKey = signal<string | null>(null);
 

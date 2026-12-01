@@ -9,6 +9,8 @@ describe('GuestThemeToggle', () => {
   let fixture: ComponentFixture<GuestThemeToggle>;
   let el: HTMLElement;
   const isGuest = signal(true);
+  const pageDesign = signal<ThemeId | null>(null);
+  const pageDesignOff = signal(false);
   const guestTheme = signal<ThemeId>('quest-board');
   const select = vi.fn((id: ThemeId) => {
     guestTheme.set(id);
@@ -23,7 +25,10 @@ describe('GuestThemeToggle', () => {
       imports: [GuestThemeToggle],
       providers: [
         provideTranslateService(),
-        { provide: ThemeService, useValue: { isGuest, guestTheme, select } },
+        {
+          provide: ThemeService,
+          useValue: { isGuest, guestTheme, select, pageDesign, pageDesignOff },
+        },
       ],
     });
     fixture = TestBed.createComponent(GuestThemeToggle);
@@ -43,6 +48,16 @@ describe('GuestThemeToggle', () => {
       expect.stringContaining('theme.names.night-city'),
     ]);
     expect(pressed()).toEqual(['true', 'false']);
+  });
+
+  it('the pressed button works on a page in a foreign design', () => {
+    const button = () => el.querySelector<HTMLButtonElement>('[data-theme-id="quest-board"]')!;
+    button().click();
+    expect(select).not.toHaveBeenCalled();
+    pageDesign.set('dungeon');
+    button().click();
+    expect(select).toHaveBeenCalledWith('quest-board');
+    pageDesign.set(null);
   });
 
   it('clicking the other design calls select() and moves aria-pressed', () => {
