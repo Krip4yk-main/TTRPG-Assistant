@@ -113,7 +113,8 @@ export class TourDom {
     );
   }
 
-  private menuPane(): Element | null {
+  /** Меню, яке відкрило навчання. */
+  menuPane(): Element | null {
     const id = this.openedMenu?.getAttribute('aria-controls');
     return (id ? this.doc.getElementById(id)?.closest('.cdk-overlay-pane') : null) ?? null;
   }

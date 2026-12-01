@@ -81,7 +81,8 @@ const pathOf = (url: string) => url.split(/[?#]/, 1)[0]!;
 
 /**
  * Навчання нового користувача (План 35): коли відкрити, який крок показати, перехід на його
- * сторінку й вид, «Далі / Назад / Перенести / Відмовитись». Стан — на акаунті (`/api/me/tour`),
+ * сторінку й вид, «Далі / Назад / Перенести / Відмовитись». Людина сама пішла на іншу сторінку —
+ * навчання відкладається. Стан — на акаунті (`/api/me/tour`),
  * час — лише серверний. Будь-який збій — тихо: сайт працює й без навчання. Доки показувати
  * нічого (пройдено, відмова, наявний користувач), слухачів немає.
  */
@@ -134,6 +135,8 @@ export class TourService {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private nav: Subscription | null = null;
   private lastPath = '';
+  /** Перехід робить саме навчання. */
+  private moving = false;
   private knownMode: ViewMode | null = null;
   private viewBefore: ViewMode | null = null;
   private viewSet: ViewMode | null = null;
@@ -230,7 +233,11 @@ export class TourService {
 
   /** Кнопки налаштувань і рядка: відкрити одразу. `false` — не вдалося зберегти. */
   async open(
-    action: { type: 'reset' } | { type: 'startNew' } | { type: 'startRole'; role: TourRole },
+    action:
+      | { type: 'reset' }
+      | { type: 'resume' }
+      | { type: 'startNew' }
+      | { type: 'startRole'; role: TourRole },
   ): Promise<boolean> {
     if (this.run) this.close();
     this.cancelTimer();
@@ -316,10 +323,12 @@ export class TourService {
     // Захід на головну — з іншої сторінки й без параметрів: фільтри пошуку в адресі й посилання
     // з ними (зокрема `returnTo`) — не захід.
     const homeVisit = url === '/' && this.lastPath !== '/';
+    const samePage = path === this.lastPath;
     this.lastPath = path;
     if (path === '/games/new' && this.dtoState()?.roleOffer === 'gm') this.arm('gm');
     if (this.run) {
-      this.recheckLeave();
+      if (samePage || this.moving || this.ownPage(path)) this.recheckLeave();
+      else this.end({ type: 'leave' });
       return;
     }
     if (path !== '/') this.cancelTimer();
@@ -328,6 +337,13 @@ export class TourService {
       if (performance.now() - this.loadedAt < FRESH_MS) this.consider(true);
       else void this.load().then((ok) => ok && this.consider(true));
     }
+  }
+
+  /** Сторінка показаного кроку (чи того, про який питає картка). */
+  private ownPage(path: string): boolean {
+    const run = this.run!;
+    const index = this.cardState()?.leaveTo ? this.pendingIndex : run.index;
+    return TOUR_STEP_VIEWS[run.steps[index]!].route === path;
   }
 
   private consider(homeVisit: boolean): void {
@@ -451,6 +467,7 @@ export class TourService {
 
   /** Сторінка й вид кроку. Перехід скасовано чи не вдався — картка покажеться тут, без підсвітки. */
   private async prepare(step: TourStepView, cancelled: () => boolean): Promise<void> {
+    this.moving = true;
     try {
       if (step.route && step.route !== pathOf(this.router.url)) {
         if ((await this.router.navigateByUrl(step.route)) === false) return;
@@ -464,6 +481,8 @@ export class TourService {
       }
     } catch {
       // Сторінка не завантажилась — крок лишається карткою.
+    } finally {
+      this.moving = false;
     }
   }
 
@@ -569,14 +588,14 @@ export class TourService {
   }
 
   /**
-   * Сторінку залишають: на сервері — «Перенести», у вкладці — позначка часу. Перезавантаження чи
+   * Сторінку залишають: на сервері — перенесено, у вкладці — позначка часу. Перезавантаження чи
    * швидке повернення продовжує показ; перенесений стан йому не заважає — кроки рахуються.
    */
   private readonly onPageHide = () => {
     const run = this.run;
     if (!run) return;
     this.remember(run.steps[run.index]!, true);
-    this.api.actAndLeave({ type: 'postpone' });
+    this.api.actAndLeave({ type: 'leave' });
   };
 
   /** Сторінку повернуто з кешу браузера (bfcache): вона знову відкрита, запис — не «залишено». */

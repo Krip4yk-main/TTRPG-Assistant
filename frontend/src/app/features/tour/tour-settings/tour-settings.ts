@@ -1,11 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
+import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { TourRole } from '@nri/shared';
 import { TourService } from '../tour.service';
 
 /**
- * Розділ «Навчання» налаштувань акаунта: пройти ще раз, показати нове, навчання іншої ролі.
+ * Розділ «Навчання» налаштувань акаунта: продовжити, пройти ще раз, показати нове, навчання іншої ролі.
  * Стану немає (збій, старий бекенд) — розділу немає.
  */
 @Component({
@@ -22,9 +31,17 @@ export class TourSettings {
   protected readonly failed = signal(false);
 
   constructor() {
-    void this.tour.ensureLoaded();
+    const router = inject(Router);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    const injector = inject(Injector);
+    void this.tour.ensureLoaded().then(() => {
+      // Нагадування веде просто сюди; розділ з'являється, коли стан уже є.
+      if (router.parseUrl(router.url).fragment !== 'tour') return;
+      afterNextRender(() => host.nativeElement.scrollIntoView({ block: 'center' }), { injector });
+    });
   }
 
+  protected resume = () => this.open({ type: 'resume' });
   protected reset = () => this.open({ type: 'reset' });
   protected showNew = () => this.open({ type: 'startNew' });
   protected showRole = (role: TourRole) => this.open({ type: 'startRole', role });

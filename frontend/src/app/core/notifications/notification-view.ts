@@ -280,6 +280,8 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   } else if (n.type === 'staff.telegram_required') {
     // Персоналу без Telegram — до налаштувань акаунта (прив'язка способів входу).
     view.icon = 'link';
+  } else if (n.type === 'tour.reminder') {
+    view.icon = 'school';
   } else if (n.type === 'tester.report') {
     // Звіт тестувальника (dev-сервер) — веде до «Звітів тестерів» в адмінці.
     view.icon = 'bug_report';

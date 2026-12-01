@@ -81,6 +81,11 @@ import {
   CHANNEL_RECONCILE_JOB,
   reconcileChannelPosts,
 } from '../telegram-channel/channel.service.js';
+import {
+  runTourReminders,
+  TOUR_REMINDER_EVERY_MS,
+  TOUR_REMINDER_JOB,
+} from '../tour/tour-reminder.job.js';
 import { announcePlayAgain, PLAY_AGAIN_JOB } from '../chronicle/play-again.service.js';
 import { runYearRecap, YEAR_RECAP_EVERY_MS, YEAR_RECAP_JOB } from '../chronicle/year-recap.job.js';
 import { DAILY_AT_UTC, DAILY_JOB, runDaily } from './daily.js';
@@ -210,6 +215,12 @@ export function registerJobs(): void {
     const gameId = Number((payload as { gameId?: unknown } | null)?.gameId);
     if (Number.isInteger(gameId)) await announcePlayAgain(deps, gameId);
   });
+
+  // Непройдене навчання: одне нагадування назавжди (позначка в стані навчання).
+  registerHandler(TOUR_REMINDER_JOB, async (deps, _payload, job) => {
+    await runTourReminders(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
+  });
+  registerRecurring(TOUR_REMINDER_JOB, { everyMs: TOUR_REMINDER_EVERY_MS });
 
   // Персонал без Telegram: одне сповіщення «прив'яжи Telegram» назавжди (умовний UPDATE).
   registerHandler(STAFF_TELEGRAM_JOB, async (deps, _payload, job) => {

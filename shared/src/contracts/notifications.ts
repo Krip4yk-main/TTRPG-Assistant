@@ -80,7 +80,8 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * (`achievements` — ключі каталогу), `year.recap` — готові підсумки року (`year`).
  * `game.play_again` (не з подій) — майстер опублікував копію гри, яку людина хотіла зіграти ще
  * (`gameId` — нова гра, `actor` — майстер). `game.invited` (не з подій) — майстер (`actor`) запросив
- * людину зі списку «Шукають гру». Текст —
+ * людину зі списку «Шукають гру». `tour.reminder` (не з подій, лише на сайті) — навчання не
+ * пройдено: відмова чи покинутий показ; раз назавжди. Текст —
  * `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
@@ -136,6 +137,7 @@ export const NOTIFICATION_TYPES = [
   'game.play_again',
   'year.recap',
   'game.invited',
+  'tour.reminder',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -143,6 +145,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const SITE_ONLY_TYPES: readonly NotificationType[] = [
   'tester.report',
   'staff.telegram_required',
+  'tour.reminder',
 ];
 
 /** Дозволені офсети нагадувань, хвилини до початку сесії: 15 хв, 1 год, 3 год, 24 год, 48 год. */
@@ -413,6 +416,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'tester.report') return '/admin/tester-reports';
   // Персонал без Telegram — до налаштувань акаунта (там прив'язується Telegram).
   if (type === 'staff.telegram_required') return '/account';
+  if (type === 'tour.reminder') return '/account#tour';
   // Санкції — сторінка «Обмеження акаунта» (фронтенд, Task 5).
   if (type === 'sanction.imposed' || type === 'sanction.lifted' || type === 'appeal.decided') {
     return '/my-sanctions';

@@ -35,6 +35,7 @@ describe('renderNotification', () => {
     // Лише на сайті (у Telegram не ставиться), без гри.
     'tester.report',
     'staff.telegram_required',
+    'tour.reminder',
     // Без однієї гри: перелік нових.
     'search.digest',
     // Без гри: здобуті ачівки.

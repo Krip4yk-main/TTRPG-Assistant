@@ -1,9 +1,20 @@
 @if (dto(); as d) {
-  <section class="nri-card" aria-labelledby="tour-settings-title">
+  <section id="tour" class="nri-card" aria-labelledby="tour-settings-title">
     <h2 id="tour-settings-title">{{ 'account.tour.title' | translate }}</h2>
     <p class="nri-muted">{{ 'account.tour.hint' | translate }}</p>
     <div class="buttons">
-      @if (d.hasNew) {
+      @if (d.canResume) {
+        <button
+          mat-flat-button
+          type="button"
+          class="resume"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="resume()"
+        >
+          {{ 'account.tour.resume' | translate }}
+        </button>
+      } @else if (d.hasNew) {
         <button
           mat-flat-button
           type="button"

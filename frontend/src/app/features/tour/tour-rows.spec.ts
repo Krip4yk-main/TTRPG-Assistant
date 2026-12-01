@@ -59,6 +59,15 @@ describe('рядок і розділ навчання', () => {
       expect(labels()).toEqual(['Показати нове', 'Навчання для майстра', 'Скинути навчання']);
     });
 
+    it('відхилене чи перенесене — «Продовжити» замість «Показати нове»', async () => {
+      dto.set(tourDtoOf([], { hasNew: true, canResume: true }));
+      const { fixture, el, labels } = await create();
+      expect(labels()).toEqual(['Продовжити навчання', 'Скинути навчання']);
+      el.querySelector<HTMLElement>('.resume')!.click();
+      await fixture.whenStable();
+      expect(tour.open).toHaveBeenCalledWith({ type: 'resume' });
+    });
+
     it('кнопки відкривають навчання; збій — повідомлення', async () => {
       dto.set(tourDtoOf([], { hasNew: true, roleTraining: ['player'] }));
       const { fixture, el } = await create();

@@ -1,6 +1,6 @@
 /**
  * Ачівки: лише за факти, які сайт може підтвердити (проведені сесії, присутність, різні люди й
- * системи). Ніколи не за оцінки, гроші, X-Card, межі, скарги, вихід із гри чи вік. Ключі —
+ * системи, пройдене навчання). Ніколи не за оцінки, гроші, X-Card, межі, скарги, вихід із гри чи вік. Ключі —
  * назавжди: видаляти й перевикористовувати не можна (вони в базі людей).
  */
 export type AchievementSide = 'player' | 'gm' | 'community';
@@ -53,6 +53,7 @@ const CATALOG = [
   def('gm_campaign_end', 'gm'),
   def('gm_summaries_10', 'gm', 10),
   def('tester', 'community'),
+  def('tour_done', 'community'),
   def('full_table', 'community'),
   def('nat_20', 'community', 1, { hidden: true }),
 ] as const;

@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, isNotNull, lte, min, sql } from 'drizzle-orm';
+import { isTourPassed, parseTour } from '@nri/shared';
 import type { Db } from '../db/client.js';
 import {
   authIdentities,
@@ -215,6 +216,7 @@ export async function loadFacts(
         createdAt: users.createdAt,
         status: users.status,
         isBanned: users.isBanned,
+        tour: users.tour,
       })
       .from(users)
       .where(inArray(users.id, [...around])),
@@ -303,10 +305,18 @@ export async function loadFacts(
       sessions,
       keptWord,
       testerAt: testerAt.get(id) ?? null,
+      tourAt: tourPassedAt(p.tour, now),
       newcomers,
     });
   }
   return { facts, qualified };
+}
+
+/** Коли пройдено навчання; давнє (без часу) — зараз. */
+function tourPassedAt(raw: unknown, now: Date): Date | null {
+  const tour = parseTour(raw);
+  if (!isTourPassed(tour)) return null;
+  return tour?.finishedAt ? new Date(tour.finishedAt) : now;
 }
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadSessions>>>;

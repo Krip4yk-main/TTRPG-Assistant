@@ -84,16 +84,46 @@ describe('TourCard', () => {
     el.remove();
   });
 
-  it('немодальна, з назвою й описом; справжні назви кнопок; номер кроку', async () => {
+  it('модальна, з назвою й описом; справжні назви кнопок; номер кроку', async () => {
     await create(state());
     const dialog = q('[role="dialog"]')!;
-    expect(dialog.getAttribute('aria-modal')).toBe('false');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(q('#' + dialog.getAttribute('aria-labelledby')!)!.textContent).toContain('Пошук');
     expect(q('#' + dialog.getAttribute('aria-describedby')!)!.textContent).toContain(
       `«${uk.search.saved.saveButton}»`,
     );
     expect(text()).toContain('Крок 2 з 7');
     expect(text()).not.toContain('{{');
+  });
+
+  it('доки відкрита, сторінка недоступна; накладки — доступні; потім усе як було', async () => {
+    const overlay = document.createElement('div');
+    overlay.className = 'cdk-overlay-container';
+    const own = document.createElement('div');
+    own.setAttribute('inert', '');
+    const menu = document.createElement('div');
+    overlay.append(menu);
+    document.body.append(overlay, own);
+    setup.dom.menu = menu;
+    await create(state());
+    expect(before.hasAttribute('inert')).toBe(true);
+    expect(menu.hasAttribute('inert')).toBe(true);
+    expect(overlay.hasAttribute('inert')).toBe(false);
+    expect(el.closest('[inert]')).toBeNull();
+    expect(getComputedStyle(q('.shield')!).pointerEvents).toBe('auto');
+    fixture.destroy();
+    expect(before.hasAttribute('inert')).toBe(false);
+    expect(menu.hasAttribute('inert')).toBe(false);
+    expect(own.hasAttribute('inert')).toBe(true);
+    overlay.remove();
+    own.remove();
+  });
+
+  it('«Перенести» має пояснення', async () => {
+    await create(state());
+    q('.postpone')!.dispatchEvent(new MouseEvent('mouseenter'));
+    const id = q('.postpone')!.getAttribute('aria-describedby')!;
+    expect(document.getElementById(id)!.textContent).toBe(common.ui.postponeHint);
   });
 
   it('фокус — на заголовок кожного кроку, після закриття — туди, де був', async () => {

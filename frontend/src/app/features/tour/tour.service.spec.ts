@@ -582,6 +582,40 @@ describe('TourService', () => {
     });
   });
 
+  describe('людина пішла на іншу сторінку', () => {
+    it('навчання відкладається: картки немає, на сервері — leave', async () => {
+      await openAt('search');
+      await go('/games/5');
+      expect(card()).toBeNull();
+      expect(await answerPosts(tourDtoOf([]))).toEqual([{ type: 'leave' }]);
+      expect(sessionStorage.getItem('nri.tour')).toBeNull();
+      expect(router.url).toBe('/games/5');
+    });
+
+    it('з вітання й з «Продовжимо?» — теж', async () => {
+      await openAt('welcome');
+      await go('/my-games');
+      expect(card()).toBeNull();
+      expect(await answerPosts(tourDtoOf([]))).toEqual([{ type: 'leave' }]);
+    });
+
+    it('фільтри в адресі тієї самої сторінки показу не чіпають', async () => {
+      await openAt('search');
+      await go('/?q=1');
+      expect(card()).toMatchObject({ key: 'search' });
+      http.expectNone('/api/me/tour');
+    });
+
+    it('перехід самого навчання — ні', async () => {
+      const dto = await openAt('myGames');
+      void tour.next();
+      await flush();
+      await answerPosts(dto);
+      expect(router.url).toBe('/calendar');
+      expect(card()).toMatchObject({ key: 'calendar' });
+    });
+  });
+
   describe('перезавантаження вкладки', () => {
     const store = ({ ago = 0, ...over }: { ago?: number } & Record<string, unknown>) =>
       sessionStorage.setItem(
@@ -638,7 +672,7 @@ describe('TourService', () => {
       expect(sessionStorage.getItem('nri.tour')).toBeNull();
     });
 
-    it('закриття вкладки надсилає postpone запитом, що переживає сторінку', async () => {
+    it('закриття вкладки надсилає leave запитом, що переживає сторінку', async () => {
       const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response());
       await openAt('welcome');
       window.dispatchEvent(new Event('pagehide'));
@@ -646,7 +680,7 @@ describe('TourService', () => {
       const [url, init] = fetchSpy.mock.calls[0]!;
       expect(url).toBe('/api/me/tour');
       expect(init).toMatchObject({ method: 'POST', keepalive: true });
-      expect(JSON.parse(String(init!.body))).toEqual({ action: { type: 'postpone' } });
+      expect(JSON.parse(String(init!.body))).toEqual({ action: { type: 'leave' } });
       expect(Object.keys(init!.headers!)).toContain('X-CSRF-Token');
       expect(JSON.parse(sessionStorage.getItem('nri.tour')!)).toMatchObject({ left: true });
       const back = new Event('pageshow') as Event & { persisted?: boolean };

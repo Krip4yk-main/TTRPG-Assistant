@@ -1,5 +1,6 @@
-<!-- Шар поверх сторінки (Popover API — і над відкритим меню); кліки повз картку йдуть на сторінку. -->
+<!-- Шар поверх сторінки (Popover API — і над відкритим меню): сторінка під ним не натискається. -->
 <div #layer class="nri-tour-layer" popover="manual">
+  <div class="shield" aria-hidden="true"></div>
   @if (dim(); as clip) {
     <div class="nri-tour-dim" aria-hidden="true" [style.clip-path]="clip"></div>
   }
@@ -18,7 +19,7 @@
       #card
       class="nri-tour-card"
       role="dialog"
-      aria-modal="false"
+      aria-modal="true"
       aria-labelledby="nri-tour-title"
       aria-describedby="nri-tour-text"
       [class.sheet]="sheet()"
@@ -68,7 +69,14 @@
           <button mat-button type="button" class="decline" (click)="tour.decline()">
             {{ v.ui.decline }}
           </button>
-          <button mat-button type="button" class="postpone" (click)="tour.postpone()">
+          <button
+            mat-button
+            type="button"
+            class="postpone"
+            [matTooltip]="v.ui.postponeHint"
+            matTooltipPosition="above"
+            (click)="tour.postpone()"
+          >
             {{ v.ui.postpone }}
           </button>
         </div>

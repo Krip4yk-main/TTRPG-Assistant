@@ -60,6 +60,8 @@ export interface UserFacts {
   keptWord: readonly KeptWordFact[];
   /** Перший опрацьований відгук тестера. */
   testerAt: Date | null;
+  /** Коли пройдено навчання. */
+  tourAt: Date | null;
   /** Гравці, чия перша зарахована сесія — в цього майстра: сесія → люди. */
   newcomers: ReadonlyMap<number, readonly number[]>;
 }
@@ -207,6 +209,7 @@ export function evaluate(f: UserFacts, now: Date, qualified: Qualified): Earned 
   );
   give('nat_20', counted.find((s) => localDay(s.startsAt, f.timezone).day === 20)?.endsAt);
   give('tester', f.testerAt);
+  give('tour_done', f.tourAt);
 
   let run = 0;
   let best = 0;

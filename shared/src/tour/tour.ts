@@ -38,6 +38,8 @@ export const TOUR_STATUSES = ['new', 'active', 'postponed', 'done', 'declined'] 
 export type TourStatus = (typeof TOUR_STATUSES)[number];
 /** На скільки переносить «Перенести» (і обірваний показ). */
 export const TOUR_POSTPONE_MS = 24 * 60 * 60 * 1000;
+/** Через скільки після відмови чи покинутого показу — одноразове нагадування. */
+export const TOUR_REMIND_MS = 24 * 60 * 60 * 1000;
 
 /** Стан на акаунті (`users.tour`); `null` замість стану — навчання саме не відкривається. */
 export interface TourState {
@@ -50,12 +52,18 @@ export interface TourState {
    * «Перенести», — те саме, що перенесено; інша вкладка до того часу навчання не відкриє.
    */
   postponedUntil: string | null;
-  /** Кроки поточного показу; `null` — ще вітання або показу немає. */
+  /** Кроки показу, зокрема відхиленого (щоб продовжити); `null` — ще вітання або показу немає. */
   run: TourStepKey[] | null;
   /** Найдальший показаний крок показу: звідси продовжуємо. */
   step: TourStepKey | null;
   /** Рядок-пропозицію навчання іншої ролі вже вирішено. */
   offeredOtherRole: boolean;
+  /** Коли відмовились чи пішли, не відповівши (ISO); свідоме «Перенести» його прибирає. */
+  leftAt?: string;
+  /** Коли вперше пройдено до кінця (ISO). */
+  finishedAt?: string;
+  /** Про непройдене навчання вже нагадано (раз назавжди). */
+  reminded?: true;
 }
 
 export type TourAction =
@@ -64,9 +72,13 @@ export type TourAction =
   /** Картку кроку показано (зокрема `welcome`); невідомий ключ нічого не змінює. */
   | { type: 'see'; key: string }
   | { type: 'postpone' }
+  /** Пішли з показу, не відповівши: інша сторінка сайту чи закрита вкладка. */
+  | { type: 'leave' }
   | { type: 'decline' }
   | { type: 'finish' }
   | { type: 'reset' }
+  /** Продовжити відхилене чи перенесене з місця, де зупинились. */
+  | { type: 'resume' }
   | { type: 'startNew' }
   | { type: 'startRole'; role: TourRole }
   | { type: 'dismissRoleOffer' };
@@ -80,6 +92,8 @@ export interface TourDto {
   step: TourStepKey | null;
   /** Відкрити саме при заході на головну. */
   due: boolean;
+  /** «Продовжити навчання» в налаштуваннях; старий бекенд ключа не знає. */
+  canResume?: boolean;
   /** «Показати нове» в налаштуваннях. */
   hasNew: boolean;
   /** «Навчання для гравця/майстра» в налаштуваннях. */
@@ -123,6 +137,7 @@ const ownSteps = (role: TourRole, steps: Steps) => steps.filter((s) => s.role ==
 export function parseTour(raw: unknown, steps: Steps = TOUR_STEPS): TourState | null {
   if (!isRecord(raw)) return null;
   const { role, seen, status, postponedUntil, run, step, offeredOtherRole } = raw;
+  const iso = (v: unknown) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
   if (!oneOf(TOUR_STATUSES, status) || !isRecord(seen)) return null;
   if (role !== null && !oneOf(TOUR_ROLE_CHOICES, role)) return null;
   const cleanSeen: TourState['seen'] = {};
@@ -136,18 +151,19 @@ export function parseTour(raw: unknown, steps: Steps = TOUR_STEPS): TourState | 
     role,
     seen: cleanSeen,
     status,
-    postponedUntil:
-      typeof postponedUntil === 'string' && !Number.isNaN(Date.parse(postponedUntil))
-        ? postponedUntil
-        : null,
+    postponedUntil: iso(postponedUntil) ? (postponedUntil as string) : null,
     run: null,
     step: null,
     offeredOtherRole: offeredOtherRole === true,
+    ...(iso(raw['leftAt']) ? { leftAt: raw['leftAt'] as string } : {}),
+    ...(iso(raw['finishedAt']) ? { finishedAt: raw['finishedAt'] as string } : {}),
+    ...(raw['reminded'] === true ? { reminded: true } : {}),
   };
-  if (isFinished(state) || status === 'new' || role === null || !Array.isArray(run)) return state;
+  if (status === 'done' || status === 'new' || role === null || !Array.isArray(run)) return state;
   const keys = steps.map((s) => s.key).filter((k) => run.includes(k));
   if (!keys.some((k) => k !== TOUR_WELCOME)) {
     // Від показу нічого не лишилось: закінчено, а не вітання наново.
+    if (status === 'declined') return state;
     return { ...state, status: 'done', postponedUntil: null };
   }
   state.run = keys;
@@ -181,6 +197,51 @@ export function isTourDue(state: TourState | null, now: Date): boolean {
   return state.postponedUntil === null || Date.parse(state.postponedUntil) <= now.getTime();
 }
 
+/**
+ * Показ, який можна продовжити з налаштувань: відхилений, перенесений чи обірваний; давня відмова
+ * місця не зберегла — з першого непобаченого. Немає — `null`.
+ */
+function resumable(state: TourState | null, steps: Steps): Pick<TourState, 'run' | 'step'> | null {
+  if (!state || state.status === 'new' || state.status === 'done') return null;
+  const { run, step, role, seen, status } = state;
+  if (run || status !== 'declined') return { run, step };
+  const keys = role ? unseenSteps(state, steps) : [];
+  if (!role || keys.length === 0 || Object.keys(seen).length === 0) return null;
+  const all = stepsOf(role, steps).map((s) => s.key);
+  return { run: [TOUR_WELCOME, ...all], step: firstUnseen(all, seen) };
+}
+
+/** Чи є що продовжити з місця, де зупинились. */
+export const canResumeTour = (state: TourState | null, steps: Steps = TOUR_STEPS): boolean =>
+  resumable(state, steps) !== null;
+
+/** Навчання колись пройдено до кінця (старий стан часу не має — тоді всі кроки ролі побачено). */
+export function isTourPassed(state: TourState | null, steps: Steps = TOUR_STEPS): boolean {
+  if (!state) return false;
+  if (state.finishedAt) return true;
+  const { role, seen } = state;
+  return state.status === 'done' && !!role && stepsOf(role, steps).every((s) => seen[s.key]);
+}
+
+/**
+ * Чи час нагадати про непройдене навчання: відмовились або пішли, не відповівши (зокрема показ
+ * обірвався), і минула доба. Свідомо перенесене й те, якого ще не показували, — ні.
+ */
+export function isTourReminderDue(
+  state: TourState | null,
+  now: Date,
+  steps: Steps = TOUR_STEPS,
+): boolean {
+  if (!state || state.reminded || isTourPassed(state, steps)) return false;
+  // Давня відмова (до цієї позначки) часу не має.
+  const left = state.leftAt
+    ? Date.parse(state.leftAt) + TOUR_REMIND_MS <= now.getTime()
+    : state.status === 'declined';
+  if (state.status === 'declined') return left;
+  if (state.status === 'postponed') return !!state.leftAt && left;
+  return state.status === 'active' && isTourDue(state, now);
+}
+
 /** Ролі, навчання яких ще не пройдено, крім єдиної власної (її дочитують «Показати нове»). */
 export function tourRoleTraining(state: TourState | null, steps: Steps = TOUR_STEPS): TourRole[] {
   if (!state?.role) return [];
@@ -197,7 +258,7 @@ export function tourRoleOffer(state: TourState | null, steps: Steps = TOUR_STEPS
 
 /**
  * Застосовує дію. Повтор і чужий порядок (дві вкладки, запізнілий запит) безпечні: закінчене
- * навчання наново відкривають лише `reset`, `startNew`, `startRole`; крок назад не йде («Назад» —
+ * навчання наново відкривають лише `reset`, `resume`, `startNew`, `startRole`; крок назад не йде («Назад» —
  * справа сайту). Без змін повертає той самий об'єкт.
  */
 export function applyTour(
@@ -207,12 +268,17 @@ export function applyTour(
   steps: Steps = TOUR_STEPS,
 ): TourState | null {
   if (action.type === 'reset') {
-    return { ...newTour(), offeredOtherRole: state?.offeredOtherRole ?? false };
+    return {
+      ...newTour(),
+      offeredOtherRole: state?.offeredOtherRole ?? false,
+      ...(state?.finishedAt ? { finishedAt: state.finishedAt } : {}),
+      ...(state?.reminded ? { reminded: true } : {}),
+    };
   }
   if (!state) return state;
   const until = new Date(now.getTime() + TOUR_POSTPONE_MS).toISOString();
   const show = (run: TourStepKey[], patch: Partial<TourState> = {}): TourState => ({
-    ...state,
+    ...stayed(state),
     status: 'active',
     postponedUntil: until,
     run,
@@ -233,24 +299,52 @@ export function applyTour(
     case 'see':
       return see(state, action.key, now, until, steps);
     case 'postpone':
-      return isFinished(state) ? state : { ...state, status: 'postponed', postponedUntil: until };
-    case 'decline':
-    case 'finish':
-      if (isFinished(state)) return state;
+      return isFinished(state)
+        ? state
+        : { ...stayed(state), status: 'postponed', postponedUntil: until };
+    case 'leave':
+      // Вже перенесене (свідомо — теж) запізнілий відхід не міняє.
+      if (isFinished(state) || (state.status === 'postponed' && !isTourDue(state, now))) {
+        return state;
+      }
       return {
         ...state,
+        status: 'postponed',
+        postponedUntil: until,
+        leftAt: now.toISOString(),
+      };
+    case 'decline':
+    case 'finish': {
+      if (isFinished(state)) return state;
+      const { run, seen } = state;
+      const passed = action.type === 'finish' && !!run?.every((k) => k === TOUR_WELCOME || seen[k]);
+      return {
+        ...stayed(state),
+        ...(action.type === 'decline' ? { leftAt: now.toISOString() } : {}),
+        ...(passed && !state.finishedAt ? { finishedAt: now.toISOString() } : {}),
         status: action.type === 'finish' ? 'done' : 'declined',
         postponedUntil: null,
-        run: null,
-        step: null,
+        // Відхилене можна продовжити з того самого місця.
+        ...(action.type === 'finish' ? { run: null, step: null } : {}),
       };
+    }
+    case 'resume': {
+      const place = resumable(state, steps);
+      if (!place || (state.status === 'active' && !isTourDue(state, now))) return state;
+      return { ...stayed(state), ...place, status: 'active', postponedUntil: until };
+    }
     case 'startNew':
       return hasNewTour(state, steps) ? show(unseenSteps(state, steps)) : state;
     case 'startRole': {
       const { role } = action;
       const keys = ownSteps(role, steps).map((s) => s.key);
       const { run } = state;
-      if (run && run.length === keys.length && keys.every((k) => run.includes(k))) {
+      if (
+        run &&
+        !isFinished(state) &&
+        run.length === keys.length &&
+        keys.every((k) => run.includes(k))
+      ) {
         // Те саме навчання вже йде (чи перенесене) — продовжуємо.
         return state.status === 'active' ? state : show(keys, { step: state.step });
       }
@@ -264,6 +358,13 @@ export function applyTour(
     case 'dismissRoleOffer':
       return state.offeredOtherRole ? state : { ...state, offeredOtherRole: true };
   }
+}
+
+/** Людина повернулась чи відповіла: вона вже не «пішла». */
+function stayed(state: TourState): TourState {
+  const next = { ...state };
+  delete next.leftAt;
+  return next;
 }
 
 function see(state: TourState, rawKey: string, now: Date, until: string, steps: Steps): TourState {
@@ -284,7 +385,7 @@ function see(state: TourState, rawKey: string, now: Date, until: string, steps: 
   if (state.status === 'postponed' && !isTourDue(state, now)) {
     return seen === state.seen && step === state.step ? state : { ...state, seen, step };
   }
-  return { ...state, seen, step, status: 'active', postponedUntil: until };
+  return { ...stayed(state), seen, step, status: 'active', postponedUntil: until };
 }
 
 export function tourDto(state: TourState | null, now: Date, steps: Steps = TOUR_STEPS): TourDto {
@@ -292,8 +393,9 @@ export function tourDto(state: TourState | null, now: Date, steps: Steps = TOUR_
   return {
     state,
     steps: show,
-    step: state?.step ?? show[0] ?? null,
+    step: (show.length ? state?.step : null) ?? show[0] ?? null,
     due: isTourDue(state, now),
+    canResume: canResumeTour(state, steps),
     hasNew: hasNewTour(state, steps),
     roleTraining: tourRoleTraining(state, steps),
     roleOffer: tourRoleOffer(state, steps),

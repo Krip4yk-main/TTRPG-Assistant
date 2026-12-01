@@ -46,6 +46,7 @@ describe('notification contracts', () => {
       'application.expired',
       'tester.report',
       'staff.telegram_required',
+      'tour.reminder',
       'search.digest',
       'achievement.earned',
       'game.play_again',
@@ -198,6 +199,7 @@ describe('notificationLink', () => {
     expect(notificationLink('complaint.resolved', {})).toBe('/');
     expect(notificationLink('tester.report', {})).toBe('/admin/tester-reports');
     expect(notificationLink('staff.telegram_required', {})).toBe('/account');
+    expect(notificationLink('tour.reminder', {})).toBe('/account#tour');
     expect(notificationLink('complaint.resolved', { gameId: 5 })).toBe('/');
     expect(notificationLink('sanction.imposed', { sanctionType: 'warning' })).toBe('/my-sanctions');
     expect(notificationLink('sanction.lifted', { sanctionType: 'global_ban' })).toBe(

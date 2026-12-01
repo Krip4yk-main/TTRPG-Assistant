@@ -41,6 +41,7 @@ const facts = (p: Partial<UserFacts> = {}): UserFacts => ({
   sessions: [],
   keptWord: [],
   testerAt: null,
+  tourAt: null,
   newcomers: new Map(),
   ...p,
 });
@@ -53,7 +54,7 @@ const keys = (p: Partial<UserFacts>, q?: (id: number) => boolean) => [...run(p, 
 describe('catalog', () => {
   it('keys are unique; frames and year steps belong to it', () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.key)).size).toBe(ACHIEVEMENTS.length);
-    expect(ACHIEVEMENTS.filter((a) => !a.group)).toHaveLength(24);
+    expect(ACHIEVEMENTS.filter((a) => !a.group)).toHaveLength(25);
     expect(ACHIEVEMENT_FRAMES).toHaveLength(5);
     expect(ACHIEVEMENTS.every((a) => a.key.length <= 40)).toBe(true);
   });
@@ -78,6 +79,7 @@ describe('catalog', () => {
       'full_table',
       'nat_20',
       'tester',
+      'tour_done',
     ]);
     for (const a of ACHIEVEMENTS) expect(known, a.key).toContain(a.key);
   });
@@ -214,7 +216,8 @@ describe('word, table, date, tester', () => {
     expect(keys({ sessions: [s(0, { startsAt: d })] })).toContain('nat_20');
     expect(keys({ sessions: [s(0, { startsAt: d })], timezone: 'UTC' })).not.toContain('nat_20');
   });
-  it('tester; nothing from the future', () => {
+  it('tester, the tour; nothing from the future', () => {
+    expect(keys({ tourAt: at(3) })).toEqual(['tour_done']);
     expect(keys({ testerAt: at(3) })).toEqual(['tester']);
     expect(keys({ testerAt: new Date(NOW.getTime() + DAY) })).toEqual([]);
   });

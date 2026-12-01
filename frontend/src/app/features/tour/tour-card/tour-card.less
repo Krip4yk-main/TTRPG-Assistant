@@ -30,6 +30,13 @@
   pointer-events: none;
 }
 
+// Ловить кліки й дотики повз картку; прокрутку сторінки не зупиняє.
+.shield {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+}
+
 .nri-tour-ring {
   position: fixed;
   border: 3px solid var(--nri-tour-ring, var(--nri-focus-ring));

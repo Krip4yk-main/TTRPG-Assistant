@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateService } from '@ngx-translate/core';
 import { TOUR_ROLE_CHOICES, TOUR_WELCOME, type TourStepKey } from '@nri/shared';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -29,6 +30,9 @@ import { TourService } from '../tour.service';
 /** Скільки тримати затемнення, доки елемент нового кроку з'явиться. */
 const DIM_WAIT_MS = 4000;
 const RING = 6;
+/** Що лишається доступним поза карткою. */
+const UNBLOCKED =
+  'script, style, link, .cdk-overlay-container, .cdk-live-announcer-element, .cdk-describedby-message-container';
 const REVEAL_MARGIN = 12;
 
 const sameBox = (a: Box | null, b: Box | null) =>
@@ -56,15 +60,15 @@ function textsOf(
 }
 
 /**
- * Картка кроку й підсвітка елемента. Немодальна: сторінкою можна користуватись, підсвічений
- * елемент — натискати. Стежить за елементом (прокрутка, розмір, перемальована сторінка чи
+ * Картка кроку й підсвітка елемента. Модальна: доки вона відкрита, сторінка не натискається
+ * (`.shield`) і недоступна з клавіатури (`inert`), зокрема підсвічений елемент. Стежить за елементом (прокрутка, розмір, перемальована сторінка чи
  * оболонка); на вузькому екрані стоїть знизу, а елемент прокручується над нею. Esc — «Перенести».
  * Слухачі живуть, лише доки картка відкрита. Матеріал дизайну — токени `--nri-tour-*` і класи
  * `.nri-tour-*` (див. `tour-card.less`).
  */
 @Component({
   selector: 'nri-tour-card',
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, MatTooltipModule],
   templateUrl: './tour-card.html',
   styleUrl: './tour-card.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +83,7 @@ export class TourCard {
   private readonly injector = inject(Injector);
   private readonly doc = inject(DOCUMENT);
   private readonly win = this.doc.defaultView!;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   private readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
   private readonly cardEl = viewChild<ElementRef<HTMLElement>>('card');
@@ -209,6 +214,7 @@ export class TourCard {
       doc.removeEventListener('keydown', this.onKeydown);
       this.win.removeEventListener('resize', this.onResize);
       this.destroyed = true;
+      this.unblock();
       if (this.waitTimer !== null) clearTimeout(this.waitTimer);
       mutations.disconnect();
       this.resizes?.disconnect();
@@ -239,6 +245,32 @@ export class TourCard {
       this.needReveal = true;
       schedule();
     });
+  }
+
+  /** Усе поза карткою, що навчання зробило недоступним. */
+  private readonly blocked = new Set<Element>();
+
+  /**
+   * Сторінка — поза досяжністю клавіатури й читачів екрана: сусіди на шляху від картки до `body`
+   * і меню, яке відкрило навчання. Накладки (підказки, діалоги) й оголошення — ні.
+   */
+  private block(): void {
+    const targets: (Element | null)[] = [this.dom.menuPane()];
+    for (let el: Element = this.host; el !== this.doc.body && el.parentElement;) {
+      const self = el;
+      el = el.parentElement;
+      targets.push(...Array.from(el.children).filter((c) => c !== self));
+    }
+    for (const el of targets) {
+      if (!el || el.matches(UNBLOCKED) || el.hasAttribute('inert')) continue;
+      el.setAttribute('inert', '');
+      this.blocked.add(el);
+    }
+  }
+
+  private unblock(): void {
+    for (const el of this.blocked) el.removeAttribute('inert');
+    this.blocked.clear();
   }
 
   private onStep(quiet: boolean): void {
@@ -374,6 +406,7 @@ export class TourCard {
     const card = this.tour.card();
     const el = this.cardEl()?.nativeElement;
     if (!card || !el) return;
+    this.block();
     const sheet = !!this.media?.matches;
     this.sheet.set(sheet);
     const size = { width: el.offsetWidth, height: el.offsetHeight };

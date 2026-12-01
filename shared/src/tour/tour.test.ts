@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { tourActionSchema } from './tour-schema.js';
 import {
   applyTour,
+  canResumeTour,
   hasNewTour,
   isTourDue,
+  isTourPassed,
+  isTourReminderDue,
   newTour,
   nextTourSteps,
   parseTour,
   TOUR_POSTPONE_MS,
+  TOUR_REMIND_MS,
   TOUR_STEPS,
   tourDto,
   tourRoleOffer,
@@ -48,6 +52,101 @@ const added = (role: 'common' | 'player' | 'gm'): TourStepDef[] => [
   { key: 'extra' as TourStepKey, role, version: 1 },
 ];
 
+describe('leaving, the reminder and passing', () => {
+  const at = (s: TourState, ms: number) => isTourReminderDue(s, later(ms));
+  const DAY = TOUR_REMIND_MS;
+  const leave: TourAction = { type: 'leave' };
+
+  it('a declined or left tour is due for a reminder a day later, once', () => {
+    for (const s of [
+      run(newTour(), 'welcome', type('decline')),
+      run(newTour(), start('player'), 'search', leave),
+    ]) {
+      expect(s.leftAt).toBe(NOW.toISOString());
+      expect(at(s, DAY - 1)).toBe(false);
+      expect(at(s, DAY)).toBe(true);
+      expect(at({ ...s, reminded: true }, DAY)).toBe(false);
+    }
+    // Показ обірвався без жодної відповіді.
+    expect(at(run(newTour(), 'welcome'), DAY)).toBe(true);
+    // Давня відмова без часу.
+    expect(at({ ...newTour(), status: 'declined' }, 0)).toBe(true);
+  });
+
+  it('never after a deliberate postpone, for a tour not shown yet or a passed one', () => {
+    expect(at(newTour(), 9 * DAY)).toBe(false);
+    const postponed = run(newTour(), start('gm'), type('postpone'));
+    expect(at(postponed, 9 * DAY)).toBe(false);
+    // Запізнілий відхід свідомого перенесення не скасовує, перенесення відхід — так.
+    expect(run(postponed, leave)).toBe(postponed);
+    expect(run(newTour(), 'welcome', leave, type('postpone')).leftAt).toBeUndefined();
+    expect(at(donePlayer(), 9 * DAY)).toBe(false);
+    expect(at(run(donePlayer(), startRole('gm'), type('decline')), 9 * DAY)).toBe(false);
+  });
+
+  it('declined, postponed and left are resumed from the same place', () => {
+    const resume: TourAction = { type: 'resume' };
+    const going = run(newTour(), start('player'), 'search', 'gameCard');
+    for (const a of [type('decline'), type('postpone'), leave]) {
+      const stored = parseTour(JSON.parse(JSON.stringify(run(going, a))))!;
+      expect(canResumeTour(stored)).toBe(true);
+      const back = run(stored, resume);
+      expect(back).toMatchObject({ status: 'active', step: 'gameCard', run: going.run });
+      expect(back.leftAt).toBeUndefined();
+      expect(tourDto(back, NOW)).toMatchObject({ step: 'gameCard', steps: going.run });
+    }
+    // Відхилене — не показується само, і місця назовні не видно.
+    const declined = run(going, type('decline'));
+    expect(tourDto(declined, later(9 * DAY))).toMatchObject({
+      due: false,
+      steps: [],
+      step: null,
+      canResume: true,
+    });
+    // Давня відмова місця не має: з першого непобаченого.
+    const old = run({ ...declined, run: null, step: null }, resume);
+    expect(old).toMatchObject({ status: 'active', step: 'myGames' });
+    // Перенесене на вітанні — знову вітання.
+    expect(run(newTour(), 'welcome', type('postpone'), resume)).toMatchObject({
+      status: 'active',
+      run: null,
+    });
+  });
+
+  it('nothing to resume: new, finished, declined on the welcome card', () => {
+    for (const s of [newTour(), donePlayer(), run(newTour(), 'welcome', type('decline'))]) {
+      expect(canResumeTour(s)).toBe(false);
+      expect(run(s, { type: 'resume' })).toBe(s);
+    }
+    expect(canResumeTour(null)).toBe(false);
+  });
+
+  it('coming back clears the mark; leaving keeps the place', () => {
+    const left = run(newTour(), start('player'), 'search', 'gameCard', leave);
+    expect(left).toMatchObject({ status: 'postponed', postponedUntil: UNTIL, step: 'gameCard' });
+    expect(isTourDue(left, later(TOUR_POSTPONE_MS))).toBe(true);
+    const back = applyTour(left, see('gameCard'), later(TOUR_POSTPONE_MS))!;
+    expect(back.status).toBe('active');
+    expect(back.leftAt).toBeUndefined();
+  });
+
+  it('passed: finished with every step seen, kept through a reset and the stored form', () => {
+    expect(donePlayer().finishedAt).toBe(NOW.toISOString());
+    expect(isTourPassed(donePlayer())).toBe(true);
+    const early = run(newTour(), start('player'), 'search', type('finish'));
+    expect(isTourPassed(early)).toBe(false);
+    expect(isTourPassed(run(newTour(), 'welcome', type('decline')))).toBe(false);
+    const again = run({ ...donePlayer(), reminded: true }, type('reset'));
+    expect(again).toEqual({ ...newTour(), finishedAt: NOW.toISOString(), reminded: true });
+    const stored = run(newTour(), 'welcome', type('decline'));
+    expect(parseTour(JSON.parse(JSON.stringify(stored)))).toEqual(stored);
+    // Давній пройдений — без часу.
+    const old = donePlayer();
+    delete old.finishedAt;
+    expect(isTourPassed(old)).toBe(true);
+  });
+});
+
 describe('TOUR_STEPS', () => {
   it('has unique keys, whole versions and the welcome card first', () => {
     const keys = TOUR_STEPS.map((s) => s.key);
@@ -72,6 +171,7 @@ describe('start and steps', () => {
       steps: ['welcome'],
       step: 'welcome',
       due: true,
+      canResume: false,
       hasNew: false,
       roleTraining: [],
       roleOffer: null,
@@ -144,7 +244,7 @@ describe('see', () => {
 
   it('a late see after the end is still recorded, the status is not', () => {
     const s = run(newTour(), start('player'), 'search', type('decline'), 'gameCard');
-    expect(s).toMatchObject({ status: 'declined', seen: { search: 1, gameCard: 1 }, step: null });
+    expect(s).toMatchObject({ status: 'declined', seen: { search: 1, gameCard: 1 } });
     expect(run(s, 'gameCard')).toBe(s);
   });
 
@@ -205,7 +305,8 @@ describe('postpone and due', () => {
 describe('decline, finish, reset', () => {
   it('decline and finish end the tour; the first answer stays', () => {
     const declined = run(newTour(), start('player'), 'search', type('decline'));
-    expect(declined).toMatchObject({ status: 'declined', run: null, step: null });
+    // Місце лишається, щоб продовжити; саме не показується.
+    expect(declined).toMatchObject({ status: 'declined', step: 'search' });
     expect(nextTourSteps(declined)).toEqual([]);
     expect(run(declined, type('finish'))).toBe(declined);
     const done = donePlayer();
@@ -215,11 +316,15 @@ describe('decline, finish, reset', () => {
 
   it('reset starts anew for anyone, the role offer is not repeated', () => {
     expect(run(null, type('reset'))).toEqual(newTour());
-    expect(run(donePlayer(), type('reset'))).toEqual(newTour());
+    expect(run(donePlayer(), type('reset'))).toEqual({
+      ...newTour(),
+      finishedAt: NOW.toISOString(),
+    });
     expect(run(newTour(), start('gm'), 'viewSwitch', type('reset'))).toEqual(newTour());
     expect(run(donePlayer(), type('dismissRoleOffer'), type('reset'))).toEqual({
       ...newTour(),
       offeredOtherRole: true,
+      finishedAt: NOW.toISOString(),
     });
   });
 
@@ -229,6 +334,7 @@ describe('decline, finish, reset', () => {
       steps: [],
       step: null,
       due: false,
+      canResume: false,
       hasNew: false,
       roleTraining: [],
       roleOffer: null,
@@ -239,6 +345,8 @@ describe('decline, finish, reset', () => {
       see('search'),
       startRole('gm'),
       ...(['postpone', 'decline', 'finish', 'startNew', 'dismissRoleOffer'] as const).map(type),
+      { type: 'leave' } as const,
+      { type: 'resume' } as const,
     ]) {
       expect(applyTour(null, a, NOW)).toBeNull();
     }
