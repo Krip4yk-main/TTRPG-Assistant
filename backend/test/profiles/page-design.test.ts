@@ -46,14 +46,12 @@ describe('profile design', () => {
     const u = await userWithAge(25);
     const res = await call('patch', '/api/me/ui-prefs', u.cookie, {
       othersDesign: false,
-      suggestGameDesign: false,
     });
     expect(res.body.uiPrefs).toEqual({
       tearAnimation: true,
       sendAnimation: true,
       shareDesign: true,
       othersDesign: false,
-      suggestGameDesign: false,
     });
   });
 });

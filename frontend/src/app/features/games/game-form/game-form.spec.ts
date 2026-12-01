@@ -246,16 +246,6 @@ describe('GameForm', () => {
     await settle();
   });
 
-  it('«do not suggest» is saved and hides the suggestion', async () => {
-    await setup();
-    await choose('genreId', 'genres.horror');
-    [...el.querySelectorAll<HTMLButtonElement>('.design-suggestion button')].at(-1)!.click();
-    await settle();
-    http.expectOne('/api/me/ui-prefs').flush(me);
-    await settle();
-    expect(el.querySelector('.design-suggestion')).toBeNull();
-  });
-
   it('an old server does not know designs: no field, no suggestion, nothing sent', async () => {
     await setup(undefined, undefined, {
       ...me,

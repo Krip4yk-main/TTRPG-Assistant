@@ -14,7 +14,6 @@ export const updateUiPrefsSchema = z
     sendAnimation: z.boolean(),
     shareDesign: z.boolean(),
     othersDesign: z.boolean(),
-    suggestGameDesign: z.boolean(),
   })
   .partial()
   .strict()

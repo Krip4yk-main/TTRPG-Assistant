@@ -146,7 +146,6 @@ export async function getMe(deps: Pick<AppDeps, 'db'>, userId: number): Promise<
       sendAnimation: u.uiSendAnimation,
       shareDesign: u.uiShareDesign,
       othersDesign: u.uiOthersDesign,
-      suggestGameDesign: u.uiSuggestGameDesign,
     },
     myLimits: u.myLimits,
     ...(await legalState(db, userId)),
@@ -361,7 +360,6 @@ export async function changeUiPrefs(
       uiSendAnimation: prefs.sendAnimation,
       uiShareDesign: prefs.shareDesign,
       uiOthersDesign: prefs.othersDesign,
-      uiSuggestGameDesign: prefs.suggestGameDesign,
     })
     .where(liveUser(userId));
   assertUpdated(res);

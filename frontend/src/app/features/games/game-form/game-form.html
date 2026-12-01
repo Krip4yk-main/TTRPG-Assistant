@@ -163,17 +163,14 @@
               <mat-hint>{{ 'games.form.uiThemeHint' | translate }}</mat-hint>
             </mat-form-field>
             @if (suggestedDesign(); as s) {
-              <p class="design-suggestion">
+              <p class="design-suggestion nri-muted">
                 <span>{{
                   'games.form.uiThemeSuggest'
                     | translate
                       : { genre: 'genres.' + s.genre | translate, name: s.labelKey | translate }
                 }}</span>
-                <button mat-stroked-button type="button" (click)="useSuggestedDesign(s.id)">
+                <button mat-button type="button" (click)="useSuggestedDesign(s.id)">
                   {{ 'games.form.uiThemeUse' | translate }}
-                </button>
-                <button mat-button type="button" (click)="stopSuggesting()">
-                  {{ 'games.form.uiThemeStop' | translate }}
                 </button>
               </p>
             }

@@ -451,28 +451,20 @@ export class GameForm {
   protected readonly designs = Object.values(this.registry);
   /** Сервер знає дизайн гри (старий — ні: поля не показуємо й не шлемо). */
   protected readonly designsKnown = computed(
-    () => this.themes.uiPrefs().suggestGameDesign !== undefined,
+    () => this.themes.uiPrefs().othersDesign !== undefined,
   );
-  /** Пропозиція дизайну за жанром: лише поки дизайн не вибрано й пропозицій не вимкнено. */
+  /** Пропозиція дизайну за жанром: лише поки дизайн не вибрано. */
   protected readonly suggestedDesign = computed(() => {
     const v = this.value();
-    if (v.uiTheme !== null || this.closed()) return null;
-    if (this.noSuggestions() || !this.themes.uiPrefs().suggestGameDesign) return null;
+    if (v.uiTheme !== null || this.closed() || !this.designsKnown()) return null;
     const genre = this.catalog()?.genres.find((g) => g.id === v.genreId)?.slug;
     const id = genre ? designForGenre(genre) : null;
     return genre && id ? { genre, id, labelKey: this.registry[id].labelKey } : null;
   });
-  private readonly noSuggestions = signal(false);
 
   protected useSuggestedDesign(id: ThemeId): void {
     this.c.uiTheme.setValue(id);
     this.c.uiTheme.markAsDirty();
-  }
-
-  /** Більше не пропонувати (зберігається в «Вигляді»; збій — до закриття форми). */
-  protected stopSuggesting(): void {
-    this.noSuggestions.set(true);
-    this.themes.saveUiPrefs({ suggestGameDesign: false }).catch(() => undefined);
   }
 
   private prefilling = false;

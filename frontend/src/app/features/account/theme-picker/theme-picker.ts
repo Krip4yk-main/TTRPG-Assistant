@@ -7,7 +7,7 @@ import { toApiError } from '../../../core/api/api-error';
 import { THEME_REGISTRY } from '../../../theming/theme.registry';
 import { ThemeService } from '../../../theming/theme.service';
 
-const COMMON_OPTIONS = ['shareDesign', 'othersDesign', 'suggestGameDesign'] as const;
+const COMMON_OPTIONS = ['shareDesign', 'othersDesign'] as const;
 
 /**
  * Розділ «Вигляд» налаштувань акаунта: картки доступних дизайнів (мініатюра й назва) — коли є

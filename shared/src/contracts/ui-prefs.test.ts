@@ -20,6 +20,6 @@ describe('updateUiPrefsSchema', () => {
   });
 
   it('guests get the animations on', () => {
-    expect(Object.values(DEFAULT_UI_PREFS)).toEqual([true, true, true, true, true]);
+    expect(Object.values(DEFAULT_UI_PREFS)).toEqual([true, true, true, true]);
   });
 });

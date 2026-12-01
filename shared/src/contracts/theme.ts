@@ -78,8 +78,6 @@ export interface UiPrefsDto {
   shareDesign?: boolean;
   /** Показувати чужі профілі й сторінки ігор у їхньому дизайні. */
   othersDesign?: boolean;
-  /** Пропонувати дизайн сторінки гри за жанром у формі гри. */
-  suggestGameDesign?: boolean;
 }
 
 /** Налаштування вигляду для гостя (і до завантаження профілю). */
@@ -88,7 +86,6 @@ export const DEFAULT_UI_PREFS: UiPrefsDto = {
   sendAnimation: true,
   shareDesign: true,
   othersDesign: true,
-  suggestGameDesign: true,
 };
 
 /** Дизайн, що пасує до жанру (slug каталогу) — лише пропозиція майстрові у формі гри. */

@@ -99,7 +99,6 @@ describe('ThemePicker («Вигляд»)', () => {
       sendAnimation: true,
       shareDesign: true,
       othersDesign: false,
-      suggestGameDesign: true,
     });
     fixture.detectChanges();
     await fixture.whenStable();

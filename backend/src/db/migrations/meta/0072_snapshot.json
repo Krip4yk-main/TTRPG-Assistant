@@ -6435,14 +6435,6 @@
           "autoincrement": false,
           "default": true
         },
-        "ui_suggest_game_design": {
-          "name": "ui_suggest_game_design",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
         "default_view": {
           "name": "default_view",
           "type": "enum('player','gm')",

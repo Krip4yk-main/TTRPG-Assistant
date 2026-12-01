@@ -62,8 +62,6 @@ export const users = mysqlTable('users', {
   uiShareDesign: boolean('ui_share_design').notNull().default(true),
   /** Показувати чужі сторінки в їхньому дизайні. */
   uiOthersDesign: boolean('ui_others_design').notNull().default(true),
-  /** Пропонувати дизайн гри за жанром. */
-  uiSuggestGameDesign: boolean('ui_suggest_game_design').notNull().default(true),
   /** «Вид за замовчуванням» (`ViewMode`): з яким видом відкривається нова вкладка. */
   defaultView: mysqlEnum('default_view', ['player', 'gm']).notNull().default('player'),
   /** Приватні «Мої межі» (масив рядків); віддаються лише власнику через `MeDto`. */
