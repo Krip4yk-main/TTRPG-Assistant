@@ -4,6 +4,8 @@ import { TOUR_MENU_ANCHOR, type TourStepView } from './tour-steps';
 
 /** Скільки чекати елемента кроку (сторінка ще вантажиться) і пунктів відкритого меню. */
 const ANCHOR_WAIT_MS = 1500;
+/** Є запасний елемент — головного довго не чекаємо: з'явиться згодом, підсвітка перейде на нього. */
+const SPARE_WAIT_MS = 400;
 const MENU_WAIT_MS = 600;
 const POLL_MS = 50;
 
@@ -35,7 +37,12 @@ export class TourDom {
     const inMenu = () => !!step.menu && this.menuButton() !== null;
     // Єдиний елемент — пункт згорнутого меню: чекати його на сторінці нема чого.
     if (!inMenu() || rest.length > 0) {
-      await this.until(() => this.visible(main.name).length > 0, ANCHOR_WAIT_MS, cancelled);
+      const ready = () => this.visible(main.name).length > 0;
+      const spare = () => rest.some((a) => this.visible(a.name).length > 0);
+      await this.until(ready, rest.length > 0 ? SPARE_WAIT_MS : ANCHOR_WAIT_MS, cancelled);
+      if (rest.length > 0 && !inMenu()) {
+        await this.until(() => ready() || spare(), ANCHOR_WAIT_MS - SPARE_WAIT_MS, cancelled);
+      }
     }
     const shown = () => step.anchors.some((a) => this.visible(a.name).length > 0);
     if (cancelled() || shown()) return;

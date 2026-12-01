@@ -26,6 +26,7 @@ import { UnsavedChanges } from '../../core/unsaved/unsaved-changes';
 import { ViewModeRouting } from '../../core/view-mode/view-mode-routing';
 import { ViewModeStore } from '../../core/view-mode/view-mode.store';
 import { ThemeService } from '../../theming/theme.service';
+import { TourPreload } from './tour-preload';
 import { TourDom } from './tour-dom';
 import { TOUR_STEP_VIEWS, type TourStepView } from './tour-steps';
 import { TOUR_TEXT_SOURCE, type TourTexts, loadTourTexts } from './tour-texts';
@@ -95,6 +96,7 @@ export class TourService {
   private readonly source = inject(TOUR_TEXT_SOURCE);
   private readonly dom = inject(TourDom);
   private readonly unsaved = inject(UnsavedChanges);
+  private readonly preload = inject(TourPreload);
   private readonly win = inject(DOCUMENT).defaultView;
 
   private readonly dtoState = signal<TourDto | null>(null);
@@ -507,11 +509,24 @@ export class TourService {
     run.asking = resume;
     this.cardState.set({ ...card, resume, leaveTo: null, quiet });
     this.remember(key, false);
+    this.preloadNext(run);
     const token = this.token;
     void this.post({ type: 'see', key }).then((dto) => {
       // Закінчено в іншій вкладці.
       if (dto && token === this.token && this.run === run && dto.steps.length === 0) this.close();
     });
+  }
+
+  /** Сторінки наступних кроків; на вітанні роль ще не обрана — всі, що в навчанні є. */
+  private preloadNext(run: Run): void {
+    const key = run.steps[run.index]!;
+    const next =
+      key === TOUR_WELCOME
+        ? (Object.keys(TOUR_STEP_VIEWS) as TourStepKey[])
+        : run.steps.slice(run.asking ? run.index : run.index + 1);
+    const here = pathOf(this.router.url);
+    const routes = next.map((k) => TOUR_STEP_VIEWS[k].route).filter((r) => r !== undefined);
+    this.preload.ahead([...new Set(routes)].filter((r) => r !== here));
   }
 
   private end(action: TourAction): void {

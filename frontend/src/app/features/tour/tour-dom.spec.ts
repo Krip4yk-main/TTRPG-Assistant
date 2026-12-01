@@ -71,6 +71,19 @@ describe('TourDom', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('головного ще немає, а запасний є — чекає недовго; немає жодного — довше', async () => {
+    const step = { anchors: [{ name: 'a' }, { name: 'b' }] };
+    const took = async () => {
+      const from = performance.now();
+      await dom.reveal(step, never);
+      return performance.now() - from;
+    };
+    root = page('<i data-tour="b"></i>');
+    expect(await took()).toBeLessThan(900);
+    root.innerHTML = '';
+    expect(await took()).toBeGreaterThan(1200);
+  });
+
   it('елемент на екрані — меню не чіпає', async () => {
     root = page('<a data-tour="nav-x"></a><button data-tour="nav-menu" data-hidden></button>');
     const click = vi.spyOn(root.querySelector('button')!, 'click');

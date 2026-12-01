@@ -36,8 +36,53 @@
   border-radius: var(--nri-radius-md);
   box-shadow:
     0 0 0 2px var(--nri-tour-ring-outer, var(--nri-surface-raised)),
-    var(--nri-tour-ring-glow, 0 0 0 0 transparent),
-    0 0 0 200vmax var(--nri-tour-dim, rgb(0 0 0 / 30%));
+    var(--nri-tour-ring-glow, 0 0 0 0 transparent);
+}
+
+// Затемнення — окремий сталий шар (з вирізом під елемент): тінь на весь екран перемальовувалась
+// із кожним рухом рамки, а між кроками зникала — екран блимав.
+.nri-tour-dim {
+  position: fixed;
+  inset: 0;
+  background: var(--nri-tour-dim, rgb(0 0 0 / 30%));
+}
+
+// Смужка над кнопками — лише коли справді доводиться чекати; місця не займає.
+.loading {
+  position: absolute;
+  top: 0;
+  right: var(--nri-space-md);
+  left: var(--nri-space-md);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  animation: loading-in 1ms 300ms both;
+
+  &::after {
+    position: absolute;
+    inset: 0 60% 0 0;
+    background: var(--nri-tour-ink, var(--nri-primary));
+    content: '';
+    animation: loading-run 1.1s ease-in-out infinite alternate;
+
+    @media (prefers-reduced-motion: reduce) {
+      inset: 0;
+      opacity: 0.5;
+      animation: none;
+    }
+  }
+}
+
+@keyframes loading-in {
+  from {
+    visibility: hidden;
+  }
+}
+
+@keyframes loading-run {
+  to {
+    transform: translateX(150%);
+  }
 }
 
 .nri-tour-card {
@@ -134,6 +179,7 @@
 }
 
 .actions {
+  position: relative;
   flex: none;
   display: flex;
   flex-wrap: wrap;

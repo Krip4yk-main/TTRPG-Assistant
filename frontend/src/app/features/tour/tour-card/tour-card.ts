@@ -26,6 +26,8 @@ import { type TourTexts, fillText } from '../tour-texts';
 import { TourService } from '../tour.service';
 
 /** Відступ рамки від елемента. */
+/** Скільки тримати затемнення, доки елемент нового кроку з'явиться. */
+const DIM_WAIT_MS = 4000;
 const RING = 6;
 const REVEAL_MARGIN = 12;
 
@@ -84,6 +86,19 @@ export class TourCard {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   protected readonly hole = signal<Box | null>(null, { equal: sameBox });
+  /** Елемента ще немає (сторінка вантажиться): затемнення лишається, щоб екран не блимав. */
+  protected readonly waiting = signal(false);
+  /** Затемнення з вирізом під елемент; `null` — без затемнення. */
+  protected readonly dim = computed(() => {
+    const h = this.hole();
+    if (!h) return this.waiting() ? 'none' : null;
+    const r = h.left + h.width;
+    const b = h.top + h.height;
+    return (
+      'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' +
+      `${h.left}px ${h.top}px, ${h.left}px ${b}px, ${r}px ${b}px, ${r}px ${h.top}px, ${h.left}px ${h.top}px)`
+    );
+  });
   protected readonly spot = signal(
     { left: 0, top: 0 },
     { equal: (a, b) => a.left === b.left && a.top === b.top },
@@ -167,6 +182,9 @@ export class TourCard {
   private frame: number | null = null;
   private anchors: HTMLElement[] = [];
   private needReveal = true;
+  private waitTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Сторінка, на якій востаннє показували елемент: нова — без плавної прокрутки. */
+  private revealedAt = '';
   private readonly resizes: ResizeObserver | null;
   private readonly media: MediaQueryList | null;
 
@@ -191,6 +209,7 @@ export class TourCard {
       doc.removeEventListener('keydown', this.onKeydown);
       this.win.removeEventListener('resize', this.onResize);
       this.destroyed = true;
+      if (this.waitTimer !== null) clearTimeout(this.waitTimer);
       mutations.disconnect();
       this.resizes?.disconnect();
       if (this.frame !== null) this.win.cancelAnimationFrame(this.frame);
@@ -207,6 +226,10 @@ export class TourCard {
       shown = id;
       untracked(() => this.onStep(!!card?.quiet));
     });
+    // Перехід до кроку — затемнення тримається, навіть коли стару сторінку вже прибрано.
+    effect(() => {
+      if (this.tour.busy()) untracked(() => this.wait());
+    });
     // Голос дизайну змінився — текст інший, розмір і місце теж; сторінка могла перемалюватись.
     let texts = this.tour.texts();
     effect(() => {
@@ -220,6 +243,7 @@ export class TourCard {
 
   private onStep(quiet: boolean): void {
     this.needReveal = true;
+    this.wait();
     // Картка змінилась сама (незбережене збережено), а людина — на сторінці: не перебиваємо.
     if (quiet && !this.cardHasFocus()) {
       this.schedule();
@@ -234,6 +258,14 @@ export class TourCard {
       },
       { injector: this.injector },
     );
+  }
+
+  private wait(): void {
+    if (this.waitTimer !== null) clearTimeout(this.waitTimer);
+    const card = this.tour.card();
+    const spot = !!card && !card.resume && !card.leaveTo;
+    this.waiting.set(spot && TOUR_STEP_VIEWS[card.key].anchors.length > 0);
+    this.waitTimer = setTimeout(() => this.waiting.set(false), DIM_WAIT_MS);
   }
 
   /** Верхній шар браузера; без Popover API — звичайний `z-index`. */
@@ -399,6 +431,10 @@ export class TourCard {
     const calm = this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // Далекий елемент — одразу: плавна прокрутка довгої сторінки триває понад секунду.
     const far = Math.abs(top) > this.win.innerHeight;
-    this.win.scrollBy({ top, behavior: calm || far ? 'instant' : 'smooth' });
+    // Нова сторінка — теж одразу: вона ще домальовується, рух поверх цього блимає.
+    const here = this.win.location.pathname;
+    const fresh = here !== this.revealedAt;
+    this.revealedAt = here;
+    this.win.scrollBy({ top, behavior: calm || far || fresh ? 'instant' : 'smooth' });
   }
 }

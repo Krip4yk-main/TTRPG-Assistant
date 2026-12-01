@@ -1,5 +1,8 @@
 <!-- Шар поверх сторінки (Popover API — і над відкритим меню); кліки повз картку йдуть на сторінку. -->
 <div #layer class="nri-tour-layer" popover="manual">
+  @if (dim(); as clip) {
+    <div class="nri-tour-dim" aria-hidden="true" [style.clip-path]="clip"></div>
+  }
   @if (hole(); as h) {
     <div
       class="nri-tour-ring"
@@ -69,6 +72,11 @@
             {{ v.ui.postpone }}
           </button>
         </div>
+        @if (tour.busy()) {
+          <div class="loading" role="status">
+            <span class="cdk-visually-hidden">{{ v.ui.loading }}</span>
+          </div>
+        }
         @if (v.nextLabel; as label) {
           <div class="group main">
             @if (v.leaving) {

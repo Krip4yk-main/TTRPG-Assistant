@@ -320,6 +320,12 @@ describe('TourCard', () => {
     await fixture.whenStable();
     expect(q('.nri-tour-ring')).toBeNull();
     expect(q('.nri-tour-card')).not.toBeNull();
+    // Сторінка вантажиться: підсвітки немає, а затемнення лишається — екран не блимає.
+    expect(q('.nri-tour-dim')!.style.clipPath).toBe('none');
+    busy.set(true);
+    await fixture.whenStable();
+    expect(q('.loading')!.textContent).toContain(common.ui.loading);
+    busy.set(false);
     Reflect.deleteProperty(document.documentElement, 'clientWidth');
   });
 
