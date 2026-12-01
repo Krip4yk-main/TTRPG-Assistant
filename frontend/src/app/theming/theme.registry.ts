@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import type { ThemeId, UiPrefsDto } from '@nri/shared';
 import { runtimeConfig } from '../../environments/runtime-config';
+import type { AchievementMotion } from './shared/achievement-scene';
 import type { ThemeSlots } from './slots';
 
 /**
@@ -37,13 +38,14 @@ export type ThemeEffect = (
  * вимкнене налаштування чи `prefers-reduced-motion` — нічого не відбувається (no-op). Ефект
  * лише декор: оголошення LiveAnnouncer про результат дії робить викликач, однаково з ним і без.
  */
-export type ThemeEffectName = 'applicationSent' | 'gameOpened' | 'acceptedNotice';
+export type ThemeEffectName = 'applicationSent' | 'gameOpened' | 'acceptedNotice' | 'achievement';
 
 /** Усі моменти (для тестів і перевірок). */
 export const THEME_EFFECT_NAMES: readonly ThemeEffectName[] = [
   'applicationSent',
   'gameOpened',
   'acceptedNotice',
+  'achievement',
 ];
 
 /** Ефект дизайну в реєстрі. */
@@ -126,6 +128,13 @@ function effectPrefs(effects: ThemeDefinition['effects']): (keyof UiPrefsDto)[] 
   return Object.values(effects ?? {}).flatMap((def) => (def?.pref ? [def.pref] : []));
 }
 
+/** Сцена «здобуто ачівку» — у кожного дизайну, спільний лінивий чанк, свій рух. */
+function achievement(motion: AchievementMotion): ThemeEffectDef {
+  return signatureEffect(() =>
+    import('./shared/achievement-scene').then((m) => m.achievementScene(motion)),
+  );
+}
+
 /** Слоти родини сцени (спільний лінивий чанк усіх дизайнів сцени). */
 const loadSceneSlots = () => import('./themes/scene/slots').then((m) => m.SCENE_SLOTS);
 
@@ -144,6 +153,7 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
     '400 1em Kurale',
     () => import('./themes/quest-board/slots').then((m) => m.QUEST_BOARD_SLOTS),
     ['sendAnimation'],
+    { achievement: achievement('stamp') },
   ),
   // Родина сцени (themes/scene): окремі дизайни з одним лінивим чанком слотів (той самий
   // import — вантажиться один раз) і власним бандлом стилів кожен. Кібер-дизайни — текст
@@ -153,18 +163,21 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
     applicationSent: signatureEffect(() =>
       import('./themes/neon-signs/sign/application-sent').then((m) => m.lightNeonSign),
     ),
+    achievement: achievement('ignite'),
   }),
   // Фірмова анімація «відкриття гри»: картка згортається в проєктор, далі відкривається гра.
   'holo-market': theme('holo-market', 'dark', '700 1em Jura', loadSceneSlots, [], {
     gameOpened: signatureEffect(() =>
       import('./themes/holo-market/projector/game-opened').then((m) => m.foldIntoProjector),
     ),
+    achievement: achievement('project'),
   }),
   // Фірмова анімація «заявку подано»: рожевий імпульс біжить силовою шиною.
   'night-city': theme('night-city', 'dark', '500 1em Unbounded', loadSceneSlots, [], {
     applicationSent: signatureEffect(() =>
       import('./themes/night-city/bus-pulse/application-sent').then((m) => m.pulseAlongBus),
     ),
+    achievement: achievement('glitch'),
   }),
   // Інші дизайни сцени (План 10): той самий чанк слотів, свій бандл стилів.
   // «Підземелля» — фірмова анімація «відкриття гри»: на картці піднімаються ґрати.
@@ -172,12 +185,14 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
     gameOpened: signatureEffect(() =>
       import('./themes/dungeon/portcullis/game-opened').then((m) => m.raisePortcullis),
     ),
+    achievement: achievement('carve'),
   }),
   // «Готичний морок» — фірмова анімація «вас прийнято»: на сповіщення лягає сургучна печатка.
   'gothic-gloom': theme('gothic-gloom', 'dark', '600 1em "Cormorant SC"', loadSceneSlots, [], {
     acceptedNotice: signatureEffect(() =>
       import('./themes/gothic-gloom/wax-seal/accepted-notice').then((m) => m.pressWaxSeal),
     ),
+    achievement: achievement('stamp'),
   }),
   // «Магіпанк»: надіслана заявка складається в конверт під сургучем і відлітає (фірмова
   // анімація; ефект — окремий лінивий чанк).
@@ -185,12 +200,14 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
     applicationSent: signatureEffect(() =>
       import('./themes/magicpunk/envelope/application-sent').then((m) => m.sendInEnvelope),
     ),
+    achievement: achievement('rune'),
   }),
   // Фірмова анімація «заявку подано»: телеграфна стрічка, штамп і манометр.
   'brass-steam': theme('brass-steam', 'dark', '900 1em "Playfair Display SC"', loadSceneSlots, [], {
     applicationSent: signatureEffect(() =>
       import('./themes/brass-steam/telegraph/application-sent').then((m) => m.printTelegraphTape),
     ),
+    achievement: achievement('press'),
   }),
   // «Сонячний сад» — світлий дизайн сцени: світла сторінка, поля й оверлеї Material.
   // Фірмова анімація «заявку подано»: з насінини проклюнувся паросток з биркою.
@@ -198,6 +215,7 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
     applicationSent: signatureEffect(() =>
       import('./themes/solar-garden/sprout/application-sent').then((m) => m.growSprout),
     ),
+    achievement: achievement('grow'),
   }),
   // «Мальоване місто» — темний дизайн сцени (світла лише смуга верхнього міста в заголовку).
   // Фірмова анімація «заявку подано»: пензель виписує тег «Я в грі!».
@@ -205,6 +223,7 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
     applicationSent: signatureEffect(() =>
       import('./themes/painted-city/brush-tag/application-sent').then((m) => m.paintBrushTag),
     ),
+    achievement: achievement('spray'),
   }),
 };
 

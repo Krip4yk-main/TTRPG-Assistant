@@ -1,0 +1,39 @@
+<section class="nri-card" aria-labelledby="profile-achievements">
+  <div class="head">
+    <h2 id="profile-achievements">{{ 'achievements.title' | translate }}</h2>
+    @if (achievements().hidden) {
+      <span class="hidden-mark nri-muted">
+        <mat-icon aria-hidden="true">visibility_off</mat-icon>
+        {{ (isMe() ? 'achievements.hiddenMark' : 'achievements.hiddenMarkStaff') | translate }}
+      </span>
+    }
+  </div>
+  @if (marks().length) {
+    <ul class="marks">
+      @for (m of marks(); track m.key) {
+        <li>
+          <nri-achievement-mark [key]="m.key" />
+          <span class="name">{{ m.text.nameKey | translate: m.text.params }}</span>
+          <span class="hint nri-muted">{{ m.text.hintKey | translate: m.text.params }}</span>
+          @if (m.rarity; as r) {
+            <span class="hint nri-muted">{{
+              'achievements.rarity' | translate: { percent: r }
+            }}</span>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="nri-muted">
+      {{ (isMe() ? 'achievements.empty' : 'achievements.emptyOther') | translate }}
+    </p>
+  }
+  @if (achievements().total || isMe()) {
+    <a mat-stroked-button class="all" [routerLink]="link()">
+      {{ (isMe() ? 'achievements.own' : 'achievements.all') | translate }}
+      @if (achievements().total) {
+        ({{ achievements().total }})
+      }
+    </a>
+  }
+</section>

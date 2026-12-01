@@ -190,6 +190,9 @@
                         | translate: { fields: termNames(row.view.changed) }
                     }}</span>
                   }
+                  @if (row.view.achievements.length) {
+                    <span class="extra">{{ termNames(row.view.achievements) }}</span>
+                  }
                   @if (row.view.excerpt; as excerpt) {
                     <span class="extra excerpt">{{ excerpt }}</span>
                   }

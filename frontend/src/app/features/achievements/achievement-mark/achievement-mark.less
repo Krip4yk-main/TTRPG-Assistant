@@ -1,0 +1,55 @@
+:host {
+  display: inline-block;
+  flex: none;
+  width: var(--nri-mark-size, 72px);
+  height: var(--nri-mark-size, 72px);
+}
+
+.nri-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: var(--nri-mark-edge, 2px solid var(--nri-border));
+  border-radius: var(--nri-mark-shape, 50%);
+  background: var(--nri-mark-bg, var(--nri-surface-raised));
+  box-shadow: var(--nri-mark-shadow, none);
+  color: var(--nri-mark-ink, var(--nri-primary-text));
+}
+
+.glyph {
+  position: relative;
+  width: 58%;
+  height: 58%;
+  background: currentcolor;
+  mask: var(--mark) center / contain no-repeat;
+  filter: var(--nri-mark-glyph-filter, none);
+}
+
+.number {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 calc(var(--nri-mark-size, 72px) * 0.28) / 1 var(--nri-font-body);
+}
+
+// Ще не здобута: контур без матеріалу.
+.nri-mark.locked,
+.nri-mark.secret {
+  border: 2px dashed var(--nri-border);
+  background: none;
+  box-shadow: none;
+  color: var(--nri-text-muted);
+
+  &::before,
+  &::after {
+    content: none;
+  }
+
+  .glyph {
+    filter: none;
+    opacity: 0.7;
+  }
+}

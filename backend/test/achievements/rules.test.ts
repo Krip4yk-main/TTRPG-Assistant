@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, ACHIEVEMENT_FRAMES, shownAchievements } from '@nri/shared';
 import {
@@ -55,6 +56,11 @@ describe('catalog', () => {
     expect(ACHIEVEMENTS.filter((a) => !a.group)).toHaveLength(24);
     expect(ACHIEVEMENT_FRAMES).toHaveLength(5);
     expect(ACHIEVEMENTS.every((a) => a.key.length <= 40)).toBe(true);
+  });
+  it('every achievement has a picture on the site, and there are no extra ones', () => {
+    const dir = new URL('../../../frontend/public/achievements/', import.meta.url);
+    const need = new Set(ACHIEVEMENTS.map((a) => `${a.icon}.svg`));
+    expect(new Set(readdirSync(dir))).toEqual(need);
   });
   it('only the highest year step is shown; unknown keys are dropped', () => {
     const list = ['years_1', 'first_session', 'years_3', 'from_the_future'].map((key) => ({ key }));

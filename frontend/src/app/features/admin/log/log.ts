@@ -13,6 +13,8 @@ const KNOWN_ACTIONS = new Set([
   'sanction.lift',
   'sanction.expire',
   'complaint.dismiss',
+  'achievement.revoke',
+  'achievement.restore',
   'complaint.action',
   'appeal.accept',
   'appeal.reject',

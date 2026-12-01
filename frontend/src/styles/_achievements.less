@@ -1,0 +1,84 @@
+// Ачівки: спільні рамки аватара й сцена появи знаку. Матеріал (`--nri-mark-*`) — у
+// `app/theming/themes/<дизайн>/achievement.less`:
+//   --nri-mark-bg, --nri-mark-ink, --nri-mark-edge, --nri-mark-shape, --nri-mark-shadow,
+//   --nri-mark-glyph-filter — медальйон; --nri-frame-bg — рамка; --nri-mark-glow — іскри сцени.
+
+.nri-avatar-frame {
+  position: relative;
+}
+
+.nri-avatar-frame[data-frame]::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  background: var(--nri-frame-bg, var(--nri-primary));
+  pointer-events: none;
+  // Кільце 8px; малюнок кільця — другою маскою.
+  mask:
+    radial-gradient(closest-side, transparent calc(100% - 8px), black calc(100% - 7.5px)),
+    var(--frame-cut, linear-gradient(black 0 0));
+  mask-composite: intersect;
+}
+
+// Зубці корони.
+.nri-avatar-frame[data-frame='sessions_150']::after {
+  --frame-cut: repeating-conic-gradient(black 0 14deg, transparent 14deg 20deg);
+}
+
+// Вісім корінців.
+.nri-avatar-frame[data-frame='systems_8']::after {
+  --frame-cut: repeating-conic-gradient(black 0 40deg, transparent 40deg 45deg);
+}
+
+// Дорога: два кільця.
+.nri-avatar-frame[data-frame='campaign_20']::after {
+  --frame-cut: radial-gradient(
+    closest-side,
+    black calc(100% - 5.5px),
+    transparent calc(100% - 5px) calc(100% - 3px),
+    black calc(100% - 2.5px)
+  );
+}
+
+// Орбіта: хвіст комети.
+.nri-avatar-frame[data-frame='gm_150']::after {
+  --frame-cut: conic-gradient(
+    from 40deg,
+    rgba(0, 0, 0, 0.25),
+    black 320deg,
+    transparent 330deg 338deg,
+    black 340deg
+  );
+}
+
+// Гості довкола столу.
+.nri-avatar-frame[data-frame='gm_players_30']::after {
+  --frame-cut: repeating-conic-gradient(black 0 7deg, transparent 7deg 12deg);
+}
+
+// Зразок рамки в налаштуваннях — менший.
+.sample.nri-avatar-frame[data-frame]::after {
+  inset: -4px;
+  mask:
+    radial-gradient(closest-side, transparent calc(100% - 5px), black calc(100% - 4.5px)),
+    var(--frame-cut, linear-gradient(black 0 0));
+  mask-composite: intersect;
+}
+
+.nri-ach-ring {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--nri-mark-glow, var(--nri-primary));
+  border-radius: var(--nri-mark-shape, 50%);
+}
+
+.nri-ach-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--nri-mark-glow, var(--nri-primary));
+}

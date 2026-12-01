@@ -1,0 +1,10 @@
+<span class="nri-mark" [class.locked]="locked()" [class.secret]="!icon()" aria-hidden="true">
+  @if (icon(); as file) {
+    <span class="glyph" [style.--mark]="file"></span>
+    @if (number(); as n) {
+      <span class="number">{{ n }}</span>
+    }
+  } @else {
+    <span class="number">?</span>
+  }
+</span>

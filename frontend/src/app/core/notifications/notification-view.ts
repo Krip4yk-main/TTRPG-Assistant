@@ -5,7 +5,9 @@ import {
   type NotificationCategory,
   type NotificationDto,
   type NotificationType,
+  shownAchievements,
 } from '@nri/shared';
+import { achievementText } from '../achievements/achievement-view';
 import { formatDateTime, formatWindow } from '../i18n/dates';
 
 /** Коди причин (а не текст майстра), які бекенд кладе в `params.reason`. */
@@ -55,6 +57,7 @@ const CATEGORY_ICONS: Record<NotificationCategory, string> = {
   moderation: 'shield',
   schedule: 'how_to_vote',
   discovery: 'travel_explore',
+  achievements: 'military_tech',
 };
 
 const isType = (t: string): t is NotificationType =>
@@ -116,6 +119,8 @@ export interface NotificationView {
   until: string | null;
   /** Що змінилось в умовах гри (`game.terms_changed`): ключі назв полів — окремим рядком. */
   changed: string[];
+  /** Здобуті ачівки (`achievement.earned`): ключі назв — окремим рядком. */
+  achievements: string[];
   /** Нові ігри (`search.digest`): одна — назвою в рядку, кілька — посиланнями під ним. */
   games: { id: number; title: string }[];
   /** Нових ігор більше, ніж у `games`. */
@@ -184,6 +189,7 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     sanction: null,
     until: null,
     changed: [],
+    achievements: [],
     games: p.games ?? [],
     moreGames: p.more === true,
     excerpt: null,
@@ -248,6 +254,12 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
       .filter(Boolean)
       .join('_');
     if (part) view.key = `notifications.moderation.digest_${DIGEST_KEYS[part] ?? part}`;
+  }
+  // Ачівки: назви (невідомі — від новішого сервера — пропускаються) окремим рядком.
+  if (n.type === 'achievement.earned') {
+    const keys = shownAchievements((p.achievements ?? []).map((key) => ({ key })));
+    if (keys.length > 1) view.key = 'notifications.achievement.earned_many';
+    view.achievements = keys.map((k) => achievementText(k.key).nameKey);
   }
   // Розклад: календарні нагадування й «не буду» — власні значки замість загального.
   if (n.type === 'calendar.empty' || n.type === 'calendar.import_broken') {

@@ -1,0 +1,35 @@
+<section class="nri-page achievements">
+  <h1>{{ 'achievements.title' | translate }}</h1>
+  @switch (state()) {
+    @case ('loading') {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    }
+    @case ('notFound') {
+      <p class="nri-notice">{{ 'achievements.emptyOther' | translate }}</p>
+    }
+    @case ('error') {
+      <div class="nri-alert" role="alert">
+        <span>{{ 'achievements.loadError' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="retry()">
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    }
+    @case ('ready') {
+      @if (items().length) {
+        <ul class="cards">
+          @for (a of items(); track a.key) {
+            <li class="nri-card" [attr.data-achievement]="a.key">
+              <nri-achievement-card [key]="a.key" [earned]="a" />
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="nri-notice">{{ 'achievements.emptyOther' | translate }}</p>
+      }
+    }
+  }
+  <a mat-stroked-button [routerLink]="['/users', publicId()]">
+    {{ 'achievements.back' | translate }}
+  </a>
+</section>

@@ -27,21 +27,23 @@
           </div>
         } @else {
           <header class="nri-card head">
-            @if (p.avatarUrl && brokenAvatar() !== p.avatarUrl) {
-              <img
-                class="avatar"
-                [src]="p.avatarUrl"
-                alt=""
-                width="96"
-                height="96"
-                referrerpolicy="no-referrer"
-                (error)="brokenAvatar.set(p.avatarUrl)"
-              />
-            } @else {
-              <span class="avatar placeholder" aria-hidden="true">
-                <mat-icon>person</mat-icon>
-              </span>
-            }
+            <span class="avatar-box nri-avatar-frame" [attr.data-frame]="frame()">
+              @if (p.avatarUrl && brokenAvatar() !== p.avatarUrl) {
+                <img
+                  class="avatar"
+                  [src]="p.avatarUrl"
+                  alt=""
+                  width="96"
+                  height="96"
+                  referrerpolicy="no-referrer"
+                  (error)="brokenAvatar.set(p.avatarUrl)"
+                />
+              } @else {
+                <span class="avatar placeholder" aria-hidden="true">
+                  <mat-icon>person</mat-icon>
+                </span>
+              }
+            </span>
             <div class="who">
               <h1>
                 <nri-user-name [user]="{ nickname: p.nickname ?? null, status: p.status }" />
@@ -181,6 +183,14 @@
               </section>
             </div>
           </section>
+
+          @if (p.achievements; as achievements) {
+            <nri-profile-achievements
+              [achievements]="achievements"
+              [publicId]="p.publicId"
+              [isMe]="isMe()"
+            />
+          }
 
           @if (isMe() && hasGames()) {
             <p class="nri-muted hide-hint" data-hide-hint>

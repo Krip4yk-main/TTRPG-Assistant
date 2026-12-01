@@ -1,0 +1,36 @@
+<nri-achievement-mark [key]="key()" [locked]="!earned()" />
+<div class="body">
+  @if (key()) {
+    <h3 class="name">{{ text().nameKey | translate: text().params }}</h3>
+    <p class="hint">{{ text().hintKey | translate: text().params }}</p>
+  } @else {
+    <h3 class="name">{{ 'achievements.hiddenName' | translate }}</h3>
+    <p class="hint">{{ 'achievements.hiddenHint' | translate }}</p>
+  }
+  @if (earned()) {
+    <p class="meta nri-muted">
+      @if (date(); as d) {
+        <span>{{ 'achievements.earnedAt' | translate: { date: d } }}</span>
+      }
+      @if (rarity(); as r) {
+        <span class="rarity">{{ 'achievements.rarity' | translate: { percent: r } }}</span>
+      }
+    </p>
+  } @else if (key() && target() > 1) {
+    <div
+      class="progress"
+      role="progressbar"
+      [attr.aria-label]="text().nameKey | translate: text().params"
+      [attr.aria-valuenow]="have()"
+      aria-valuemin="0"
+      [attr.aria-valuemax]="target()"
+      [attr.aria-valuetext]="'achievements.progress' | translate: { have: have(), need: target() }"
+    >
+      <span class="bar"><span class="fill" [style.inline-size.%]="percent()"></span></span>
+      <span class="nri-muted count" aria-hidden="true">{{
+        'achievements.progress' | translate: { have: have(), need: target() }
+      }}</span>
+    </div>
+  }
+  <ng-content />
+</div>

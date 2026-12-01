@@ -137,7 +137,7 @@ describe('NotificationSettings', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({
       telegram: { ...defaultNotificationPrefs().telegram, applications: false },
-      site: { schedule: true, discovery: false },
+      site: { schedule: true, discovery: false, achievements: true },
       reminderOffsets: [60, 15],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
     });
@@ -161,7 +161,11 @@ describe('NotificationSettings', () => {
     await settle();
     el.querySelector<HTMLButtonElement>('button.save')!.click();
     const req = http.expectOne('/api/me/notification-prefs');
-    expect(req.request.body.site).toEqual({ schedule: false, discovery: false });
+    expect(req.request.body.site).toEqual({
+      schedule: false,
+      discovery: false,
+      achievements: true,
+    });
     expect(req.request.body.telegram).toEqual(defaultNotificationPrefs().telegram);
     req.flush({ ...req.request.body });
     await flushAsync();
@@ -172,7 +176,7 @@ describe('NotificationSettings', () => {
   it('a stored site opt-out is shown off; no Telegram does not disable it', async () => {
     await start(false, {
       ...defaultNotificationPrefs(),
-      site: { schedule: false, discovery: false },
+      site: { schedule: false, discovery: false, achievements: true },
     });
     const site = el.querySelector<HTMLButtonElement>(
       'mat-slide-toggle[data-site-category="schedule"] button',
@@ -307,7 +311,10 @@ describe('NotificationSettings', () => {
         start: '23:00',
         end: '08:00',
       });
-      req.flush({ ...req.request.body, site: { schedule: true, discovery: false } });
+      req.flush({
+        ...req.request.body,
+        site: { schedule: true, discovery: false, achievements: true },
+      });
       await flushAsync();
     });
 

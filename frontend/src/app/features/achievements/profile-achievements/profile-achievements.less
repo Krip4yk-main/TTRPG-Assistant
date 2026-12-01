@@ -1,0 +1,51 @@
+:host {
+  display: block;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-sm) var(--nri-space-md);
+}
+
+h2 {
+  margin: 0;
+}
+
+.hidden-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  font-size: 0.9rem;
+}
+
+.marks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr));
+  gap: var(--nri-space-lg) var(--nri-space-md);
+  margin: var(--nri-space-md) 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+nri-achievement-mark {
+  margin-bottom: var(--nri-space-sm);
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  font-size: 0.85rem;
+}

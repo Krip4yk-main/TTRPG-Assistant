@@ -131,6 +131,19 @@ describe('award', () => {
     expect(await keysOf(a)).toContain('first_session');
   });
 
+  it('full table: everyone is marked present — silence does not count', async () => {
+    const { a, b, gameId } = await table(0);
+    const more = [await person('c'), await person('d')];
+    for (const p of more) await fx.member(gameId, p.id, ago(50));
+    const four = [a.id, b.id, ...more.map((m) => m.id)];
+    await fx.done(gameId, ago(5));
+    await runDailyAchievements(deps, NOW);
+    expect(await keysOf(a)).not.toContain('full_table');
+    await fx.done(gameId, ago(4), four);
+    await runDailyAchievements(deps, NOW);
+    expect(await keysOf(a)).toContain('full_table');
+  });
+
   it('joined after the session or left before it — not at the table; one player is not enough', async () => {
     const { gm, a, b, gameId } = await table(0);
     const late = await person('late');

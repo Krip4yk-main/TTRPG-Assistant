@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type {
+  AdminAchievementDto,
   AdminCatalogSystemCreateInput,
   AdminCatalogSystemDto,
   AdminCatalogSystemPatchInput,
@@ -227,5 +228,30 @@ export class AdminApi {
 
   deleteSponsor(id: number): Observable<void> {
     return this.http.delete<void>(`/api/admin/sponsors/${id}`);
+  }
+
+  /** Ачівки людини (з відкликаними). */
+  achievements(publicId: string): Observable<AdminAchievementDto[]> {
+    return this.http.get<AdminAchievementDto[]>(
+      `/api/admin/users/${encodeURIComponent(publicId)}/achievements`,
+    );
+  }
+
+  revokeAchievement(
+    publicId: string,
+    key: string,
+    reason: string,
+  ): Observable<AdminAchievementDto[]> {
+    return this.http.post<AdminAchievementDto[]>(
+      `/api/admin/users/${encodeURIComponent(publicId)}/achievements/${key}/revoke`,
+      { reason },
+    );
+  }
+
+  restoreAchievement(publicId: string, key: string): Observable<AdminAchievementDto[]> {
+    return this.http.post<AdminAchievementDto[]>(
+      `/api/admin/users/${encodeURIComponent(publicId)}/achievements/${key}/restore`,
+      null,
+    );
   }
 }

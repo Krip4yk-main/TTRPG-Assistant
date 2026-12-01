@@ -14,7 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { PublicProfileDto } from '@nri/shared';
+import { ACHIEVEMENT_FRAMES, type PublicProfileDto } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -24,6 +24,7 @@ import { MembersApi } from '../../../core/members/members.api';
 import { ProfileApi } from '../../../core/profile/profile.api';
 import { SeoService } from '../../../core/seo/seo.service';
 import { UserName } from '../../../shared/user-name/user-name';
+import { ProfileAchievements } from '../../achievements/profile-achievements/profile-achievements';
 import { GameCard } from '../../search/game-card/game-card';
 import { RatingSummary } from '../../ratings/rating-summary/rating-summary';
 import { BlockedBadge } from '../../../shared/blocked-badge/blocked-badge';
@@ -51,6 +52,7 @@ import {
     GameCard,
     RatingSummary,
     BlockedBadge,
+    ProfileAchievements,
   ],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.less',
@@ -110,6 +112,11 @@ export class ProfilePage {
       games: this.profile()?.gamesAsPlayer ?? [],
     },
   ]);
+  /** Рамка аватара (невідома клієнту — без рамки). */
+  protected readonly frame = computed(() => {
+    const f = this.profile()?.achievements?.frame;
+    return f && ACHIEVEMENT_FRAMES.includes(f) ? f : null;
+  });
   protected readonly hasGames = computed(() => this.gameSections().some((s) => s.games.length > 0));
   /** id схованих ігор — бекенд надсилає їх лише власникові профілю й персоналу. */
   protected readonly hiddenIds = signal<ReadonlySet<number>>(new Set());

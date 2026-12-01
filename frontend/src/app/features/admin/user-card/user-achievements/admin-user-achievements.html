@@ -1,0 +1,44 @@
+@if (rows().length) {
+  <section class="block" aria-labelledby="user-achievements">
+    <h2 id="user-achievements">{{ 'achievements.title' | translate }}</h2>
+    @if (error()) {
+      <p class="nri-alert" role="alert">{{ 'achievements.saveError' | translate }}</p>
+    }
+    <ul class="list">
+      @for (r of rows(); track r.key) {
+        <li class="nri-card item" [attr.data-achievement]="r.key">
+          <div class="item-head">
+            <h3>{{ text(r.key).nameKey | translate }}</h3>
+            <span class="nri-muted">{{ r.earnedAt | adminDate }}</span>
+          </div>
+          <p class="text">{{ text(r.key).hintKey | translate: text(r.key).params }}</p>
+          @if (r.revokedAt; as at) {
+            <p class="status" data-status="actioned">
+              {{ 'admin.users.achievements.revoked' | translate: { date: at | adminDate } }}
+            </p>
+          }
+          @if (canAct()) {
+            <div class="item-actions">
+              @if (r.revokedAt) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="restore"
+                  disabledInteractive
+                  [disabled]="busy()"
+                  (click)="restore(r.key)"
+                >
+                  {{ 'admin.users.achievements.restore' | translate }}
+                </button>
+              } @else {
+                <button mat-button type="button" class="revoke" (click)="revoke(r.key)">
+                  {{ 'admin.users.achievements.revoke' | translate }}
+                </button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+}

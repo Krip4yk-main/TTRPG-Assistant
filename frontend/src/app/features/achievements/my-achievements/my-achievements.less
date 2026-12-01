@@ -1,0 +1,76 @@
+.achievements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-lg);
+}
+
+h1 {
+  margin: 0 0 var(--nri-space-sm);
+}
+
+.lead,
+.hint,
+.rules {
+  margin: 0;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+
+  h2 {
+    margin: var(--nri-space-sm) 0 0;
+    font-size: 1.15rem;
+  }
+}
+
+.frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-sm);
+}
+
+.sample {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  margin-right: var(--nri-space-sm);
+  border-radius: 50%;
+  background: var(--nri-surface-sunken);
+  vertical-align: middle;
+}
+
+.message:empty {
+  display: none;
+}
+
+.message p {
+  margin: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--nri-space-md);
+  margin: var(--nri-space-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Текст кнопки — на одній лінії з текстом картки. */
+.pin {
+  align-self: flex-start;
+  margin-inline-start: -12px;
+}
+
+.achievements > a {
+  align-self: flex-start;
+}
+
+@media (max-width: 767.98px), (pointer: coarse) {
+  .frames .mat-mdc-button-base,
+  .pin {
+    min-height: 44px;
+  }
+}

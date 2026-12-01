@@ -129,7 +129,10 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
     const players = atTable.filter(
       (u) => marked.get(key(s.id, u)) ?? answers.get(key(s.id, u)) !== 'not_going',
     );
-    return { ...s, players, allPresent: atTable.length > 0 && players.length === atTable.length };
+    // «Прийшли всі» — лише за явними позначками (мовчання — не підтвердження).
+    const allPresent =
+      atTable.length > 0 && atTable.every((u) => marked.get(key(s.id, u)) === true);
+    return { ...s, players, allPresent };
   });
   return {
     games: new Map(gameRows.map((g) => [g.id, g])),

@@ -45,7 +45,7 @@ describe('renderNotification', () => {
   it('achievement.earned: one and several, with the count and a link', () => {
     const one = render('achievement.earned', { achievements: ['first_session'] });
     expect(one.text).toContain('нова ачівка');
-    expect(one.text).toContain(`${SITE}/achievements`);
+    expect(one.text).toContain(`${SITE}achievements`);
     const many = render('achievement.earned', { achievements: ['a', 'b', 'c'] });
     expect(many.text).toContain('нові ачівки: 3');
   });

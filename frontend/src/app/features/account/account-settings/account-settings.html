@@ -22,6 +22,10 @@
         <mat-icon aria-hidden="true">calendar_month</mat-icon>
         {{ 'account.profile.calendar' | translate }}
       </a>
+      <a mat-stroked-button routerLink="/achievements">
+        <mat-icon aria-hidden="true">military_tech</mat-icon>
+        {{ 'achievements.own' | translate }}
+      </a>
       @if (me(); as user) {
         <a mat-stroked-button [routerLink]="['/users', user.publicId]">
           {{ 'account.profile.view' | translate }}

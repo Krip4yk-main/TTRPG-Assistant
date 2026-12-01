@@ -22,6 +22,7 @@ import { AdminApi } from '../../../core/moderation/admin.api';
 import { AdminDatePipe } from '../admin-date.pipe';
 import { DialogConflict } from '../dialog-conflict';
 import { openSanctionDialog, openTextDialog } from '../dialogs';
+import { AdminUserAchievements } from './user-achievements/admin-user-achievements';
 import { AdminUserRef } from '../user-ref/user-ref';
 
 /**
@@ -41,7 +42,15 @@ export function sanctionState(s: SanctionDto): 'active' | 'lifted' | 'expired' {
  */
 @Component({
   selector: 'nri-admin-user-card',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe, AdminDatePipe, AdminUserRef],
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    TranslatePipe,
+    AdminDatePipe,
+    AdminUserAchievements,
+    AdminUserRef,
+  ],
   templateUrl: './user-card.html',
   styleUrls: ['../admin-list.less', './user-card.less'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +79,12 @@ export class AdminUserCard {
     const ban: SanctionType[] = this.isAdmin() && !banned ? ['global_ban'] : [];
     if (u.status === 'deleted') return ban;
     return ['warning', 'application_limit', 'no_paid_apply', 'no_paid_create', ...ban];
+  });
+
+  /** Відкликати ачівки — лише людині з нижчою роллю, як санкції. */
+  protected readonly canRevoke = computed(() => {
+    const u = this.user();
+    return !!u && canActOn(this.myRole(), u.role);
   });
 
   constructor() {

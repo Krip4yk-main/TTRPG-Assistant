@@ -1,0 +1,59 @@
+:host {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nri-space-md);
+  min-width: 0;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.hint,
+.meta {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--nri-space-md);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--nri-space-sm);
+  margin-top: var(--nri-space-xs);
+}
+
+.bar {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--nri-border);
+  border-radius: 4px;
+  background: var(--nri-surface-sunken);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--nri-primary);
+}
+
+.count {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}

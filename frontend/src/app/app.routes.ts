@@ -143,6 +143,23 @@ export const routes: Routes = [
       import('./features/profile/profile-page/profile-page').then((m) => m.ProfilePage),
   },
   {
+    path: 'users/:publicId/achievements',
+    title: 'titles.achievements',
+    loadComponent: () =>
+      import('./features/achievements/user-achievements/user-achievements').then(
+        (m) => m.UserAchievements,
+      ),
+  },
+  {
+    path: 'achievements',
+    canActivate: [activeGuard],
+    title: 'titles.achievements',
+    loadComponent: () =>
+      import('./features/achievements/my-achievements/my-achievements').then(
+        (m) => m.MyAchievements,
+      ),
+  },
+  {
     path: 'profile/edit',
     canActivate: [activeGuard],
     title: 'titles.profileEdit',

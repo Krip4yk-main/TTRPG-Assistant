@@ -1,0 +1,138 @@
+<section class="nri-page achievements">
+  <header>
+    <h1>{{ 'achievements.own' | translate }}</h1>
+    <p class="nri-muted lead">{{ 'achievements.lead' | translate }}</p>
+  </header>
+  @switch (state()) {
+    @case ('loading') {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    }
+    @case ('error') {
+      <div class="nri-alert" role="alert">
+        <span>{{ 'achievements.loadError' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="load()">
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <div class="nri-card settings">
+          <mat-slide-toggle
+            class="visible"
+            [checked]="d.visible"
+            [disabled]="saving()"
+            disabledInteractive
+            (change)="$event.source.checked = d.visible; setVisible($event.checked)"
+          >
+            {{ 'achievements.visible' | translate }}
+          </mat-slide-toggle>
+          <p class="nri-muted hint">{{ 'achievements.visibleHint' | translate }}</p>
+          <h2>{{ 'achievements.frame' | translate }}</h2>
+          <p class="nri-muted hint">{{ 'achievements.frameHint' | translate }}</p>
+          @if (frames().length) {
+            <div class="frames" role="group" [attr.aria-label]="'achievements.frame' | translate">
+              <button
+                mat-stroked-button
+                type="button"
+                disabledInteractive
+                [class.nri-btn-selected]="d.frame === null"
+                [attr.aria-pressed]="d.frame === null"
+                [disabled]="saving()"
+                (click)="setFrame(null)"
+              >
+                {{ 'achievements.frameNone' | translate }}
+              </button>
+              @for (f of frames(); track f) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="frame"
+                  disabledInteractive
+                  [class.nri-btn-selected]="d.frame === f"
+                  [attr.aria-pressed]="d.frame === f"
+                  [disabled]="saving()"
+                  (click)="setFrame(f)"
+                >
+                  <span
+                    class="sample nri-avatar-frame"
+                    [attr.data-frame]="f"
+                    aria-hidden="true"
+                  ></span>
+                  {{ text(f).nameKey | translate }}
+                </button>
+              }
+            </div>
+          } @else {
+            <p class="nri-muted hint">{{ 'achievements.frameNoneYet' | translate }}</p>
+          }
+          <div class="message" aria-live="polite">
+            @if (message(); as m) {
+              <p [class.nri-alert]="m.error" [class.nri-notice]="!m.error">
+                {{ m.key | translate: { max } }}
+              </p>
+            }
+          </div>
+        </div>
+
+        @if (!earned().length) {
+          <p class="nri-notice empty">{{ 'achievements.empty' | translate }}</p>
+        } @else {
+          <p class="nri-muted hint">{{ 'achievements.showcaseHint' | translate: { max } }}</p>
+        }
+        @for (s of sections(); track s.side) {
+          <section [attr.aria-labelledby]="'achievements-' + s.side">
+            <h2 [id]="'achievements-' + s.side">
+              {{ 'achievements.sides.' + s.side | translate }}
+            </h2>
+            <ul class="cards">
+              @for (a of s.earned; track a.key) {
+                <li class="nri-card" [attr.data-achievement]="a.key">
+                  <nri-achievement-card [key]="a.key" [earned]="a">
+                    <button
+                      mat-button
+                      type="button"
+                      class="pin"
+                      disabledInteractive
+                      [attr.aria-pressed]="pins().has(a.key)"
+                      [attr.aria-label]="
+                        (pins().has(a.key) ? 'achievements.unpin' : 'achievements.pin')
+                          | translate: { name: text(a.key).nameKey | translate }
+                      "
+                      [disabled]="saving()"
+                      (click)="togglePin(a.key)"
+                    >
+                      <mat-icon aria-hidden="true">{{
+                        pins().has(a.key) ? 'keep' : 'keep_off'
+                      }}</mat-icon>
+                      {{
+                        (pins().has(a.key) ? 'achievements.pinned' : 'achievements.toShowcase')
+                          | translate
+                      }}
+                    </button>
+                  </nri-achievement-card>
+                </li>
+              }
+              @for (p of s.ahead; track p.key) {
+                <li class="nri-card ahead">
+                  <nri-achievement-card [key]="p.key" [have]="p.have" />
+                </li>
+              }
+              @for (i of s.secrets; track i) {
+                <li class="nri-card ahead">
+                  <nri-achievement-card [key]="null" />
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        <p class="nri-muted rules">{{ 'achievements.rules' | translate }}</p>
+        @if (publicId(); as id) {
+          <a mat-stroked-button [routerLink]="['/users', id]">
+            {{ 'achievements.back' | translate }}
+          </a>
+        }
+      }
+    }
+  }
+</section>

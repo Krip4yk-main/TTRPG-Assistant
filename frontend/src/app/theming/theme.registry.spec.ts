@@ -2,8 +2,13 @@ import { THEME_IDS } from '@nri/shared';
 import { THEMES, THEME_EFFECT_NAMES, type ThemeEffectName } from './theme.registry';
 
 describe('THEMES: фірмові анімації', () => {
-  it('моменти: надсилання заявки, відкриття гри, «вас прийнято»', () => {
-    const names: ThemeEffectName[] = ['applicationSent', 'gameOpened', 'acceptedNotice'];
+  it('моменти: надсилання заявки, відкриття гри, «вас прийнято», ачівка', () => {
+    const names: ThemeEffectName[] = [
+      'applicationSent',
+      'gameOpened',
+      'acceptedNotice',
+      'achievement',
+    ];
     expect(THEME_EFFECT_NAMES).toEqual(names);
   });
 
@@ -22,6 +27,12 @@ describe('THEMES: фірмові анімації', () => {
     }
   });
 
+  it('сцена ачівки — в усіх десяти, з лінивого чанка', async () => {
+    for (const id of THEME_IDS) {
+      await expect(THEMES[id].effects!.achievement!.load()).resolves.toBeTypeOf('function');
+    }
+  });
+
   it('«Магіпанк» — конверт на надсилання заявки (лінивий чанк)', async () => {
     const def = THEMES.magicpunk.effects?.applicationSent;
     expect(def?.pref).toBe('sendAnimation');
@@ -34,9 +45,9 @@ describe('THEMES: фірмові анімації', () => {
     ['brass-steam', 'printTelegraphTape'],
     ['solar-garden', 'growSprout'],
     ['painted-city', 'paintBrushTag'],
-  ] as const)('%s — лише «заявку подано»: %s (лінивий чанк)', async (id, effect) => {
+  ] as const)('%s — «заявку подано»: %s (лінивий чанк)', async (id, effect) => {
     const effects = THEMES[id].effects ?? {};
-    expect(Object.keys(effects)).toEqual(['applicationSent']);
+    expect(Object.keys(effects)).toEqual(['applicationSent', 'achievement']);
     expect(effects.applicationSent?.pref).toBe('sendAnimation');
     expect(THEMES[id].options).toContain('sendAnimation');
     const loaded = await effects.applicationSent!.load();
@@ -47,9 +58,9 @@ describe('THEMES: фірмові анімації', () => {
   it.each([
     ['holo-market', 'foldIntoProjector'],
     ['dungeon', 'raisePortcullis'],
-  ] as const)('%s — лише «відкриття гри»: %s (лінивий чанк)', async (id, effect) => {
+  ] as const)('%s — «відкриття гри»: %s (лінивий чанк)', async (id, effect) => {
     const effects = THEMES[id].effects ?? {};
-    expect(Object.keys(effects)).toEqual(['gameOpened']);
+    expect(Object.keys(effects)).toEqual(['gameOpened', 'achievement']);
     expect(effects.gameOpened?.pref).toBe('sendAnimation');
     expect(THEMES[id].options).toContain('sendAnimation');
     const loaded = await effects.gameOpened!.load();
@@ -57,9 +68,9 @@ describe('THEMES: фірмові анімації', () => {
     expect(loaded.name).toBe(effect);
   });
 
-  it('gothic-gloom — лише «вас прийнято»: pressWaxSeal (лінивий чанк)', async () => {
+  it('gothic-gloom — «вас прийнято»: pressWaxSeal (лінивий чанк)', async () => {
     const effects = THEMES['gothic-gloom'].effects ?? {};
-    expect(Object.keys(effects)).toEqual(['acceptedNotice']);
+    expect(Object.keys(effects)).toEqual(['acceptedNotice', 'achievement']);
     expect(effects.acceptedNotice?.pref).toBe('sendAnimation');
     expect(THEMES['gothic-gloom'].options).toContain('sendAnimation');
     const loaded = await effects.acceptedNotice!.load();
