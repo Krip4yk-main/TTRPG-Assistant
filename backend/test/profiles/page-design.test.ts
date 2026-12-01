@@ -69,6 +69,15 @@ describe('game design', () => {
     const copy = await call('post', `/api/games/${id}/clone`, gm.cookie);
     expect([200, 201]).toContain(copy.status);
     expect(copy.body.uiTheme).toBe('gothic-gloom');
+    // Лише дизайн — гра не «оновлена».
+    const old = new Date('2026-01-01T00:00:00Z');
+    await db.update(games).set({ updatedAt: old }).where(eq(games.id, id));
+    const at = async () =>
+      (await db.select({ at: games.updatedAt }).from(games).where(eq(games.id, id)))[0]!.at;
+    expect((await patch({ uiTheme: 'dungeon', requirements: 'Кубики' })).status).toBe(200);
+    expect(await at()).toEqual(old);
+    expect((await patch({ requirements: 'Олівець' })).status).toBe(200);
+    expect(await at()).not.toEqual(old);
     expect((await patch({ uiTheme: 'classic' })).status).toBe(400);
     expect((await patch({ uiTheme: null })).status).toBe(200);
     expect(await of()).toBeNull();

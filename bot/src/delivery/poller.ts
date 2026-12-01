@@ -113,9 +113,12 @@ export async function deliverOnce(
       log(`outbox ${id}: report failed (${errName(err)})`);
     }
   };
-  const reportFailed = async (id: number, failure: TelegramOutboxFailedInput): Promise<void> => {
+  const reportFailed = async (
+    { id, attempts }: Pick<TelegramOutboxItem, 'id' | 'attempts'>,
+    failure: TelegramOutboxFailedInput,
+  ): Promise<void> => {
     try {
-      await deps.client.markFailed(id, failure);
+      await deps.client.markFailed(id, { ...failure, attempt: attempts });
     } catch (err) {
       log(`outbox ${id}: report failed (${errName(err)})`);
     }
@@ -127,7 +130,7 @@ export async function deliverOnce(
   let rateLimit: TelegramOutboxFailedInput | null = null;
   for (const item of items) {
     if (rateLimit) {
-      await reportFailed(item.id, rateLimit);
+      await reportFailed(item, rateLimit);
       continue;
     }
     if (state.unreportedSent.has(item.id)) {
@@ -135,14 +138,14 @@ export async function deliverOnce(
       continue;
     }
     if (isStale(item, now)) {
-      await reportFailed(item.id, { retryable: false, error: 'stale' });
+      await reportFailed(item, { retryable: false, error: 'stale' });
       continue;
     }
     let r: Rendered;
     try {
       r = deps.render(item);
     } catch (err) {
-      await reportFailed(item.id, {
+      await reportFailed(item, {
         retryable: false,
         error: `render error: ${err instanceof Error ? err.name : 'unknown'}`,
       });
@@ -165,7 +168,7 @@ export async function deliverOnce(
           ...(failure.retryAfterSec !== undefined ? { retryAfterSec: failure.retryAfterSec } : {}),
         };
       }
-      await reportFailed(item.id, failure);
+      await reportFailed(item, failure);
       continue;
     }
     await reportSent(item.id);

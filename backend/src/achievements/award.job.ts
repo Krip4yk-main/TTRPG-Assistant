@@ -49,6 +49,7 @@ export async function awardUsers(
         .from(userAchievements)
         .where(inArray(userAchievements.userId, live)),
     ]);
+    const known = new Set(existing.map((e) => e.userId));
     const have = new Set(existing.map((e) => `${e.userId}:${e.key}`));
     for (const [userId, f] of facts) {
       try {
@@ -77,7 +78,10 @@ export async function awardUsers(
             userId,
             type: 'achievement.earned',
             category: 'achievements',
-            params: { achievements: keys },
+            params: {
+              achievements: keys,
+              ...(known.has(userId) ? {} : { firstAchievements: true as const }),
+            },
             entityType: 'user',
             entityId: userId,
           });

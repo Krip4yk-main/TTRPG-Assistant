@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   and,
   asc,
@@ -83,7 +84,7 @@ import { assertNoSanction, isPaid } from '../moderation/sanctions.enforce.js';
 import { AppError } from '../http/errors.js';
 import { assertImageUrl } from '../http/image-url.js';
 import { toCardView, toGameView, viewerAge, type Viewer } from './games.visibility.js';
-import { deadGameIdsOf, sessionAnchors, stalenessOf } from './dead-games/rules.js';
+import { deadGameIdsOf, sessionAnchors, stalenessOf, keepUpdatedAt } from './dead-games/rules.js';
 import {
   applicationsChanged,
   closeMembersRoom,
@@ -698,7 +699,14 @@ export async function updateGame(
     // Чернетка: ні заборони, ні тривог (повна перевірка — при публікації).
     const changedTexts = row.status === 'draft' ? [] : changedGameFields(columns(next), row);
     if (row.status !== 'draft') assertGameTexts(columns(next), row);
-    await tx.update(games).set(columns(next)).where(eq(games.id, id));
+    // Змінився лише дизайн сторінки — для учасників гра не «оновлена».
+    const designOnly = (Object.keys(next) as (keyof GameInput)[]).every(
+      (k) => k === 'uiTheme' || isDeepStrictEqual(next[k], current[k]),
+    );
+    await tx
+      .update(games)
+      .set({ ...columns(next), ...(designOnly ? keepUpdatedAt : {}) })
+      .where(eq(games.id, id));
     // Під X-блокуванням гри (затвердження бере FOR SHARE) кількість учасників не зміниться.
     if (next.maxPlayers < current.maxPlayers && next.maxPlayers < (await activeCount(tx, id))) {
       throw new AppError(409, 'MAX_BELOW_MEMBERS');

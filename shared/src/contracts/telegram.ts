@@ -60,6 +60,8 @@ export const telegramOutboxFailedSchema = z
      * повідомлення цього чату теж позначаються `failed`, щоб не стукати марно.
      */
     chatUnreachable: z.boolean().optional(),
+    /** Номер спроби з видачі: звіт про видачу, яку вже замінила новіша, не діє. */
+    attempt: z.number().int().min(1).optional(),
     /**
      * Telegram 429 (або решта пачки після нього): спроба не рахується — видачу, що її
      * зарахувала, відкочуємо (`attempts - 1`), повтор не раніше `retryAfterSec`.

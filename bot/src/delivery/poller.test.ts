@@ -95,11 +95,15 @@ describe('deliverOnce', () => {
     });
     await deliverOnce(deps);
     expect(client.markSent).not.toHaveBeenCalled();
-    expect(client.markFailed).toHaveBeenCalledWith(1, {
-      retryable: false,
-      chatUnreachable: true,
-      error: '403: Forbidden: bot was blocked by the user',
-    });
+    expect(client.markFailed).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        retryable: false,
+        chatUnreachable: true,
+        error: '403: Forbidden: bot was blocked by the user',
+        attempt: expect.any(Number),
+      }),
+    );
   });
 
   it('network → retryable; one failure does not stop the batch', async () => {
@@ -108,7 +112,14 @@ describe('deliverOnce', () => {
       return {};
     });
     await deliverOnce(deps);
-    expect(client.markFailed).toHaveBeenCalledWith(1, { retryable: true, error: 'network error' });
+    expect(client.markFailed).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        retryable: true,
+        error: 'network error',
+        attempt: expect.any(Number),
+      }),
+    );
     expect(client.markSent).toHaveBeenCalledWith(2);
   });
 
@@ -120,18 +131,23 @@ describe('deliverOnce', () => {
     await deliverOnce(deps);
     expect(sendMessage).toHaveBeenCalledTimes(2);
     expect(client.markSent.mock.calls).toEqual([[1]]);
-    expect(client.markFailed).toHaveBeenCalledWith(2, {
-      retryable: true,
-      rateLimited: true,
-      retryAfterSec: 7,
-      error: '429: Too Many Requests',
-    });
+    expect(client.markFailed).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({
+        retryable: true,
+        rateLimited: true,
+        retryAfterSec: 7,
+        error: '429: Too Many Requests',
+        attempt: expect.any(Number),
+      }),
+    );
     for (const id of [3, 4]) {
       expect(client.markFailed).toHaveBeenCalledWith(id, {
         retryable: true,
         rateLimited: true,
         retryAfterSec: 7,
         error: 'rate limited',
+        attempt: expect.any(Number),
       });
     }
   });
@@ -176,10 +192,14 @@ describe('deliverOnce', () => {
       return deps.render(i);
     });
     await deliverOnce({ ...deps, render });
-    expect(client.markFailed).toHaveBeenCalledWith(1, {
-      retryable: false,
-      error: 'render error: TypeError',
-    });
+    expect(client.markFailed).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        retryable: false,
+        error: 'render error: TypeError',
+        attempt: expect.any(Number),
+      }),
+    );
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(client.markSent).toHaveBeenCalledWith(2);
   });
@@ -200,7 +220,10 @@ describe('deliverOnce', () => {
       async () => ({}),
     );
     await deliverOnce({ ...deps, now: () => now });
-    expect(client.markFailed).toHaveBeenCalledWith(1, { retryable: false, error: 'stale' });
+    expect(client.markFailed).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ retryable: false, error: 'stale', attempt: expect.any(Number) }),
+    );
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(client.markSent).toHaveBeenCalledWith(2);
   });

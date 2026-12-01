@@ -234,6 +234,8 @@ export interface NotificationParams {
   more?: boolean;
   /** Здобуті ачівки (`achievement.earned`): ключі каталогу, раніші першими. */
   achievements?: string[];
+  /** Перші ачівки людини (`achievement.earned`) — за все зігране раніше. */
+  firstAchievements?: true;
   /** Початок підсумку сесії з «…», якщо обрізано (`session.summary`). */
   excerpt?: string;
   /** Чому закрилось голосування (`poll.closed`). */

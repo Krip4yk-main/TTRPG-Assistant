@@ -179,7 +179,9 @@ export function renderNotification(
     }
     // Кілька ачівок одним сповіщенням — лише скільки (назви — на сайті).
     if (kind === 'achievement.earned' && (params.achievements?.length ?? 0) > 1) {
-      key = 'notify.achievement.earned_many';
+      key = params.firstAchievements
+        ? 'notify.achievement.first'
+        : 'notify.achievement.earned_many';
     }
     // «Не буду» кількох учасників одним сповіщенням — «X та ще N».
     if (kind === 'session.rsvp_declined' && (params.count ?? 0) > 0) {

@@ -258,8 +258,14 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   // Ачівки: назви (невідомі — від новішого сервера — пропускаються) окремим рядком.
   if (n.type === 'achievement.earned') {
     const keys = shownAchievements((p.achievements ?? []).map((key) => ({ key })));
-    if (keys.length > 1) view.key = 'notifications.achievement.earned_many';
-    view.achievements = keys.map((k) => achievementText(k.key).nameKey);
+    if (p.firstAchievements && keys.length > 1) {
+      // Перший підрахунок за все зігране: скільки, а не довгий перелік назв.
+      view.key = 'notifications.achievement.first';
+      view.count = keys.length;
+    } else {
+      if (keys.length > 1) view.key = 'notifications.achievement.earned_many';
+      view.achievements = keys.map((k) => achievementText(k.key).nameKey);
+    }
   }
   // Розклад: календарні нагадування й «не буду» — власні значки замість загального.
   if (n.type === 'calendar.empty' || n.type === 'calendar.import_broken') {

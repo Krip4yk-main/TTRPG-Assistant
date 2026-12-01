@@ -2429,7 +2429,8 @@
     "approxTime": "{{when}}, час уточнюється",
     "achievement": {
       "earned": "Нова ачівка",
-      "earned_many": "Нові ачівки"
+      "earned_many": "Нові ачівки",
+      "first": "Ви вже маєте ачівки: {{count}}. Подивіться, які"
     }
   },
   "ratings": {

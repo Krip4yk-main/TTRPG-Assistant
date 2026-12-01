@@ -95,6 +95,8 @@ describe('award', () => {
     const [note, ...rest] = await noticesOf(b);
     expect(rest).toEqual([]);
     expect(note).toMatchObject({ type: 'achievement.earned', category: 'achievements' });
+    // За все зігране раніше — скільки, а не перелік.
+    expect(note!.payload.firstAchievements).toBe(true);
 
     expect([...(note!.payload.achievements ?? [])].sort()).toEqual(await keysOf(b));
 

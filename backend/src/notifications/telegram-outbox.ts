@@ -496,6 +496,8 @@ export async function markOutboxFailed(
       .for('update');
     if (!row) throw new AppError(404, 'NOT_FOUND');
     if (row.status !== 'pending') return;
+    // Пізній звіт про попередню видачу: рядок уже видано знову — не чіпаємо.
+    if (input.attempt !== undefined && input.attempt !== row.attempts) return;
     if (input.retryable && input.rateLimited) {
       const delay = Math.max(1000, (input.retryAfterSec ?? 0) * 1000);
       await tx

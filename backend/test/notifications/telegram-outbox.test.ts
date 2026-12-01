@@ -326,6 +326,18 @@ describe('claim', () => {
 });
 
 describe('failed', () => {
+  it('a late report about an earlier claim leaves the newer one alone', async () => {
+    const [id] = await seed(1);
+    const now = new Date();
+    await claimOutbox(deps, {}, now);
+    const later = new Date(now.getTime() + 3 * 60 * SEC);
+    expect((await claimOutbox(deps, {}, later)).map((i) => i.attempts)).toEqual([2]);
+    await markOutboxFailed(deps, id!, { retryable: true, attempt: 1 }, later);
+    expect((await row(id!)).lockedUntil).not.toBeNull();
+    await markOutboxFailed(deps, id!, { retryable: true, attempt: 2 }, later);
+    expect((await row(id!)).lockedUntil).toBeNull();
+  });
+
   it('retryable: claims count as attempts; exponential backoff, then failed on the 5th', async () => {
     const [id] = await seed(1);
     let now = new Date();
