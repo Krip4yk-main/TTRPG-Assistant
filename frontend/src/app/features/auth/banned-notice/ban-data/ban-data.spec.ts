@@ -124,7 +124,7 @@ describe('BanData', () => {
     req.flush(null);
     await settle();
     const result = el().querySelector('.result')!;
-    expect(result.textContent).toContain('Акаунт видалено');
+    expect(result.textContent).toContain('Акаунт деактивовано');
     expect(document.activeElement).toBe(result);
     expect(btn('erase')).toBeNull();
   });

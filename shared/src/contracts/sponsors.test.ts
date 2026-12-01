@@ -27,11 +27,14 @@ describe('sponsor contracts', () => {
     ).toMatchObject({ websiteUrl: null, status: 'published', sort: 3 });
   });
 
+  it('create: the description may be empty', () => {
+    expect(adminSponsorCreateSchema.parse({ ...valid, description: ' ' }).description).toBe('');
+  });
+
   it('create: rejects bad lengths, non-https urls and unknown fields', () => {
     const bad = [
       { ...valid, name: '   ' },
       { ...valid, name: 'x'.repeat(SPONSOR_NAME_MAX + 1) },
-      { ...valid, description: '' },
       { ...valid, description: 'x'.repeat(SPONSOR_DESCRIPTION_MAX + 1) },
       { ...valid, logoUrl: 'http://img.example/logo.png' },
       { ...valid, logoUrl: 'javascript:alert(1)' },

@@ -94,6 +94,21 @@ describe('SponsorsList', () => {
     expect(el.querySelector('.empty')).toBeNull();
   });
 
+  it('«Реклама» — коли є опис чи посилання; лише назва й логотип — без підпису', async () => {
+    const { el } = await open([
+      tavern,
+      { ...tavern, id: 4, description: '', websiteUrl: 'https://t.example/' },
+      { ...tavern, id: 5, description: '' },
+    ]);
+    const cards = [...el.querySelectorAll('li.sponsor')];
+    expect(cards.map((c) => c.querySelector('.ad')?.textContent ?? null)).toEqual([
+      'Реклама',
+      'Реклама',
+      null,
+    ]);
+    expect(cards[2]!.querySelector('.description')).toBeNull();
+  });
+
   it('an empty list shows a friendly text and «Стати спонсором» → /sponsors', async () => {
     const { el } = await open([]);
     expect(el.querySelector('.empty')!.textContent).toContain(uk.sponsorsList.empty);

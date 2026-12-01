@@ -90,6 +90,14 @@
                 <time [attr.datetime]="a.deletedAt">{{ deletedAt() }}</time>
               </dd>
             </div>
+            @if (a.eraseAt; as at) {
+              <div>
+                <dt>{{ 'accountRestore.eraseAt' | translate }}</dt>
+                <dd>
+                  <time [attr.datetime]="at">{{ eraseAt() }}</time>
+                </dd>
+              </div>
+            }
           </dl>
           @if (a.nickname === null) {
             <p class="no-nickname">{{ 'accountRestore.noNickname' | translate }}</p>

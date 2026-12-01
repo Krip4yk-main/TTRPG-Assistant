@@ -6,7 +6,10 @@
     }}
   </p>
   <p class="forever">
-    {{ (data.banned ? 'account.delete.foreverBanned' : 'account.delete.forever') | translate }}
+    {{
+      (data.banned ? 'account.delete.foreverBanned' : 'account.delete.forever')
+        | translate: { date: until }
+    }}
   </p>
   <h3>{{ 'account.delete.nowTitle' | translate }}</h3>
   <ul>

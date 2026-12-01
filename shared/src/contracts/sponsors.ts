@@ -30,7 +30,8 @@ export interface AdminSponsorDto extends SponsorDto {
 }
 
 const name = z.string().trim().min(1).max(SPONSOR_NAME_MAX);
-const description = z.string().trim().min(1).max(SPONSOR_DESCRIPTION_MAX);
+/** Порожній — картка лише з назвою й логотипом (без підпису «Реклама»). */
+const description = z.string().trim().max(SPONSOR_DESCRIPTION_MAX);
 const httpsUrl = z.url({ protocol: /^https$/ }).max(SPONSOR_URL_MAX);
 /** Порожній рядок — «без сайту». */
 const websiteUrl = z.preprocess((v) => (v === '' ? null : v), httpsUrl.nullable());

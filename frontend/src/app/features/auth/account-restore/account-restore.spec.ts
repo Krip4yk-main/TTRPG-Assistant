@@ -20,7 +20,11 @@ const me = {
   status: 'active',
   role: 'user',
 } as MeDto;
-const account = { nickname: 'Gandalf', deletedAt: '2026-11-28T10:00:00.000Z' };
+const account = {
+  nickname: 'Gandalf',
+  deletedAt: '2026-11-28T10:00:00.000Z',
+  eraseAt: '2029-11-27T10:00:00.000Z',
+};
 
 const URL = '/api/auth/restore';
 
@@ -127,6 +131,9 @@ describe('AccountRestore', () => {
     // Відкриття сторінки фокус не пересуває.
     expect(document.activeElement).toBe(document.body);
     expect(q('time')!.getAttribute('datetime')).toBe(account.deletedAt);
+    const erase = el().querySelectorAll('time')[1]!;
+    expect(erase.getAttribute('datetime')).toBe(account.eraseAt);
+    expect(erase.textContent).toContain('2029');
     expect(q('.no-nickname')).toBeNull();
     expect(q('.replaces')).toBeNull();
     await click('button.confirm');

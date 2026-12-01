@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { and, eq } from 'drizzle-orm';
+import { DEACTIVATED_KEEP_DAYS } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import type { OAuthProvider } from '../../src/auth/providers/oauth.js';
 import { hashToken } from '../../src/auth/session.service.js';
@@ -144,6 +145,9 @@ describe('login into a deleted account', () => {
     expect(info.body).toEqual({
       nickname: 'Hero',
       deletedAt: (await userRow(u.id)).deletedAt!.toISOString(),
+      eraseAt: new Date(
+        (await userRow(u.id)).deletedAt!.getTime() + DEACTIVATED_KEEP_DAYS * 86_400_000,
+      ).toISOString(),
     });
     // Сам дозвіл нічого не відкриває.
     expect((await agent.get('/api/me')).status).toBe(401);

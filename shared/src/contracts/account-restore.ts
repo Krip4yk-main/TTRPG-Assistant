@@ -16,6 +16,8 @@ export interface RestorableAccountDto {
   /** `null` — нік не зберігся (рідкісний збіг під час оновлення): відновлення видасть новий. */
   nickname: string | null;
   deletedAt: string;
+  /** Коли дані зітруться самі; старий бекенд ключа не знає. */
+  eraseAt?: string;
 }
 
 /** `POST /api/auth/restore`: сесію створено. */

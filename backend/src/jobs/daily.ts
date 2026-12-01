@@ -13,6 +13,13 @@ import {
   users,
 } from '../db/schema/index.js';
 import { purgeFinishedJobs } from './queue.js';
+import {
+  eraseDeactivated,
+  purgeModeration,
+  purgeReports,
+  purgeTombstones,
+  purgeUnreadNotifications,
+} from './retention.js';
 import { purgeTelegramOutbox } from '../notifications/telegram-outbox.js';
 import { purgeRsvpDeclineNotices } from '../scheduling/reschedule.service.js';
 import { materializeSessions } from '../sessions/materialize.js';
@@ -231,6 +238,11 @@ export async function runDaily(deps: AppDeps, now = new Date()): Promise<void> {
     ['purgeRsvpDeclineNotices', () => purgeRsvpDeclineNotices(deps, now)],
     ['purgeExpiredSessions', () => purgeExpiredSessions(deps, now)],
     ['purgeErasedAcceptances', () => purgeErasedAcceptances(deps)],
+    ['purgeModeration', () => purgeModeration(deps, now)],
+    ['purgeTombstones', () => purgeTombstones(deps, now)],
+    ['purgeUnreadNotifications', () => purgeUnreadNotifications(deps, now)],
+    ['purgeReports', () => purgeReports(deps, now)],
+    ['eraseDeactivated', () => eraseDeactivated(deps, now)],
     ['clearDeletedGmContacts', () => clearDeletedGmContacts(deps.db)],
     ['anonymiseErasedAuthors', () => anonymiseErasedAuthors(deps)],
     [

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import type { RestorableAccountDto } from '@nri/shared';
+import { DEACTIVATED_KEEP_DAYS, type RestorableAccountDto } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import { revokeAllUserSessions, revokeTokenHashes } from '../auth/session.service.js';
@@ -50,7 +50,11 @@ export async function restorableAccount(
 ): Promise<RestorableAccountDto> {
   const [u] = await db.select().from(users).where(eq(users.id, access.userId));
   assertAccess(u, access);
-  return { nickname: u.deletedNickname, deletedAt: new Date(access.deletedAt).toISOString() };
+  return {
+    nickname: u.deletedNickname,
+    deletedAt: new Date(access.deletedAt).toISOString(),
+    eraseAt: new Date(access.deletedAt + DEACTIVATED_KEEP_DAYS * 86_400_000).toISOString(),
+  };
 }
 
 /** Рядок видаленого акаунта під X-блокуванням. */

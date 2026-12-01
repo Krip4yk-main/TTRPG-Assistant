@@ -127,6 +127,6 @@ describe('account dialogs', () => {
     });
     await settle();
     expect(box().textContent).toContain('account.erase.gone.loginBanned');
-    expect(uk.account.delete.forever).toContain('безстроково');
+    expect(uk.account.delete.forever).toContain('3 роки');
   });
 });

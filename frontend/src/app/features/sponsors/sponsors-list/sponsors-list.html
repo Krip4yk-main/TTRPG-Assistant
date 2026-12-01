@@ -21,7 +21,13 @@
             <nri-sponsor-logo [src]="s.logoUrl" [name]="s.name" />
             <div class="body">
               <h2 class="name">{{ s.name }}</h2>
-              <p class="description">{{ s.description }}</p>
+              <!-- Закон «Про рекламу»: усе, крім назви й логотипа, — реклама з підписом. -->
+              @if (s.description || s.websiteUrl) {
+                <p class="ad">{{ 'sponsorsList.ad' | translate }}</p>
+              }
+              @if (s.description) {
+                <p class="description">{{ s.description }}</p>
+              }
               @if (s.websiteUrl; as url) {
                 <a
                   class="website"

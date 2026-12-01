@@ -74,6 +74,10 @@ export class AccountRestore {
   /** У браузері вже є вхід в інший акаунт: відновлення його замінить. */
   protected readonly currentName = computed(() => this.auth.me()?.nickname ?? null);
   protected readonly loginParams = computed(() => returnToParams(this.returnTo()));
+  protected readonly eraseAt = computed(() => {
+    const at = this.account()?.eraseAt;
+    return at ? new Intl.DateTimeFormat('uk-UA', { dateStyle: 'long' }).format(new Date(at)) : '';
+  });
   protected readonly deletedAt = computed(() => {
     const a = this.account();
     return a ? formatDateTime(a.deletedAt, null) : '';

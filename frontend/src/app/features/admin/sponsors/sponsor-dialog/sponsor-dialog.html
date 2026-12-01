@@ -31,15 +31,13 @@
         matInput
         class="description"
         formControlName="description"
-        required
         rows="4"
         [attr.maxlength]="descriptionMax"
       ></textarea>
+      <mat-hint>{{ 'admin.sponsors.descriptionHint' | translate }}</mat-hint>
       <mat-hint align="end">{{ c.description.value.length }} / {{ descriptionMax }}</mat-hint>
       @if (c.description.getError('server'); as key) {
         <mat-error>{{ key | translate }}</mat-error>
-      } @else if (c.description.hasError('required')) {
-        <mat-error>{{ 'admin.sponsors.errors.required' | translate }}</mat-error>
       } @else if (c.description.hasError('maxlength')) {
         <mat-error>{{
           'admin.sponsors.errors.tooLong' | translate: { max: descriptionMax }

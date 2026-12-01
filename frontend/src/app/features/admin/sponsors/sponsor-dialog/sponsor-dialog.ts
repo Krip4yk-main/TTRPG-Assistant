@@ -95,7 +95,7 @@ export class SponsorDialog {
     }),
     description: new FormControl(this.data.sponsor?.description ?? '', {
       nonNullable: true,
-      validators: [trimmedRequired, Validators.maxLength(SPONSOR_DESCRIPTION_MAX)],
+      validators: [Validators.maxLength(SPONSOR_DESCRIPTION_MAX)],
     }),
     logoUrl: new FormControl(this.data.sponsor?.logoUrl ?? '', {
       nonNullable: true,
