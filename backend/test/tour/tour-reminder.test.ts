@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { newTour, TOUR_REMIND_MS, type TourState } from '@nri/shared';
+import { newTour, TOUR_REMIND_MS, TOUR_TAB_REMIND_MS, type TourState } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
   notifications,
@@ -46,12 +46,11 @@ const keysOf = async (userId: number) =>
 const PLAYER = ['search', 'gameCard', 'myGames', 'calendar', 'notifications', 'profile'];
 
 describe('tour reminder', () => {
-  it('once, a day after declining or leaving; not after a deliberate postpone', async () => {
+  it('once, a day after declining or a show that just broke off; not after a deliberate postpone', async () => {
     const declined = await newcomer();
     await declined.act({ type: 'decline' });
     const left = await newcomer();
     await left.act({ type: 'see', key: 'welcome' });
-    await left.act({ type: 'leave' });
     const postponed = await newcomer();
     await postponed.act({ type: 'see', key: 'welcome' });
     await postponed.act({ type: 'postpone' });
@@ -70,6 +69,40 @@ describe('tour reminder', () => {
       [left.id, 'tour.reminder'],
     ]);
     expect(await db.select().from(telegramOutbox)).toEqual([]);
+  });
+
+  it('at once when the person goes to another page; never twice', async () => {
+    const u = await newcomer();
+    await u.act({ type: 'start', role: 'player' });
+    await u.act({ type: 'see', key: 'search' });
+    await u.act({ type: 'leave' });
+    const list = () => db.select().from(notifications).where(eq(notifications.userId, u.id));
+    expect((await list()).map((x) => x.type)).toEqual(['tour.reminder']);
+    expect(await runTourReminders(deps, inDay())).toEqual([]);
+    await u.act({ type: 'resume' });
+    await u.act({ type: 'leave' });
+    await u.act({ type: 'decline' });
+    expect(await runTourReminders(deps, inDay())).toEqual([]);
+    expect(await list()).toHaveLength(1);
+
+    // Перезавантажили: показ триває, нагадування немає. Закрили: за десять хвилин.
+    const soon = () => new Date(Date.now() + TOUR_TAB_REMIND_MS + 1000);
+    const r = await newcomer();
+    await r.act({ type: 'see', key: 'welcome' });
+    await r.act({ type: 'leave', tab: true });
+    await r.act({ type: 'see', key: 'welcome' });
+    expect(await runTourReminders(deps, soon())).toEqual([]);
+    await r.act({ type: 'leave', tab: true });
+    expect(await runTourReminders(deps, new Date())).toEqual([]);
+    expect(await runTourReminders(deps, soon())).toEqual([r.id]);
+    expect(await db.select().from(notifications)).toHaveLength(2);
+
+    // Свідомо перенесли: запізнілий відхід нагадування не дає.
+    const p = await newcomer();
+    await p.act({ type: 'see', key: 'welcome' });
+    await p.act({ type: 'postpone' });
+    await p.act({ type: 'leave' });
+    expect(await db.select().from(notifications)).toHaveLength(2);
   });
 
   it('nothing for a banned, deleted or already trained account', async () => {

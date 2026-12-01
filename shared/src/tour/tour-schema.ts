@@ -8,7 +8,7 @@ export const tourActionSchema = z
       z.object({ type: z.literal('start'), role: z.enum(TOUR_ROLE_CHOICES) }).strict(),
       z.object({ type: z.literal('see'), key: z.string().min(1).max(64) }).strict(),
       z.object({ type: z.literal('postpone') }).strict(),
-      z.object({ type: z.literal('leave') }).strict(),
+      z.object({ type: z.literal('leave'), tab: z.literal(true).optional() }).strict(),
       z.object({ type: z.literal('decline') }).strict(),
       z.object({ type: z.literal('finish') }).strict(),
       z.object({ type: z.literal('reset') }).strict(),

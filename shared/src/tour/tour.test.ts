@@ -5,6 +5,7 @@ import {
   canResumeTour,
   hasNewTour,
   isTourDue,
+  isTourLeft,
   isTourPassed,
   isTourReminderDue,
   newTour,
@@ -13,6 +14,7 @@ import {
   TOUR_POSTPONE_MS,
   TOUR_REMIND_MS,
   TOUR_STEPS,
+  TOUR_TAB_REMIND_MS,
   tourDto,
   tourRoleOffer,
   tourRoleTraining,
@@ -119,6 +121,21 @@ describe('leaving, the reminder and passing', () => {
       expect(run(s, { type: 'resume' })).toBe(s);
     }
     expect(canResumeTour(null)).toBe(false);
+  });
+
+  it('a closed tab: due in ten minutes, unless the show goes on; then another page counts', () => {
+    const closed = run(newTour(), start('player'), 'search', { type: 'leave', tab: true });
+    expect(at(closed, TOUR_TAB_REMIND_MS - 1)).toBe(false);
+    expect(at(closed, TOUR_TAB_REMIND_MS)).toBe(true);
+    expect(isTourLeft(closed)).toBe(false);
+    expect(parseTour(JSON.parse(JSON.stringify(closed)))).toEqual(closed);
+    const reloaded = run(closed, 'search');
+    expect(reloaded.status).toBe('active');
+    expect(reloaded.leftTab).toBeUndefined();
+    expect(at(reloaded, TOUR_TAB_REMIND_MS)).toBe(false);
+    expect(isTourLeft(run(reloaded, leave))).toBe(true);
+    expect(isTourLeft(run(closed, leave))).toBe(true);
+    expect(isTourLeft(run(closed, leave, type('postpone')))).toBe(false);
   });
 
   it('coming back clears the mark; leaving keeps the place', () => {

@@ -595,7 +595,7 @@ export class TourService {
     const run = this.run;
     if (!run) return;
     this.remember(run.steps[run.index]!, true);
-    this.api.actAndLeave({ type: 'leave' });
+    this.api.actAndLeave({ type: 'leave', tab: true });
   };
 
   /** Сторінку повернуто з кешу браузера (bfcache): вона знову відкрита, запис — не «залишено». */

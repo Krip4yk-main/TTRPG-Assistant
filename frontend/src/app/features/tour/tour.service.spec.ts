@@ -680,7 +680,9 @@ describe('TourService', () => {
       const [url, init] = fetchSpy.mock.calls[0]!;
       expect(url).toBe('/api/me/tour');
       expect(init).toMatchObject({ method: 'POST', keepalive: true });
-      expect(JSON.parse(String(init!.body))).toEqual({ action: { type: 'leave' } });
+      expect(JSON.parse(String(init!.body))).toEqual({
+        action: { type: 'leave', tab: true },
+      });
       expect(Object.keys(init!.headers!)).toContain('X-CSRF-Token');
       expect(JSON.parse(sessionStorage.getItem('nri.tour')!)).toMatchObject({ left: true });
       const back = new Event('pageshow') as Event & { persisted?: boolean };

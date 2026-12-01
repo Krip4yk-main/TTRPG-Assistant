@@ -38,8 +38,13 @@ export const TOUR_STATUSES = ['new', 'active', 'postponed', 'done', 'declined'] 
 export type TourStatus = (typeof TOUR_STATUSES)[number];
 /** На скільки переносить «Перенести» (і обірваний показ). */
 export const TOUR_POSTPONE_MS = 24 * 60 * 60 * 1000;
-/** Через скільки після відмови чи покинутого показу — одноразове нагадування. */
+/**
+ * Через скільки після відмови чи обірваного без сліду показу — одноразове нагадування (перейшли на
+ * іншу сторінку сайту — одразу).
+ */
 export const TOUR_REMIND_MS = 24 * 60 * 60 * 1000;
+/** Закрито вкладку: стільки показ ще продовжується (перезавантаження, вхід), далі — нагадування. */
+export const TOUR_TAB_REMIND_MS = 10 * 60 * 1000;
 
 /** Стан на акаунті (`users.tour`); `null` замість стану — навчання саме не відкривається. */
 export interface TourState {
@@ -60,6 +65,8 @@ export interface TourState {
   offeredOtherRole: boolean;
   /** Коли відмовились чи пішли, не відповівши (ISO); свідоме «Перенести» його прибирає. */
   leftAt?: string;
+  /** Пішли разом із вкладкою: показ ще може продовжитись. */
+  leftTab?: true;
   /** Коли вперше пройдено до кінця (ISO). */
   finishedAt?: string;
   /** Про непройдене навчання вже нагадано (раз назавжди). */
@@ -72,8 +79,8 @@ export type TourAction =
   /** Картку кроку показано (зокрема `welcome`); невідомий ключ нічого не змінює. */
   | { type: 'see'; key: string }
   | { type: 'postpone' }
-  /** Пішли з показу, не відповівши: інша сторінка сайту чи закрита вкладка. */
-  | { type: 'leave' }
+  /** Пішли, не відповівши: інша сторінка сайту або (`tab`) закрита чи перезавантажена вкладка. */
+  | { type: 'leave'; tab?: true }
   | { type: 'decline' }
   | { type: 'finish' }
   | { type: 'reset' }
@@ -156,6 +163,7 @@ export function parseTour(raw: unknown, steps: Steps = TOUR_STEPS): TourState | 
     step: null,
     offeredOtherRole: offeredOtherRole === true,
     ...(iso(raw['leftAt']) ? { leftAt: raw['leftAt'] as string } : {}),
+    ...(iso(raw['leftAt']) && raw['leftTab'] === true ? { leftTab: true } : {}),
     ...(iso(raw['finishedAt']) ? { finishedAt: raw['finishedAt'] as string } : {}),
     ...(raw['reminded'] === true ? { reminded: true } : {}),
   };
@@ -223,6 +231,17 @@ export function isTourPassed(state: TourState | null, steps: Steps = TOUR_STEPS)
   return state.status === 'done' && !!role && stepsOf(role, steps).every((s) => seen[s.key]);
 }
 
+/** Пішли на іншу сторінку, не відповівши, — нагадати одразу (раз назавжди). */
+export function isTourLeft(state: TourState | null, steps: Steps = TOUR_STEPS): boolean {
+  return (
+    !!state?.leftAt &&
+    !state.leftTab &&
+    state.status === 'postponed' &&
+    !state.reminded &&
+    !isTourPassed(state, steps)
+  );
+}
+
 /**
  * Чи час нагадати про непройдене навчання: відмовились або пішли, не відповівши (зокрема показ
  * обірвався), і минула доба. Свідомо перенесене й те, якого ще не показували, — ні.
@@ -235,7 +254,8 @@ export function isTourReminderDue(
   if (!state || state.reminded || isTourPassed(state, steps)) return false;
   // Давня відмова (до цієї позначки) часу не має.
   const left = state.leftAt
-    ? Date.parse(state.leftAt) + TOUR_REMIND_MS <= now.getTime()
+    ? Date.parse(state.leftAt) + (state.leftTab ? TOUR_TAB_REMIND_MS : TOUR_REMIND_MS) <=
+      now.getTime()
     : state.status === 'declined';
   if (state.status === 'declined') return left;
   if (state.status === 'postponed') return !!state.leftAt && left;
@@ -304,14 +324,19 @@ export function applyTour(
         : { ...stayed(state), status: 'postponed', postponedUntil: until };
     case 'leave':
       // Вже перенесене (свідомо — теж) запізнілий відхід не міняє.
-      if (isFinished(state) || (state.status === 'postponed' && !isTourDue(state, now))) {
+      // Відхід із вкладкою, після якого показ продовжився, — не відповідь: діє новий.
+      if (
+        isFinished(state) ||
+        (state.status === 'postponed' && !state.leftTab && !isTourDue(state, now))
+      ) {
         return state;
       }
       return {
-        ...state,
+        ...stayed(state),
         status: 'postponed',
         postponedUntil: until,
         leftAt: now.toISOString(),
+        ...(action.tab ? { leftTab: true as const } : {}),
       };
     case 'decline':
     case 'finish': {
@@ -364,6 +389,7 @@ export function applyTour(
 function stayed(state: TourState): TourState {
   const next = { ...state };
   delete next.leftAt;
+  delete next.leftTab;
   return next;
 }
 
@@ -381,8 +407,9 @@ function see(state: TourState, rawKey: string, now: Date, until: string, steps: 
   if (finished) return seen === state.seen ? state : { ...state, seen };
   const at = (k: TourStepKey | null) => (k ? (state.run?.indexOf(k) ?? -1) : -1);
   const step = at(key) > at(state.step) ? key : state.step;
-  // Перенесене (зокрема в іншій вкладці) лишається перенесеним, доки строк не минув.
-  if (state.status === 'postponed' && !isTourDue(state, now)) {
+  // Перенесене (зокрема в іншій вкладці) лишається перенесеним, доки строк не минув; пішли разом
+  // із вкладкою, а картку показано знову — показ триває.
+  if (state.status === 'postponed' && !state.leftTab && !isTourDue(state, now)) {
     return seen === state.seen && step === state.step ? state : { ...state, seen, step };
   }
   return { ...stayed(state), seen, step, status: 'active', postponedUntil: until };
