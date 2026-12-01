@@ -14,6 +14,11 @@ import { loadSession, requireActive, requireAuth } from './auth/session.middlewa
 import { internalRouter } from './internal/internal.routes.js';
 import { usersRouter } from './users/users.routes.js';
 import { catalogRouter } from './catalog/catalog.routes.js';
+import {
+  adminAchievementsRouter,
+  myAchievementsRouter,
+  userAchievementsRouter,
+} from './achievements/achievements.routes.js';
 import { adminCatalogRouter } from './catalog/catalog.admin.routes.js';
 import { adminSponsorsRouter, publicSponsorsRouter } from './sponsors/sponsors.routes.js';
 import {
@@ -166,8 +171,10 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/me/text-alerts', myTextAlertsRouter(deps));
   app.use('/api/me/calendar-import', calendarImportRouter(deps));
   app.use('/api/me/calendar-feed', calendarFeedRouter(deps));
+  app.use('/api/me/achievements', myAchievementsRouter(deps));
   app.use('/api/me', calendarRouter(deps));
   app.use('/api/me', usersRouter(deps));
+  app.use('/api/users', userAchievementsRouter(deps));
   app.use('/api/users', publicUsersRouter(deps));
   app.use('/api/catalog', catalogRouter(deps));
   app.use('/api/games/:id/applications', gameApplicationsRouter(deps));
@@ -192,6 +199,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/admin/sponsors', adminSponsorsRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
+  app.use('/api/admin/users', adminAchievementsRouter(deps));
   app.use('/api/admin', adminSanctionsRouter(deps));
   app.use('/api/admin', adminRouter(deps));
   app.use('/api/og', ogRouter(deps));

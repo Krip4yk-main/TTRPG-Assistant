@@ -17,6 +17,7 @@ import * as notifications from './notifications.js';
 import * as polls from './polls.js';
 import * as profiles from './profiles.js';
 import * as ratings from './ratings.js';
+import * as achievements from './achievements.js';
 import * as savedSearches from './saved-searches.js';
 import * as scheduling from './scheduling.js';
 import * as sessions from './sessions.js';
@@ -45,6 +46,7 @@ export * from './notifications.js';
 export * from './polls.js';
 export * from './profiles.js';
 export * from './ratings.js';
+export * from './achievements.js';
 export * from './saved-searches.js';
 export * from './scheduling.js';
 export * from './sessions.js';
@@ -81,5 +83,6 @@ export const schema = {
   ...testerReports,
   ...textAlerts,
   ...sponsors,
+  ...achievements,
   ...savedSearches,
 };

@@ -7,6 +7,7 @@ import {
   type profileInputSchema,
 } from '@nri/shared';
 import type { z } from 'zod';
+import { profileAchievements } from '../achievements/achievements.service.js';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
@@ -159,6 +160,8 @@ export async function getPublicProfile(
   // Сховані ігри бачать лише власник профілю й персонал; решті вони не потрапляють навіть у вибірку.
   const showHidden = await canSeeHiddenGames(deps, u.id, viewer);
   const { asGm, asPlayer } = await listProfileGames(deps, u.id, viewer, showHidden);
+  const achievements = await profileAchievements(deps, u.id, viewer);
+  if (achievements) dto.achievements = achievements;
   dto.gamesAsGm = asGm;
   dto.gamesAsPlayer = asPlayer;
   if (showHidden) {

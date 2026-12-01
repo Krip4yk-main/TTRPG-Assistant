@@ -130,7 +130,7 @@ export function renderNotification(
     from: formatWhenWindow(params.from, params.fromWindowMinutes, t, tz) ?? t('notify.unknownTime'),
     offset: offsetPhrase(params.offsetMin, t),
     ratee: params.ratee?.nickname || t('notify.someone'),
-    count: String(params.count ?? 0),
+    count: String(params.achievements?.length ?? params.count ?? 0),
     complaints: unitPhrase('complaints', params.count, t),
     appeals: unitPhrase('appeals', params.appeals, t),
     texts: unitPhrase('texts', params.texts, t),
@@ -176,6 +176,10 @@ export function renderNotification(
     // Майстер уточнив приблизний час (з вікна — на точний) — окремий текст.
     if (kind === 'session.rescheduled' && params.fromWindowMinutes && !params.startWindowMinutes) {
       key = 'notify.session.rescheduled_pinned';
+    }
+    // Кілька ачівок одним сповіщенням — лише скільки (назви — на сайті).
+    if (kind === 'achievement.earned' && (params.achievements?.length ?? 0) > 1) {
+      key = 'notify.achievement.earned_many';
     }
     // «Не буду» кількох учасників одним сповіщенням — «X та ще N».
     if (kind === 'session.rsvp_declined' && (params.count ?? 0) > 0) {

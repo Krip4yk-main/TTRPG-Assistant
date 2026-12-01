@@ -122,6 +122,8 @@ const TABLES = [
   'game_term_changes',
   'channel_posts',
   'games',
+  'user_achievements',
+  'achievement_settings',
   'availability_busy_dates',
   'availability_busy_slots',
   'availability_slots',

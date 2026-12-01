@@ -47,6 +47,7 @@ describe('notification contracts', () => {
       'tester.report',
       'staff.telegram_required',
       'search.digest',
+      'achievement.earned',
     ];
     for (const t of NOTIFICATION_TYPES) {
       if (!notFromEvents.includes(t) && !t.startsWith('rating.')) expect(EVENT_TYPES).toContain(t);
@@ -84,11 +85,11 @@ describe('notification contracts', () => {
     ).toBe(false);
   });
 
-  it('defaults: all telegram categories on except discovery, offsets 24h and 1h', () => {
+  it('defaults: all telegram categories on except discovery and achievements, offsets 24h and 1h', () => {
     const d = defaultNotificationPrefs();
     const off = Object.entries(d.telegram).flatMap(([c, on]) => (on ? [] : [c]));
-    expect(off).toEqual(['discovery']);
-    expect(d.site).toEqual({ schedule: true, discovery: false });
+    expect(off).toEqual(['discovery', 'achievements']);
+    expect(d.site).toEqual({ schedule: true, discovery: false, achievements: true });
     expect(d.reminderOffsets).toEqual([1440, 60]);
     expect(d.telegram.ratings).toBe(true);
     expect(d.telegram.moderation).toBe(true);

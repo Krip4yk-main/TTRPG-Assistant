@@ -1,4 +1,12 @@
 import {
+  ACHIEVEMENTS_DAILY_AT_UTC,
+  ACHIEVEMENTS_DAILY_JOB,
+  ACHIEVEMENTS_EVERY_MS,
+  ACHIEVEMENTS_JOB,
+  runDailyAchievements,
+  runRecentAchievements,
+} from '../achievements/award.job.js';
+import {
   APPLICATIONS_HOUSEKEEPING_EVERY_MS,
   APPLICATIONS_HOUSEKEEPING_JOB,
   runApplicationsHousekeeping,
@@ -178,6 +186,16 @@ export function registerJobs(): void {
     await runApplicationsHousekeeping(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
   });
   registerRecurring(APPLICATIONS_HOUSEKEEPING_JOB, { everyMs: APPLICATIONS_HOUSEKEEPING_EVERY_MS });
+
+  // Ачівки: недавно зачеплені люди кожні 10 хв, усі — раз на добу; ідемпотентно (INSERT IGNORE).
+  registerHandler(ACHIEVEMENTS_JOB, async (deps, _payload, job) => {
+    await runRecentAchievements(deps, job.runAt);
+  });
+  registerRecurring(ACHIEVEMENTS_JOB, { everyMs: ACHIEVEMENTS_EVERY_MS });
+  registerHandler(ACHIEVEMENTS_DAILY_JOB, async (deps) => {
+    await runDailyAchievements(deps);
+  });
+  registerRecurring(ACHIEVEMENTS_DAILY_JOB, { dailyAtUtc: ACHIEVEMENTS_DAILY_AT_UTC });
 
   // Персонал без Telegram: одне сповіщення «прив'яжи Telegram» назавжди (умовний UPDATE).
   registerHandler(STAFF_TELEGRAM_JOB, async (deps, _payload, job) => {

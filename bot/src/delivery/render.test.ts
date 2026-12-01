@@ -37,8 +37,18 @@ describe('renderNotification', () => {
     'staff.telegram_required',
     // Без однієї гри: перелік нових.
     'search.digest',
+    // Без гри: здобуті ачівки.
+    'achievement.earned',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
+
+  it('achievement.earned: one and several, with the count and a link', () => {
+    const one = render('achievement.earned', { achievements: ['first_session'] });
+    expect(one.text).toContain('нова ачівка');
+    expect(one.text).toContain(`${SITE}/achievements`);
+    const many = render('achievement.earned', { achievements: ['a', 'b', 'c'] });
+    expect(many.text).toContain('нові ачівки: 3');
+  });
 
   it.each(gameTypes)('%s: has a real template, game title and site link', (kind) => {
     const { text } = render(kind, { ...base, offsetMin: 60, reason: 'Хворію' });

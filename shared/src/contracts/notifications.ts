@@ -14,20 +14,26 @@ export const NOTIFICATION_CATEGORIES = [
   'moderation',
   'schedule',
   'discovery',
+  'achievements',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
 /**
  * Категорії, які можна вимкнути й на сайті (не лише в Telegram): «Розклад» — голосування за
  * час, нагадування про календар, пропозиції перенесення (Plan 12); «Нові ігри» — зведення за
- * збереженими фільтрами (План 33). Вимкнена — сповіщення цієї категорії не створюються взагалі (ні
+ * збереженими фільтрами (План 33); «Ачівки». Вимкнена — сповіщення цієї категорії не створюються взагалі (ні
  * на сайті, ні в Telegram).
  */
-export const SITE_OPTIONAL_CATEGORIES = ['schedule', 'discovery'] as const;
+export const SITE_OPTIONAL_CATEGORIES = ['schedule', 'discovery', 'achievements'] as const;
 export type SiteOptionalCategory = (typeof SITE_OPTIONAL_CATEGORIES)[number];
 
-/** Категорії, вимкнені за замовчуванням і на сайті, і в Telegram: лише за явним бажанням. */
+/** Категорії, вимкнені за замовчуванням на сайті (і в Telegram): лише за явним бажанням. */
 export const OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = ['discovery'];
+/** Вимкнені за замовчуванням у Telegram: на сайті досить. */
+export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = [
+  ...OFF_BY_DEFAULT_CATEGORIES,
+  'achievements',
+];
 
 /**
  * Типи сповіщень (`notifications.type`): доменні події, що когось сповіщають,
@@ -70,7 +76,8 @@ export const OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = ['disc
  * `moderation`, План 20): `staff.telegram_required` — модератору/адміну/власнику без прив'язаного
  * Telegram, один раз назавжди: прив'язати Telegram (без параметрів, лише на сайті). Нові ігри (не
  * з подій, `discovery`): `search.digest` — щоденне зведення за збереженими фільтрами (`games`,
- * `more`). Текст —
+ * `more`). Ачівки (не з подій, `achievements`): `achievement.earned` — здобуті за один прохід
+ * (`achievements` — ключі каталогу). Текст —
  * `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
@@ -122,6 +129,7 @@ export const NOTIFICATION_TYPES = [
   'tester.report',
   'staff.telegram_required',
   'search.digest',
+  'achievement.earned',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -224,6 +232,8 @@ export interface NotificationParams {
   games?: { id: number; title: string }[];
   /** Знайшлося більше, ніж у `games`. */
   more?: boolean;
+  /** Здобуті ачівки (`achievement.earned`): ключі каталогу, раніші першими. */
+  achievements?: string[];
   /** Початок підсумку сесії з «…», якщо обрізано (`session.summary`). */
   excerpt?: string;
   /** Чому закрилось голосування (`poll.closed`). */
@@ -315,9 +325,10 @@ export const defaultQuietHours = (): QuietHours => ({
 });
 
 /**
- * Тіло `PUT /api/me/notification-prefs` — повна заміна налаштувань. `site` (і ключ `discovery` у
- * ньому), `quietHours` (і ключі `schedule`, `discovery` у `telegram`) можна не передавати — тоді лишається збережене значення (сумісність зі
- * старими клієнтами).
+ * Тіло `PUT /api/me/notification-prefs` — повна заміна налаштувань. `site` (і ключі `discovery`,
+ * `achievements` у ньому), `quietHours` (і ключі `schedule`, `discovery`, `achievements` у
+ * `telegram`) можна не передавати — тоді лишається збережене значення (сумісність зі старими
+ * клієнтами).
  */
 export const notificationPrefsInputSchema = z
   .object({
@@ -326,10 +337,15 @@ export const notificationPrefsInputSchema = z
         ...telegramPrefsShape,
         schedule: z.boolean().optional(),
         discovery: z.boolean().optional(),
+        achievements: z.boolean().optional(),
       })
       .strict(),
     site: z
-      .object({ ...sitePrefsShape, discovery: z.boolean().optional() })
+      .object({
+        ...sitePrefsShape,
+        discovery: z.boolean().optional(),
+        achievements: z.boolean().optional(),
+      })
       .strict()
       .optional(),
     quietHours: quietHoursSchema.optional(),
@@ -354,12 +370,13 @@ export interface NotificationPrefsDto {
 }
 
 const onByDefault = (c: NotificationCategory): boolean => !OFF_BY_DEFAULT_CATEGORIES.includes(c);
+const telegramByDefault = (c: NotificationCategory): boolean =>
+  !TELEGRAM_OFF_BY_DEFAULT_CATEGORIES.includes(c);
 
 export const defaultNotificationPrefs = (): NotificationPrefsDto => ({
-  telegram: Object.fromEntries(NOTIFICATION_CATEGORIES.map((c) => [c, onByDefault(c)])) as Record<
-    NotificationCategory,
-    boolean
-  >,
+  telegram: Object.fromEntries(
+    NOTIFICATION_CATEGORIES.map((c) => [c, telegramByDefault(c)]),
+  ) as Record<NotificationCategory, boolean>,
   site: Object.fromEntries(SITE_OPTIONAL_CATEGORIES.map((c) => [c, onByDefault(c)])) as Record<
     SiteOptionalCategory,
     boolean
@@ -380,6 +397,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
     return !p.count && p.texts ? '/admin/texts' : '/admin/complaints';
   }
   if (type === 'complaint.resolved') return '/';
+  if (type === 'achievement.earned') return '/achievements';
   if (type === 'tester.report') return '/admin/tester-reports';
   // Персонал без Telegram — до налаштувань акаунта (там прив'язується Telegram).
   if (type === 'staff.telegram_required') return '/account';

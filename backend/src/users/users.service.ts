@@ -27,6 +27,7 @@ import {
 import { isDeadlock, isDuplicateKey, retryDeadlock } from '../db/errors.js';
 import { upsertTombstone } from '../auth/identity.service.js';
 import {
+  achievementSettings,
   applicationConstraintResponses,
   authIdentities,
   availabilityBusyDates,
@@ -40,6 +41,7 @@ import {
   gameTermChanges,
   gmBlacklist,
   hiddenProfileGames,
+  userAchievements,
   legalAcceptances,
   notes,
   notificationPrefs,
@@ -723,6 +725,8 @@ async function erasePersonalData(
     authIdentities,
     userProfiles,
     hiddenProfileGames,
+    achievementSettings,
+    userAchievements,
     availabilitySlots,
     availabilityBusySlots,
     availabilityBusyDates,

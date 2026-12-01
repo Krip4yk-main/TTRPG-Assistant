@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ProfileAchievementsDto } from './achievements.js';
 import type { GameCardDto, RestrictedGameDto } from './games.js';
 import type { UserRatingsDto } from './ratings.js';
 import type { UserStatus } from './me.js';
@@ -96,6 +97,8 @@ export interface PublicProfileDto {
    * а самого поля — у JSON.
    */
   hiddenGameIds?: number[];
+  /** Ачівки; сховано від глядача, видалений чи старий сервер — поля немає. */
+  achievements?: ProfileAchievementsDto;
   /** Опубліковані рейтинги (лише зрізи пачок); видалений користувач — усі `null`. */
   ratings: UserRatingsDto;
 }

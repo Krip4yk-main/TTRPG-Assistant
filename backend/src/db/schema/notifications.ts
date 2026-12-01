@@ -33,6 +33,7 @@ const NOTIFICATION_CATEGORIES = [
   'moderation',
   'schedule',
   'discovery',
+  'achievements',
 ] as const satisfies NotificationCategory[];
 
 const id = (name: string) => bigint(name, { mode: 'number', unsigned: true });

@@ -491,6 +491,13 @@
       "when": 1796047665171,
       "tag": "0069_plan43_busy_slots",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "5",
+      "when": 1796113024040,
+      "tag": "0070_plan44_achievements",
+      "breakpoints": true
     }
   ]
 }
