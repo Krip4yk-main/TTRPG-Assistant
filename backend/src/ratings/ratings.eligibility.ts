@@ -529,7 +529,7 @@ export async function openRatingSets(
   const people = [...new Set([...raterOf, ...sets.flatMap((s) => s.rateeIds)])];
   const [active, given] = await Promise.all([
     q
-      .select({ id: users.id })
+      .select({ id: users.id, isBanned: users.isBanned })
       .from(users)
       .where(and(inArray(users.id, people), eq(users.status, 'active'))),
     q
@@ -548,10 +548,12 @@ export async function openRatingSets(
       ),
   ]);
   const isActive = new Set(active.map((u) => u.id));
+  // Заблокований не оцінює (тож і не сповіщається), але оцінити його ще можуть.
+  const canRate = new Set(active.filter((u) => !u.isBanned).map((u) => u.id));
   const done = new Set(given.map((r) => `${r.raterId}:${r.gameId}:${r.slotKey}:${r.rateeId}`));
   return sets.flatMap((s, i) => {
     const raterId = raterOf[i]!;
-    if (!isActive.has(raterId)) return [];
+    if (!canRate.has(raterId)) return [];
     const slot = slotOf(s.sessionId);
     const openRateeIds = s.rateeIds
       .filter((u) => isActive.has(u) && !done.has(`${raterId}:${s.gameId}:${slot}:${u}`))

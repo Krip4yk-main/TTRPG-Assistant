@@ -659,7 +659,9 @@ describe('erase forever', () => {
     });
     await (await granted()).send('post', '/api/auth/restore/erase');
     const rows = await db.select().from(identityTombstones);
-    expect(rows.map((r) => r.isBanned).sort()).toEqual([false, true]);
+    // Заблокований — за колишнім власником; поруч — рядки стертого.
+    expect(rows.filter((r) => r.isBanned).map((r) => r.userId)).toEqual([null]);
+    expect(rows.filter((r) => r.userId === u.id).every((r) => !r.isBanned)).toBe(true);
     expect((await userRow(u.id)).status).toBe('deleted');
   });
 });

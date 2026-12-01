@@ -331,7 +331,7 @@ export async function claimOutbox(
       const outdated = linked.filter(
         (r) => isWipeNotice(r.params) && !wipeDates.has(r.notificationId),
       );
-      const deferred = await deferQuiet(
+      const { deferred, silent } = await deferQuiet(
         tx,
         linked.filter(
           (r) =>
@@ -396,7 +396,12 @@ export async function claimOutbox(
       );
       return live.map((r, i) =>
         toItem(
-          { ...r, params: params[i]!, attempts: r.attempts + 1 },
+          {
+            ...r,
+            params: params[i]!,
+            attempts: r.attempts + 1,
+            silent: r.silent || silent.has(r.id),
+          },
           themeOf.get(r.userId) ?? DEFAULT_THEME,
         ),
       );
@@ -405,15 +410,19 @@ export async function claimOutbox(
   );
 }
 
-/** Відкладає рядки, чиї одержувачі зараз у тихих годинах (крім термінових); повертає їхні id. */
+/**
+ * Рядки, чиї одержувачі зараз у тихих годинах: відкладає до їхнього кінця (`deferred`), а термінові
+ * й ті, що до кінця тихих годин застаріють, віддає без звуку (`silent`; X-Card — зі звуком).
+ */
 async function deferQuiet(
   tx: Tx,
   rows: (typeof telegramOutbox.$inferSelect)[],
   zoneOf: ReadonlyMap<number, string>,
   now: Date,
-): Promise<Set<number>> {
-  const out = new Set<number>();
-  if (rows.length === 0) return out;
+): Promise<{ deferred: Set<number>; silent: Set<number> }> {
+  const deferred = new Set<number>();
+  const silent = new Set<number>();
+  if (rows.length === 0) return { deferred, silent };
   const prefs = await tx
     .select({
       userId: notificationPrefs.userId,
@@ -430,11 +439,16 @@ async function deferQuiet(
       quietOf.get(r.userId) ?? defaultQuietHours(),
       zoneOf.get(r.userId) ?? 'Europe/Kyiv',
     );
-    if (end === null || isUrgent(r.kind, r.params, now, end)) continue;
-    out.add(r.id);
+    if (end === null || isAlwaysUrgent(r.kind)) continue;
+    const stale = end.getTime() - r.createdAt.getTime() >= OUTBOX_STALE_MS;
+    if (stale || isUrgent(r.kind, r.params, now, end)) {
+      silent.add(r.id);
+      continue;
+    }
+    deferred.add(r.id);
     await tx.update(telegramOutbox).set({ nextTryAt: end }).where(eq(telegramOutbox.id, r.id));
   }
-  return out;
+  return { deferred, silent };
 }
 
 async function existsOr404(db: Db, id: number): Promise<void> {

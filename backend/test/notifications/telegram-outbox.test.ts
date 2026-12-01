@@ -585,12 +585,20 @@ describe('quiet hours (Task 5)', () => {
     // Бот лежав і піднявся о 23:30.
     const night = at('2026-12-01T21:30:00Z');
     const got = await claimOutbox({ db }, { limit: 10 }, night);
-    expect(got.map((x) => x.id)).toEqual([soon.id]);
+    expect(got.map((x) => [x.id, x.silent])).toEqual([[soon.id, true]]);
     const [held] = await db.select().from(telegramOutbox).where(eq(telegramOutbox.id, usual.id));
     expect(held).toMatchObject({ attempts: 0, status: 'pending' });
     expect(held!.nextTryAt.toISOString()).toBe('2026-12-02T06:00:00.000Z');
     const morning = await claimOutbox({ db }, { limit: 10 }, at('2026-12-02T06:01:00Z'));
     expect(morning.map((x) => x.id)).toContain(usual.id);
+    // До кінця тихих годин застаріло б — віддається без звуку, а не губиться.
+    const old = await enqueueAt(u, at('2026-12-02T07:00:00Z'));
+    await db
+      .update(telegramOutbox)
+      .set({ createdAt: at('2026-12-01T22:00:00Z'), nextTryAt: at('2026-12-01T22:00:00Z') })
+      .where(eq(telegramOutbox.id, old.id));
+    const late = await claimOutbox({ db }, { limit: 10 }, at('2026-12-02T21:30:00Z'));
+    expect(late.map((x) => [x.id, x.silent])).toContainEqual([old.id, true]);
   });
 
   it('12:00 Kyiv → at once', async () => {

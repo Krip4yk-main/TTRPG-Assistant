@@ -350,6 +350,7 @@ describe('NoteEditor', () => {
     show(false);
     expect(load).not.toHaveBeenCalled();
     show(true);
+    await tick();
     expect(load).toHaveBeenCalledTimes(1);
   });
 

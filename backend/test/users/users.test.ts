@@ -814,8 +814,15 @@ describe('DELETE /api/me', () => {
     await db.insert(authIdentities).values({ userId: u.id, provider: 'telegram', subject: '777' });
     await eraseAccount(deps, u.id);
     const rows = await db.select().from(identityTombstones);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.isBanned).toBe(true);
+    expect(rows.map((r) => [r.userId, r.isBanned])).toEqual(
+      expect.arrayContaining([
+        [null, true],
+        [u.id, false],
+      ]),
+    );
+    await expect(
+      resolveLogin(deps, { provider: 'telegram', subject: '777', displayName: 'x' }),
+    ).rejects.toMatchObject({ code: 'IDENTITY_BANNED' });
   });
 
   async function insertGame(

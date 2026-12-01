@@ -36,6 +36,9 @@ type Status = 'loading' | 'loadError' | 'idle' | 'saving' | 'saved' | 'conflict'
 
 let nextId = 0;
 
+/** Скільки після повернення на сторінку чекати збереження, розпочатого на виході. */
+const HIDE_SAVE_WAIT_MS = 3000;
+
 /**
  * Текстова нотатка з автозбереженням (простий текст із переносами рядків, ≤ 200 000 символів).
  *
@@ -90,13 +93,20 @@ export class NoteEditor implements OnInit {
   private readonly onPageHide = () => this.flushOnPageHide();
   /**
    * Сторінка з кешу «назад»: версія могла застаріти (зокрема через власне збереження з
-   * `flushOnPageHide`) — перечитуємо; свій незбережений текст відновлює його копія.
+   * `flushOnPageHide`, на яке спершу чекаємо) — перечитуємо; свій незбережений текст лишається
+   * (`restore` порівнює його з актуальним).
    */
   private readonly onPageShow = (e: PageTransitionEvent) => {
     if (!e.persisted || this.inFlight || this.conflict()) return;
     if (this.status() === 'gone' || this.status() === 'loading') return;
-    if (this.body() === this.savedBody || this.readDraft() !== null) this.retryLoad();
+    void this.hideSave.then(() => {
+      if (this.destroyed || this.inFlight || this.conflict()) return;
+      if (this.body() === this.savedBody) void this.load();
+      else void this.restore(this.body());
+    });
   };
+  /** Збереження, розпочате під час виходу зі сторінки (не довше `HIDE_SAVE_WAIT_MS`). */
+  private hideSave: Promise<unknown> = Promise.resolve();
 
   constructor() {
     window.addEventListener('pagehide', this.onPageHide);
@@ -319,13 +329,15 @@ export class NoteEditor implements OnInit {
     if (body === this.savedBody) return;
     this.keepDraft();
     try {
-      void fetch(this.source().url, {
+      const save = fetch(this.source().url, {
         method: 'PUT',
         keepalive: true,
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
         body: JSON.stringify({ body, version: this.version }),
       }).catch(() => undefined);
+      const cap = new Promise((r) => setTimeout(r, HIDE_SAVE_WAIT_MS));
+      this.hideSave = Promise.race([save, cap]);
     } catch {
       // keepalive недоступний — копія в localStorage лишається.
     }

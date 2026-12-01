@@ -15,6 +15,7 @@ import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
 import { complaints, games, users } from '../db/schema/index.js';
 import { isHiddenFromNonGm } from '../games/games.visibility.js';
+import { retryDeadlock } from '../db/errors.js';
 import { AppError } from '../http/errors.js';
 import {
   createNotification,
@@ -104,36 +105,39 @@ export async function submitComplaint(
     if (isHiddenFromNonGm(g)) throw new AppError(404, 'NOT_FOUND');
     targetGameId = g.id;
   }
-  return deps.db.transaction(async (tx) => {
-    // Рядок автора серіалізує його скарги: подвійне натискання не дасть двох.
-    await tx.select({ id: users.id }).from(users).where(eq(users.id, reporterId)).for('update');
-    const [open] = await tx
-      .select({ id: complaints.id })
-      .from(complaints)
-      .where(
-        and(
-          eq(complaints.reporterId, reporterId),
-          targetUserId !== null
-            ? eq(complaints.targetUserId, targetUserId)
-            : eq(complaints.targetGameId, targetGameId!),
-          eq(complaints.reason, input.reason),
-          eq(complaints.status, 'new'),
-        ),
-      )
-      .limit(1);
-    if (open) throw new AppError(409, 'COMPLAINT_DUPLICATE');
-    const [res] = await tx
-      .insert(complaints)
-      .values({
-        reporterId,
-        targetUserId,
-        targetGameId,
-        reason: input.reason,
-        message: input.message,
-      })
-      .$returningId();
-    return { id: res!.id };
-  });
+  // Зустрічні скарги двох людей одна на одну можуть зачекати одна на одну (FK цілі) — повторюємо.
+  return retryDeadlock(() =>
+    deps.db.transaction(async (tx) => {
+      // Рядок автора серіалізує його скарги: подвійне натискання не дасть двох.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, reporterId)).for('update');
+      const [open] = await tx
+        .select({ id: complaints.id })
+        .from(complaints)
+        .where(
+          and(
+            eq(complaints.reporterId, reporterId),
+            targetUserId !== null
+              ? eq(complaints.targetUserId, targetUserId)
+              : eq(complaints.targetGameId, targetGameId!),
+            eq(complaints.reason, input.reason),
+            eq(complaints.status, 'new'),
+          ),
+        )
+        .limit(1);
+      if (open) throw new AppError(409, 'COMPLAINT_DUPLICATE');
+      const [res] = await tx
+        .insert(complaints)
+        .values({
+          reporterId,
+          targetUserId,
+          targetGameId,
+          reason: input.reason,
+          message: input.message,
+        })
+        .$returningId();
+      return { id: res!.id };
+    }),
+  );
 }
 
 // ---------- видимість для персоналу ----------
