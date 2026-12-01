@@ -10,6 +10,7 @@ import {
   gameContentWarnings,
   gameMembers,
   gameSafetyTopics,
+  gameSessions,
   games,
   gameSystems,
   genres,
@@ -222,9 +223,15 @@ describe('POST /api/games/search — filters', () => {
       weekdays: [1],
       startsAt: new Date(Date.now() - 14 * DAY_MS),
     });
+    await db.insert(gameSessions).values({
+      gameId: runningCampaign,
+      startsAt: new Date(Date.now() + 3 * DAY_MS),
+      durationMinutes: 240,
+      origin: 'manual',
+    });
     const soonest = ids(await search({ sort: 'soonest' }));
     expect(soonest).not.toContain(pastOneShot);
-    expect(soonest).toEqual([runningCampaign, futureOneShot]);
+    expect(soonest).toEqual([futureOneShot, runningCampaign]);
     expect(ids(await search({ sort: 'newest' }))).not.toContain(pastOneShot);
   });
 
@@ -469,6 +476,39 @@ describe('POST /api/games/search — paging and visibility', () => {
     expect(second.body.items).toHaveLength(5);
     expect(second.body.nextCursor).toBeNull();
     expect([...ids(first), ...ids(second)]).toEqual(expected);
+  });
+
+  it('soonest goes by the next session shown on the card, across pages too', async () => {
+    const now = Date.now();
+    const at = (days: number) => new Date(now + days * DAY_MS);
+    const campaign = (startDay: number) =>
+      insertGame({ recurrence: 'weekly', weekdays: [0], startsAt: at(startDay) });
+    const session = (
+      gameId: number,
+      days: number,
+      status: 'scheduled' | 'cancelled' = 'scheduled',
+    ) =>
+      db
+        .insert(gameSessions)
+        .values({ gameId, startsAt: at(days), durationMinutes: 240, status, origin: 'manual' });
+    // Кампанія в наборі почалась давно, її найближча сесія — за 9 днів.
+    const old = await campaign(-30);
+    await session(old, -2);
+    await session(old, 9);
+    const shot = await insertGame({ startsAt: at(2) });
+    // Найближчу скасовано, наступна — за 5 днів; першу перенесено з 20-го дня на 4-й.
+    const cancelled = await campaign(-40);
+    await session(cancelled, 1, 'cancelled');
+    await session(cancelled, 5);
+    const moved = await campaign(20);
+    await session(moved, 4);
+    const fresh = await campaign(12);
+    // Жодної створеної сесії попереду — у кінці.
+    const none = await campaign(-60);
+    const expected = [shot, moved, cancelled, old, fresh, none];
+    for (const limit of [1, 2, 6]) {
+      expect((await collect({ sort: 'soonest', limit })).flat()).toEqual(expected);
+    }
   });
 
   it('newest sorts by published_at desc then id desc', async () => {

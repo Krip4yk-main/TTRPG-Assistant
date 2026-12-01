@@ -121,6 +121,8 @@ export interface Loaded {
   gmOverall: number | null;
   /** Рейтинг — від постійних гравців. */
   gmRegulars: boolean;
+  /** Ключ `sortAt`, якщо його просили. */
+  sortAt?: Date | null;
 }
 
 /** Зведення матеріалізованих сесій гри для `nextSessionAt`. */
@@ -139,12 +141,20 @@ const NEXT_SESSION_HORIZON_MS = 70 * DAY_MS;
 
 // ---------- завантаження й перетворення ----------
 
-/** Ігри з майстром, назвою системи й кількістю учасників (одним пакетним запитом). */
+/** Агрегат дати повертається рядком 'YYYY-MM-DD HH:MM:SS' (UTC, див. db/client.ts). */
+const asDate = (v: string | Date | null): Date | null =>
+  v === null ? null : v instanceof Date ? v : new Date(`${v.replace(' ', 'T')}Z`);
+
+/**
+ * Ігри з майстром, назвою системи й кількістю учасників (одним пакетним запитом). `sortAt` —
+ * обчислюваний ключ порядку, який треба повернути разом із грою.
+ */
 export async function loadGames(
   deps: Pick<AppDeps, 'db'>,
   where: SQL | undefined,
   order: SQL[] = [desc(games.createdAt), desc(games.id)],
   limit?: number,
+  sortAt?: SQL<string | Date | null>,
 ): Promise<Loaded[]> {
   const { db } = deps;
   const query = db
@@ -158,6 +168,7 @@ export async function loadGames(
       gmOverall: publishedRatings.overall,
       gmUnits: publishedRatings.units,
       gmRegulars: publishedRatings.regulars,
+      sortAt: sortAt ?? sql<null>`null`,
     })
     .from(games)
     .innerJoin(users, eq(users.id, games.gmUserId))
@@ -202,6 +213,7 @@ export async function loadGames(
     sessions: stats.get(r.row.id) ?? null,
     gmOverall: publishedOverall(r.gmOverall, r.gmUnits),
     gmRegulars: r.gmRegulars === true,
+    ...(sortAt ? { sortAt: asDate(r.sortAt) } : {}),
   }));
 }
 
@@ -226,9 +238,6 @@ async function sessionStats(
     .from(gameSessions)
     .where(inArray(gameSessions.gameId, gameIds))
     .groupBy(gameSessions.gameId);
-  // Агрегати повертаються рядками 'YYYY-MM-DD HH:MM:SS' (UTC, див. db/client.ts).
-  const asDate = (v: string | Date | null): Date | null =>
-    v === null ? null : v instanceof Date ? v : new Date(`${v.replace(' ', 'T')}Z`);
   return new Map(
     rows.map((r) => [
       r.gameId,

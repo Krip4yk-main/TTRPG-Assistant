@@ -30,6 +30,7 @@ import {
   RATING_MIN_UNITS,
   SEARCH_SORTS,
   searchFiltersSchema,
+  SESSION_WINDOW_DAYS,
   type AgeRating,
   type AvailabilityDto,
   type SavedFilters,
@@ -72,7 +73,8 @@ const DATE_ONLY_FROM_SPAN_MS = 366 * DAY_MS;
  * Курсор — непрозорий токен: AES-256-GCM над JSON `{ s, r, k, id }` (сортування, ранг
  * статусу (0 — набір, 1 — гра вже йде), ключ сортування останнього виданого рядка (ISO; для
  * `gm_rating` — опублікований рейтинг майстра як у БД або `null`) та його id),
- * base64url(`iv | tag | шифротекст`).
+ * base64url(`iv | tag | шифротекст`). `t` — момент першої сторінки `soonest`: найближчі сесії
+ * всіх сторінок рахуються від нього, тож сесія, що почалась між сторінками, порядку не зсуває.
  * Шифрування не дає вичитати `starts_at`/`published_at` прихованої (16+/18+/21+) гри.
  * Ключ — HKDF-SHA256 від `IDENTITY_PEPPER` з окремою міткою. Підроблений, сміттєвий
  * курсор чи курсор іншого сортування → 400.
@@ -83,6 +85,7 @@ const cursorSchema = z
     r: z.union([z.literal(0), z.literal(1)]),
     k: z.union([z.iso.datetime(), z.number().min(0).max(9.99), z.null()]),
     id: z.number().int().positive(),
+    t: z.iso.datetime().optional(),
   })
   .strict()
   .refine((c) => (c.s === 'gm_rating' ? typeof c.k !== 'string' : typeof c.k === 'string'));
@@ -108,7 +111,7 @@ type SortKey = Date | number | null;
 function sortKey(l: Loaded, sort: SearchSort): SortKey {
   if (sort === 'gm_rating') return l.gmOverall;
   // Видимі ігри (recruiting/started) завжди опубліковані — `published_at` не NULL.
-  return sort === 'soonest' ? l.row.startsAt : l.row.publishedAt!;
+  return sort === 'soonest' ? (l.sortAt ?? null) : l.row.publishedAt!;
 }
 
 /** Ранг статусу: ігри, що вже йдуть (`started`), — після всіх, що набирають гравців. */
@@ -122,13 +125,14 @@ function afterOf(l: Loaded, sort: SearchSort): After {
   return { r: statusRank(l.row), k: sortKey(l, sort), id: l.row.id };
 }
 
-function encodeCursor(deps: AppDeps, l: Loaded, sort: SearchSort): string {
+function encodeCursor(deps: AppDeps, l: Loaded, sort: SearchSort, since: Date): string {
   const k = sortKey(l, sort);
   const c: Cursor = {
     s: sort,
     r: statusRank(l.row),
     k: k instanceof Date ? k.toISOString() : k,
     id: l.row.id,
+    ...(sort === 'soonest' ? { t: since.toISOString() } : {}),
   };
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv('aes-256-gcm', cursorKey(deps), iv);
@@ -160,16 +164,10 @@ function decodeCursor(deps: AppDeps, raw: string, sort: SearchSort): Cursor {
 /**
  * Порядок і умова «після курсора». Першим ключем завжди йде ранг статусу: ігри, що вже
  * йдуть (`started`, видимі лише з `show_when_full`), стоять після всіх `recruiting`.
- * Далі `soonest` — за датою ПЕРШОЇ сесії (`starts_at`), а не
- * за `nextSessionAt`: так порядок стабільний у SQL і курсор не «пливе» з часом. Кампанії,
- * що вже йдуть (`started`), завдяки рангу статусу стоять у КІНЦІ списку, хоч їхня перша
- * сесія й у минулому; кампанії в наборі з першою сесією в минулому — на початку свого рангу.
+ * Далі `soonest` — за найближчою сесією, як на картці (`nextSessionSql`).
  * `newest` — за `published_at` спадно. `gm_rating` — за опублікованим рейтингом майстра
  * спадно, ігри майстрів без рейтингу — після (у межах рангу статусу). Нічиї — за id у тому ж
  * напрямку (для `soonest` — зростання, для інших — спадання).
- * Порядок свідомо лишається за правилом розкладу: `nextSessionAt` у картках береться з
- * матеріалізованих сесій (перенесення/скасування враховано), тож для гри з перенесеною
- * найближчою сесією порядок і показана дата можуть трохи розходитися.
  */
 const rankSql = sql<number>`(case when ${games.status} = 'started' then 1 else 0 end)`;
 
@@ -181,15 +179,29 @@ export const gmOverallSql = sql<
   number | null
 >`(case when ${publishedRatings.units} >= ${RATING_MIN_UNITS} then ${publishedRatings.overall} end)`;
 
-function ordering(sort: SearchSort) {
+/**
+ * Найближча сесія гри від `since`: запланована (перенесення й скасування враховано) або перша,
+ * якщо гра ще не починалась. Немає ні тієї, ні тієї — наступна ще не створена, тобто вона за
+ * вікном матеріалізації: таку гру ставимо на його кінець (точної дати правила в SQL немає).
+ */
+const nextSessionSql = (since: Date): SQL<string | Date | null> => sql`coalesce(
+  (select min(s.starts_at) from game_sessions s where s.game_id = ${games.id} and s.status = 'scheduled' and s.starts_at >= ${since}),
+  case when ${games.startsAt} >= ${since} then ${games.startsAt} end,
+  cast(${new Date(since.getTime() + SESSION_WINDOW_DAYS * DAY_MS)} as datetime)
+)`;
+
+function ordering(sort: SearchSort, since: Date) {
   const withRank = (within: (c: After) => SQL | undefined) => (c: After) =>
     or(sql`${rankSql} > ${c.r}`, and(sql`${rankSql} = ${c.r}`, within(c)));
   const date = (k: SortKey) => k as Date;
   if (sort === 'soonest') {
+    const key = nextSessionSql(since);
+    const at = (c: After) => sql`cast(${date(c.k)} as datetime)`;
     return {
-      order: [asc(rankSql), asc(games.startsAt), asc(games.id)],
+      sortAt: key,
+      order: [asc(rankSql), asc(key), asc(games.id)],
       after: withRank((c) =>
-        or(gt(games.startsAt, date(c.k)), and(eq(games.startsAt, date(c.k)), gt(games.id, c.id))),
+        or(sql`${key} > ${at(c)}`, and(sql`${key} = ${at(c)}`, gt(games.id, c.id))),
       ),
     };
   }
@@ -513,11 +525,14 @@ export async function searchGames(
 ): Promise<SearchResultDto> {
   const f = searchFiltersSchema.parse(body);
   let after: After | null = null;
+  // Цілі секунди: `datetime` у БД без мілісекунд.
+  let since = new Date(Math.floor(Date.now() / 1000) * 1000);
   if (f.cursor !== undefined) {
     const c = decodeCursor(deps, f.cursor, f.sort);
     after = { r: c.r, k: typeof c.k === 'string' ? new Date(c.k) : c.k, id: c.id };
+    if (c.t) since = new Date(c.t);
   }
-  const { picked, next, viewer, now } = await runSearch(deps, user?.userId, f, after);
+  const { picked, next, viewer, now } = await runSearch(deps, user?.userId, f, after, since);
   const items = picked.map(({ l, fit, unmarked }) => {
     const card = toCardView(toCardDto(l, now), l.row.gmUserId, viewer, now);
     if (isRestrictedGame(card) || fit === undefined) return card;
@@ -527,7 +542,7 @@ export async function searchGames(
       ...(unmarked ? { fitUnmarked: true as const } : {}),
     } satisfies SearchGameCardDto;
   });
-  return { items, nextCursor: next ? encodeCursor(deps, next, f.sort) : null };
+  return { items, nextCursor: next ? encodeCursor(deps, next, f.sort, since) : null };
 }
 
 /**
@@ -550,7 +565,7 @@ export async function searchNewGames(
         .from(t)
         .where(and(eq(t.gameId, games.id), eq(t.userId, userId))),
     );
-  const { picked } = await runSearch(deps, userId, f, null, [
+  const { picked } = await runSearch(deps, userId, f, null, new Date(), [
     gt(games.publishedAt, window.after),
     lte(games.publishedAt, window.until),
     ne(games.gmUserId, userId),
@@ -608,11 +623,12 @@ async function runSearch(
   userId: number | undefined,
   f: SearchFilters,
   after: After | null,
+  since: Date,
   extra: SQL[] = [],
 ): Promise<SearchRun> {
   const conditions = await searchConditions(deps, userId, f, extra.length > 0);
   const { filter, viewer, now } = conditions;
-  const { order, after: afterCond } = ordering(f.sort);
+  const { order, after: afterCond, sortAt } = ordering(f.sort, since);
   const base = [...conditions.base, ...extra];
   const batch = filter ? BATCH : f.limit + 1;
 
@@ -622,7 +638,7 @@ async function runSearch(
   let exhausted = false;
   while (picked.length <= f.limit && scanned < MAX_SCAN) {
     const where = and(...base, ...(after ? [afterCond(after)] : []));
-    const rows = await loadGames(deps, where, order, batch);
+    const rows = await loadGames(deps, where, order, batch, sortAt);
     for (const l of rows) {
       scanned++;
       last = l;
