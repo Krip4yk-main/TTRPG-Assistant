@@ -4,7 +4,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { formatRating } from '../../../core/ratings/rating-format';
 
 /**
- * Компактний загальний рейтинг майстра (картка й сторінка гри): «★ 4,6». Без рейтингу —
+ * Компактний загальний рейтинг майстра (картка й сторінка гри): «★ 4,6», а якщо оцінюють
+ * переважно ті самі люди — «★ 4,6 · від постійних гравців». Без рейтингу —
  * нічого або, з `showEmpty`, «ще немає рейтингу».
  */
 @Component({
@@ -17,6 +18,8 @@ import { formatRating } from '../../../core/ratings/rating-format';
 export class GmRating {
   readonly value = input.required<number | null>();
   readonly showEmpty = input(false);
+  /** Рейтинг — «від постійних гравців». */
+  readonly regulars = input<boolean | undefined>(false);
 
   protected readonly text = computed(() => {
     const v = this.value();

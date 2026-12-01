@@ -25,7 +25,7 @@
       <span aria-hidden="true">{{ 'scene.gm' | translate }}</span>
       @if (g.showRating) {
         <span aria-hidden="true">·</span>
-        <nri-gm-rating [value]="g.rating" [showEmpty]="true" />
+        <nri-gm-rating [value]="g.rating" [regulars]="g.regulars" [showEmpty]="true" />
       }
     </small>
   </span>

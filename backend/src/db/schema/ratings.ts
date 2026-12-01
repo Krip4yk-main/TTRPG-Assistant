@@ -107,6 +107,8 @@ export const publishedRatings = mysqlTable(
     overallUnits: int('overall_units').notNull().default(0),
     criteria: json('criteria').$type<Partial<Record<RatingCriterion, PublishedCriterion>>>(),
     units: int('units').notNull().default(0),
+    /** Рейтинг майстра — переважно від постійних гравців (рахується разом зі зрізом). */
+    regulars: boolean('regulars').notNull().default(false),
     lastRatingId: id('last_rating_id'),
     publishedAt: datetime('published_at', { fsp: 3 }),
   },

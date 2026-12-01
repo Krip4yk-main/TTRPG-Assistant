@@ -20,6 +20,30 @@ export interface ComputedRating {
   overallUnits: number;
   criteria: Partial<Record<RatingCriterion, PublishedCriterion>>;
   units: number;
+  /** Рейтинг від постійних гравців (`fromRegulars`). */
+  regulars: boolean;
+}
+
+/** Від скількох одиниць і з якою часткою рейтинг — «від постійних гравців». */
+const REGULARS_MIN_UNITS = 10;
+const REGULARS_SHARE = 0.9;
+
+/**
+ * Більшість оцінок — від людей, які оцінили цього майстра у двох і більше його іграх (одиниці —
+ * (оцінювач, гра)). Одна довга кампанія дає по одиниці від людини, тож сама такою не робить.
+ */
+function fromRegulars(units: Iterable<string>): boolean {
+  const perRater = new Map<string, number>();
+  let total = 0;
+  for (const key of units) {
+    const rater = key.split(':')[0]!;
+    perRater.set(rater, (perRater.get(rater) ?? 0) + 1);
+    total++;
+  }
+  if (total < REGULARS_MIN_UNITS) return false;
+  let regular = 0;
+  for (const n of perRater.values()) if (n >= 2) regular += n;
+  return regular / total >= REGULARS_SHARE;
 }
 
 /**
@@ -71,6 +95,7 @@ export function computeRating(rows: AggregateRow[]): ComputedRating {
     overallUnits: overallUnits.length,
     criteria,
     units: units.size,
+    regulars: fromRegulars(units.keys()),
   };
 }
 
@@ -79,6 +104,7 @@ export interface PublishedRow {
   overall: number | null;
   units: number;
   criteria: Partial<Record<RatingCriterion, PublishedCriterion>> | null;
+  regulars?: boolean;
 }
 
 /**
@@ -94,7 +120,12 @@ export function toPublishedDto(row: PublishedRow | undefined | null): PublishedR
   ][]) {
     if (c.units >= RATING_MIN_UNITS) criteria[k] = round1(c.avg);
   }
-  return { overall: round1(row.overall), units: row.units, criteria };
+  return {
+    overall: round1(row.overall),
+    units: row.units,
+    criteria,
+    ...(row.regulars ? { regulars: true as const } : {}),
+  };
 }
 
 /** Загальна опублікованого зрізу як у БД (2 знаки) або `null`, якщо зрізу ще немає. */

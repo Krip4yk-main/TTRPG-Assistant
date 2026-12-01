@@ -88,6 +88,7 @@ export async function maybePublish(tx: Tx, userId: number, role: RatingRole): Pr
       overallUnits: computed.overallUnits,
       criteria: computed.criteria,
       units: computed.units,
+      regulars: role === 'gm' && computed.regulars,
       lastRatingId,
       publishedAt: new Date(),
     })
@@ -138,6 +139,7 @@ export async function republish(tx: Tx, userId: number, role: RatingRole): Promi
       overallUnits: hidden ? 0 : computed.overallUnits,
       criteria: hidden ? null : computed.criteria,
       units: computed.units,
+      regulars: role === 'gm' && !hidden && computed.regulars,
       publishedAt: new Date(),
     })
     .where(and(eq(publishedRatings.userId, userId), eq(publishedRatings.role, role)));
@@ -155,6 +157,7 @@ export async function userRatings(
       overall: publishedRatings.overall,
       units: publishedRatings.units,
       criteria: publishedRatings.criteria,
+      regulars: publishedRatings.regulars,
     })
     .from(publishedRatings)
     .where(eq(publishedRatings.userId, userId));

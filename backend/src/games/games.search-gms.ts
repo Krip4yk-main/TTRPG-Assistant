@@ -33,13 +33,20 @@ function decodeCursor(raw: string): string {
 }
 
 const toDto = (
-  g: { publicId: string; nickname: string; avatarUrl: string | null; overall: number | null },
+  g: {
+    publicId: string;
+    nickname: string;
+    avatarUrl: string | null;
+    overall: number | null;
+    regulars: boolean | null;
+  },
   games: number,
 ): SearchGmDto => ({
   publicId: g.publicId,
   nickname: g.nickname,
   avatarUrl: g.avatarUrl,
   rating: g.overall === null ? null : round1(Number(g.overall)),
+  ...(g.overall !== null && g.regulars ? { regulars: true as const } : {}),
   games,
 });
 
@@ -51,6 +58,7 @@ async function withoutGames(deps: AppDeps, userId: number | undefined, person: S
       nickname: users.nickname,
       avatarUrl: users.avatarUrl,
       overall: gmOverallSql,
+      regulars: publishedRatings.regulars,
     })
     .from(users)
     .leftJoin(
@@ -96,6 +104,7 @@ export async function searchGms(
       nickname: users.nickname,
       avatarUrl: users.avatarUrl,
       overall: gmOverallSql,
+      regulars: publishedRatings.regulars,
       n: count(),
     })
     .from(games)
@@ -112,6 +121,7 @@ export async function searchGms(
       users.avatarUrl,
       publishedRatings.units,
       publishedRatings.overall,
+      publishedRatings.regulars,
     )
     .orderBy(asc(users.nickname))
     .limit(batch + 1);

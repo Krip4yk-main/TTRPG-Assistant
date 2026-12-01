@@ -37,6 +37,7 @@ export class QuestBoardGmSignature implements GmSignatureSlot {
     const g = this.gm();
     if (!g.showRating) return { key: 'questBoard.gmRole.plain' };
     if (g.rating === null) return { key: 'questBoard.gmRole.none' };
-    return { key: 'questBoard.gmRole.rated', params: { rating: formatRating(g.rating) } };
+    const key = g.regulars ? 'questBoard.gmRole.ratedRegulars' : 'questBoard.gmRole.rated';
+    return { key, params: { rating: formatRating(g.rating) } };
   });
 }

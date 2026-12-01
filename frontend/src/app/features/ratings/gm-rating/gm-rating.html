@@ -8,6 +8,12 @@
     <mat-icon aria-hidden="true">star</mat-icon>
     <span aria-hidden="true">{{ v }}</span>
   </span>
+  @if (regulars()) {
+    <span class="regulars" [attr.title]="'ratings.regulars.hint' | translate">
+      <span aria-hidden="true">&nbsp;· </span>{{ 'ratings.regulars.short' | translate }}
+      <span class="cdk-visually-hidden">({{ 'ratings.regulars.hint' | translate }})</span>
+    </span>
+  }
 } @else if (showEmpty()) {
   <span class="nri-muted none">{{ 'ratings.gmRating.none' | translate }}</span>
 }

@@ -117,6 +117,8 @@ export interface Loaded {
    * `null` — немає зрізу.
    */
   gmOverall: number | null;
+  /** Рейтинг — від постійних гравців. */
+  gmRegulars: boolean;
 }
 
 /** Зведення матеріалізованих сесій гри для `nextSessionAt`. */
@@ -153,6 +155,7 @@ export async function loadGames(
       systemName: gameSystems.name,
       gmOverall: publishedRatings.overall,
       gmUnits: publishedRatings.units,
+      gmRegulars: publishedRatings.regulars,
     })
     .from(games)
     .innerJoin(users, eq(users.id, games.gmUserId))
@@ -196,6 +199,7 @@ export async function loadGames(
     memberCount: byGame.get(r.row.id) ?? 0,
     sessions: stats.get(r.row.id) ?? null,
     gmOverall: publishedOverall(r.gmOverall, r.gmUnits),
+    gmRegulars: r.gmRegulars === true,
   }));
 }
 
@@ -396,6 +400,12 @@ export function toInput(row: GameRow, refs: CatalogRefs): GameInput {
   };
 }
 
+/** Рейтинг майстра для показу; позначка — лише разом із рейтингом. */
+const gmRatingOf = (l: Loaded): { gmRating: number | null; gmRegulars?: true } =>
+  l.gmOverall === null
+    ? { gmRating: null }
+    : { gmRating: round1(l.gmOverall), ...(l.gmRegulars ? { gmRegulars: true as const } : {}) };
+
 function systemRef(l: Loaded): GameDto['system'] {
   return l.row.systemId !== null && l.systemName !== null
     ? { id: l.row.systemId, name: l.systemName }
@@ -423,7 +433,7 @@ export function toGameDto(l: Loaded, refs: CatalogRefs, now: Date): GameDto {
     pauseNote: l.row.pauseNote,
     createdAt: l.row.createdAt.toISOString(),
     updatedAt: l.row.updatedAt.toISOString(),
-    gmRating: l.gmOverall === null ? null : round1(l.gmOverall),
+    ...gmRatingOf(l),
     closedByAdmin: l.row.closedByAdmin,
   };
 }
@@ -451,7 +461,7 @@ export function toCardDto(l: Loaded, now: Date = new Date()): GameCardDto {
     kind: r.kind,
     language: r.language,
     status: r.status,
-    gmRating: l.gmOverall === null ? null : round1(l.gmOverall),
+    ...gmRatingOf(l),
   };
 }
 

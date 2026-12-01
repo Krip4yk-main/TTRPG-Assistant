@@ -113,7 +113,8 @@
               @if (g.gm.blocked) {
                 {{ ' ' }}<nri-blocked-badge />
               }
-              {{ ' ' }}<nri-gm-rating [value]="g.gmRating" [showEmpty]="true" />
+              {{ ' '
+              }}<nri-gm-rating [value]="g.gmRating" [regulars]="g.gmRegulars" [showEmpty]="true" />
             </p>
           </header>
 

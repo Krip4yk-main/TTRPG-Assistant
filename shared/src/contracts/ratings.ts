@@ -107,6 +107,8 @@ export interface PublishedRatingDto {
   overall: number;
   units: number;
   criteria: Partial<Record<RatingCriterion, number>>;
+  /** Лише рейтинг майстра: більшість оцінок — від людей, що грають із ним не вперше. */
+  regulars?: true;
 }
 
 /** `null` — ще немає опублікованого рейтингу (менше 5 одиниць). */

@@ -37,6 +37,8 @@ export interface GmSignatureVm {
   blocked: boolean;
   /** Загальний рейтинг; `null` — ще немає. */
   rating: number | null;
+  /** Рейтинг — «від постійних гравців». */
+  regulars?: boolean;
   /** Показувати рейтинг (на обмеженій картці — ні). */
   showRating: boolean;
 }
@@ -113,11 +115,12 @@ export function toGameCardVm(
   me: MeDto | null,
   { guest, genreKey, viewMode = 'player' }: GameCardVmOptions,
 ): GameCardVm {
-  const gm = (rating: number | null, showRating: boolean): GmSignatureVm => ({
+  const gm = (rating: number | null, showRating: boolean, regulars = false): GmSignatureVm => ({
     publicId: game.gm.publicId,
     nickname: game.gm.nickname,
     blocked: game.gm.blocked === true,
     rating,
+    regulars,
     showRating,
   });
 
@@ -175,7 +178,7 @@ export function toGameCardVm(
     id: game.id,
     title: game.title,
     badges,
-    gm: gm(game.gmRating, true),
+    gm: gm(game.gmRating, true, game.gmRegulars === true),
     summary: game.summary?.trim() || null,
     coverUrl: game.coverUrl,
     systemName,

@@ -413,6 +413,8 @@ export interface GameCardDto {
    * (менше 5 одиниць). Деталі (критерії, кількість) — лише в профілі.
    */
   gmRating: number | null;
+  /** Рейтинг — «від постійних гравців» (`PublishedRatingDto.regulars`). */
+  gmRegulars?: true;
 }
 
 /** Картка «Мої ігри» (`GET /api/games/mine`, лише майстру): склад і нові заявки. */
@@ -508,6 +510,8 @@ export interface GameDto extends Omit<GameInput, 'systemId'> {
   updatedAt: string;
   /** Опублікований загальний рейтинг майстра (див. `GameCardDto.gmRating`). */
   gmRating: number | null;
+  /** Рейтинг — «від постійних гравців» (`PublishedRatingDto.regulars`). */
+  gmRegulars?: true;
   /** Гру закрила адміністрація (вкладка «Мертві ігри»). */
   closedByAdmin: boolean;
   /** Лише у `GET /api/games/:id` для автентифікованого глядача. */
@@ -682,6 +686,7 @@ export interface SearchGmDto {
   avatarUrl: string | null;
   /** Опублікований загальний рейтинг майстра (див. `GameCardDto.gmRating`). */
   rating: number | null;
+  regulars?: true;
   /** Скільки його ігор знайде глядач за цими фільтрами. */
   games: number;
 }

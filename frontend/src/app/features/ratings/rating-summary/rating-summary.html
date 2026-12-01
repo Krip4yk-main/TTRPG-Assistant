@@ -4,6 +4,12 @@
     <strong class="value">{{ overall() }}</strong>
     <span class="nri-muted units">&nbsp;· {{ unitsKey() | translate: { n: r.units } }}</span>
   </p>
+  @if (r.regulars) {
+    <p class="nri-muted regulars">
+      <strong>{{ 'ratings.regulars.profile' | translate }}.</strong>
+      {{ 'ratings.regulars.hint' | translate }}.
+    </p>
+  }
   @if (criteria().length) {
     <dl class="criteria">
       @for (c of criteria(); track c.key) {

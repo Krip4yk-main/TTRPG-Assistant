@@ -37,6 +37,7 @@ export class SceneGmSignature implements GmSignatureSlot {
     const g = this.gm();
     if (!g.showRating) return { key: 'scene.gmRole.plain' };
     if (g.rating === null) return { key: 'scene.gmRole.none' };
-    return { key: 'scene.gmRole.rated', params: { rating: formatRating(g.rating) } };
+    const key = g.regulars ? 'scene.gmRole.ratedRegulars' : 'scene.gmRole.rated';
+    return { key, params: { rating: formatRating(g.rating) } };
   });
 }

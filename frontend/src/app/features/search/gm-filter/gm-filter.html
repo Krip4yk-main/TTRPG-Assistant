@@ -42,7 +42,7 @@
             <span class="nick">{{ g.nickname }}</span>
             <span class="about">
               @if (g.rating !== null) {
-                <nri-gm-rating [value]="g.rating" />
+                <nri-gm-rating [value]="g.rating" [regulars]="g.regulars" />
               }
               {{ 'search.filters.gms.games' | translate: { count: g.games } }}
             </span>
