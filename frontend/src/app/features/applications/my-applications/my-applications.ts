@@ -9,7 +9,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,11 +28,25 @@ import { ChangeWatcher } from '../../../core/realtime/change-watcher';
 import { changedKeys, Highlighter } from '../../../core/realtime/highlight';
 import { ViewsService } from '../../../core/views/views.service';
 import { UpdateBanner } from '../../../shared/update-banner/update-banner';
+import { Slot } from '../../../theming/slot';
+import type { SlotLinkAction } from '../../../theming/slots';
+import { GameCard } from '../../search/game-card/game-card';
 import { formatDateTime, viewerTimeZone } from '../../../core/i18n/dates';
 import {
   ConfirmDialog,
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
+
+const HEADER_ACTIONS: readonly SlotLinkAction[] = [
+  { id: 'my-games', labelKey: 'shell.myGames', icon: 'casino', link: '/my-games', primary: false },
+];
+const EMPTY_ACTION: SlotLinkAction = {
+  id: 'find-game',
+  labelKey: 'games.applications.my.find',
+  icon: null,
+  link: '/',
+  primary: true,
+};
 
 /** Повідомлення сторінки: ключ i18n. */
 interface Message {
@@ -47,13 +60,13 @@ interface Group {
 }
 
 /**
- * «Мої заявки» (`/my-applications`): заявки гравця за статусами (`pending` першими),
- * картка гри (обмежена гра — лише назва й позначка), відповіді майстра на мої обмеження,
+ * «Мої заявки» (`/my-applications`): заявки гравця за статусами (`pending` першими), дошкою, як
+ * «Мої ігри»: тематична картка гри, під нею стан заявки й розгорнуті подробиці (у `pending`), відповіді майстра на мої обмеження,
  * причина скасування й «Відкликати» для `pending`.
  */
 @Component({
   selector: 'nri-my-applications',
-  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe, UpdateBanner],
+  imports: [MatButtonModule, MatIconModule, TranslatePipe, UpdateBanner, Slot, GameCard],
   templateUrl: './my-applications.html',
   styleUrl: './my-applications.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +76,8 @@ export class MyApplications {
   private readonly auth = inject(AuthStore);
   private readonly dialog = inject(MatDialog);
 
+  protected readonly headerActions = HEADER_ACTIONS;
+  protected readonly emptyAction = EMPTY_ACTION;
   protected readonly items = signal<MyApplicationDto[] | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly busyId = signal<number | null>(null);
@@ -145,10 +160,6 @@ export class MyApplications {
   /** Повна картка гри або `null` для обмеженої (16+/18+/21+, яку глядач не проходить). */
   protected fullGame(a: MyApplicationDto): GameCardDto | null {
     return isRestrictedGame(a.game) ? null : a.game;
-  }
-
-  protected systemName(g: GameCardDto): string {
-    return g.system?.name ?? g.systemOther ?? '';
   }
 
   protected when(iso: string): string {

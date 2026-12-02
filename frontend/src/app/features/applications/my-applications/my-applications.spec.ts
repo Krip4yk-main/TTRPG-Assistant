@@ -142,7 +142,7 @@ describe('MyApplications', () => {
     expect(groups).toEqual(['pending', 'approved', 'cancelled']);
     expect(group('pending')!.textContent).toContain('Туман над Дніпром');
     expect(group('approved')!.textContent).toContain('Затверджена');
-    expect(card$(1).querySelector('a.game-link')!.getAttribute('href')).toBe('/games/7');
+    expect(card$(1).querySelector('nri-game-card a[href="/games/7"]')).not.toBeNull();
   });
 
   it('shows an expired application in its own group, without the withdraw action', async () => {

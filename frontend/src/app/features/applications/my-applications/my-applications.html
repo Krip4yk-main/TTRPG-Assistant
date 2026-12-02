@@ -1,5 +1,8 @@
-<section class="nri-page my-applications">
-  <h1 tabindex="-1">{{ 'games.applications.my.title' | translate }}</h1>
+<section class="nri-page nri-board my-applications">
+  <nri-slot
+    name="page-header"
+    [inputs]="{ titleKey: 'games.applications.my.title', actions: headerActions }"
+  />
 
   <div aria-live="polite">
     @if (message(); as msg) {
@@ -22,11 +25,14 @@
     </div>
   } @else if (items(); as list) {
     @if (list.length === 0) {
-      <div class="nri-card empty">
-        <p>{{ 'games.applications.my.empty' | translate }}</p>
-        <p class="nri-muted">{{ 'games.applications.my.emptyCta' | translate }}</p>
-        <a mat-flat-button routerLink="/">{{ 'games.applications.my.find' | translate }}</a>
-      </div>
+      <nri-slot
+        name="empty-state"
+        [inputs]="{
+          messageKey: 'games.applications.my.empty',
+          hintKey: 'games.applications.my.emptyCta',
+          action: emptyAction,
+        }"
+      />
     } @else {
       @for (group of groups(); track group.status) {
         <section class="group" [attr.data-status]="group.status">
@@ -34,60 +40,33 @@
             {{ 'games.applications.statusGroup.' + group.status | translate }}
             <span class="count">({{ group.items.length }})</span>
           </h2>
-          <ul class="cards">
+          <ul class="nri-card-grid">
             @for (a of group.items; track a.id) {
-              <li>
-                <article
-                  class="nri-card application"
-                  [class.nri-flash]="flash.keys().has(a.id)"
-                  [attr.data-application-id]="a.id"
-                >
-                  <header class="app-header">
-                    <h3 class="game-title">
-                      <a class="game-link" [routerLink]="['/games', a.gameId]">{{
-                        a.game.title
-                      }}</a>
-                    </h3>
+              <li
+                class="application"
+                [class.nri-flash]="flash.keys().has(a.id)"
+                [attr.data-application-id]="a.id"
+              >
+                <nri-game-card [game]="a.game" />
+                <div class="nri-card app-info">
+                  <p class="statuses">
+                    <span class="status" [attr.data-status]="a.status">{{
+                      'games.applications.status.' + a.status | translate
+                    }}</span>
+                    @if (a.membership && a.membership !== 'active') {
+                      <span class="membership" [attr.data-membership]="a.membership">{{
+                        'games.applications.my.membership.' + a.membership | translate
+                      }}</span>
+                    }
+                    @if (!fullGame(a)) {
+                      <span class="badge age">{{
+                        'games.ageRating.' + a.game.ageRating | translate
+                      }}</span>
+                    }
                     @if (seen.badge(a.id); as b) {
                       <span class="nri-seen-badge" [attr.data-seen]="b">{{
                         'live.badge.' + b | translate
                       }}</span>
-                    }
-                    <span class="statuses">
-                      <span class="status" [attr.data-status]="a.status">{{
-                        'games.applications.status.' + a.status | translate
-                      }}</span>
-                      @if (a.membership && a.membership !== 'active') {
-                        <span class="membership" [attr.data-membership]="a.membership">{{
-                          'games.applications.my.membership.' + a.membership | translate
-                        }}</span>
-                      }
-                    </span>
-                  </header>
-
-                  @if (fullGame(a); as g) {
-                    <p class="nri-muted meta">
-                      {{ systemName(g) }} · {{ 'games.format.' + g.format | translate }}
-                      @if (g.city) {
-                        · {{ g.city }}
-                      }
-                      · {{ 'games.kind.' + g.kind | translate }}
-                    </p>
-                  } @else {
-                    <p class="meta">
-                      <span class="badge age">{{
-                        'games.ageRating.' + a.game.ageRating | translate
-                      }}</span>
-                    </p>
-                  }
-                  <p class="meta">
-                    {{ 'search.card.gm' | translate }}:
-                    @if (a.game.gm.nickname) {
-                      <a class="gm-link" [routerLink]="['/users', a.game.gm.publicId]">{{
-                        a.game.gm.nickname
-                      }}</a>
-                    } @else {
-                      {{ 'user.deleted' | translate }}
                     }
                   </p>
                   <p class="nri-muted meta">
@@ -103,55 +82,64 @@
                     </p>
                   }
 
-                  @if (a.answers.length) {
-                    <div class="block">
-                      <h4>{{ 'games.applications.my.answers' | translate }}</h4>
-                      <dl class="answers">
-                        @for (item of qa(a); track $index) {
-                          @if (item.question !== null) {
-                            <dt>{{ item.question }}</dt>
-                          }
-                          <dd>{{ item.answer }}</dd>
-                        }
-                      </dl>
-                      @if (a.questions === null) {
-                        <p class="nri-muted questions-note">
-                          {{ 'games.applications.my.questionsMayHaveChanged' | translate }}
-                        </p>
-                      }
-                    </div>
-                  }
-
-                  @if (a.message) {
-                    <div class="block">
-                      <h4>{{ 'games.applications.my.message' | translate }}</h4>
-                      <p class="text">{{ a.message }}</p>
-                    </div>
-                  }
-
-                  @if (a.constraints.length) {
-                    <div class="block">
-                      <h4>{{ 'games.applications.my.constraints' | translate }}</h4>
-                      <ul class="constraints">
-                        @for (c of a.constraints; track c.id) {
-                          <li>
-                            <span class="constraint-text">{{ c.text }}</span>
-                            <span class="response" [attr.data-response]="c.response ?? 'none'">{{
-                              'games.applications.constraintResponse.' + (c.response ?? 'none')
-                                | translate
-                            }}</span>
-                            @if (c.comment) {
-                              <span class="comment"
-                                ><span class="nri-muted"
-                                  >{{ 'games.applications.my.gmComment' | translate }}:</span
-                                >
-                                {{ c.comment }}</span
-                              >
+                  @if (a.answers.length || a.message || a.constraints.length) {
+                    <details class="details" [open]="a.status === 'pending'">
+                      <summary>{{ 'games.applications.my.details' | translate }}</summary>
+                      @if (a.answers.length) {
+                        <div class="block">
+                          <h4>{{ 'games.applications.my.answers' | translate }}</h4>
+                          <dl class="answers">
+                            @for (item of qa(a); track $index) {
+                              @if (item.question !== null) {
+                                <dt>{{ item.question }}</dt>
+                              }
+                              <dd>{{ item.answer }}</dd>
                             }
-                          </li>
-                        }
-                      </ul>
-                    </div>
+                          </dl>
+                          @if (a.questions === null) {
+                            <p class="nri-muted questions-note">
+                              {{ 'games.applications.my.questionsMayHaveChanged' | translate }}
+                            </p>
+                          }
+                        </div>
+                      }
+
+                      @if (a.message) {
+                        <div class="block">
+                          <h4>{{ 'games.applications.my.message' | translate }}</h4>
+                          <p class="text">{{ a.message }}</p>
+                        </div>
+                      }
+
+                      @if (a.constraints.length) {
+                        <div class="block">
+                          <h4>{{ 'games.applications.my.constraints' | translate }}</h4>
+                          <ul class="constraints">
+                            @for (c of a.constraints; track c.id) {
+                              <li>
+                                <span class="constraint-text">{{ c.text }}</span>
+                                <span
+                                  class="response"
+                                  [attr.data-response]="c.response ?? 'none'"
+                                  >{{
+                                    'games.applications.constraintResponse.' +
+                                      (c.response ?? 'none') | translate
+                                  }}</span
+                                >
+                                @if (c.comment) {
+                                  <span class="comment"
+                                    ><span class="nri-muted"
+                                      >{{ 'games.applications.my.gmComment' | translate }}:</span
+                                    >
+                                    {{ c.comment }}</span
+                                  >
+                                }
+                              </li>
+                            }
+                          </ul>
+                        </div>
+                      }
+                    </details>
                   }
 
                   @if (a.status === 'pending') {
@@ -170,7 +158,7 @@
                       </button>
                     </div>
                   }
-                </article>
+                </div>
               </li>
             }
           </ul>
