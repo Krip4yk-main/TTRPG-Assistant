@@ -20,6 +20,37 @@
   }
 }
 
+// (i) з поясненням «від постійних гравців» (як у полях безпеки гри).
+.info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nri-text-muted);
+  vertical-align: middle;
+  cursor: help;
+
+  mat-icon {
+    width: 1.05rem;
+    height: 1.05rem;
+    font-size: 1.05rem;
+  }
+
+  &:hover {
+    color: var(--nri-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nri-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--nri-radius-sm);
+    color: var(--nri-text);
+  }
+}
+
 .none {
   font-size: 0.875rem;
   white-space: nowrap;

@@ -17,6 +17,19 @@ describe('GmRating', () => {
     expect(el.querySelector('.regulars')!.textContent).toContain('ratings.regulars.short');
   });
 
+  it('the explanation is an (i) hint; inside an option — only for screen readers', async () => {
+    const el = await render({ value: 4.2, regulars: true });
+    const info = el.querySelector<HTMLButtonElement>('.regulars button.info')!;
+    expect(info.getAttribute('aria-label')).toBe('ratings.regulars.info');
+    expect(el.querySelector('.regulars .nri-visually-hidden')).toBeNull();
+    TestBed.resetTestingModule();
+    const plain = await render({ value: 4.2, regulars: true, hint: false });
+    expect(plain.querySelector('button.info')).toBeNull();
+    expect(plain.querySelector('.regulars .nri-visually-hidden')!.textContent).toContain(
+      'ratings.regulars.hint',
+    );
+  });
+
   it('no mark without the flag or without a rating', async () => {
     expect((await render({ value: 4 })).querySelector('.regulars')).toBeNull();
     TestBed.resetTestingModule();

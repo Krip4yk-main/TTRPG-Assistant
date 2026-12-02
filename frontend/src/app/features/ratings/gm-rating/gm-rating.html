@@ -9,9 +9,32 @@
     <span aria-hidden="true">{{ v }}</span>
   </span>
   @if (regulars()) {
-    <span class="regulars" [attr.title]="'ratings.regulars.hint' | translate">
+    <span class="regulars">
       <span aria-hidden="true">&nbsp;· </span>{{ 'ratings.regulars.short' | translate }}
-      <span class="nri-visually-hidden">({{ 'ratings.regulars.hint' | translate }})</span>
+      @if (hint()) {
+        <!-- Підказка Material — ліниво: інакше вона тягнеться в початковий бандл (картки на головній). -->
+        @defer (on idle) {
+          <button
+            type="button"
+            class="info"
+            [matTooltip]="'ratings.regulars.hint' | translate"
+            nriTapTooltip
+            [attr.aria-label]="'ratings.regulars.info' | translate"
+          >
+            <mat-icon aria-hidden="true">info</mat-icon>
+          </button>
+        } @placeholder {
+          <button
+            type="button"
+            class="info"
+            [attr.aria-label]="'ratings.regulars.info' | translate"
+          >
+            <mat-icon aria-hidden="true">info</mat-icon>
+          </button>
+        }
+      } @else {
+        <span class="nri-visually-hidden">({{ 'ratings.regulars.hint' | translate }})</span>
+      }
     </span>
   }
 } @else if (showEmpty()) {
