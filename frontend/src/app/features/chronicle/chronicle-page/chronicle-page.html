@@ -55,7 +55,7 @@
             <ol class="months" [attr.aria-label]="'chronicle.byMonth' | translate">
               @for (m of months(); track $index) {
                 <li>
-                  <span class="cdk-visually-hidden">{{ m.long }}: {{ m.n }}</span>
+                  <span class="nri-visually-hidden">{{ m.long }}: {{ m.n }}</span>
                   <span class="count" aria-hidden="true">{{ m.n || '' }}</span>
                   <span class="bar" aria-hidden="true" [class.none]="m.n === 0"
                     ><span [style.block-size.%]="m.share"></span
