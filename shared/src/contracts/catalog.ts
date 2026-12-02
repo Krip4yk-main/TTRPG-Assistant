@@ -8,6 +8,10 @@ export interface CatalogSystemDto {
   defaultGenreId: number;
   /** Крити й провали (План 55); `null` — невідомо, діють типові 20 / 1 на d20. */
   diceRules: SystemDiceRules | null;
+  /** Правовласник системи (сторінка «Системи»); `null` — не вказано. */
+  publisher: string | null;
+  /** Сайт правовласника, лише https; `null` — немає. */
+  publisherUrl: string | null;
 }
 
 export interface CatalogGenreDto {
@@ -31,10 +35,21 @@ export interface CatalogDto {
 export const CATALOG_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const CATALOG_SLUG_MAX = 40;
 export const CATALOG_NAME_MAX = 80;
+export const CATALOG_PUBLISHER_MAX = 120;
+export const CATALOG_URL_MAX = 255;
 
 const catalogId = z.number().int().positive();
 const catalogName = z.string().trim().min(1).max(CATALOG_NAME_MAX);
 const catalogSort = z.number().int().min(-1_000_000).max(1_000_000);
+const catalogPublisher = z
+  .string()
+  .trim()
+  .max(CATALOG_PUBLISHER_MAX)
+  .transform((v) => v || null);
+/** Лише https-адреса; порожньо — немає. */
+const catalogUrl = z
+  .union([z.literal(''), z.url({ protocol: /^https$/ }).max(CATALOG_URL_MAX)])
+  .transform((v) => v || null);
 
 /** Система в адмінці (`GET /api/admin/catalog/systems`): усі, зокрема вимкнені. */
 export interface AdminCatalogSystemDto extends CatalogSystemDto {
@@ -50,6 +65,8 @@ export const adminCatalogSystemCreateSchema = z
     defaultGenreId: catalogId,
     sort: catalogSort.default(0),
     diceRules: systemDiceRulesSchema.nullable().default(null),
+    publisher: catalogPublisher.nullable().default(null),
+    publisherUrl: catalogUrl.nullable().default(null),
   })
   .strict();
 export type AdminCatalogSystemCreateInput = z.input<typeof adminCatalogSystemCreateSchema>;
@@ -62,6 +79,8 @@ export const adminCatalogSystemPatchSchema = z
     sort: catalogSort.optional(),
     isActive: z.boolean().optional(),
     diceRules: systemDiceRulesSchema.nullable().optional(),
+    publisher: catalogPublisher.nullable().optional(),
+    publisherUrl: catalogUrl.nullable().optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'empty patch' });

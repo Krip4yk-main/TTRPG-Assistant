@@ -74,6 +74,36 @@
       }
     </mat-form-field>
 
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.catalog.publisher' | translate }}</mat-label>
+      <input
+        matInput
+        class="publisher"
+        formControlName="publisher"
+        autocomplete="off"
+        [attr.maxlength]="publisherMax"
+      />
+      <mat-hint>{{ 'admin.catalog.publisherHint' | translate }}</mat-hint>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.catalog.publisherUrl' | translate }}</mat-label>
+      <input
+        matInput
+        class="publisher-url"
+        type="url"
+        inputmode="url"
+        formControlName="publisherUrl"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="https://"
+      />
+      <mat-hint>{{ 'admin.catalog.publisherUrlHint' | translate }}</mat-hint>
+      @if (c.publisherUrl.hasError('https')) {
+        <mat-error>{{ 'admin.catalog.errors.https' | translate }}</mat-error>
+      }
+    </mat-form-field>
+
     <fieldset class="dice" [formGroup]="dice">
       <legend>{{ 'admin.catalog.dice.title' | translate }}</legend>
       <p class="nri-muted dice-hint">{{ 'admin.catalog.dice.hint' | translate }}</p>

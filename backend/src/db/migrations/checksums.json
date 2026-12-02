@@ -81,5 +81,6 @@
   "0079_game_rolls.sql": "9324d99da29130c25d37bfeda46ec0cdc0c57a68ebba570b6c49a1592dff44a7",
   "0080_availability_days.sql": "3498fd56cbf3e4f8c651b5f256d0ed2e9933c4d5b548e7a51d5f9902165698a0",
   "0081_plan55_dice.sql": "01bb773ff1bd255af9b3eb98ae47d449f9ded0c8fae7972f3718b5112054c0a3",
-  "0082_plan55_dice_swings.sql": "a3284ede2cbf1e1f9dd5c96622ea86d37e62befdc1f0c14ac511b9f76beebd17"
+  "0082_plan55_dice_swings.sql": "a3284ede2cbf1e1f9dd5c96622ea86d37e62befdc1f0c14ac511b9f76beebd17",
+  "0083_catalog_publishers.sql": "76931ae3303b794b5879ddfe61b66c44b5cbf3fe9aafa986556d082ea8753d2d"
 }

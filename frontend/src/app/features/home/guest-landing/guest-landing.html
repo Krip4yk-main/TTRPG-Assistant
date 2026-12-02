@@ -1,0 +1,136 @@
+<section class="nri-page nri-board guest-landing">
+  <div class="hero">
+    <div class="pitch">
+      <h1>{{ 'landing.title' | translate }}</h1>
+      <p class="lead">{{ 'landing.lead' | translate }}</p>
+      <div class="cta">
+        <a mat-flat-button class="cta-time" routerLink="/time">
+          <mat-icon aria-hidden="true">event_available</mat-icon>
+          {{ 'landing.findTime' | translate }}
+        </a>
+        <a mat-stroked-button class="cta-games" routerLink="/games">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          {{ 'landing.lookingForGame' | translate }}
+        </a>
+      </div>
+      <p class="nri-muted note">{{ 'landing.free' | translate }}</p>
+    </div>
+    <figure class="nri-card example" aria-labelledby="landing-example">
+      <figcaption id="landing-example">
+        <strong>{{ 'landing.example.title' | translate }}</strong>
+        <span class="nri-muted">{{ 'landing.example.week' | translate }}</span>
+      </figcaption>
+      <div class="pick" aria-hidden="true">
+        <span></span>
+        @for (d of days; track d) {
+          <span class="day">{{ 'games.weekdays.' + d | translate }}</span>
+        }
+        @for (row of pick; track row.time) {
+          <span class="time">{{ row.time }}</span>
+          @for (l of row.levels; track $index) {
+            <span class="cell" [attr.data-level]="l">{{ l === 3 ? '5/5' : '' }}</span>
+          }
+        }
+      </div>
+      <p class="nri-muted legend">{{ 'landing.example.legend' | translate }}</p>
+    </figure>
+  </div>
+
+  <div class="doors">
+    <section class="nri-card door gm" aria-labelledby="door-gm">
+      <h2 id="door-gm">
+        <mat-icon aria-hidden="true">shield_person</mat-icon>{{ 'landing.gm.title' | translate }}
+      </h2>
+      <ul>
+        <li>{{ 'landing.gm.time' | translate }}</li>
+        <li>{{ 'landing.gm.applications' | translate }}</li>
+        <li>{{ 'landing.gm.reminders' | translate }}</li>
+      </ul>
+      <div class="sample">
+        <span class="nri-muted">{{ 'landing.gm.best' | translate }}</span>
+        <span>{{ 'landing.gm.bestValue' | translate }}</span>
+      </div>
+      <a mat-flat-button routerLink="/time">
+        <mat-icon aria-hidden="true">event_available</mat-icon>
+        {{ 'landing.findTime' | translate }}
+      </a>
+    </section>
+    <section class="nri-card door player" aria-labelledby="door-player">
+      <h2 id="door-player">
+        <mat-icon aria-hidden="true">casino</mat-icon>{{ 'landing.player.title' | translate }}
+      </h2>
+      <ul>
+        <li>{{ 'landing.player.schedule' | translate }}</li>
+        <li>{{ 'landing.player.where' | translate }}</li>
+        <li>{{ 'landing.player.safety' | translate }}</li>
+      </ul>
+      <div class="sample reminder">
+        <span>⏰ {{ 'landing.player.reminder' | translate }}</span>
+        <span class="answers">
+          <span>{{ 'sessions.rsvp.going' | translate }}</span>
+          <span>{{ 'sessions.rsvp.not_going' | translate }}</span>
+        </span>
+      </div>
+      <a mat-flat-button routerLink="/games">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        {{ 'landing.player.find' | translate }}
+      </a>
+    </section>
+  </div>
+
+  <section class="nri-card compare" aria-labelledby="compare-title">
+    <h2 id="compare-title">{{ 'landing.compare.title' | translate }}</h2>
+    <table>
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">{{ 'landing.compare.chat' | translate }}</th>
+          <th scope="col">{{ 'landing.compare.us' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of compare; track row) {
+          <tr>
+            <th scope="row">{{ 'landing.compare.' + row + '.label' | translate }}</th>
+            <td [attr.data-label]="'landing.compare.chat' | translate">
+              {{ 'landing.compare.' + row + '.chat' | translate }}
+            </td>
+            <td [attr.data-label]="'landing.compare.us' | translate">
+              {{ 'landing.compare.' + row + '.us' | translate }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  @if (games(); as list) {
+    @if (list.length) {
+      <section class="games" aria-labelledby="landing-games">
+        <div class="games-head">
+          <h2 id="landing-games">{{ 'landing.games' | translate }}</h2>
+          <a mat-button routerLink="/games">
+            {{ 'landing.allGames' | translate }}
+            <mat-icon aria-hidden="true" iconPositionEnd>arrow_forward</mat-icon>
+          </a>
+        </div>
+        <ul class="nri-card-grid">
+          @for (g of list; track g.id) {
+            <li><nri-game-card [game]="g" [guest]="true" /></li>
+          }
+        </ul>
+      </section>
+    }
+  }
+
+  <section class="nri-card try" aria-labelledby="try-title">
+    <div>
+      <h2 id="try-title">{{ 'landing.try.title' | translate }}</h2>
+      <p class="nri-muted">{{ 'landing.try.text' | translate }}</p>
+    </div>
+    <a mat-flat-button routerLink="/time">
+      <mat-icon aria-hidden="true">event_available</mat-icon>
+      {{ 'landing.findTime' | translate }}
+    </a>
+  </section>
+</section>

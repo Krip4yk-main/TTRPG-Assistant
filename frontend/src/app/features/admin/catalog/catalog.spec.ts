@@ -33,7 +33,7 @@ const me = {
 } satisfies MeDto;
 
 const catalog: CatalogDto = {
-  systems: [{ id: 1, slug: 'dnd5e', name: 'D&D 5e', defaultGenreId: 10, diceRules: null }],
+  systems: [{ id: 1, slug: 'dnd5e', name: 'D&D 5e', defaultGenreId: 10, diceRules: null, publisher: null, publisherUrl: null }],
   genres: [
     { id: 10, slug: 'fantasy' },
     { id: 11, slug: 'horror' },
@@ -49,6 +49,8 @@ const dnd: AdminCatalogSystemDto = {
   sort: 10,
   isActive: true,
   diceRules: null,
+  publisher: 'Wizards of the Coast',
+  publisherUrl: 'https://dnd.wizards.com',
 };
 const coc: AdminCatalogSystemDto = {
   id: 2,
@@ -58,6 +60,8 @@ const coc: AdminCatalogSystemDto = {
   sort: 20,
   isActive: false,
   diceRules: { mode: 'single', sides: 100, crit: [1, 1], fail: [100, 100] },
+  publisher: null,
+  publisherUrl: null,
 };
 
 describe('AdminCatalog', () => {
@@ -169,6 +173,8 @@ describe('AdminCatalog', () => {
       defaultGenreId: 11,
       sort: 30,
       diceRules: null,
+      publisher: null,
+      publisherUrl: null,
     });
     req.flush({
       id: 3,
@@ -207,6 +213,25 @@ describe('AdminCatalog', () => {
       ...coc,
       diceRules: { mode: 'single', sides: 100, crit: [1, 5], fail: [100, 100] },
     });
+    await settle();
+  });
+
+  it('the rights holder and its https link are sent; http is refused in the form', async () => {
+    row(2).querySelector<HTMLButtonElement>('button.edit')!.click();
+    await settle();
+    await typeIn('input.publisher', ' Chaosium ');
+    await typeIn('input.publisher-url', 'http://chaosium.com');
+    await submitDialog();
+    http.expectNone('/api/admin/catalog/systems/2');
+    expect(overlay().textContent).toContain('admin.catalog.errors.https');
+    await typeIn('input.publisher-url', 'https://www.chaosium.com');
+    await submitDialog();
+    const req = http.expectOne('/api/admin/catalog/systems/2');
+    expect(req.request.body).toEqual({
+      publisher: 'Chaosium',
+      publisherUrl: 'https://www.chaosium.com',
+    });
+    req.flush({ ...coc, publisher: 'Chaosium', publisherUrl: 'https://www.chaosium.com' });
     await settle();
   });
 

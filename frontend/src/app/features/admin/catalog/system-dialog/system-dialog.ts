@@ -18,6 +18,8 @@ import {
   type AdminCatalogSystemDto,
   type AdminCatalogSystemPatchInput,
   CATALOG_NAME_MAX,
+  CATALOG_PUBLISHER_MAX,
+  CATALOG_URL_MAX,
   CATALOG_SLUG_MAX,
   CATALOG_SLUG_RE,
   type CatalogGenreDto,
@@ -39,6 +41,18 @@ export interface SystemDialogData {
 
 /** Межі порядку — як у `adminCatalogSystemCreateSchema`. */
 const SORT_LIMIT = 1_000_000;
+
+/** Порожньо або https-адреса (як на сервері). */
+function httpsUrl(control: AbstractControl<string>): ValidationErrors | null {
+  const v = control.value.trim();
+  if (!v) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && u.hostname ? null : { https: true };
+  } catch {
+    return { https: true };
+  }
+}
 
 function trimmedRequired(control: AbstractControl<string>): ValidationErrors | null {
   return control.value.trim() ? null : { required: true };
@@ -79,6 +93,7 @@ export class SystemDialog {
   protected readonly isNew = !this.data.system;
   protected readonly nameMax = CATALOG_NAME_MAX;
   protected readonly slugMax = CATALOG_SLUG_MAX;
+  protected readonly publisherMax = CATALOG_PUBLISHER_MAX;
 
   protected readonly form = new FormGroup({
     name: new FormControl(this.data.system?.name ?? '', {
@@ -98,6 +113,14 @@ export class SystemDialog {
     genreId: new FormControl<number | null>(this.data.system?.defaultGenreId ?? null, [
       Validators.required,
     ]),
+    publisher: new FormControl(this.data.system?.publisher ?? '', {
+      nonNullable: true,
+      validators: [Validators.maxLength(CATALOG_PUBLISHER_MAX)],
+    }),
+    publisherUrl: new FormControl(this.data.system?.publisherUrl ?? '', {
+      nonNullable: true,
+      validators: [Validators.maxLength(CATALOG_URL_MAX), httpsUrl],
+    }),
     sort: new FormControl<number | null>(this.data.system?.sort ?? this.data.nextSort, [
       Validators.required,
       Validators.pattern(/^-?\d+$/),
@@ -194,6 +217,8 @@ export class SystemDialog {
     const name = this.c.name.value.trim();
     const defaultGenreId = this.c.genreId.value!;
     const sort = Number(this.c.sort.value);
+    const publisher = this.c.publisher.value.trim() || null;
+    const publisherUrl = this.c.publisherUrl.value.trim() || null;
     const current = this.data.system;
     if (!current) {
       return this.api.createCatalogSystem({
@@ -202,12 +227,16 @@ export class SystemDialog {
         defaultGenreId,
         sort,
         diceRules: this.diceRules() ?? null,
+        publisher,
+        publisherUrl,
       });
     }
     const patch: AdminCatalogSystemPatchInput = {};
     if (name !== current.name) patch.name = name;
     if (defaultGenreId !== current.defaultGenreId) patch.defaultGenreId = defaultGenreId;
     if (sort !== current.sort) patch.sort = sort;
+    if (publisher !== (current.publisher ?? null)) patch.publisher = publisher;
+    if (publisherUrl !== (current.publisherUrl ?? null)) patch.publisherUrl = publisherUrl;
     const diceRules = this.diceRules() ?? null;
     if (JSON.stringify(diceRules) !== JSON.stringify(current.diceRules ?? null)) {
       patch.diceRules = diceRules;

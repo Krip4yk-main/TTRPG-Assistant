@@ -274,3 +274,49 @@ describe('inactive system in games (RF 5)', () => {
     expect(res.body.error.details).toEqual({ reason: 'UNKNOWN_SYSTEM' });
   });
 });
+
+describe('admin catalog: rights holders (План 56)', () => {
+  it('a publisher and an https link are stored and shown in the public catalog; http is refused', async () => {
+    const admin = await staff('admin');
+    const [sys] = await db.select().from(gameSystems).where(eq(gameSystems.slug, 'gurps'));
+    expect(sys).toMatchObject({
+      publisher: 'Steve Jackson Games',
+      publisherUrl: 'https://www.sjgames.com/gurps',
+    });
+    const url = `${BASE}/${sys!.id}`;
+    const ok = await call('patch', url, admin.cookie, {
+      publisher: '  Нова Компанія ',
+      publisherUrl: 'https://example.com/gurps',
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({
+      publisher: 'Нова Компанія',
+      publisherUrl: 'https://example.com/gurps',
+    });
+    const pub = (await call('get', '/api/catalog')).body as CatalogDto;
+    expect(pub.systems.find((s) => s.slug === 'gurps')).toMatchObject({
+      publisher: 'Нова Компанія',
+      publisherUrl: 'https://example.com/gurps',
+    });
+    expect(
+      (await call('patch', url, admin.cookie, { publisherUrl: 'http://example.com' })).status,
+    ).toBe(400);
+    expect(
+      (await call('patch', url, admin.cookie, { publisherUrl: 'javascript:alert(1)' })).status,
+    ).toBe(400);
+    const cleared = await call('patch', url, admin.cookie, { publisher: '', publisherUrl: '' });
+    expect(cleared.body).toMatchObject({ publisher: null, publisherUrl: null });
+    const created = await call('post', BASE, admin.cookie, {
+      name: 'Test System',
+      slug: 'test-sys',
+      defaultGenreId: await genreId('fantasy'),
+      publisher: 'Test Pub',
+      publisherUrl: 'https://test.example',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      publisher: 'Test Pub',
+      publisherUrl: 'https://test.example',
+    });
+  });
+});

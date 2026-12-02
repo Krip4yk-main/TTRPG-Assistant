@@ -1,0 +1,259 @@
+:host {
+  display: block;
+}
+
+.guest-landing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-lg);
+}
+
+h1 {
+  margin: 0;
+  font-size: 2.4rem;
+  line-height: 1.12;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--nri-space-sm);
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--nri-space-lg);
+}
+
+.pitch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+}
+
+.lead {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-sm) var(--nri-space-md);
+
+  a {
+    min-height: 46px;
+  }
+}
+
+.note {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  margin: 0;
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--nri-space-xs) var(--nri-space-md);
+  }
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: 46px repeat(7, 1fr);
+  gap: 3px;
+  font-size: 0.8rem;
+
+  > span {
+    display: grid;
+    place-items: center;
+    min-height: 26px;
+    border-radius: 4px;
+  }
+
+  .day {
+    font-weight: 600;
+  }
+
+  .time {
+    color: var(--nri-text-muted);
+  }
+
+  .cell {
+    border: 1px solid var(--nri-border);
+    background: var(--nri-surface-sunken);
+
+    &[data-level='1'] {
+      background: color-mix(in srgb, var(--nri-primary) 30%, transparent);
+    }
+
+    &[data-level='2'] {
+      background: color-mix(in srgb, var(--nri-primary) 60%, transparent);
+    }
+
+    &[data-level='3'] {
+      background: var(--nri-primary);
+      color: var(--nri-on-primary);
+      font-weight: 700;
+    }
+  }
+}
+
+.legend {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--nri-space-md);
+}
+
+.door {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nri-space-xs);
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+
+  > a {
+    margin-top: auto;
+  }
+}
+
+.sample {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-self: stretch;
+  padding: var(--nri-space-sm) var(--nri-space-md);
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-md);
+  background: var(--nri-surface-sunken);
+  font-size: 0.9rem;
+}
+
+.reminder .answers {
+  display: flex;
+  gap: var(--nri-space-xs);
+  margin-top: var(--nri-space-xs);
+
+  span {
+    flex: 1;
+    padding: 4px;
+    border: 1px solid var(--nri-border);
+    border-radius: var(--nri-radius-sm);
+    background: var(--nri-surface-raised);
+    font-weight: 600;
+    text-align: center;
+  }
+}
+
+.compare table {
+  width: 100%;
+  margin-top: var(--nri-space-sm);
+  border-collapse: collapse;
+  font-size: 0.95rem;
+
+  th,
+  td {
+    padding: var(--nri-space-sm);
+    border-bottom: 1px solid var(--nri-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    color: var(--nri-text-muted);
+    font-size: 0.85rem;
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+}
+
+.games {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+}
+
+.games-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+}
+
+.try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-md);
+
+  p {
+    margin: var(--nri-space-xs) 0 0;
+  }
+}
+
+@media (max-width: 720px) {
+  h1 {
+    font-size: 1.75rem;
+  }
+
+  .hero,
+  .doors {
+    grid-template-columns: 1fr;
+  }
+
+  // Таблиця на телефоні: рядок — заголовок і дві клітинки з підписами.
+  .compare {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--nri-border);
+    }
+
+    tbody th,
+    td {
+      border: 0;
+    }
+
+    tbody th {
+      grid-column: 1 / -1;
+      padding-bottom: 0;
+    }
+
+    td::before {
+      content: attr(data-label) ': ';
+      color: var(--nri-text-muted);
+    }
+  }
+}

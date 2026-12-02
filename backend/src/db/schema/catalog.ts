@@ -18,6 +18,9 @@ export const gameSystems = mysqlTable('game_systems', {
   isActive: boolean('is_active').notNull().default(true),
   /** Крити й провали (План 55); NULL — невідомо, діють типові 20 / 1 на d20. */
   diceRules: json('dice_rules').$type<SystemDiceRules>(),
+  /** Правовласник і його сайт (сторінка «Системи»). */
+  publisher: varchar('publisher', { length: 120 }),
+  publisherUrl: varchar('publisher_url', { length: 255 }),
 });
 
 export const contentWarnings = mysqlTable('content_warnings', {

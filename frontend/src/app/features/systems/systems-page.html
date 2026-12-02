@@ -1,0 +1,35 @@
+<section class="nri-page systems-page">
+  <h1>{{ 'systems.title' | translate }}</h1>
+  <p class="intro">{{ 'systems.intro' | translate }}</p>
+
+  @if (systems(); as list) {
+    <ul class="list">
+      @for (s of list; track s.id) {
+        <li class="nri-card system" [attr.data-system]="s.slug">
+          <h2>{{ s.name }}</h2>
+          @if (s.publisher) {
+            <p class="publisher">
+              <span class="nri-muted">{{ 'systems.publisher' | translate }}:&nbsp;</span>
+              @if (s.publisherUrl) {
+                <a [href]="s.publisherUrl" target="_blank" rel="noopener noreferrer">{{
+                  s.publisher
+                }}</a>
+              } @else {
+                {{ s.publisher }}
+              }
+            </p>
+          } @else {
+            <p class="nri-muted publisher">{{ 'systems.noPublisher' | translate }}</p>
+          }
+          <a class="find" [routerLink]="['/games']" [queryParams]="{ systems: s.id }">{{
+            'systems.findGames' | translate
+          }}</a>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+
+  <p class="nri-muted disclaimer">{{ 'systems.disclaimer' | translate }}</p>
+</section>

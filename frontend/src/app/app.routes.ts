@@ -20,6 +20,15 @@ export const routes: Routes = [
     loadComponent: () => import('./features/home/home-page/home-page').then((m) => m.HomePage),
   },
   {
+    // Пошук ігор окремою адресою: гість на головній бачить головну для гостей.
+    path: 'games',
+    pathMatch: 'full',
+    canActivate: [notPendingGuard],
+    title: 'titles.games',
+    loadComponent: () =>
+      import('./features/search/search-page/search-page').then((m) => m.SearchPage),
+  },
+  {
     path: 'login',
     canActivate: [guestGuard, publicConfigGuard],
     title: 'titles.login',
@@ -205,6 +214,11 @@ export const routes: Routes = [
     path: 'about',
     title: 'titles.about',
     loadComponent: () => import('./features/about/about').then((m) => m.About),
+  },
+  {
+    path: 'systems',
+    title: 'titles.systems',
+    loadComponent: () => import('./features/systems/systems-page').then((m) => m.SystemsPage),
   },
   {
     path: 'time',

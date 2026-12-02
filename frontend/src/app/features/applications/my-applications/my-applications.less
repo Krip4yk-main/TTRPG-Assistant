@@ -6,6 +6,61 @@
   gap: var(--nri-space-md);
 }
 
+// Швидкий перехід між групами: лишається під рукою під час прокрутки.
+.group-nav {
+  position: sticky;
+  top: calc(var(--nri-header-height) + var(--nri-space-xs));
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs);
+  margin-bottom: var(--nri-space-lg);
+  padding: var(--nri-space-xs);
+}
+
+.group-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  min-height: 36px;
+  padding: 0 var(--nri-space-sm);
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-lg);
+  background: var(--nri-surface-sunken);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--nri-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nri-focus-ring);
+    outline-offset: 1px;
+  }
+
+  .count {
+    opacity: 0.75;
+    font-size: 0.8rem;
+  }
+}
+
+.group h2:focus {
+  outline: none;
+}
+
+.group h2 {
+  scroll-margin-top: calc(var(--nri-header-height) + 72px);
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--nri-space-md);
+}
+
 .group {
   margin-bottom: var(--nri-space-xl);
 

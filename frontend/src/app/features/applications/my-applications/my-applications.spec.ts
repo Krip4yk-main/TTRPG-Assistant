@@ -240,6 +240,39 @@ describe('MyApplications', () => {
     expect(el.querySelector('[role="status"]')?.textContent ?? '').not.toContain('common.loading');
   });
 
+  it('jumps between groups; long groups show 12 more at a time', async () => {
+    const many: MyApplicationDto[] = Array.from({ length: 30 }, (_, i) => ({
+      ...base,
+      id: 100 + i,
+      status: 'rejected' as const,
+      createdAt: new Date(Date.UTC(2026, 10, 1) + i * 60_000).toISOString(),
+    }));
+    await create([base, ...many]);
+    const nav = [...el.querySelectorAll<HTMLButtonElement>('nav.group-nav button.group-jump')];
+    expect(nav.map((b) => b.dataset['status'])).toEqual(['pending', 'rejected']);
+    expect(nav[1]!.textContent).toContain('30');
+    const rejected = () => group('rejected')!.querySelectorAll('[data-application-id]');
+    expect(rejected()).toHaveLength(12);
+    const scroll = vi.fn();
+    const heading = el.querySelector<HTMLElement>('#group-rejected')!;
+    heading.scrollIntoView = scroll;
+    nav[1]!.click();
+    expect(scroll).toHaveBeenCalled();
+    expect(document.activeElement === heading || !document.contains(heading)).toBe(true);
+    group('rejected')!.querySelector<HTMLButtonElement>('button.show-more')!.click();
+    await settle();
+    expect(rejected()).toHaveLength(24);
+    group('rejected')!.querySelector<HTMLButtonElement>('button.show-more')!.click();
+    await settle();
+    expect(rejected()).toHaveLength(30);
+    expect(group('rejected')!.querySelector('button.show-more')).toBeNull();
+  });
+
+  it('one group — no group navigation', async () => {
+    await create([base]);
+    expect(el.querySelector('nav.group-nav')).toBeNull();
+  });
+
   it('empty list shows a call to action', async () => {
     await create([]);
     expect(el.textContent).toContain('games.applications.my.empty');

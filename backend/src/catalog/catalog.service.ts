@@ -16,7 +16,7 @@ import { assertCan } from '../moderation/permissions.js';
 import { actorRole } from '../moderation/sanctions.service.js';
 import { logger } from '../lib/logger.js';
 
-export const CATALOG_CACHE_KEY = 'catalog:v2';
+export const CATALOG_CACHE_KEY = 'catalog:v3';
 /**
  * 5 хвилин: адмінські зміни скидають кеш (`invalidateCatalog`), але паралельний читач, що
  * прочитав БД до коміту зміни, може записати старий каталог уже після скидання — короткий TTL
@@ -41,6 +41,8 @@ async function loadCatalog(deps: AppDeps): Promise<CatalogDto> {
         name: s.name,
         defaultGenreId: s.defaultGenreId,
         diceRules: s.diceRules ?? null,
+        publisher: s.publisher ?? null,
+        publisherUrl: s.publisherUrl ?? null,
       })),
     genres: genreRows.map((g) => ({ id: g.id, slug: g.slug })),
     contentWarnings: warnings.map((w) => ({ id: w.id, slug: w.slug })),
@@ -84,6 +86,8 @@ const toAdminDto = (s: SystemRow): AdminCatalogSystemDto => ({
   sort: s.sort,
   isActive: s.isActive,
   diceRules: s.diceRules ?? null,
+  publisher: s.publisher ?? null,
+  publisherUrl: s.publisherUrl ?? null,
 });
 
 const snapshot = (s: SystemRow) => ({
@@ -92,6 +96,8 @@ const snapshot = (s: SystemRow) => ({
   sort: s.sort,
   isActive: s.isActive,
   diceRules: s.diceRules ?? null,
+  publisher: s.publisher ?? null,
+  publisherUrl: s.publisherUrl ?? null,
 });
 
 async function assertGenre(db: Db | Tx, id: number): Promise<void> {

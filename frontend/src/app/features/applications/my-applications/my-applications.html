@@ -34,14 +34,32 @@
         }"
       />
     } @else {
+      @if (groups().length > 1) {
+        <nav
+          class="nri-card group-nav"
+          [attr.aria-label]="'games.applications.my.groupsNav' | translate"
+        >
+          @for (group of groups(); track group.status) {
+            <button
+              type="button"
+              class="group-jump"
+              [attr.data-status]="group.status"
+              (click)="jump(group.status)"
+            >
+              {{ 'games.applications.statusGroup.' + group.status | translate }}
+              <span class="count">{{ group.items.length }}</span>
+            </button>
+          }
+        </nav>
+      }
       @for (group of groups(); track group.status) {
         <section class="group" [attr.data-status]="group.status">
-          <h2>
+          <h2 tabindex="-1" [id]="'group-' + group.status">
             {{ 'games.applications.statusGroup.' + group.status | translate }}
             <span class="count">({{ group.items.length }})</span>
           </h2>
           <ul class="nri-card-grid">
-            @for (a of group.items; track a.id) {
+            @for (a of shown(group); track a.id) {
               <li
                 class="application"
                 [class.nri-flash]="flash.keys().has(a.id)"
@@ -162,6 +180,18 @@
               </li>
             }
           </ul>
+          @if (group.items.length > shown(group).length) {
+            <div class="more">
+              <button
+                mat-stroked-button
+                type="button"
+                class="show-more"
+                (click)="showMore(group.status)"
+              >
+                {{ 'search.loadMore' | translate }}
+              </button>
+            </div>
+          }
         </section>
       }
     }

@@ -1,5 +1,7 @@
 @if (gmHome()) {
   <nri-my-games />
+} @else if (landing()) {
+  <nri-guest-landing />
 } @else {
   <nri-search-page />
 }

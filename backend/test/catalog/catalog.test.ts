@@ -49,7 +49,7 @@ describe('GET /api/catalog', () => {
   it('caches the response in Redis for 5 minutes', async () => {
     await request(app).get('/api/catalog');
     expect(await redis.get(CATALOG_CACHE_KEY)).not.toBeNull();
-    expect(CATALOG_CACHE_KEY).toBe('catalog:v2');
+    expect(CATALOG_CACHE_KEY).toBe('catalog:v3');
     const ttl = await redis.ttl(CATALOG_CACHE_KEY);
     expect(ttl).toBeGreaterThan(290);
     expect(ttl).toBeLessThanOrEqual(300);

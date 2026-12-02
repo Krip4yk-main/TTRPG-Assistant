@@ -48,6 +48,9 @@ const EMPTY_ACTION: SlotLinkAction = {
   primary: true,
 };
 
+/** Скільки заявок групи видно одразу й скільки додає «Показати ще». */
+export const APPLICATIONS_PAGE = 12;
+
 /** Повідомлення сторінки: ключ i18n. */
 interface Message {
   kind: 'error' | 'info';
@@ -81,6 +84,8 @@ export class MyApplications {
   protected readonly items = signal<MyApplicationDto[] | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly busyId = signal<number | null>(null);
+  /** Скільки заявок показано в кожній групі (решта — за «Показати ще»). */
+  private readonly limits = signal<Partial<Record<ApplicationStatus, number>>>({});
   protected readonly message = signal<Message | null>(null);
   protected readonly seen = inject(ViewsService).tracker('application');
   protected readonly flash = new Highlighter<number>();
@@ -104,6 +109,27 @@ export class MyApplications {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     })).filter((g) => g.items.length > 0);
   });
+
+  /** Видимі заявки групи; підсвічена (щойно змінена) видна завжди. */
+  protected shown(group: Group): MyApplicationDto[] {
+    const n = this.limits()[group.status] ?? APPLICATIONS_PAGE;
+    const flashed = this.flash.keys();
+    return group.items.filter((a, i) => i < n || flashed.has(a.id));
+  }
+
+  protected showMore(status: ApplicationStatus): void {
+    this.limits.update((l) => ({
+      ...l,
+      [status]: (l[status] ?? APPLICATIONS_PAGE) + APPLICATIONS_PAGE,
+    }));
+  }
+
+  /** Швидкий перехід до групи: прокрутка й фокус на її заголовок. */
+  protected jump(status: ApplicationStatus): void {
+    const h = this.host.nativeElement.querySelector<HTMLElement>(`#group-${status}`);
+    h?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    h?.focus({ preventScroll: true });
+  }
 
   constructor() {
     void this.load();

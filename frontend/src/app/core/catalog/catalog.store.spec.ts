@@ -7,8 +7,8 @@ import uk from '../../../assets/i18n/uk.json';
 
 export const catalogFixture: CatalogDto = {
   systems: [
-    { id: 1, slug: 'dnd5e-2014', name: 'D&D 5e (2014)', defaultGenreId: 10, diceRules: null },
-    { id: 2, slug: 'coc7e', name: 'Call of Cthulhu 7e', defaultGenreId: 11, diceRules: null },
+    { id: 1, slug: 'dnd5e-2014', name: 'D&D 5e (2014)', defaultGenreId: 10, diceRules: null, publisher: null, publisherUrl: null },
+    { id: 2, slug: 'coc7e', name: 'Call of Cthulhu 7e', defaultGenreId: 11, diceRules: null, publisher: null, publisherUrl: null },
   ],
   genres: [
     { id: 10, slug: 'fantasy' },
