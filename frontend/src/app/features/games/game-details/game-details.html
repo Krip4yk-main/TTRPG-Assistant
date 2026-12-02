@@ -497,7 +497,7 @@
               (changed)="membersChanged()"
             />
             @defer (on idle) {
-              <nri-dice-panel class="nri-card dice" [gameId]="g.id" />
+              <nri-dice-panel class="nri-card dice" [gameId]="g.id" [gm]="isGm()" />
             }
             <section class="nri-card notes" aria-labelledby="notes-title">
               <h2 id="notes-title">{{ 'notes.title' | translate }}</h2>

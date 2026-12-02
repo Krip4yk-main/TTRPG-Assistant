@@ -97,6 +97,16 @@ export async function awardUsers(
   return added;
 }
 
+/**
+ * Одразу після дії людини (календар, голос, кубики): збій дію не валить — пропущене додасть
+ * щоденний прохід.
+ */
+export async function awardNow(deps: Deps, userId: number, what: string): Promise<void> {
+  await awardUsers(deps, [userId], new Date()).catch((err: unknown) =>
+    logger.error({ err }, `achievements after ${what} failed`),
+  );
+}
+
 /** Люди, зачеплені недавніми змінами (сесії, завершення ігор, опрацьовані відгуки). */
 export async function runRecentAchievements(deps: Deps, slot: Date, now = new Date()) {
   const since = new Date(slot.getTime() - ACHIEVEMENTS_EVERY_MS - OVERLAP_MS);

@@ -290,6 +290,10 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     view.icon = 'priority_high';
   } else if (n.type === 'report.guest') {
     view.icon = 'flag';
+  } else if (n.type === 'game.dice_suspicious') {
+    // Лише адміністрації: пояснення, що саме підозріле.
+    view.key = `notifications.game.dice_suspicious_${p.diceReason === 'off_session' ? 'off_session' : 'roll_spam'}`;
+    view.icon = 'casino';
   } else if (n.type === 'game.content_removed' || n.type === 'game.content_restored') {
     if (p.part) view.key = `notifications.${n.type}_${p.part}`;
     if (reason) view.reason = { code: null, text: reason };

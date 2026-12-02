@@ -8,3 +8,33 @@
 .nri-alert {
   margin: 0;
 }
+
+.dice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  margin: 0;
+  padding: var(--nri-space-sm) var(--nri-space-md) var(--nri-space-md);
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-md);
+
+  legend {
+    padding: 0 var(--nri-space-xs);
+    font-weight: 600;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--nri-space-sm);
+
+    mat-form-field {
+      flex: 1 1 120px;
+    }
+  }
+}
+
+.dice-hint {
+  margin: 0;
+  font-size: 0.875rem;
+}

@@ -262,3 +262,45 @@ li.mine .total {
     animation: none;
   }
 }
+
+.hide-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  min-height: 32px;
+  font-size: 0.875rem;
+  cursor: pointer;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--nri-primary);
+  }
+}
+
+.outcome,
+.secret-badge {
+  padding: 0 var(--nri-space-xs);
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-lg);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+// Крит — основний колір, провал — колір небезпеки; підпис словами, не лише кольором.
+.outcome[data-outcome='crit'] {
+  border-color: var(--nri-primary);
+  color: var(--nri-primary-text);
+}
+
+.outcome[data-outcome='fail'] {
+  border-color: var(--nri-danger);
+  color: var(--nri-danger-text);
+}
+
+.secret-badge {
+  border-style: dashed;
+  color: var(--nri-text-muted);
+  font-weight: 400;
+}

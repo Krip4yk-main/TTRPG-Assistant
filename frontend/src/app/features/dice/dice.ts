@@ -12,8 +12,11 @@ export class DiceApi {
     return this.http.get<GameRollsDto>(`/api/games/${gameId}/rolls`);
   }
 
-  roll(gameId: number, expression: string): Observable<GameRollDto> {
-    return this.http.post<GameRollDto>(`/api/games/${gameId}/rolls`, { expression });
+  roll(gameId: number, expression: string, hidden = false): Observable<GameRollDto> {
+    return this.http.post<GameRollDto>(`/api/games/${gameId}/rolls`, {
+      expression,
+      ...(hidden ? { hidden: true } : {}),
+    });
   }
 }
 

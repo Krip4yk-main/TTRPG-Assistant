@@ -55,3 +55,4 @@ export * from './tour/tour.js';
 export * from './tour/tour-schema.js';
 export * from './contracts/time-polls.js';
 export * from './dice.js';
+export * from './dice-rules.js';

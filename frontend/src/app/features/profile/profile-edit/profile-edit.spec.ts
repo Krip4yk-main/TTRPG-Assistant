@@ -32,7 +32,7 @@ const me = {
 } satisfies MeDto;
 
 const catalog: CatalogDto = {
-  systems: [{ id: 1, slug: 'dnd5e', name: 'D&D 5e', defaultGenreId: 1 }],
+  systems: [{ id: 1, slug: 'dnd5e', name: 'D&D 5e', defaultGenreId: 1, diceRules: null }],
   genres: [{ id: 1, slug: 'fantasy' }],
   contentWarnings: [],
 };

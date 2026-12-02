@@ -18,6 +18,7 @@ import {
   userSettings,
   users,
 } from '../db/schema/index.js';
+import { awardNow } from '../achievements/award.job.js';
 import { logEvent } from '../events/events.service.js';
 import { hasLiveImport } from '../scheduling/ical/calendar-import.service.js';
 import { assertLiveUser } from '../users/live-account.js';
@@ -162,6 +163,7 @@ export async function replaceAvailability(
       ...(input.days ? { days: input.days.length } : {}),
     },
   });
+  await awardNow(deps, userId, 'availability');
   return getAvailability(deps, userId);
 }
 

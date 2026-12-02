@@ -34,6 +34,17 @@ const dto = (type: NotificationType, params: NotificationDto['params'] = {}): No
 });
 
 describe('notificationView', () => {
+  it('suspicious dice: the text names the reason; admins get a dice icon', () => {
+    const v = notificationView(
+      dto('game.dice_suspicious', { count: 120, diceReason: 'off_session' }),
+      'UTC',
+    );
+    expect(v.key).toBe('notifications.game.dice_suspicious_off_session');
+    expect(lookup(v.key)).toContain('{{count}}');
+    expect(v.count).toBe(120);
+    expect(v.icon).toBe('casino');
+  });
+
   it('every NOTIFICATION_TYPE has a translation (and every account_deleted variant)', () => {
     const missing: string[] = [];
     for (const type of NOTIFICATION_TYPES) {
@@ -43,7 +54,12 @@ describe('notificationView', () => {
         dto(type, { endsAt: '2026-12-02T10:00:00.000Z', startsAt: '2026-12-01T10:00:00.000Z' }),
         'Europe/Kyiv',
       ).key;
-      expect(key).toBe(`notifications.${type}`);
+      // Підозрілі кидки — текст за причиною (`_roll_spam` без причини).
+      expect(key).toBe(
+        type === 'game.dice_suspicious'
+          ? 'notifications.game.dice_suspicious_roll_spam'
+          : `notifications.${type}`,
+      );
       if (typeof lookup(key) !== 'string') missing.push(key);
       const deleted = notificationView(dto(type, { reason: 'account_deleted' }), 'Europe/Kyiv');
       if (typeof lookup(deleted.key) !== 'string') missing.push(deleted.key);

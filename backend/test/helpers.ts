@@ -85,6 +85,8 @@ const TABLES = [
   'tester_reports',
   'guest_reports',
   'game_rolls',
+  'dice_alerts',
+  'user_dice_stats',
   'time_poll_answers',
   'time_polls',
   'game_takedowns',

@@ -169,6 +169,11 @@ export function partsToTerms(parts: readonly DiceRollPart[]): DiceTerm[] {
 
 export const diceRollSchema = z.object({
   expression: z.string().max(DICE_EXPR_MAX * 2),
+  /**
+   * Прихований кидок (План 55): майстрів бачить лише він, гравця — він і майстер. Інші
+   * учасники кидка не бачать зовсім.
+   */
+  hidden: z.boolean().optional(),
 });
 export type DiceRollInput = z.infer<typeof diceRollSchema>;
 
@@ -181,6 +186,10 @@ export interface GameRollDto {
   expression: string;
   parts: DiceRollPart[];
   total: number;
+  /** Прихований кидок (бачать лише майстер і автор). */
+  hidden: boolean;
+  /** Крит чи провал за правилами системи гри на мить кидка; `null` — ні те, ні інше. */
+  outcome: 'crit' | 'fail' | null;
   createdAt: string;
 }
 

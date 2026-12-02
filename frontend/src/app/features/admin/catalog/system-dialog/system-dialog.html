@@ -74,6 +74,65 @@
       }
     </mat-form-field>
 
+    <fieldset class="dice" [formGroup]="dice">
+      <legend>{{ 'admin.catalog.dice.title' | translate }}</legend>
+      <p class="nri-muted dice-hint">{{ 'admin.catalog.dice.hint' | translate }}</p>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.catalog.dice.mode' | translate }}</mat-label>
+        <mat-select class="dice-mode" formControlName="mode">
+          @for (m of diceModes; track m) {
+            <mat-option [value]="m">{{ 'admin.catalog.dice.modes.' + m | translate }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (d.mode.value !== 'unknown') {
+        <div class="row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'admin.catalog.dice.sides' | translate }}</mat-label>
+            <input matInput class="dice-sides" type="number" min="2" formControlName="sides" />
+          </mat-form-field>
+          @if (d.mode.value === 'sum') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'admin.catalog.dice.count' | translate }}</mat-label>
+              <input matInput class="dice-count" type="number" min="1" formControlName="count" />
+            </mat-form-field>
+          }
+        </div>
+        @if (d.mode.value === 'pool') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'admin.catalog.dice.critMax' | translate }}</mat-label>
+            <input matInput class="dice-crit-max" type="number" min="1" formControlName="critMax" />
+            <mat-hint>{{ 'admin.catalog.dice.critMaxHint' | translate }}</mat-hint>
+          </mat-form-field>
+          <mat-checkbox class="dice-half-ones" formControlName="failHalfOnes">{{
+            'admin.catalog.dice.failHalfOnes' | translate
+          }}</mat-checkbox>
+        } @else {
+          <div class="row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'admin.catalog.dice.critFrom' | translate }}</mat-label>
+              <input matInput class="crit-from" type="number" min="1" formControlName="critFrom" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'admin.catalog.dice.critTo' | translate }}</mat-label>
+              <input matInput class="crit-to" type="number" min="1" formControlName="critTo" />
+            </mat-form-field>
+          </div>
+          <div class="row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'admin.catalog.dice.failFrom' | translate }}</mat-label>
+              <input matInput class="fail-from" type="number" min="1" formControlName="failFrom" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'admin.catalog.dice.failTo' | translate }}</mat-label>
+              <input matInput class="fail-to" type="number" min="1" formControlName="failTo" />
+            </mat-form-field>
+          </div>
+          <p class="nri-muted dice-hint">{{ 'admin.catalog.dice.rangeHint' | translate }}</p>
+        }
+      }
+    </fieldset>
+
     <div aria-live="assertive">
       @if (error(); as key) {
         <p class="nri-alert submit-error" role="alert">{{ key | translate }}</p>

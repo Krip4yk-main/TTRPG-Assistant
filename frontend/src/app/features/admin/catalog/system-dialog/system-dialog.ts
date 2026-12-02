@@ -8,6 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -20,6 +21,9 @@ import {
   CATALOG_SLUG_MAX,
   CATALOG_SLUG_RE,
   type CatalogGenreDto,
+  type DiceRange,
+  type SystemDiceRules,
+  systemDiceRulesSchema,
 } from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../../../core/api/api-error';
@@ -40,15 +44,23 @@ function trimmedRequired(control: AbstractControl<string>): ValidationErrors | n
   return control.value.trim() ? null : { required: true };
 }
 
+type DiceMode = 'unknown' | SystemDiceRules['mode'];
+
+const num = (v: number | string | null | undefined): number | null =>
+  v === null || v === undefined || v === '' ? null : Number(v);
+const pair = (a: number | null, b: number | null): DiceRange | null =>
+  a === null && b === null ? null : [a ?? b!, b ?? a!];
+
 /**
- * Додавання й редагування системи каталогу (адмін+): назва, slug (лише при створенні), жанр
- * за замовчуванням, порядок. Закривається з відповіддю сервера; без змін — без запиту.
+ * Додавання й редагування системи каталогу (адмін+): назва, код (лише при створенні), жанр
+ * за замовчуванням, порядок, крити й провали (План 55). Закривається з відповіддю сервера; без змін — без запиту.
  */
 @Component({
   selector: 'nri-admin-system-dialog',
   imports: [
     ReactiveFormsModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -95,6 +107,24 @@ export class SystemDialog {
   });
   protected readonly c = this.form.controls;
 
+  /** Крити й провали; «невідомо» — `null` на сервері. */
+  private readonly rules = this.data.system?.diceRules ?? null;
+  protected readonly dice = new FormGroup({
+    mode: new FormControl<DiceMode>(this.rules?.mode ?? 'unknown', { nonNullable: true }),
+    sides: new FormControl<number | null>(this.rules?.sides ?? 20),
+    count: new FormControl<number | null>(this.rules?.mode === 'sum' ? this.rules.count : 3),
+    critFrom: new FormControl<number | null>(this.range('crit')?.[0] ?? null),
+    critTo: new FormControl<number | null>(this.range('crit')?.[1] ?? null),
+    failFrom: new FormControl<number | null>(this.range('fail')?.[0] ?? null),
+    failTo: new FormControl<number | null>(this.range('fail')?.[1] ?? null),
+    critMax: new FormControl<number | null>(this.rules?.mode === 'pool' ? this.rules.critMax : 2),
+    failHalfOnes: new FormControl(this.rules?.mode === 'pool' ? this.rules.failHalfOnes : false, {
+      nonNullable: true,
+    }),
+  });
+  protected readonly d = this.dice.controls;
+  protected readonly diceModes: readonly DiceMode[] = ['unknown', 'single', 'sum', 'pool'];
+
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -103,6 +133,10 @@ export class SystemDialog {
     this.error.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      return;
+    }
+    if (this.diceRules() === undefined) {
+      this.error.set('admin.catalog.dice.invalid');
       return;
     }
     const request = this.request();
@@ -131,6 +165,30 @@ export class SystemDialog {
     this.ref.close();
   }
 
+  private range(kind: 'crit' | 'fail'): DiceRange | null {
+    const r = this.data.system?.diceRules ?? null;
+    return r && r.mode !== 'pool' ? r[kind] : null;
+  }
+
+  /** Правила з форми: `null` — невідомо, `undefined` — заповнено неправильно. */
+  protected diceRules(): SystemDiceRules | null | undefined {
+    const v = this.dice.getRawValue();
+    if (v.mode === 'unknown') return null;
+    const sides = num(v.sides) ?? 0;
+    const raw =
+      v.mode === 'pool'
+        ? { mode: 'pool', sides, critMax: num(v.critMax), failHalfOnes: v.failHalfOnes }
+        : {
+            mode: v.mode,
+            sides,
+            ...(v.mode === 'sum' ? { count: num(v.count) ?? 0 } : {}),
+            crit: pair(num(v.critFrom), num(v.critTo)),
+            fail: pair(num(v.failFrom), num(v.failTo)),
+          };
+    const parsed = systemDiceRulesSchema.safeParse(raw);
+    return parsed.success ? (parsed.data as SystemDiceRules) : undefined;
+  }
+
   /** Запит створення чи PATCH лише зі зміненими полями; `null` — змін немає. */
   private request(): Observable<AdminCatalogSystemDto> | null {
     const name = this.c.name.value.trim();
@@ -143,12 +201,17 @@ export class SystemDialog {
         slug: this.c.slug.value.trim(),
         defaultGenreId,
         sort,
+        diceRules: this.diceRules() ?? null,
       });
     }
     const patch: AdminCatalogSystemPatchInput = {};
     if (name !== current.name) patch.name = name;
     if (defaultGenreId !== current.defaultGenreId) patch.defaultGenreId = defaultGenreId;
     if (sort !== current.sort) patch.sort = sort;
+    const diceRules = this.diceRules() ?? null;
+    if (JSON.stringify(diceRules) !== JSON.stringify(current.diceRules ?? null)) {
+      patch.diceRules = diceRules;
+    }
     return Object.keys(patch).length ? this.api.updateCatalogSystem(current.id, patch) : null;
   }
 }

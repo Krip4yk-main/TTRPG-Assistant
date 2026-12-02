@@ -16,7 +16,7 @@ import { assertCan } from '../moderation/permissions.js';
 import { actorRole } from '../moderation/sanctions.service.js';
 import { logger } from '../lib/logger.js';
 
-export const CATALOG_CACHE_KEY = 'catalog:v1';
+export const CATALOG_CACHE_KEY = 'catalog:v2';
 /**
  * 5 хвилин: адмінські зміни скидають кеш (`invalidateCatalog`), але паралельний читач, що
  * прочитав БД до коміту зміни, може записати старий каталог уже після скидання — короткий TTL
@@ -35,7 +35,13 @@ async function loadCatalog(deps: AppDeps): Promise<CatalogDto> {
     // Вимкнені системи не пропонуються в нових іграх; наявні ігри беруть назву через join.
     systems: systems
       .filter((s) => s.isActive)
-      .map((s) => ({ id: s.id, slug: s.slug, name: s.name, defaultGenreId: s.defaultGenreId })),
+      .map((s) => ({
+        id: s.id,
+        slug: s.slug,
+        name: s.name,
+        defaultGenreId: s.defaultGenreId,
+        diceRules: s.diceRules ?? null,
+      })),
     genres: genreRows.map((g) => ({ id: g.id, slug: g.slug })),
     contentWarnings: warnings.map((w) => ({ id: w.id, slug: w.slug })),
   };
@@ -77,6 +83,7 @@ const toAdminDto = (s: SystemRow): AdminCatalogSystemDto => ({
   defaultGenreId: s.defaultGenreId,
   sort: s.sort,
   isActive: s.isActive,
+  diceRules: s.diceRules ?? null,
 });
 
 const snapshot = (s: SystemRow) => ({
@@ -84,6 +91,7 @@ const snapshot = (s: SystemRow) => ({
   defaultGenreId: s.defaultGenreId,
   sort: s.sort,
   isActive: s.isActive,
+  diceRules: s.diceRules ?? null,
 });
 
 async function assertGenre(db: Db | Tx, id: number): Promise<void> {
@@ -140,7 +148,7 @@ export async function createAdminSystem(
   return toAdminDto(row);
 }
 
-/** `PATCH /api/admin/catalog/systems/:id` (адмін+): назва, жанр, порядок, увімкнено; slug незмінний. */
+/** `PATCH /api/admin/catalog/systems/:id` (адмін+): назва, жанр, порядок, увімкнено, крити; slug незмінний. */
 export async function patchAdminSystem(
   deps: Pick<AppDeps, 'db' | 'redis'>,
   actorId: number,

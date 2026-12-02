@@ -19,6 +19,8 @@ const roll = (over: Partial<GameRollDto> = {}): GameRollDto => ({
     { kind: 'number', sign: 1, value: 5 },
   ],
   total: 25,
+  hidden: false,
+  outcome: null,
   createdAt: '2026-12-02T10:00:00.000Z',
   ...over,
 });
@@ -41,7 +43,7 @@ describe('dice helpers', () => {
 describe('DicePanel', () => {
   const pings = new Subject<GameChangedPing>();
 
-  async function open(items: GameRollDto[] = [roll()]) {
+  async function open(items: GameRollDto[] = [roll()], gm = false) {
     await TestBed.configureTestingModule({
       imports: [DicePanel],
       providers: [
@@ -62,6 +64,7 @@ describe('DicePanel', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(DicePanel);
     fixture.componentRef.setInput('gameId', 7);
+    fixture.componentRef.setInput('gm', gm);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('/api/games/7/rolls').flush({ items });
@@ -123,6 +126,33 @@ describe('DicePanel', () => {
     const first = el.querySelector('.feed li')!;
     expect(first.getAttribute('data-roll')).toBe('9');
     expect(first.classList).toContain('mine');
+  });
+
+  it('a hidden roll: the label depends on who rolls; the request carries hidden', async () => {
+    const { el, http, fixture } = await open([], true);
+    const box = el.querySelector<HTMLInputElement>('input.hidden-roll')!;
+    expect(el.querySelector('.hide-toggle')!.textContent).toContain('dice.hiddenGm');
+    box.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button.roll')!.click();
+    const req = http.expectOne((r) => r.method === 'POST');
+    expect(req.request.body).toEqual({ expression: '1d20', hidden: true });
+    req.flush(roll({ id: 3, mine: true, hidden: true, outcome: 'crit' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const li = el.querySelector('[data-roll="3"]')!;
+    expect(li.classList).toContain('secret');
+    expect(li.querySelector('.secret-badge')!.textContent).toContain('dice.hiddenBadge');
+    expect(li.querySelector('.outcome')!.textContent).toContain('dice.outcome.crit');
+  });
+
+  it('players see the player label; a player hidden roll is marked for the GM', async () => {
+    const p = await open([]);
+    expect(p.el.querySelector('.hide-toggle')!.textContent).toContain('dice.hiddenPlayer');
+    TestBed.resetTestingModule();
+    const g = await open([roll({ hidden: true, outcome: 'fail' })], true);
+    expect(g.el.querySelector('.secret-badge')!.textContent).toContain('dice.hiddenToYou');
+    expect(g.el.querySelector('[data-roll="1"]')!.getAttribute('data-outcome')).toBe('fail');
   });
 
   it('a «rolls» ping for this game reloads the feed; other games are ignored', async () => {

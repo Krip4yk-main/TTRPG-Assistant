@@ -79,5 +79,7 @@
   "0077_plan52_legal.sql": "f57fb8e2fc13671372b53bd9f08ba470a0b8ff808396cecddc0a409c87c83fe7",
   "0078_plan53_time_polls.sql": "f74c183e3ab2b9bdca4614809479343cea50527b4417d381ed6edf86d0ce9601",
   "0079_game_rolls.sql": "9324d99da29130c25d37bfeda46ec0cdc0c57a68ebba570b6c49a1592dff44a7",
-  "0080_availability_days.sql": "3498fd56cbf3e4f8c651b5f256d0ed2e9933c4d5b548e7a51d5f9902165698a0"
+  "0080_availability_days.sql": "3498fd56cbf3e4f8c651b5f256d0ed2e9933c4d5b548e7a51d5f9902165698a0",
+  "0081_plan55_dice.sql": "01bb773ff1bd255af9b3eb98ae47d449f9ded0c8fae7972f3718b5112054c0a3",
+  "0082_plan55_dice_swings.sql": "a3284ede2cbf1e1f9dd5c96622ea86d37e62befdc1f0c14ac511b9f76beebd17"
 }

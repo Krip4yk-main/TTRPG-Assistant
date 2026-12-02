@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { bigint, datetime, index, int, json, mysqlTable, varchar } from 'drizzle-orm/mysql-core';
+import {
+  bigint,
+  boolean,
+  datetime,
+  index,
+  int,
+  json,
+  mysqlEnum,
+  mysqlTable,
+  varchar,
+} from 'drizzle-orm/mysql-core';
 import type { DiceRollPart } from '@nri/shared';
 import { games } from './games.js';
 import { users } from './users.js';
@@ -23,6 +33,10 @@ export const gameRolls = mysqlTable(
     expression: varchar('expression', { length: 80 }).notNull(),
     parts: json('parts').$type<DiceRollPart[]>().notNull(),
     total: int('total').notNull(),
+    /** Прихований (План 55): бачать лише майстер і автор. */
+    hidden: boolean('hidden').notNull().default(false),
+    /** Крит чи провал за правилами системи на мить кидка. */
+    outcome: mysqlEnum('outcome', ['crit', 'fail']),
     createdAt: datetime('created_at', { fsp: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP(3)`),

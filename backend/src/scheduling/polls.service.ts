@@ -37,6 +37,7 @@ import {
   pollVotes,
   users,
 } from '../db/schema/index.js';
+import { awardNow } from '../achievements/award.job.js';
 import { logEvent } from '../events/events.service.js';
 import { changeScheduleRule } from '../games/games.service.js';
 import { isHiddenFromNonGm } from '../games/games.visibility.js';
@@ -379,6 +380,7 @@ export async function vote(
   }
   pollsChanged(deps, p.gameId);
   if (await allVoted(deps, p.id, p.gameId)) await closePoll(deps, p.id, 'all_voted', null, now);
+  await awardNow(deps, userId, 'poll vote');
   return pollDto(deps, pollId, userId);
 }
 

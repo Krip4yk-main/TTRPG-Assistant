@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { GameTermField, PauseReason } from './games.js';
 import type { PollCloseReason, PollKind } from './polls.js';
 import type { ComplaintReason, GameContentPart, SanctionType } from './moderation.js';
+import type { DiceSuspicionReason } from '../dice-rules.js';
 
 /** Категорії сповіщень; Telegram вмикається/вимикається для кожної окремо. */
 export const NOTIFICATION_CATEGORIES = [
@@ -84,8 +85,9 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * пройдено: відмова чи покинутий показ; раз назавжди. `account.erase_soon` — деактивований акаунт
  * ось-ось зітреться (`eraseAt`): єдине, що йде деактивованому. `complaint.urgent` — персоналу,
  * термінова скарга; `report.guest` — звернення без акаунта. `game.content_removed` /
- * `game.content_restored` — майстру: персонал прибрав чи повернув `part` (`reason`). Текст —
- * `notifications.<type>`.
+ * `game.content_restored` — майстру: персонал прибрав чи повернув `part` (`reason`).
+ * `game.dice_suspicious` (не з подій, лише на сайті) — адміну й власнику: кидки в грі схожі на
+ * накрутку (`diceReason`, `count`); людині нічого не кажемо. Текст — `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
   'application.created',
@@ -146,6 +148,7 @@ export const NOTIFICATION_TYPES = [
   'report.guest',
   'game.content_removed',
   'game.content_restored',
+  'game.dice_suspicious',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -155,6 +158,7 @@ export const SITE_ONLY_TYPES: readonly NotificationType[] = [
   'staff.telegram_required',
   'tour.reminder',
   'report.guest',
+  'game.dice_suspicious',
 ];
 
 /** Дозволені офсети нагадувань, хвилини до початку сесії: 15 хв, 1 год, 3 год, 24 год, 48 год. */
@@ -204,6 +208,8 @@ export interface NotificationParams {
   ratee?: NotificationActor;
   /** Кількість нових скарг, видимих отримувачу (`moderation.digest`). */
   count?: number;
+  /** Чому кидки підозрілі (`game.dice_suspicious`). */
+  diceReason?: DiceSuspicionReason;
   /**
    * Кількість нерозглянутих апеляцій, видимих отримувачу (`moderation.digest`); у старих
    * зведеннях немає.
@@ -436,6 +442,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'tour.reminder') return '/account#tour';
   if (type === 'account.erase_soon') return '/login';
   if (type === 'report.guest') return '/admin/reports';
+  if (type === 'game.dice_suspicious') return p.gameId ? `/games/${p.gameId}` : '/admin';
   if (type === 'complaint.urgent') return p.guest ? '/admin/reports' : '/admin/complaints';
   // Санкції — сторінка «Обмеження акаунта» (фронтенд, Task 5).
   if (type === 'sanction.imposed' || type === 'sanction.lifted' || type === 'appeal.decided') {

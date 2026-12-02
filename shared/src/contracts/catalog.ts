@@ -1,10 +1,13 @@
 import { z } from 'zod';
+import { systemDiceRulesSchema, type SystemDiceRules } from '../dice-rules.js';
 
 export interface CatalogSystemDto {
   id: number;
   slug: string;
   name: string;
   defaultGenreId: number;
+  /** Крити й провали (План 55); `null` — невідомо, діють типові 20 / 1 на d20. */
+  diceRules: SystemDiceRules | null;
 }
 
 export interface CatalogGenreDto {
@@ -46,6 +49,7 @@ export const adminCatalogSystemCreateSchema = z
     slug: z.string().trim().min(1).max(CATALOG_SLUG_MAX).regex(CATALOG_SLUG_RE),
     defaultGenreId: catalogId,
     sort: catalogSort.default(0),
+    diceRules: systemDiceRulesSchema.nullable().default(null),
   })
   .strict();
 export type AdminCatalogSystemCreateInput = z.input<typeof adminCatalogSystemCreateSchema>;
@@ -57,6 +61,7 @@ export const adminCatalogSystemPatchSchema = z
     defaultGenreId: catalogId.optional(),
     sort: catalogSort.optional(),
     isActive: z.boolean().optional(),
+    diceRules: systemDiceRulesSchema.nullable().optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'empty patch' });

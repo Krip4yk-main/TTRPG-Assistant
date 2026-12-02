@@ -47,8 +47,8 @@ const me: MeDto = {
 
 const catalog: CatalogDto = {
   systems: [
-    { id: 1, slug: 'dnd5e', name: 'D&D 5e', defaultGenreId: 1 },
-    { id: 7, slug: 'cyberpunk-red', name: 'Cyberpunk RED', defaultGenreId: 4 },
+    { id: 1, slug: 'dnd5e', name: 'D&D 5e', defaultGenreId: 1, diceRules: null },
+    { id: 7, slug: 'cyberpunk-red', name: 'Cyberpunk RED', defaultGenreId: 4, diceRules: null },
   ],
   genres: [
     { id: 1, slug: 'fantasy' },

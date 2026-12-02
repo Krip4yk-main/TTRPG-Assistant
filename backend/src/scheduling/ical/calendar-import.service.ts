@@ -29,6 +29,7 @@ import { parseIcsInWorker } from './parse-runner.js';
 import { IMPORT_SLOT_WAIT_MS, importSlots } from './slots.js';
 import { literalHost, normalizeIcsUrl } from './ssrf.js';
 import { logger } from '../../lib/logger.js';
+import { awardNow } from '../../achievements/award.job.js';
 
 export const CALENDAR_IMPORT_JOB = 'schedule.calendar_import';
 /**
@@ -217,6 +218,7 @@ export async function putCalendarImport(
       .onDuplicateKeyUpdate({ set: values });
     await replaceBusy(tx, userId, result.intervals);
   });
+  await awardNow(deps, userId, 'calendar import');
   return getCalendarImport(deps, userId, now);
 }
 

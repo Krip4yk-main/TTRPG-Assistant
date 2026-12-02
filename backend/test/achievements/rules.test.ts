@@ -54,7 +54,7 @@ const keys = (p: Partial<UserFacts>, q?: (id: number) => boolean) => [...run(p, 
 describe('catalog', () => {
   it('keys are unique; frames and year steps belong to it', () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.key)).size).toBe(ACHIEVEMENTS.length);
-    expect(ACHIEVEMENTS.filter((a) => !a.group)).toHaveLength(25);
+    expect(ACHIEVEMENTS.filter((a) => !a.group)).toHaveLength(38);
     expect(ACHIEVEMENT_FRAMES).toHaveLength(5);
     expect(ACHIEVEMENTS.every((a) => a.key.length <= 40)).toBe(true);
   });
@@ -68,7 +68,20 @@ describe('catalog', () => {
     expect(shownAchievements(list).map((x) => x.key)).toEqual(['first_session', 'years_3']);
   });
   it('the rules know every key of the catalog', () => {
-    const { have, earned } = run({ sessions: many(1) });
+    const { have, earned } = run({
+      sessions: many(1),
+      calendar: { templateMinutes: 0, aheadWeeks: 0, importAt: null, pollVotes: [] },
+      dice: {
+        firstAt: at(0),
+        counted: 0,
+        sidesMask: 0,
+        bagAt: null,
+        hundredAt: null,
+        critAt: null,
+        failAt: null,
+        oddsAt: null,
+      },
+    });
     const known = new Set([
       ...have.keys(),
       ...earned.keys(),
@@ -80,6 +93,15 @@ describe('catalog', () => {
       'nat_20',
       'tester',
       'tour_done',
+      'calendar_week',
+      'calendar_sync',
+      'dice_first',
+      'dice_crit',
+      'dice_fail',
+      'dice_odds',
+      'dice_rise',
+      'dice_fall',
+      'dice_streak',
     ]);
     for (const a of ACHIEVEMENTS) expect(known, a.key).toContain(a.key);
   });
@@ -215,6 +237,41 @@ describe('word, table, date, tester', () => {
     const d = new Date('2026-03-19T22:30:00Z'); // 20-те 00:30 у Києві
     expect(keys({ sessions: [s(0, { startsAt: d })] })).toContain('nat_20');
     expect(keys({ sessions: [s(0, { startsAt: d })], timezone: 'UTC' })).not.toContain('nat_20');
+  });
+  it('calendar (План 55): thresholds, progress, sync and five time polls', () => {
+    const cal = (p: Partial<NonNullable<UserFacts['calendar']>>) => ({
+      calendar: { templateMinutes: 0, aheadWeeks: 0, importAt: null, pollVotes: [], ...p },
+    });
+    expect(keys(cal({ templateMinutes: 359 }))).toEqual([]);
+    expect(keys(cal({ templateMinutes: 360 }))).toEqual(['calendar_week']);
+    expect(run(cal({ aheadWeeks: 2 })).have.get('calendar_ahead')).toBe(2);
+    expect(keys(cal({ aheadWeeks: 3 }))).toEqual(['calendar_ahead']);
+    expect(keys(cal({ importAt: at(1) }))).toEqual(['calendar_sync']);
+    expect(keys(cal({ pollVotes: [at(1), at(2), at(3), at(4)] }))).toEqual([]);
+    expect(
+      run(cal({ pollVotes: [at(1), at(2), at(3), at(4), at(5)] })).earned.get('time_votes_5'),
+    ).toEqual(at(5));
+  });
+  it('dice (План 55): from the counters', () => {
+    const dice = {
+      firstAt: at(1),
+      counted: 42,
+      sidesMask: 0b0000111,
+      bagAt: null,
+      hundredAt: null,
+      critAt: at(2),
+      failAt: null,
+      oddsAt: null,
+    };
+    const r = run({ dice });
+    expect([...r.earned.keys()].sort()).toEqual(['dice_crit', 'dice_first']);
+    expect(r.have.get('dice_bag')).toBe(3);
+    expect(r.have.get('dice_100')).toBe(42);
+    expect(
+      keys({
+        dice: { ...dice, bagAt: at(3), hundredAt: at(4), failAt: at(5), oddsAt: at(6) },
+      }).sort(),
+    ).toEqual(['dice_100', 'dice_bag', 'dice_crit', 'dice_fail', 'dice_first', 'dice_odds']);
   });
   it('tester, the tour; nothing from the future', () => {
     expect(keys({ tourAt: at(3) })).toEqual(['tour_done']);

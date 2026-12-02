@@ -15,6 +15,7 @@ import {
   entityViews,
   gameApplications,
   gameRolls,
+  userDiceStats,
   gameInvites,
   gameMembers,
   games,
@@ -302,10 +303,31 @@ export async function exportMyData(
         expression: gameRolls.expression,
         parts: gameRolls.parts,
         total: gameRolls.total,
+        hidden: gameRolls.hidden,
+        outcome: gameRolls.outcome,
         createdAt: gameRolls.createdAt,
       })
       .from(gameRolls)
       .where(eq(gameRolls.userId, userId)),
+    diceStats:
+      (
+        await db
+          .select({
+            firstAt: userDiceStats.firstAt,
+            counted: userDiceStats.counted,
+            sidesMask: userDiceStats.sidesMask,
+            bagAt: userDiceStats.bagAt,
+            hundredAt: userDiceStats.hundredAt,
+            critAt: userDiceStats.critAt,
+            failAt: userDiceStats.failAt,
+            oddsAt: userDiceStats.oddsAt,
+            riseAt: userDiceStats.riseAt,
+            fallAt: userDiceStats.fallAt,
+            streakAt: userDiceStats.streakAt,
+          })
+          .from(userDiceStats)
+          .where(eq(userDiceStats.userId, userId))
+      )[0] ?? null,
     ratingsGiven: await db
       .select({
         gameId: ratings.gameId,

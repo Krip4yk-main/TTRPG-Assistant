@@ -1,6 +1,6 @@
 /**
  * Ачівки: лише за факти, які сайт може підтвердити (проведені сесії, присутність, різні люди й
- * системи, пройдене навчання). Ніколи не за оцінки, гроші, X-Card, межі, скарги, вихід із гри чи вік. Ключі —
+ * системи, пройдене навчання, заповнений календар, кидки сервера). Ніколи не за оцінки, гроші, X-Card, межі, скарги, вихід із гри чи вік. Ключі —
  * назавжди: видаляти й перевикористовувати не можна (вони в базі людей).
  */
 export type AchievementSide = 'player' | 'gm' | 'community';
@@ -56,6 +56,21 @@ const CATALOG = [
   def('tour_done', 'community'),
   def('full_table', 'community'),
   def('nat_20', 'community', 1, { hidden: true }),
+  // План 55: календар.
+  def('calendar_week', 'community'),
+  def('calendar_ahead', 'community', 3),
+  def('calendar_sync', 'community'),
+  def('time_votes_5', 'community', 5),
+  // План 55: кубики (зараховані кидки — поруч із сесією гри, де є ще хтось).
+  def('dice_first', 'community'),
+  def('dice_bag', 'community', 7),
+  def('dice_100', 'community', 100),
+  def('dice_crit', 'community', 1, { hidden: true }),
+  def('dice_fail', 'community', 1, { hidden: true }),
+  def('dice_odds', 'community', 1, { hidden: true }),
+  def('dice_rise', 'community', 1, { hidden: true }),
+  def('dice_fall', 'community', 1, { hidden: true }),
+  def('dice_streak', 'community', 1, { hidden: true }),
 ] as const;
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [

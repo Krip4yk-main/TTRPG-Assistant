@@ -31,6 +31,15 @@
         {{ 'dice.roll' | translate }}
       </button>
     </div>
+    <label class="hide-toggle">
+      <input
+        type="checkbox"
+        class="hidden-roll"
+        [checked]="hidden()"
+        (change)="hidden.set($any($event.target).checked)"
+      />
+      <span>{{ (gm() ? 'dice.hiddenGm' : 'dice.hiddenPlayer') | translate }}</span>
+    </label>
     @if (error(); as e) {
       <p class="error" role="alert">{{ e | translate }}</p>
     }
@@ -106,7 +115,13 @@
       @if (rolls().length) {
         <ol class="feed" aria-live="polite">
           @for (r of rolls(); track r.id) {
-            <li [attr.data-roll]="r.id" [class.mine]="r.mine" [class.fresh]="fresh().has(r.id)">
+            <li
+              [attr.data-roll]="r.id"
+              [attr.data-outcome]="r.outcome"
+              [class.mine]="r.mine"
+              [class.secret]="r.hidden"
+              [class.fresh]="fresh().has(r.id)"
+            >
               <span class="total" [attr.aria-label]="'dice.total' | translate">{{ r.total }}</span>
               <div class="body">
                 <p class="who">
@@ -119,6 +134,16 @@
                     <span class="nri-muted">({{ 'dice.you' | translate }})</span>
                   }
                   <span class="expr-used">{{ r.expression }}</span>
+                  @if (r.outcome) {
+                    <span class="outcome" [attr.data-outcome]="r.outcome">{{
+                      'dice.outcome.' + r.outcome | translate
+                    }}</span>
+                  }
+                  @if (r.hidden) {
+                    <span class="secret-badge">{{
+                      (gm() && !r.mine ? 'dice.hiddenToYou' : 'dice.hiddenBadge') | translate
+                    }}</span>
+                  }
                 </p>
                 <p class="parts nri-muted">
                   @for (p of r.parts; track $index) {

@@ -1,9 +1,14 @@
-import { and, asc, eq, gte, inArray, isNotNull, lte, min, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNotNull, lte, min, sql } from 'drizzle-orm';
 import { isTourPassed, parseTour } from '@nri/shared';
 import type { Db } from '../db/client.js';
 import {
   authIdentities,
+  availabilityDays,
+  availabilitySlots,
+  calendarImports,
   gameMembers,
+  pollVotes,
+  userDiceStats,
   gameSessions,
   games,
   sessionAttendance,
@@ -13,6 +18,8 @@ import {
 } from '../db/schema/index.js';
 import {
   countedSessions,
+  type CalendarFact,
+  type DiceFact,
   type KeptWordFact,
   type Qualified,
   type SessionFact,
@@ -249,6 +256,7 @@ export async function loadFacts(
     );
   };
   const testerAt = new Map(tester.map((t) => [t.userId, t.at]));
+  const { dice, calendar } = await loadDiceAndCalendar(db, ids, now);
   const newcomers = data ? await loadNewcomers(db, ids, data, now) : new Map<number, number[]>();
 
   const facts = new Map<number, UserFacts>();
@@ -307,9 +315,71 @@ export async function loadFacts(
       testerAt: testerAt.get(id) ?? null,
       tourAt: tourPassedAt(p.tour, now),
       newcomers,
+      dice: dice.get(id) ?? null,
+      calendar: calendar.get(id),
     });
   }
   return { facts, qualified };
+}
+
+/** Тиждень (з понеділка) дати `YYYY-MM-DD`: номер від епохи. */
+const weekOf = (iso: string) => Math.floor((Date.parse(`${iso}T00:00:00Z`) / DAY + 3) / 7);
+
+/** Кубики й календар людей (План 55). */
+async function loadDiceAndCalendar(db: Db, ids: readonly number[], now: Date) {
+  const today = now.toISOString().slice(0, 10);
+  const [diceRows, minutes, days, imports, votes] = await Promise.all([
+    db
+      .select()
+      .from(userDiceStats)
+      .where(inArray(userDiceStats.userId, [...ids])),
+    db
+      .select({
+        userId: availabilitySlots.userId,
+        m: sql<string>`SUM(${availabilitySlots.endMin} - ${availabilitySlots.startMin})`,
+      })
+      .from(availabilitySlots)
+      .where(inArray(availabilitySlots.userId, [...ids]))
+      .groupBy(availabilitySlots.userId),
+    db
+      .select({ userId: availabilityDays.userId, date: availabilityDays.date })
+      .from(availabilityDays)
+      .where(and(inArray(availabilityDays.userId, [...ids]), gt(availabilityDays.date, today))),
+    db
+      .select({ userId: calendarImports.userId, at: min(calendarImports.createdAt) })
+      .from(calendarImports)
+      .where(inArray(calendarImports.userId, [...ids]))
+      .groupBy(calendarImports.userId),
+    db
+      .select({ userId: pollVotes.userId, at: min(pollVotes.updatedAt) })
+      .from(pollVotes)
+      .where(inArray(pollVotes.userId, [...ids]))
+      .groupBy(pollVotes.userId, pollVotes.pollId),
+  ]);
+  const dice = new Map<number, DiceFact>(diceRows.map(({ userId, ...d }) => [userId, d]));
+  const calendar = new Map<number, CalendarFact>();
+  const of = (id: number) => {
+    let c = calendar.get(id);
+    if (!c) {
+      c = { templateMinutes: 0, aheadWeeks: 0, importAt: null, pollVotes: [] };
+      calendar.set(id, c);
+    }
+    return c;
+  };
+  for (const r of minutes) of(r.userId).templateMinutes = Number(r.m) || 0;
+  const weeks = new Map<number, Set<number>>();
+  for (const r of days) {
+    const set = weeks.get(r.userId) ?? new Set<number>();
+    set.add(weekOf(String(r.date)));
+    weeks.set(r.userId, set);
+  }
+  for (const [id, set] of weeks) of(id).aheadWeeks = set.size;
+  for (const r of imports) if (r.at) of(r.userId).importAt = r.at;
+  const byUser = new Map<number, Date[]>();
+  for (const r of votes) if (r.at) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r.at]);
+  for (const [id, list] of byUser)
+    of(id).pollVotes = list.sort((a, b) => a.getTime() - b.getTime());
+  return { dice, calendar };
 }
 
 /** Коли пройдено навчання; давнє (без часу) — зараз. */

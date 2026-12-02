@@ -35,7 +35,8 @@ const QUICK = [4, 6, 8, 10, 12, 20, 100] as const;
 
 /**
  * Кубики гри: майстер і учасники кидають вирази на кшталт `1d6+1d20+5`, усі бачать хто,
- * що й з яким результатом. Кидає сервер; стрічка оновлюється сама (пінг `rolls`).
+ * що й з яким результатом. Кидає сервер; стрічка оновлюється сама (пінг `rolls`). Прихований
+ * кидок майстра бачить лише він, гравця — він і майстер; крит/провал — за правилами системи.
  */
 @Component({
   selector: 'nri-dice-panel',
@@ -50,6 +51,8 @@ export class DicePanel {
   private readonly auth = inject(AuthStore);
 
   readonly gameId = input.required<number>();
+  /** Глядач — майстер гри: прихований кидок бачить лише він. */
+  readonly gm = input(false);
 
   protected readonly quick = QUICK;
   protected readonly exprMax = DICE_EXPR_MAX;
@@ -58,6 +61,8 @@ export class DicePanel {
   protected readonly rolls = signal<GameRollDto[]>([]);
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly busy = signal(false);
+  /** Прихований кидок (План 55): майстрів — лише йому, гравця — йому й майстру. */
+  protected readonly hidden = signal(false);
   protected readonly error = signal<string | null>(null);
   /** Кидки, що з'явилися після першого завантаження — підсвічуються. */
   protected readonly fresh = signal<ReadonlySet<number>>(new Set());
@@ -141,7 +146,7 @@ export class DicePanel {
     this.busy.set(true);
     this.error.set(null);
     try {
-      const roll = await firstValueFrom(this.api.roll(this.gameId(), p.text));
+      const roll = await firstValueFrom(this.api.roll(this.gameId(), p.text, this.hidden()));
       this.expression.set(p.text);
       this.rolls.update((list) =>
         list.some((r) => r.id === roll.id) ? list : [roll, ...list].slice(0, GAME_ROLLS_SHOWN),

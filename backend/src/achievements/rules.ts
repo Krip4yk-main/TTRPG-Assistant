@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_YEARS, dayNumber, toZoned } from '@nri/shared';
+import { ACHIEVEMENT_YEARS, DICE_BAG, dayNumber, toZoned } from '@nri/shared';
 
 /**
  * Чисті правила ачівок: факти людини → що й коли здобуто. Дані збирає `facts.ts`.
@@ -64,7 +64,43 @@ export interface UserFacts {
   tourAt: Date | null;
   /** Гравці, чия перша зарахована сесія — в цього майстра: сесія → люди. */
   newcomers: ReadonlyMap<number, readonly number[]>;
+  /** Кубики (План 55): лічильники `user_dice_stats`; немає — ще не кидала. */
+  dice?: DiceFact | null;
+  /** Календар (План 55). */
+  calendar?: CalendarFact;
 }
+
+export interface DiceFact {
+  firstAt: Date;
+  counted: number;
+  sidesMask: number;
+  bagAt: Date | null;
+  hundredAt: Date | null;
+  critAt: Date | null;
+  failAt: Date | null;
+  oddsAt: Date | null;
+  riseAt?: Date | null;
+  fallAt?: Date | null;
+  streakAt?: Date | null;
+}
+
+export interface CalendarFact {
+  /** Хвилин вільного часу в типовому тижні. */
+  templateMinutes: number;
+  /** Різних майбутніх тижнів з особливими днями. */
+  aheadWeeks: number;
+  /** Коли підключено зовнішній календар. */
+  importAt: Date | null;
+  /** Перший голос у кожному опитуванні часу гри, за часом. */
+  pollVotes: readonly Date[];
+}
+
+/** «Мене можна знайти»: стільки хвилин вільного часу в типовому тижні. */
+export const CALENDAR_WEEK_MINUTES = 6 * 60;
+/** «Планую наперед»: особливі дні в стількох різних тижнях. */
+export const CALENDAR_AHEAD_WEEKS = 3;
+const TIME_VOTES = 5;
+const DICE_HUNDRED = 100;
 
 export interface Earned {
   /** Ключ → коли здобуто. */
@@ -229,6 +265,33 @@ export function evaluate(f: UserFacts, now: Date, qualified: Qualified): Earned 
     now,
   );
   for (const n of ACHIEVEMENT_YEARS) nth(`years_${n}`, years, n);
+
+  // Календар: стан «зараз» (минулі дні стираються), тож здобуто — в мить перевірки.
+  const cal = f.calendar;
+  if (cal) {
+    if (cal.templateMinutes >= CALENDAR_WEEK_MINUTES) give('calendar_week', now);
+    have.set('calendar_ahead', Math.min(cal.aheadWeeks, CALENDAR_AHEAD_WEEKS));
+    if (cal.aheadWeeks >= CALENDAR_AHEAD_WEEKS) give('calendar_ahead', now);
+    give('calendar_sync', cal.importAt);
+    nth('time_votes_5', cal.pollVotes, TIME_VOTES);
+  }
+
+  const dice = f.dice;
+  if (dice) {
+    give('dice_first', dice.firstAt);
+    let bag = 0;
+    for (let x = dice.sidesMask; x; x &= x - 1) bag++;
+    have.set('dice_bag', Math.min(bag, DICE_BAG.length));
+    give('dice_bag', dice.bagAt);
+    have.set('dice_100', Math.min(dice.counted, DICE_HUNDRED));
+    give('dice_100', dice.hundredAt);
+    give('dice_crit', dice.critAt);
+    give('dice_fail', dice.failAt);
+    give('dice_odds', dice.oddsAt);
+    give('dice_rise', dice.riseAt);
+    give('dice_fall', dice.fallAt);
+    give('dice_streak', dice.streakAt);
+  }
 
   return { earned, have };
 }

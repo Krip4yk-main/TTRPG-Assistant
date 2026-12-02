@@ -1,4 +1,5 @@
-import { bigint, boolean, int, mysqlTable, varchar } from 'drizzle-orm/mysql-core';
+import { bigint, boolean, int, json, mysqlTable, varchar } from 'drizzle-orm/mysql-core';
+import type { SystemDiceRules } from '@nri/shared';
 
 export const genres = mysqlTable('genres', {
   id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
@@ -15,6 +16,8 @@ export const gameSystems = mysqlTable('game_systems', {
     .references(() => genres.id),
   sort: int('sort').notNull().default(0),
   isActive: boolean('is_active').notNull().default(true),
+  /** Крити й провали (План 55); NULL — невідомо, діють типові 20 / 1 на d20. */
+  diceRules: json('dice_rules').$type<SystemDiceRules>(),
 });
 
 export const contentWarnings = mysqlTable('content_warnings', {

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   CALENDAR_IMPORT_MAX_FAILURES,
   notificationLink,
@@ -451,7 +451,12 @@ describe('calendar import job', () => {
     // Ручне оновлення невдале — без повторного сповіщення; повторне збереження — знову працює.
     await syncCalendarImportNow(deps, u.id, new Date(t + 11 * HOUR));
     expect(
-      await db.select().from(notifications).where(eq(notifications.userId, u.id)),
+      await db
+        .select()
+        .from(notifications)
+        .where(
+          and(eq(notifications.userId, u.id), eq(notifications.type, 'calendar.import_broken')),
+        ),
     ).toHaveLength(1);
     nextFetch = async () => cal();
     const re = await connect(u.id, new Date(t + 12 * HOUR));
