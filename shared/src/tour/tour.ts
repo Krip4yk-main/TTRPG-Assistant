@@ -18,7 +18,7 @@ export const TOUR_STEPS = [
   { key: 'search', role: 'player', version: 1 },
   { key: 'gameCard', role: 'player', version: 1 },
   { key: 'myGames', role: 'player', version: 1 },
-  { key: 'calendar', role: 'player', version: 2 },
+  { key: 'calendar', role: 'player', version: 3 },
   { key: 'viewSwitch', role: 'gm', version: 1 },
   { key: 'createGame', role: 'gm', version: 1 },
   { key: 'applications', role: 'gm', version: 1 },

@@ -220,6 +220,10 @@ describe('GameDetails', () => {
     http.match(targetsUrl).forEach((r) => r.flush(emptyTargets));
     // Панель «Спільний час» (@defer) читає голосування гри — у цих тестах їх немає.
     http.match((r) => /^\/api\/games\/\d+\/polls$/.test(r.url)).forEach((r) => r.flush([]));
+    // Панель «Кубики» (@defer) читає кидки гри.
+    http
+      .match((r) => /^\/api\/games\/\d+\/rolls$/.test(r.url))
+      .forEach((r) => r.flush({ items: [] }));
     // Блоки «Вийшли» й «Заблоковані» майстра перевіряє members-panel.spec.ts.
     http.match((r) => r.url.endsWith('/bans')).forEach((r) => r.flush([]));
     http.match((r) => r.url.endsWith('/members/left')).forEach((r) => r.flush([]));
