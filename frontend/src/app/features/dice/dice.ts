@@ -43,15 +43,20 @@ export interface Bar {
   height: number;
 }
 
-/** Розподіл стовпчиками: не більше `max`; широкі діапазони групуються. */
+/**
+ * Розподіл стовпчиками: не більше `max`; широкі діапазони групуються. Висота — середня
+ * ймовірність одного значення в групі: остання група буває вужчою (1d100 по 3 → 34-та лише
+ * «100»), і сума зробила б рівномірний розподіл «нерівним».
+ */
 export function histogram(stats: DiceStats, max = 40): Bar[] {
   const n = stats.dist.length;
   const width = Math.ceil(n / max);
   const bars: { from: number; to: number; p: number }[] = [];
   for (let i = 0; i < n; i += width) {
+    const end = Math.min(n, i + width);
     let p = 0;
-    for (let j = i; j < Math.min(n, i + width); j++) p += stats.dist[j]!;
-    bars.push({ from: stats.min + i, to: stats.min + Math.min(n, i + width) - 1, p });
+    for (let j = i; j < end; j++) p += stats.dist[j]!;
+    bars.push({ from: stats.min + i, to: stats.min + end - 1, p: p / (end - i) });
   }
   const top = Math.max(...bars.map((b) => b.p)) || 1;
   return bars.map((b) => ({ from: b.from, to: b.to, height: b.p / top }));

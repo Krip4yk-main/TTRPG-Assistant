@@ -58,6 +58,8 @@ export const users = mysqlTable('users', {
   qbTearAnimation: boolean('qb_tear_animation').notNull().default(true),
   /** Налаштування вигляду дизайну «Магіпанк»: заявка відлітає в конверті (за замовчуванням — так). */
   uiSendAnimation: boolean('ui_send_animation').notNull().default(true),
+  /** Анімація кидка кубиків (План 57). */
+  uiDiceAnimation: boolean('ui_dice_animation').notNull().default(true),
   /** Показувати іншим профіль у своєму дизайні. */
   uiShareDesign: boolean('ui_share_design').notNull().default(true),
   /** За який рік уже сповіщено про підсумки (`year.recap`). */

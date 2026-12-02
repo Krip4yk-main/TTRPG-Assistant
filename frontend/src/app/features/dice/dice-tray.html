@@ -1,0 +1,32 @@
+<div
+  class="tray"
+  role="img"
+  [class.rolling]="rolling()"
+  [attr.aria-label]="
+    'dice.tray' | translate: { expression: roll().expression, total: roll().total }
+  "
+>
+  @for (item of items(); track $index) {
+    @if (item.kind === 'die') {
+      @if (item.sign < 0) {
+        <span class="op" aria-hidden="true">−</span>
+      } @else if (!$first) {
+        <span class="op" aria-hidden="true">+</span>
+      }
+      <span class="die" [attr.data-sides]="item.sides" [style.--i]="$index" aria-hidden="true">
+        <span class="face">{{ face($index, item) }}</span>
+        <span class="sides">d{{ item.sides }}</span>
+      </span>
+    } @else if (item.kind === 'number') {
+      <span class="op" aria-hidden="true">{{ item.sign < 0 ? '−' : '+' }}</span>
+      <span class="plate" aria-hidden="true">{{ item.value }}</span>
+    } @else {
+      <span class="op" aria-hidden="true">+</span>
+      <span class="plate more" aria-hidden="true">{{
+        'dice.trayMore' | translate: { count: item.count }
+      }}</span>
+    }
+  }
+  <span class="equals" aria-hidden="true">=</span>
+  <span class="total" aria-hidden="true">{{ rolling() ? '…' : roll().total }}</span>
+</div>

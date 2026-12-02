@@ -28,7 +28,9 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { formatDateTime, viewerTimeZone } from '../../core/i18n/dates';
 import { GAME_CHANGED } from '../../core/realtime/change-watcher';
 import { SocketService } from '../../core/realtime/socket.service';
+import { ThemeService } from '../../theming/theme.service';
 import { DiceApi, formatChance, formatMean, histogram } from './dice';
+import { DiceTray } from './dice-tray';
 
 /** Кубики, що додаються кнопками. */
 const QUICK = [4, 6, 8, 10, 12, 20, 100] as const;
@@ -40,7 +42,7 @@ const QUICK = [4, 6, 8, 10, 12, 20, 100] as const;
  */
 @Component({
   selector: 'nri-dice-panel',
-  imports: [MatButtonModule, TranslatePipe],
+  imports: [MatButtonModule, TranslatePipe, DiceTray],
   templateUrl: './dice-panel.html',
   styleUrl: './dice-panel.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +51,7 @@ export class DicePanel {
   private readonly api = inject(DiceApi);
   private readonly socket = inject(SocketService);
   private readonly auth = inject(AuthStore);
+  private readonly themes = inject(ThemeService);
 
   readonly gameId = input.required<number>();
   /** Глядач — майстер гри: прихований кидок бачить лише він. */
@@ -64,6 +67,14 @@ export class DicePanel {
   /** Прихований кидок (План 55): майстрів — лише йому, гравця — йому й майстру. */
   protected readonly hidden = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Лоток: останній кидок кубиками й плашками; `fresh` — щойно з'явився, тож котиться. */
+  protected readonly tray = signal<{ roll: GameRollDto; fresh: boolean } | null>(null);
+  /** Анімація кидка: налаштування вигляду (План 57) і системне «зменшення руху». */
+  protected readonly animate = computed(
+    () =>
+      this.themes.uiPrefs().diceAnimation !== false &&
+      !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches),
+  );
   /** Кидки, що з'явилися після першого завантаження — підсвічуються. */
   protected readonly fresh = signal<ReadonlySet<number>>(new Set());
 
@@ -152,6 +163,7 @@ export class DicePanel {
         list.some((r) => r.id === roll.id) ? list : [roll, ...list].slice(0, GAME_ROLLS_SHOWN),
       );
       this.fresh.update((s) => new Set(s).add(roll.id));
+      this.tray.set({ roll, fresh: true });
     } catch (err) {
       const e = toApiError(err);
       this.error.set(e.code === 'DICE_INVALID' ? 'errors.DICE_INVALID' : `errors.${e.code}`);
@@ -194,7 +206,15 @@ export class DicePanel {
       if (this.loadedFor === id) {
         const known = new Set(this.rolls().map((r) => r.id));
         const added = items.filter((r) => !known.has(r.id)).map((r) => r.id);
-        if (added.length) this.fresh.update((s) => new Set([...s, ...added]));
+        if (added.length) {
+          this.fresh.update((s) => new Set([...s, ...added]));
+          // Новий кидок іншого учасника — у лоток (свій уже там).
+          const newest = items.find((r) => added.includes(r.id));
+          if (newest && newest.id !== this.tray()?.roll.id)
+            this.tray.set({ roll: newest, fresh: true });
+        }
+      } else if (items[0]) {
+        this.tray.set({ roll: items[0], fresh: false });
       }
       this.loadedFor = id;
       this.rolls.set(items);

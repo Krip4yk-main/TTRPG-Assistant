@@ -14,6 +14,7 @@ export const updateUiPrefsSchema = z
     sendAnimation: z.boolean(),
     shareDesign: z.boolean(),
     othersDesign: z.boolean(),
+    diceAnimation: z.boolean(),
   })
   .partial()
   .strict()

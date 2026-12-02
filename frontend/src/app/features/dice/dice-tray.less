@@ -1,0 +1,151 @@
+:host {
+  display: block;
+}
+
+.tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+  min-height: 64px;
+  padding: var(--nri-space-sm) var(--nri-space-md);
+  border: 1px dashed var(--nri-border);
+  border-radius: var(--nri-radius-md);
+  background: var(--nri-surface-sunken);
+}
+
+.op,
+.equals {
+  color: var(--nri-text-muted);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+// Кубик: форма за кількістю граней, грань — по центру, підпис «dN» знизу.
+.die {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: var(--nri-primary);
+  color: var(--nri-on-primary);
+  clip-path: circle(50%);
+
+  .face {
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .sides {
+    position: absolute;
+    bottom: 4px;
+    font-size: 0.55rem;
+    opacity: 0.8;
+  }
+
+  &[data-sides='4'] {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+
+    .face {
+      margin-top: 14px;
+      font-size: 1rem;
+    }
+
+    .sides {
+      display: none;
+    }
+  }
+
+  &[data-sides='6'] {
+    border-radius: 9px;
+    clip-path: none;
+  }
+
+  &[data-sides='8'] {
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+
+  &[data-sides='10'],
+  &[data-sides='100'] {
+    clip-path: polygon(50% 0, 100% 42%, 50% 100%, 0 42%);
+  }
+
+  &[data-sides='12'] {
+    clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%);
+  }
+
+  &[data-sides='20'] {
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  }
+}
+
+.plate {
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 var(--nri-space-sm);
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-sm);
+  background: var(--nri-surface-raised);
+  color: var(--nri-text);
+  font-weight: 700;
+
+  &.more {
+    font-weight: 400;
+    font-size: 0.85rem;
+  }
+}
+
+.total {
+  min-width: 2ch;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+// Кидок: кубики котяться (кожен трохи зі своєю затримкою) і лягають з легким відскоком.
+.rolling .die {
+  animation: nri-dice-tumble 0.45s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -70ms);
+}
+
+.tray:not(.rolling) .die {
+  animation: nri-dice-land 0.3s ease-out;
+}
+
+@keyframes nri-dice-tumble {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-7px) rotate(180deg) scale(0.92);
+  }
+
+  100% {
+    transform: translateY(0) rotate(360deg);
+  }
+}
+
+@keyframes nri-dice-land {
+  0% {
+    transform: scale(0.9);
+  }
+
+  60% {
+    transform: scale(1.08);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rolling .die,
+  .tray:not(.rolling) .die {
+    animation: none;
+  }
+}

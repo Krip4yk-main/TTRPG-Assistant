@@ -37,6 +37,11 @@ describe('dice helpers', () => {
     expect(bars[0]!.from).toBe(100);
     expect(bars.at(-1)!.to).toBe(600);
     expect(Math.max(...bars.map((b) => b.height))).toBe(1);
+    // Рівномірний 1d100 лишається рівним і з вужчою останньою групою (лише «100»).
+    const q = parseDice('1d100');
+    const flat = histogram(diceStats(q.ok ? q.terms : []), 40);
+    expect(flat.at(-1)).toMatchObject({ from: 100, to: 100 });
+    expect(new Set(flat.map((b) => b.height.toFixed(9)))).toEqual(new Set(['1.000000000']));
   });
 });
 

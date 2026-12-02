@@ -67,6 +67,7 @@ export async function exportMyData(
       locale: users.locale,
       uiTheme: users.uiTheme,
       uiSendAnimation: users.uiSendAnimation,
+      uiDiceAnimation: users.uiDiceAnimation,
       uiShareDesign: users.uiShareDesign,
       uiOthersDesign: users.uiOthersDesign,
       myLimits: users.myLimits,

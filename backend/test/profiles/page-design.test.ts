@@ -52,7 +52,11 @@ describe('profile design', () => {
       sendAnimation: true,
       shareDesign: true,
       othersDesign: false,
+      diceAnimation: true,
     });
+    // Анімація кидка кубиків (План 57) — окремо від решти.
+    const dice = await call('patch', '/api/me/ui-prefs', u.cookie, { diceAnimation: false });
+    expect(dice.body.uiPrefs).toMatchObject({ diceAnimation: false, othersDesign: false });
   });
 });
 

@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `ui_dice_animation` boolean DEFAULT true NOT NULL;

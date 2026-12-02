@@ -78,6 +78,8 @@ export interface UiPrefsDto {
   shareDesign?: boolean;
   /** Показувати чужі профілі й сторінки ігор у їхньому дизайні. */
   othersDesign?: boolean;
+  /** Коротка анімація кидка кубиків на сторінці гри (План 57). Старий сервер — поля немає. */
+  diceAnimation?: boolean;
 }
 
 /** Налаштування вигляду для гостя (і до завантаження профілю). */
@@ -86,6 +88,7 @@ export const DEFAULT_UI_PREFS: UiPrefsDto = {
   sendAnimation: true,
   shareDesign: true,
   othersDesign: true,
+  diceAnimation: true,
 };
 
 /** Дизайн, що пасує до жанру (slug каталогу) — лише пропозиція майстрові у формі гри. */
