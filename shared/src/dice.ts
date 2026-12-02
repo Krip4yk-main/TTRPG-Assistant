@@ -132,6 +132,32 @@ export function chanceAtLeast(stats: DiceStats, x: number): number {
   return Math.min(1, p);
 }
 
+/** Шанс отримати `x` або менше. */
+export function chanceAtMost(stats: DiceStats, x: number): number {
+  if (x >= stats.max) return 1;
+  if (x < stats.min) return 0;
+  let p = 0;
+  for (let i = 0; i <= x - stats.min; i++) p += stats.dist[i]!;
+  return Math.min(1, p);
+}
+
+/** Шанс отримати рівно `x`. */
+export function chanceExactly(stats: DiceStats, x: number): number {
+  return x < stats.min || x > stats.max ? 0 : stats.dist[x - stats.min]!;
+}
+
+/** Який шанс показано біля кидка: «стільки або більше», «стільки або менше», «рівно стільки». */
+export const DICE_CHANCE_MODES = ['atLeast', 'atMost', 'exactly'] as const;
+export type DiceChanceMode = (typeof DICE_CHANCE_MODES)[number];
+
+export function chanceOf(stats: DiceStats, x: number, mode: DiceChanceMode): number {
+  return mode === 'atMost'
+    ? chanceAtMost(stats, x)
+    : mode === 'exactly'
+      ? chanceExactly(stats, x)
+      : chanceAtLeast(stats, x);
+}
+
 /** Частина кидка: що випало на кубиках доданка чи саме число. */
 export type DiceRollPart =
   | { kind: 'dice'; sign: 1 | -1; sides: number; values: number[] }

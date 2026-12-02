@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   chanceAtLeast,
+  chanceAtMost,
+  chanceExactly,
+  chanceOf,
   diceStats,
   parseDice,
   partsToTerms,
@@ -53,6 +56,19 @@ describe('diceStats', () => {
     expect(chanceAtLeast(s, 7)).toBeCloseTo(21 / 36, 12);
     expect(chanceAtLeast(s, 2)).toBe(1);
     expect(chanceAtLeast(s, 13)).toBe(0);
+  });
+
+  it('2d6: at most and exactly; the three modes fit together', () => {
+    const s = diceStats(terms('2d6'));
+    expect(chanceAtMost(s, 7)).toBeCloseTo(21 / 36, 12);
+    expect(chanceAtMost(s, 1)).toBe(0);
+    expect(chanceAtMost(s, 12)).toBe(1);
+    expect(chanceExactly(s, 7)).toBeCloseTo(6 / 36, 12);
+    expect(chanceExactly(s, 13)).toBe(0);
+    for (let x = 2; x <= 12; x++) {
+      const sum = chanceOf(s, x, 'atLeast') + chanceOf(s, x, 'atMost') - chanceOf(s, x, 'exactly');
+      expect(sum).toBeCloseTo(1, 12);
+    }
   });
 
   it('1d6+1d20+5: 7…31, average 19', () => {

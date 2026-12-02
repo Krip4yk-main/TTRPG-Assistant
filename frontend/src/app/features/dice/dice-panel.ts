@@ -14,8 +14,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   DICE_EXPR_MAX,
   GAME_ROLLS_SHOWN,
+  DICE_CHANCE_MODES,
   chanceAtLeast,
+  chanceOf,
   diceStats,
+  type DiceChanceMode,
   parseDice,
   partsToTerms,
   type DiceRollPart,
@@ -30,7 +33,21 @@ import { GAME_CHANGED } from '../../core/realtime/change-watcher';
 import { SocketService } from '../../core/realtime/socket.service';
 import { ThemeService } from '../../theming/theme.service';
 import { DiceApi, formatChance, formatMean, histogram } from './dice';
-import { DiceTray } from './dice-tray';
+import { DICE_TRAY_ENABLED, DiceTray } from './dice-tray';
+
+/** Який шанс показано біля кидків — пам'ятає браузер. */
+const CHANCE_KEY = 'nri.dice.chance';
+
+function readChanceMode(): DiceChanceMode {
+  try {
+    const v = localStorage.getItem(CHANCE_KEY);
+    return (DICE_CHANCE_MODES as readonly string[]).includes(v ?? '')
+      ? (v as DiceChanceMode)
+      : 'atLeast';
+  } catch {
+    return 'atLeast';
+  }
+}
 
 /** Кубики, що додаються кнопками. */
 const QUICK = [4, 6, 8, 10, 12, 20, 100] as const;
@@ -64,11 +81,14 @@ export class DicePanel {
   protected readonly rolls = signal<GameRollDto[]>([]);
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly busy = signal(false);
+  /** Шанс біля кидків: «стільки або більше» → «або менше» → «рівно стільки» (натискання). */
+  protected readonly chanceMode = signal<DiceChanceMode>(readChanceMode());
   /** Прихований кидок (План 55): майстрів — лише йому, гравця — йому й майстру. */
   protected readonly hidden = signal(false);
   protected readonly error = signal<string | null>(null);
   /** Лоток: останній кидок кубиками й плашками; `fresh` — щойно з'явився, тож котиться. */
   protected readonly tray = signal<{ roll: GameRollDto; fresh: boolean } | null>(null);
+  protected readonly trayEnabled: boolean = DICE_TRAY_ENABLED;
   /** Анімація кидка: налаштування вигляду (План 57) і системне «зменшення руху». */
   protected readonly animate = computed(
     () =>
@@ -184,9 +204,21 @@ export class DicePanel {
     return formatMean(n);
   }
 
-  /** Шанс отримати стільки або більше тим самим виразом. */
+  /** Шанс отримати те, що випало, тим самим виразом — у вибраному режимі. */
   protected chanceOf(r: GameRollDto): string {
-    return formatChance(chanceAtLeast(diceStats(partsToTerms(r.parts)), r.total));
+    return formatChance(chanceOf(diceStats(partsToTerms(r.parts)), r.total, this.chanceMode()));
+  }
+
+  /** Наступний режим шансу (для всієї стрічки). */
+  protected nextChanceMode(): void {
+    const i = DICE_CHANCE_MODES.indexOf(this.chanceMode());
+    const next = DICE_CHANCE_MODES[(i + 1) % DICE_CHANCE_MODES.length]!;
+    this.chanceMode.set(next);
+    try {
+      localStorage.setItem(CHANCE_KEY, next);
+    } catch {
+      // Сховище недоступне — режим до перезавантаження.
+    }
   }
 
   /** `2d6 (3, 5)`, `− 1d4 (2)`, `+ 5`. */

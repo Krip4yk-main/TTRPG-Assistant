@@ -12,6 +12,12 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import type { GameRollDto } from '@nri/shared';
 
+/**
+ * Лоток кидка (План 57) поки схований: власник чекає на вигляд кубиків у стилі дизайнів (беклог,
+ * «Кубики з виглядом і скіни на продаж»). Увімкнути — `true`.
+ */
+export const DICE_TRAY_ENABLED: boolean = false;
+
 /** Скільки кубиків показуємо в лотку; решта — плашкою «ще N». */
 export const TRAY_DICE_MAX = 12;
 /** Скільки триває кидок, мс. */

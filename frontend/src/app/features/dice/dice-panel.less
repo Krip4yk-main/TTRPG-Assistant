@@ -247,8 +247,30 @@ li.mine .total {
 .meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 0 var(--nri-space-md);
   font-size: 0.8rem;
+}
+
+// Шанс — кнопка-перемикач, що виглядає як текст із пунктиром (натисни — інший режим).
+.chance-toggle {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--nri-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nri-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--nri-radius-sm);
+  }
 }
 
 @keyframes nri-dice-fresh {

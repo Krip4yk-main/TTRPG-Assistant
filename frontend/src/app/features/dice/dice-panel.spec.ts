@@ -93,7 +93,23 @@ describe('DicePanel', () => {
     expect(li.textContent).toContain('1d6 + 1d20 + 5');
     expect(li.querySelector('.parts')!.textContent).toContain('1d6 (3)');
     expect(li.querySelector('.parts')!.textContent).toContain('+ 1d20 (17)');
-    expect(li.querySelector('.meta')!.textContent).toContain('dice.chanceOf');
+    expect(li.querySelector('.meta')!.textContent).toContain('dice.chance.atLeast');
+  });
+
+  it('the chance under a roll cycles: at least → at most → exactly → at least; remembered', async () => {
+    localStorage.removeItem('nri.dice.chance');
+    const { el, fixture } = await open();
+    const btn = () => el.querySelector<HTMLButtonElement>('[data-roll="1"] button.chance-toggle')!;
+    expect(btn().getAttribute('data-mode')).toBe('atLeast');
+    for (const mode of ['atMost', 'exactly', 'atLeast']) {
+      btn().click();
+      fixture.detectChanges();
+      expect(btn().getAttribute('data-mode')).toBe(mode);
+      expect(btn().textContent).toContain(`dice.chance.${mode}`);
+    }
+    btn().click();
+    expect(localStorage.getItem('nri.dice.chance')).toBe('atMost');
+    localStorage.removeItem('nri.dice.chance');
   });
 
   it('odds for a complex roll: min, average, max and the chance of at least X', async () => {

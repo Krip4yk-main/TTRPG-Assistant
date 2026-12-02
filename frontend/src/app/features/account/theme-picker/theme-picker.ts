@@ -6,8 +6,14 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { toApiError } from '../../../core/api/api-error';
 import { THEME_REGISTRY } from '../../../theming/theme.registry';
 import { ThemeService } from '../../../theming/theme.service';
+import { DICE_TRAY_ENABLED } from '../../dice/dice-tray';
 
-const COMMON_OPTIONS = ['shareDesign', 'othersDesign', 'diceAnimation'] as const;
+/** «Анімація кидка кубиків» — лише коли лоток кубиків увімкнено. */
+const COMMON_OPTIONS = [
+  'shareDesign',
+  'othersDesign',
+  ...(DICE_TRAY_ENABLED ? (['diceAnimation'] as const) : []),
+] as const;
 
 /**
  * Розділ «Вигляд» налаштувань акаунта: картки доступних дизайнів (мініатюра й назва) — коли є

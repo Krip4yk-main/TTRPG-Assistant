@@ -100,7 +100,7 @@
     }
   </div>
 
-  @if (tray(); as t) {
+  @if (trayEnabled && tray(); as t) {
     <nri-dice-tray class="tray" [roll]="t.roll" [animate]="t.fresh && animate()" />
   }
 
@@ -156,7 +156,16 @@
                 </p>
                 <p class="meta nri-muted">
                   <time [attr.datetime]="r.createdAt">{{ when(r) }}</time>
-                  <span>{{ 'dice.chanceOf' | translate: { value: chanceOf(r) } }}</span>
+                  <button
+                    type="button"
+                    class="chance-toggle"
+                    [attr.data-mode]="chanceMode()"
+                    [attr.title]="'dice.chanceSwitch' | translate"
+                    (click)="nextChanceMode()"
+                  >
+                    {{ 'dice.chance.' + chanceMode() | translate: { value: chanceOf(r) } }}
+                    <span class="nri-visually-hidden">({{ 'dice.chanceSwitch' | translate }})</span>
+                  </button>
                 </p>
               </div>
             </li>
