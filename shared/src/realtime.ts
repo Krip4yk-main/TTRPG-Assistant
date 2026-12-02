@@ -16,6 +16,7 @@ export const GAME_CHANGE_SCOPES = [
   'members',
   'applications',
   'polls',
+  'rolls',
 ] as const;
 export type GameChangeScope = (typeof GAME_CHANGE_SCOPES)[number];
 export interface GameChangedPing {

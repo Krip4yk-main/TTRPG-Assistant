@@ -77,6 +77,7 @@ import {
 } from '../../sessions/schedule-rule-dialog/schedule-rule-dialog';
 import { SessionsList } from '../../sessions/sessions-list/sessions-list';
 import { PollsPanel, type PollsPanelHandle } from '../../scheduling/polls-panel/polls-panel';
+import { DicePanel } from '../../dice/dice-panel';
 import { openPauseDialog, openResumeDialog, resumedNoticeKey } from '../pause/pause-flow';
 import { ChannelPostPanel } from '../channel-post/channel-post-panel';
 import { PausePanel, type PauseAction } from '../pause/pause-panel';
@@ -147,6 +148,7 @@ type FullGame = PublicGameDto &
     PausePanel,
     ChannelPostPanel,
     PollsPanel,
+    DicePanel,
     GameShare,
     PageDesignNote,
     InviteBanner,

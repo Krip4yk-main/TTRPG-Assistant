@@ -61,6 +61,7 @@ import { adminComplaintsRouter, complaintsRouter } from './moderation/complaints
 import { adminSanctionsRouter, mySanctionsRouter } from './moderation/sanctions.routes.js';
 import { adminRouter, mySanctionAppealsRouter } from './moderation/admin.routes.js';
 import { timePollsRouter } from './time-polls/time-polls.js';
+import { gameRollsRouter } from './dice/game-rolls.js';
 import { adminGuestReportsRouter, guestReportsRouter } from './moderation/guest-reports.js';
 import { adminLogRouter } from './moderation/log.routes.js';
 import {
@@ -161,6 +162,7 @@ export function createApp(deps: AppDeps): express.Express {
   if (!devFeedback) app.post('/api/tester-reports', limits.feedback);
   app.post('/api/text-check', limits.textCheck);
   app.get('/api/me/export', limits.dataExport);
+  app.post('/api/games/:id/rolls', limits.diceRoll);
 
   const auth = requireAuth(deps);
   app.use('/api/auth', authRouter(deps));
@@ -196,6 +198,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/catalog', catalogRouter(deps));
   app.use('/api/games/:id/applications', gameApplicationsRouter(deps));
   app.use('/api/games/:id/notes', gameNotesRouter(deps));
+  app.use('/api/games/:id/rolls', gameRollsRouter(deps));
   app.use('/api/sessions/:id/notes', sessionNotesRouter(deps));
   app.use('/api/games/:id/ratings', gameRatingsRouter(deps));
   app.use('/api/games/:id', gameMembersRouter(deps));

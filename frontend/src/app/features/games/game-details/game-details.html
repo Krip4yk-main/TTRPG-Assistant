@@ -496,6 +496,9 @@
               [manageable]="membersManageable()"
               (changed)="membersChanged()"
             />
+            @defer (on idle) {
+              <nri-dice-panel class="nri-card dice" [gameId]="g.id" />
+            }
             <section class="nri-card notes" aria-labelledby="notes-title">
               <h2 id="notes-title">{{ 'notes.title' | translate }}</h2>
               @if (privateNote(); as source) {

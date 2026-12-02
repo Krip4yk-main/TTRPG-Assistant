@@ -1,0 +1,141 @@
+<section class="dice" aria-labelledby="dice-title">
+  <h2 id="dice-title">{{ 'dice.title' | translate }}</h2>
+  <p class="nri-muted hint">{{ 'dice.hint' | translate }}</p>
+
+  <form class="roller" (submit)="$event.preventDefault(); roll()">
+    <div class="quick" role="group" [attr.aria-label]="'dice.quick' | translate">
+      @for (s of quick; track s) {
+        <button type="button" class="die" (click)="add(s)">d{{ s }}</button>
+      }
+      <button type="button" class="die clear" (click)="expression.set('')">
+        {{ 'dice.clear' | translate }}
+      </button>
+    </div>
+    <div class="line">
+      <label class="field">
+        <span>{{ 'dice.expression' | translate }}</span>
+        <input
+          class="expr"
+          type="text"
+          inputmode="text"
+          autocomplete="off"
+          spellcheck="false"
+          [attr.maxlength]="exprMax"
+          [value]="expression()"
+          (input)="input($event)"
+          [attr.aria-invalid]="!parsed().ok && expression().trim() !== ''"
+          aria-describedby="dice-odds"
+        />
+      </label>
+      <button mat-flat-button class="roll" type="submit" [disabled]="busy()">
+        {{ 'dice.roll' | translate }}
+      </button>
+    </div>
+    @if (error(); as e) {
+      <p class="error" role="alert">{{ e | translate }}</p>
+    }
+  </form>
+
+  <div class="odds" id="dice-odds" aria-live="polite">
+    @if (stats(); as s) {
+      <dl class="numbers">
+        <div>
+          <dt>{{ 'dice.min' | translate }}</dt>
+          <dd>{{ s.min }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'dice.mean' | translate }}</dt>
+          <dd>{{ mean(s.mean) }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'dice.max' | translate }}</dt>
+          <dd>{{ s.max }}</dd>
+        </div>
+        <div class="target">
+          <dt>
+            <label for="dice-target">{{ 'dice.atLeast' | translate }}</label>
+          </dt>
+          <dd>
+            <input
+              id="dice-target"
+              class="target-input"
+              type="number"
+              inputmode="numeric"
+              [attr.min]="s.min"
+              [attr.max]="s.max"
+              (input)="targetInput($event)"
+            />
+            @if (targetChance(); as c) {
+              <span class="chance">{{ c }}</span>
+            }
+          </dd>
+        </div>
+      </dl>
+      @if (bars().length) {
+        <div class="bars" aria-hidden="true">
+          @for (b of bars(); track b.from) {
+            <span
+              class="bar"
+              [style.height.%]="6 + b.height * 94"
+              [class.hit]="target() !== null && b.to >= target()!"
+              [attr.title]="b.from === b.to ? b.from : b.from + '–' + b.to"
+            ></span>
+          }
+        </div>
+        <div class="axis nri-muted" aria-hidden="true">
+          <span>{{ s.min }}</span><span>{{ s.max }}</span>
+        </div>
+      }
+    } @else if (expression().trim()) {
+      <p class="nri-muted">{{ 'dice.errors.' + $any(parsed()).error | translate }}</p>
+    }
+  </div>
+
+  <h3 class="feed-title">{{ 'dice.feed' | translate }}</h3>
+  @switch (state()) {
+    @case ('loading') {
+      <p class="nri-muted">{{ 'dice.loading' | translate }}</p>
+    }
+    @case ('error') {
+      <p class="error" role="alert">
+        {{ 'dice.loadFailed' | translate }}
+        <button mat-button type="button" (click)="retry()">{{ 'common.retry' | translate }}</button>
+      </p>
+    }
+    @default {
+      @if (rolls().length) {
+        <ol class="feed" aria-live="polite">
+          @for (r of rolls(); track r.id) {
+            <li [attr.data-roll]="r.id" [class.mine]="r.mine" [class.fresh]="fresh().has(r.id)">
+              <span class="total" [attr.aria-label]="'dice.total' | translate">{{ r.total }}</span>
+              <div class="body">
+                <p class="who">
+                  <strong>{{
+                    r.roller
+                      ? r.roller.nickname || ('user.noNickname' | translate)
+                      : ('user.deleted' | translate)
+                  }}</strong>
+                  @if (r.mine) {
+                    <span class="nri-muted">({{ 'dice.you' | translate }})</span>
+                  }
+                  <span class="expr-used">{{ r.expression }}</span>
+                </p>
+                <p class="parts nri-muted">
+                  @for (p of r.parts; track $index) {
+                    <span>{{ partText(p, $first) }}</span>
+                  }
+                </p>
+                <p class="meta nri-muted">
+                  <time [attr.datetime]="r.createdAt">{{ when(r) }}</time>
+                  <span>{{ 'dice.chanceOf' | translate: { value: chanceOf(r) } }}</span>
+                </p>
+              </div>
+            </li>
+          }
+        </ol>
+      } @else {
+        <p class="nri-muted empty">{{ 'dice.empty' | translate }}</p>
+      }
+    }
+  }
+</section>

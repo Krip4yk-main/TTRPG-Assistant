@@ -13,6 +13,7 @@ import {
   complaints,
   entityViews,
   gameApplications,
+  gameRolls,
   gameInvites,
   gameMembers,
   games,
@@ -286,6 +287,16 @@ export async function exportMyData(
       })
       .from(notes)
       .where(eq(notes.userId, userId)),
+    diceRolls: await db
+      .select({
+        gameId: gameRolls.gameId,
+        expression: gameRolls.expression,
+        parts: gameRolls.parts,
+        total: gameRolls.total,
+        createdAt: gameRolls.createdAt,
+      })
+      .from(gameRolls)
+      .where(eq(gameRolls.userId, userId)),
     ratingsGiven: await db
       .select({
         gameId: ratings.gameId,

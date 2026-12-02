@@ -84,6 +84,7 @@ const TABLES = [
   'sponsors',
   'tester_reports',
   'guest_reports',
+  'game_rolls',
   'time_poll_answers',
   'time_polls',
   'game_takedowns',

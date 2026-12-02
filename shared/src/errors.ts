@@ -61,6 +61,8 @@ export const ERROR_CODES = [
   'CONTENT_REMOVED',
   /** У «Спільному часі» вже найбільше відповідей. */
   'TIME_POLL_FULL',
+  /** Вираз кубиків не розібрано або він за межами (`details.reason` — `DiceParseError`). */
+  'DICE_INVALID',
   'INVITE_NOT_ALLOWED',
   'INVITE_EXISTS',
   'INVITE_LIMIT',

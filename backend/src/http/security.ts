@@ -3,7 +3,11 @@ import type { Request, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
 import type { Redis } from 'ioredis';
-import { TESTER_REPORTS_PER_DAY, TESTER_REPORTS_PER_HOUR } from '@nri/shared';
+import {
+  DICE_ROLLS_PER_MINUTE,
+  TESTER_REPORTS_PER_DAY,
+  TESTER_REPORTS_PER_HOUR,
+} from '@nri/shared';
 import type { Env } from '../config/env.js';
 import { HEALTH_AUTH_FAIL_MAX, HEALTH_AUTH_FAIL_WINDOW_SEC } from '../health/auth.js';
 import { oauthNavErrorUrl } from '../auth/oauth-nav.js';
@@ -193,6 +197,15 @@ export function rateLimiters(env: Env, redis: Redis) {
       'export',
       3600,
       DATA_EXPORTS_PER_HOUR,
+      (req) => !req.user,
+      (req) => `u:${req.user!.userId}`,
+    ),
+    /** Кидки кубиків: ≤ `DICE_ROLLS_PER_MINUTE` за хвилину на користувача. Монтується після сесії. */
+    diceRoll: limiter(
+      redis,
+      'dice',
+      60,
+      DICE_ROLLS_PER_MINUTE,
       (req) => !req.user,
       (req) => `u:${req.user!.userId}`,
     ),

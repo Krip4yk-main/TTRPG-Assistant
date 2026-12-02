@@ -77,5 +77,6 @@
   "0075_plan48_players.sql": "99bab9f8fdc864a212c0b82d5f9d1a94f859eb0723eb7cdd715f274b05475627",
   "0076_wild_dark_beast.sql": "4385e8dc862819c315837767fabc8947a0efa27c0ca3ca9d4db63ef0b4903a19",
   "0077_plan52_legal.sql": "f57fb8e2fc13671372b53bd9f08ba470a0b8ff808396cecddc0a409c87c83fe7",
-  "0078_plan53_time_polls.sql": "f74c183e3ab2b9bdca4614809479343cea50527b4417d381ed6edf86d0ce9601"
+  "0078_plan53_time_polls.sql": "f74c183e3ab2b9bdca4614809479343cea50527b4417d381ed6edf86d0ce9601",
+  "0079_game_rolls.sql": "9324d99da29130c25d37bfeda46ec0cdc0c57a68ebba570b6c49a1592dff44a7"
 }
