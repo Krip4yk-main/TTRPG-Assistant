@@ -434,7 +434,7 @@ describe('AvailabilityEditor', () => {
       expect(dayHead(1).classList).toContain('locked');
       expect(dayHead(2).classList).not.toContain('locked');
       expect(mark(1, 38)).toBe('free');
-      expect(cell(1, 38).getAttribute('aria-label')).toContain('24 лист.');
+      expect(cell(1, 38).getAttribute('aria-label')).toContain('24.11');
     });
 
     it('a change in a dated week becomes a special day; save sends it; the typical week stays', async () => {

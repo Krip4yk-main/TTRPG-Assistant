@@ -274,7 +274,10 @@
         @if (!custom) {
           <li>
             <span class="swatch game-busy" aria-hidden="true"></span>
-            {{ 'calendar.gameBusy.legend' | translate }}
+            {{
+              (week() === 0 ? 'calendar.gameBusy.legend' : 'calendar.gameBusy.legendWeek')
+                | translate
+            }}
           </li>
           @if (week() > 0) {
             <li>
@@ -285,7 +288,9 @@
         }
       </ul>
       @if (!custom) {
-        <p class="nri-muted hint busy-note">{{ 'calendar.gameBusy.note' | translate }}</p>
+        <p class="nri-muted hint busy-note">
+          {{ (week() === 0 ? 'calendar.gameBusy.note' : 'calendar.gameBusy.noteWeek') | translate }}
+        </p>
       }
     </section>
 

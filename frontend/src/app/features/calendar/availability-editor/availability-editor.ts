@@ -213,8 +213,10 @@ export class AvailabilityEditor {
     const d = this.dates();
     return d ? `${dayLabel(d[0]!)} – ${dayLabel(d[6]!)}` : '';
   });
-  /** Підписи дат у шапці: «8 груд.». */
-  protected readonly dateLabels = computed(() => this.dates()?.map(dayLabel) ?? null);
+  /** Підписи дат у шапці: «8.12» (вузькі колонки на телефоні). */
+  protected readonly dateLabels = computed(
+    () => this.dates()?.map((iso) => `${Number(iso.slice(8))}.${iso.slice(5, 7)}`) ?? null,
+  );
   /** Чи можна змінювати день сітки: не минулий і не зайнятий цілий день. */
   protected readonly editable = computed(() => {
     const d = this.dates();
