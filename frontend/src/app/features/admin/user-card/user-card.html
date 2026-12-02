@@ -55,6 +55,15 @@
             <dt>{{ 'admin.users.registered' | translate }}</dt>
             <dd>{{ u.createdAt | adminDate }}</dd>
           </div>
+          <div>
+            <dt>Telegram</dt>
+            <dd class="telegram-link" [attr.data-linked]="u.hasTelegram">
+              {{
+                (u.hasTelegram ? 'admin.users.telegramLinked' : 'admin.users.telegramNotLinked')
+                  | translate
+              }}
+            </dd>
+          </div>
         </dl>
         <div class="actions">
           @if (u.status !== 'deleted') {

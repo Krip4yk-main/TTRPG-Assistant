@@ -69,6 +69,16 @@ describe('AdminUserCard: leave notes', () => {
     expect(li.querySelector('.text b')).toBeNull();
   });
 
+  it('says whether Telegram is linked', async () => {
+    let el = await render(card());
+    expect(el.querySelector('.telegram-link')!.textContent).toContain('admin.users.telegramLinked');
+    TestBed.resetTestingModule();
+    el = await render(card({ hasTelegram: false }));
+    expect(el.querySelector('.telegram-link')!.textContent).toContain(
+      'admin.users.telegramNotLinked',
+    );
+  });
+
   it('without notes says so', async () => {
     const el = await render(card());
     expect(el.textContent).toContain('admin.users.noLeaveNotes');

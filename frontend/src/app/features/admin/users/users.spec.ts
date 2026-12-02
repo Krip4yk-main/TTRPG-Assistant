@@ -97,6 +97,18 @@ describe('AdminUsers', () => {
     expect(el().querySelector('.reset')).toBeNull();
   });
 
+  it('every row says whether Telegram is linked', async () => {
+    await open('/admin/users');
+    await answer({
+      items: [user(), user({ publicId: 'p2', hasTelegram: false })],
+      nextCursor: null,
+    });
+    const tg = (id: string) => el().querySelector(`[data-user="${id}"] .telegram-link`)!;
+    expect(tg('p1').textContent).toContain('admin.users.telegramLinked');
+    expect(tg('p2').textContent).toContain('admin.users.telegramNotLinked');
+    expect(tg('p2').getAttribute('data-linked')).toBe('false');
+  });
+
   it('a choice goes to the address together with the typed text, and from there to the server', async () => {
     await open('/admin/users');
     await answer();

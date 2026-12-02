@@ -2835,6 +2835,8 @@
         "deleted": "Видалений"
       },
       "registered": "Зареєстровано",
+      "telegramLinked": "прив'язано",
+      "telegramNotLinked": "не прив'язано",
       "publicProfile": "Публічний профіль",
       "impose": "Накласти санкцію",
       "imposed": "Санкцію накладено.",

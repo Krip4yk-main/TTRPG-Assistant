@@ -105,6 +105,13 @@
           <time [attr.datetime]="u.createdAt">{{ u.createdAt | adminDate }}</time>
         </p>
       }
+      <p class="telegram-link" [attr.data-linked]="u.hasTelegram">
+        <span class="nri-muted">Telegram:</span>
+        {{
+          (u.hasTelegram ? 'admin.users.telegramLinked' : 'admin.users.telegramNotLinked')
+            | translate
+        }}
+      </p>
     </li>
   }
 </ul>
