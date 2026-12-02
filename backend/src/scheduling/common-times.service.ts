@@ -1,10 +1,11 @@
-import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
 import {
   commonTimesQuerySchema,
   commonTimesWindow,
   COMMON_TIMES_DEFAULT_WEEKS,
   findCommonTimes,
   subtractSlots,
+  type AvailabilityDayDto,
   type AvailabilityDto,
   type BusyInterval,
   type CommonTimesDto,
@@ -17,6 +18,7 @@ import { gameBusyIntervalsForUsers } from '../calendar/game-busy.service.js';
 import {
   availabilityBusyDates,
   availabilityBusySlots,
+  availabilityDays,
   availabilitySlots,
   gameMembers,
   games,
@@ -38,6 +40,8 @@ export interface SchedulingParticipant {
   slots: AvailabilityDto['slots'];
   busySlots: AvailabilityDto['slots'];
   busyDates: string[];
+  /** Особливі дні від учорашнього дня (замінюють типовий тиждень на свою дату). */
+  days: AvailabilityDayDto[];
 }
 
 /** Зовнішня зайнятість одного користувача (див. `collectBusy`). */
@@ -65,7 +69,8 @@ export async function loadParticipants(
     .where(and(eq(gameMembers.gameId, game.id), isNull(gameMembers.leftAt)))
     .orderBy(asc(gameMembers.joinedAt), asc(gameMembers.id));
   const ids = [game.gmUserId, ...members.map((m) => m.userId).filter((u) => u !== game.gmUserId)];
-  const [people, slots, busySlots, busy] = await Promise.all([
+  const fromDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  const [people, slots, busySlots, busy, days] = await Promise.all([
     db
       .select({ id: users.id, nickname: users.nickname, timezone: users.timezone })
       .from(users)
@@ -81,6 +86,10 @@ export async function loadParticipants(
       .where(inArray(availabilityBusySlots.userId, ids))
       .orderBy(asc(availabilityBusySlots.weekday), asc(availabilityBusySlots.startMin)),
     db.select().from(availabilityBusyDates).where(inArray(availabilityBusyDates.userId, ids)),
+    db
+      .select()
+      .from(availabilityDays)
+      .where(and(inArray(availabilityDays.userId, ids), gte(availabilityDays.date, fromDate))),
   ]);
   const weekOf = (rows: typeof slots, id: number) =>
     rows
@@ -100,6 +109,9 @@ export async function loadParticipants(
         // Як у `getAvailability`: вільне перемагає.
         busySlots: subtractSlots(weekOf(busySlots, id), weekOf(slots, id)),
         busyDates: busy.filter((b) => b.userId === id).map((b) => b.date),
+        days: days
+          .filter((d) => d.userId === id)
+          .map((d) => ({ date: d.date, slots: d.slots, busySlots: d.busySlots })),
       };
     });
 }
@@ -163,8 +175,13 @@ export async function schedulingPeople(
       slots: p.slots,
       busySlots: p.busySlots,
       busyDates: p.busyDates,
+      days: p.days,
       busy: b.intervals,
-      hasCalendar: p.slots.length > 0 || p.busySlots.length > 0 || b.imported,
+      hasCalendar:
+        p.slots.length > 0 ||
+        p.busySlots.length > 0 ||
+        p.days.some((d) => d.slots.length > 0 || d.busySlots.length > 0) ||
+        b.imported,
     };
   });
   return {

@@ -7,7 +7,7 @@ import { isoDate, ianaTimezone } from '../schemas/common.js';
  */
 export const TIME_POLL_TITLE_MAX = 80;
 export const TIME_POLL_NAME_MAX = 32;
-export const TIME_POLL_DAYS_MAX = 14;
+export const TIME_POLL_DAYS_MAX = 28;
 /** Перший день — не пізніше, ніж через стільки днів від сьогодні. */
 export const TIME_POLL_AHEAD_DAYS = 60;
 export const TIME_POLL_ANSWERS_MAX = 30;

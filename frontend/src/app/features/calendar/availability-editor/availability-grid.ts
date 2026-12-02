@@ -3,8 +3,10 @@ import {
   fromDayNumber,
   normalizeSlots,
   toZoned,
+  weekdayOf,
   zonedToUtc,
   type AvailabilityDto,
+  type DayRange,
   type GameBusyDto,
   type Weekday,
 } from '@nri/shared';
@@ -161,4 +163,52 @@ export function withTemplate(
     t.days.map((d) => ({ weekday: d as Weekday, startMin: t.startMin, endMin: t.endMin })),
   );
   return cells.map((m, i) => (add[i] && (mark === 'free' || m !== 'free') ? mark : m));
+}
+
+// ---------- конкретні тижні (особливі дні) ----------
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** Номер дня → `YYYY-MM-DD`. */
+export function isoOfDay(n: number): string {
+  const { year, month, day } = fromDayNumber(n);
+  return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+/** `YYYY-MM-DD` → номер дня. */
+export function dayOfIso(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number);
+  return dayNumber(y!, m!, d!);
+}
+
+/**
+ * Дати тижня `week` (1 — поточний, пн–нд) відносно сьогодні `today` (`YYYY-MM-DD` у поясі
+ * календаря).
+ */
+export function weekDates(today: string, week: number): string[] {
+  const t = dayOfIso(today);
+  const [y, m, d] = today.split('-').map(Number);
+  const monday = t - weekdayOf(y!, m!, d!) + (week - 1) * DAYS;
+  return Array.from({ length: DAYS }, (_, i) => isoOfDay(monday + i));
+}
+
+/** Вікно зайнятості для дат тижня: від півночі першого дня до півночі після останнього. */
+export function datesWindow(dates: readonly string[], tz: string): { from: Date; to: Date } {
+  const midnight = (n: number) => zonedToUtc({ ...fromDayNumber(n), hour: 0, minute: 0 }, tz);
+  return { from: midnight(dayOfIso(dates[0]!)), to: midnight(dayOfIso(dates.at(-1)!) + 1) };
+}
+
+/** Позначки одного дня (48 клітинок) з проміжків особливого дня. */
+export function rangesToDayCells(free: readonly DayRange[], busy: readonly DayRange[]): Mark[] {
+  return slotsToCells(
+    free.map((r) => ({ ...r, weekday: 0 as Weekday })),
+    busy.map((r) => ({ ...r, weekday: 0 as Weekday })),
+  ).slice(0, CELLS_PER_DAY);
+}
+
+/** Позначки одного дня → проміжки з позначкою `mark`. */
+export function dayCellsToRanges(cells: readonly Mark[], mark: 'free' | 'busy'): DayRange[] {
+  const week = new Array<Mark>(DAYS * CELLS_PER_DAY).fill(null);
+  cells.forEach((m, i) => (week[i] = m));
+  return cellsToSlots(week, mark).map(({ startMin, endMin }) => ({ startMin, endMin }));
 }

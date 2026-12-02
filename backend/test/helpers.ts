@@ -133,6 +133,7 @@ const TABLES = [
   'player_requests',
   'game_invites',
   'availability_busy_dates',
+  'availability_days',
   'availability_busy_slots',
   'availability_slots',
   'user_profiles',

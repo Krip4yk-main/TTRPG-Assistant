@@ -16,6 +16,7 @@ import {
 import type { AppDeps } from '../app.js';
 import {
   availabilityBusyDates,
+  availabilityDays,
   availabilityBusySlots,
   availabilitySlots,
   gameApplications,
@@ -232,10 +233,11 @@ async function timeFits(
   const out = new Map<number, PlayerMatch['time']>();
   if (people.length === 0 || game.startsAt === null) return out;
   const ids = people.map((p) => p.id);
-  const [slots, busy, dates] = await Promise.all([
+  const [slots, busy, dates, specialDays] = await Promise.all([
     deps.db.select().from(availabilitySlots).where(inArray(availabilitySlots.userId, ids)),
     deps.db.select().from(availabilityBusySlots).where(inArray(availabilityBusySlots.userId, ids)),
     deps.db.select().from(availabilityBusyDates).where(inArray(availabilityBusyDates.userId, ids)),
+    deps.db.select().from(availabilityDays).where(inArray(availabilityDays.userId, ids)),
   ]);
   const occ = expandOccurrences(
     {
@@ -252,6 +254,7 @@ async function timeFits(
   const slotsOf = byUser(slots);
   const busyOf = byUser(busy);
   const datesOf = byUser(dates);
+  const daysOf = byUser(specialDays);
   const week = (rows: typeof slots | undefined) =>
     (rows ?? []).map((s) => ({
       weekday: s.weekday as Weekday,
@@ -262,8 +265,20 @@ async function timeFits(
     const free = week(slotsOf.get(p.id));
     const busySlots = subtractSlots(week(busyOf.get(p.id)), free);
     const busyDates = (datesOf.get(p.id) ?? []).map((d) => d.date);
-    if (free.length === 0 && busySlots.length === 0 && busyDates.length === 0) continue;
-    const a = { timezone: p.timezone, slots: free, busySlots, busyDates };
+    const days = (daysOf.get(p.id) ?? []).map((d) => ({
+      date: d.date,
+      slots: d.slots,
+      busySlots: d.busySlots,
+    }));
+    if (
+      free.length === 0 &&
+      busySlots.length === 0 &&
+      busyDates.length === 0 &&
+      !days.some((d) => d.slots.length || d.busySlots.length)
+    ) {
+      continue;
+    }
+    const a = { timezone: p.timezone, slots: free, busySlots, busyDates, days };
     const strict = availabilityFit(occ, a).fit;
     if (strict === 'full') out.set(p.id, 'yes');
     else if (strict === 'partial') out.set(p.id, 'part');

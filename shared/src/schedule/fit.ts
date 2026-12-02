@@ -1,4 +1,9 @@
-import { normalizeSlots, type AvailabilityDto } from '../contracts/availability.js';
+import {
+  normalizeSlots,
+  type AvailabilityDayDto,
+  type AvailabilityDto,
+  type DayRange,
+} from '../contracts/availability.js';
 import type { Occurrence } from './occurrences.js';
 import {
   dayNumber,
@@ -79,34 +84,42 @@ export interface WeekCalendar {
   slots: AvailabilityDto['slots'];
   busySlots: AvailabilityDto['slots'];
   busyDates: Set<string>;
+  /** Особливі дні за датою: замінюють типовий тиждень на свою дату. */
+  days: Map<string, { slots: DayRange[]; busySlots: DayRange[] }>;
 }
 
 export const weekCalendar = (a: {
   slots: AvailabilityDto['slots'];
   busySlots?: AvailabilityDto['slots'];
   busyDates: readonly string[];
+  days?: readonly AvailabilityDayDto[];
 }): WeekCalendar => ({
   slots: normalizeSlots(a.slots),
   busySlots: a.busySlots ?? [],
   busyDates: new Set(a.busyDates),
+  days: new Map((a.days ?? []).map((d) => [d.date, d])),
 });
 
 /**
- * Єдине правило тижневого календаря: зачіпає зайняту дату чи зайнятий інтервал — `busy`;
+ * Єдине правило календаря: зачіпає зайняту дату чи зайнятий інтервал — `busy`;
  * кожен денний відрізок цілком у вільному — `free`; решта — `unmarked` («невідомо»).
+ * Відрізок особливого дня перевіряється за позначками цього дня, решта — за типовим тижнем.
  */
 export function classifySegments(
   segs: readonly DaySegment[],
   c: WeekCalendar,
 ): 'free' | 'busy' | 'unmarked' {
   if (segmentsTouchBusyDate(segs, c.busyDates)) return 'busy';
-  const hit = segs.some((g) =>
-    c.busySlots.some(
-      (s) => s.weekday === g.weekday && s.startMin < g.endMin && g.startMin < s.endMin,
-    ),
-  );
-  if (hit) return 'busy';
-  return segmentsFitSlots(segs, c.slots) ? 'free' : 'unmarked';
+  if (segs.length === 0) return 'unmarked';
+  let free = true;
+  for (const g of segs) {
+    const day = c.days.get(g.date);
+    const busy = day ? day.busySlots : c.busySlots.filter((s) => s.weekday === g.weekday);
+    if (busy.some((s) => s.startMin < g.endMin && g.startMin < s.endMin)) return 'busy';
+    const slots = day ? day.slots : c.slots.filter((s) => s.weekday === g.weekday);
+    if (!slots.some((s) => s.startMin <= g.startMin && g.endMin <= s.endMin)) free = false;
+  }
+  return free ? 'free' : 'unmarked';
 }
 
 /** Зайнятий проміжок часу (напр. сесія гри, де гравець уже учасник). */

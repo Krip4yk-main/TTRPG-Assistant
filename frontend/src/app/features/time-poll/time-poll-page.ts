@@ -33,6 +33,9 @@ import {
   type TimePollKeys,
 } from './time-poll-store';
 
+/** Скільки днів сітки видно одночасно. */
+const PAGE_DAYS = 7;
+
 interface Cell {
   index: number;
   count: number;
@@ -99,10 +102,29 @@ export class TimePollPage {
     const p = this.poll();
     return p ? Array.from({ length: timePollHours(p) }, (_, i) => p.fromHour + i) : [];
   });
+  /** Тиждень сітки (по 7 днів); довші опитування гортаються стрілками. */
+  protected readonly page = signal(0);
+  protected readonly pages = computed(() => Math.ceil((this.poll()?.days ?? 0) / PAGE_DAYS));
+  /** Номери днів поточного тижня сітки. */
+  private readonly pageDays = computed(() => {
+    const p = this.poll();
+    if (!p) return [];
+    const from = Math.min(this.page(), this.pages() - 1) * PAGE_DAYS;
+    return Array.from({ length: Math.min(PAGE_DAYS, p.days - from) }, (_, i) => from + i);
+  });
   protected readonly days = computed(() => {
     const p = this.poll();
-    return p ? Array.from({ length: p.days }, (_, d) => dayLabel(p.startDate, d)) : [];
+    return p ? this.pageDays().map((d) => dayLabel(p.startDate, d)) : [];
   });
+  /** «1 груд. – 7 груд.» для поточного тижня сітки. */
+  protected readonly pageLabel = computed(() => {
+    const d = this.days();
+    return d.length ? `${d[0]} – ${d.at(-1)}` : '';
+  });
+
+  protected goPage(step: number): void {
+    this.page.update((p) => Math.min(this.pages() - 1, Math.max(0, p + step)));
+  }
   /** Інші відповіді (своя — у `mine`). */
   private readonly others = computed(() =>
     (this.poll()?.answers ?? []).filter((a) => a.id !== this.myAnswerId()),
@@ -119,8 +141,8 @@ export class TimePollPage {
     const mine = this.mine();
     return this.hours().map((h, hi) => ({
       hour: h,
-      cells: this.days().map((day, d): Cell => {
-        const index = d * per + hi;
+      cells: this.days().map((day, i): Cell => {
+        const index = this.pageDays()[i]! * per + hi;
         const count = counts[index]! + (mine.has(index) ? 1 : 0);
         return { index, count, mine: mine.has(index), label: `${day}, ${this.hourLabel(h)}` };
       }),

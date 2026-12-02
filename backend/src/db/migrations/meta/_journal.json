@@ -561,6 +561,13 @@
       "when": 1796202094473,
       "tag": "0079_game_rolls",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "5",
+      "when": 1796202635649,
+      "tag": "0080_availability_days",
+      "breakpoints": true
     }
   ]
 }

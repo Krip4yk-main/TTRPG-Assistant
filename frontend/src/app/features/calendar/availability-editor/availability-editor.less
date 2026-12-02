@@ -376,3 +376,85 @@ h2 {
     padding: 10px;
   }
 }
+
+// ---- Конкретні тижні ----
+
+.week-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  margin-top: var(--nri-space-sm);
+}
+
+.week-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 11rem;
+  margin: 0;
+  line-height: 1.25;
+  text-align: center;
+
+  .nri-muted {
+    font-size: 0.8rem;
+  }
+}
+
+.week-hint {
+  margin-top: var(--nri-space-xs);
+}
+
+.day {
+  .date {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 400;
+    color: var(--nri-text-muted);
+    white-space: nowrap;
+  }
+
+  &.special abbr {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  &.locked {
+    opacity: 0.55;
+  }
+}
+
+.reset-day {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 2px;
+  padding: 0;
+  border: 1px solid var(--nri-border);
+  border-radius: 50%;
+  background: var(--nri-surface);
+  color: var(--nri-text);
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--nri-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.slot.locked .cell {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.swatch.special {
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.7rem;
+  line-height: 1;
+}

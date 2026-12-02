@@ -4,6 +4,7 @@ import {
   achievementSettings,
   authIdentities,
   availabilityBusyDates,
+  availabilityDays,
   availabilityBusySlots,
   availabilitySlots,
   calendarFeeds,
@@ -171,6 +172,14 @@ export async function exportMyData(
       .select({ date: availabilityBusyDates.date })
       .from(availabilityBusyDates)
       .where(eq(availabilityBusyDates.userId, userId)),
+    specialDays: await db
+      .select({
+        date: availabilityDays.date,
+        slots: availabilityDays.slots,
+        busySlots: availabilityDays.busySlots,
+      })
+      .from(availabilityDays)
+      .where(eq(availabilityDays.userId, userId)),
     calendarLink: await db
       .select({ createdAt: calendarFeeds.createdAt, lastAccessAt: calendarFeeds.lastAccessAt })
       .from(calendarFeeds)

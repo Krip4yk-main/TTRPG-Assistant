@@ -83,7 +83,7 @@ describe('time polls without an account', () => {
     const bad = (patch: object) => call('post', '/api/time-polls', undefined, poll(patch));
     expect((await bad({ startDate: shift(today(), -1) })).status).toBe(400);
     expect((await bad({ startDate: shift(today(), 61) })).status).toBe(400);
-    expect((await bad({ days: 15 })).status).toBe(400);
+    expect((await bad({ days: 29 })).status).toBe(400);
     expect((await bad({ fromHour: 20, toHour: 20 })).status).toBe(400);
     expect((await bad({ timezone: 'Europe/Moscow' })).status).toBe(400);
     expect((await bad({ title: 'Почему только сейчас' })).status).toBe(422);

@@ -23,7 +23,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { AvailabilityDto, GameBusyDto, ImportBusyDto } from '@nri/shared';
+import {
+  AVAILABILITY_WEEKS_AHEAD,
+  localDate,
+  type AvailabilityDayDto,
+  type AvailabilityDto,
+  type GameBusyDto,
+  type ImportBusyDto,
+} from '@nri/shared';
 import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
@@ -40,10 +47,14 @@ import {
   WORKDAYS,
   cellIndex,
   cellsToSlots,
+  datesWindow,
+  dayCellsToRanges,
   formatMinutes,
   gameBusyCells,
   gameBusyWindow,
+  rangesToDayCells,
   slotsToCells,
+  weekDates,
   withTemplate,
   type Mark,
   type WeekTemplate,
@@ -89,6 +100,17 @@ interface Drag {
 }
 
 const MARK_KEYS = ['calendar.cell.free', 'calendar.cell.busy', 'calendar.cell.unknown'];
+
+const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
+  a.length === b.length && a.every((m, i) => m === b[i]);
+
+const shortDate = new Intl.DateTimeFormat('uk-UA', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+/** «8 груд.» для `YYYY-MM-DD`. */
+const dayLabel = (iso: string) => shortDate.format(new Date(`${iso}T00:00:00Z`));
 
 let nextId = 0;
 
@@ -172,6 +194,46 @@ export class AvailabilityEditor {
   protected readonly brush = signal<Brush>('free');
   protected readonly busyDates = signal<string[]>([]);
   protected readonly timezone = signal('');
+  /**
+   * Який тиждень у сітці: 0 — типовий (повторюється щотижня), 1 — поточний, далі — наступні
+   * (до `AVAILABILITY_WEEKS_AHEAD`). Лише `save`.
+   */
+  protected readonly week = signal(0);
+  protected readonly weeksAhead = AVAILABILITY_WEEKS_AHEAD;
+  /** Особливі дні: дата → 48 позначок; замінюють типовий тиждень на свою дату. */
+  protected readonly overrides = signal<ReadonlyMap<string, readonly Mark[]>>(new Map());
+  /** Сьогодні в поясі календаря. */
+  protected readonly todayIso = computed(() => localDate(new Date(), this.timezone() || 'UTC'));
+  /** Дати тижня в сітці або `null` для типового. */
+  protected readonly dates = computed(() =>
+    this.week() === 0 ? null : weekDates(this.todayIso(), this.week()),
+  );
+  /** «1–7 груд.» для поточного тижня сітки. */
+  protected readonly weekLabel = computed(() => {
+    const d = this.dates();
+    return d ? `${dayLabel(d[0]!)} – ${dayLabel(d[6]!)}` : '';
+  });
+  /** Підписи дат у шапці: «8 груд.». */
+  protected readonly dateLabels = computed(() => this.dates()?.map(dayLabel) ?? null);
+  /** Чи можна змінювати день сітки: не минулий і не зайнятий цілий день. */
+  protected readonly editable = computed(() => {
+    const d = this.dates();
+    if (!d) return this.days.map(() => true);
+    const busy = new Set(this.busyDates());
+    return d.map((iso) => iso >= this.todayIso() && !busy.has(iso));
+  });
+  /** Позначки сітки: типовий тиждень або конкретний з особливими днями й зайнятими датами. */
+  protected readonly viewCells = computed<Mark[]>(() => {
+    const base = this.cells();
+    const d = this.dates();
+    if (!d) return base;
+    const over = this.overrides();
+    const busy = new Set(this.busyDates());
+    return d.flatMap((iso, day) => {
+      if (busy.has(iso)) return new Array<Mark>(CELLS_PER_DAY).fill('busy');
+      return [...(over.get(iso) ?? base.slice(day * CELLS_PER_DAY, (day + 1) * CELLS_PER_DAY))];
+    });
+  });
   protected readonly drag = signal<Drag | null>(null);
   protected readonly focused = signal(DEFAULT_FOCUS);
   protected readonly saving = signal(false);
@@ -211,7 +273,7 @@ export class AvailabilityEditor {
   /** Що показати в кожній клітинці (з урахуванням протягування, що триває). */
   protected readonly display = computed(() => {
     const d = this.drag();
-    const cells = this.cells();
+    const cells = this.viewCells();
     if (!d) return cells;
     return cells.map((on, i) =>
       inRect(d, Math.floor(i / CELLS_PER_DAY), i % CELLS_PER_DAY) ? d.value : on,
@@ -235,6 +297,7 @@ export class AvailabilityEditor {
   /** Підписи клітинок для читачів екрана: «Вівторок, 19:00–19:30, вільно. Зайнято: …». */
   protected readonly labels = computed(() => {
     const names = this.weekdayNames();
+    const dates = this.dateLabels();
     const busy = this.gameBusy();
     const prefix = this.busyPrefix();
     const marks = this.display();
@@ -242,13 +305,14 @@ export class AvailabilityEditor {
     return this.days.map((d) =>
       this.rows.map((c) => {
         const mark = markNames[`calendar.cell.${marks[cellIndex(d, c)] ?? 'unknown'}`] ?? '';
-        const base = `${names[d]}, ${this.times[c]}–${this.times[c + 1]}, ${mark}`;
+        const day = dates ? `${names[d]} ${dates[d]}` : names[d];
+        const base = `${day}, ${this.times[c]}–${this.times[c + 1]}, ${mark}`;
         const games = busy[cellIndex(d, c)]!;
         return games.length ? `${base}. ${prefix}: ${games.join('; ')}` : base;
       }),
     );
   });
-  protected readonly selectedCount = computed(() => this.cells().filter(Boolean).length);
+  protected readonly selectedCount = computed(() => this.viewCells().filter(Boolean).length);
   protected readonly freeHours = computed(() => this.hours('free'));
   protected readonly busyHours = computed(() => this.hours('busy'));
   protected readonly dirty = computed(() => this.serialize() !== this.snapshot());
@@ -270,7 +334,7 @@ export class AvailabilityEditor {
   }
 
   private hours(mark: 'free' | 'busy'): string {
-    return formatHours(this.cells().filter((m) => m === mark).length * CELL_MINUTES);
+    return formatHours(this.viewCells().filter((m) => m === mark).length * CELL_MINUTES);
   }
 
   /** Підключений календар змінився (підключено, оновлено, відключено) — перечитати штриховку. */
@@ -280,6 +344,62 @@ export class AvailabilityEditor {
     if (this.mode() === 'save' && this.state() === 'ready') {
       void this.loadGameBusy(this.timezone());
     }
+  }
+
+  // ---- Тижні ----
+
+  /** Гортання: 0 — типовий тиждень, 1…`weeksAhead + 1` — конкретні. */
+  protected goWeek(step: number): void {
+    const next = Math.min(this.weeksAhead + 1, Math.max(0, this.week() + step));
+    if (next === this.week()) return;
+    this.drag.set(null);
+    this.week.set(next);
+    this.paintAction.set(null);
+    if (this.mode() === 'save' && this.state() === 'ready') void this.loadGameBusy(this.timezone());
+  }
+
+  /** Чи день сітки — особливий (відрізняється від типового тижня). */
+  protected isSpecial(day: number): boolean {
+    const d = this.dates();
+    return !!d && this.overrides().has(d[day]!);
+  }
+
+  /** «Як зазвичай»: прибрати особливий день. */
+  protected resetDay(day: number): void {
+    const iso = this.dates()?.[day];
+    if (!iso) return;
+    this.overrides.update((m) => {
+      const next = new Map(m);
+      next.delete(iso);
+      return next;
+    });
+    this.message.set(null);
+    this.say('calendar.weeks.dayReset');
+  }
+
+  /**
+   * Зміна сітки. Типовий тиждень — як є; конкретний — змінені дні стають особливими (день, що
+   * збігся з типовим, перестає бути особливим), минулі й зайняті цілий день не змінюються.
+   */
+  private updateView(fn: (cells: Mark[]) => Mark[]): void {
+    const before = this.viewCells();
+    const after = fn(before);
+    const dates = this.dates();
+    if (!dates) {
+      this.cells.set(after);
+      return;
+    }
+    const base = this.cells();
+    const editable = this.editable();
+    const next = new Map(this.overrides());
+    dates.forEach((iso, day) => {
+      const from = day * CELLS_PER_DAY;
+      const slice = after.slice(from, from + CELLS_PER_DAY);
+      if (!editable[day] || sameMarks(slice, before.slice(from, from + CELLS_PER_DAY))) return;
+      if (sameMarks(slice, base.slice(from, from + CELLS_PER_DAY))) next.delete(iso);
+      else next.set(iso, slice);
+    });
+    this.overrides.set(next);
   }
 
   protected async load(): Promise<void> {
@@ -294,6 +414,9 @@ export class AvailabilityEditor {
   private apply(a: AvailabilityDto): void {
     this.cells.set(slotsToCells(a.slots, a.busySlots));
     this.busyDates.set([...a.busyDates].sort());
+    this.overrides.set(
+      new Map((a.days ?? []).map((d) => [d.date, rangesToDayCells(d.slots, d.busySlots)])),
+    );
     // `save`: відповідь GET/PUT містить пояс акаунта. `custom`: пояс переданого календаря.
     this.timezone.set(a.timezone || this.auth.me()?.timezone || browserTimeZone());
     this.snapshot.set(this.serialize());
@@ -310,7 +433,8 @@ export class AvailabilityEditor {
   private async loadGameBusy(tz: string): Promise<void> {
     this.gameBusyZone = tz;
     const run = ++this.gameBusyRun;
-    const window = gameBusyWindow(new Date(), tz);
+    const dates = this.dates();
+    const window = dates ? datesWindow(dates, tz) : gameBusyWindow(new Date(), tz);
     const { games, imported } = await firstValueFrom(
       forkJoin({
         games: this.calendarApi.gameBusy(window.from, window.to).pipe(catchError(() => of(null))),
@@ -341,7 +465,21 @@ export class AvailabilityEditor {
       slots: cellsToSlots(this.cells(), 'free'),
       busySlots: cellsToSlots(this.cells(), 'busy'),
       busyDates: this.busyDates(),
+      ...(this.mode() === 'save' ? { days: this.specialDays() } : {}),
     };
+  }
+
+  /** Особливі дні від сьогодні — для збереження. */
+  private specialDays(): AvailabilityDayDto[] {
+    const today = this.todayIso();
+    return [...this.overrides()]
+      .filter(([date]) => date >= today)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, cells]) => ({
+        date,
+        slots: dayCellsToRanges(cells, 'free'),
+        busySlots: dayCellsToRanges(cells, 'busy'),
+      }));
   }
 
   private serialize(): string {
@@ -359,7 +497,7 @@ export class AvailabilityEditor {
   /** Що зробить пензель, почавши з клітинки: поставить своє або зніме те саме. */
   private stroke(index: number): Mark {
     const brush = this.brush();
-    return brush === 'erase' || this.cells()[index] === brush ? null : brush;
+    return brush === 'erase' || this.viewCells()[index] === brush ? null : brush;
   }
 
   // ---- Миша / перо / дотик ----
@@ -370,6 +508,7 @@ export class AvailabilityEditor {
     // Дотик лишаємо браузеру (прокрутка), позначає клік. Для миші — без виділення тексту.
     if (event.pointerType === 'touch') return;
     event.preventDefault();
+    if (!this.editable()[day]) return;
     this.focusCell(cellIndex(day, cell));
     const p = { day, cell };
     this.drag.set({ from: p, to: p, value: this.stroke(cellIndex(day, cell)) });
@@ -385,7 +524,7 @@ export class AvailabilityEditor {
     if (!d) return;
     this.drag.set(null);
     this.paintValue = d.value;
-    this.cells.update((cells) =>
+    this.updateView((cells) =>
       cells.map((on, i) =>
         inRect(d, Math.floor(i / CELLS_PER_DAY), i % CELLS_PER_DAY) ? d.value : on,
       ),
@@ -422,6 +561,7 @@ export class AvailabilityEditor {
   protected onCellClick(event: MouseEvent, index: number): void {
     // `detail === 0` — клік від Enter/пробілу; клавіатуру вже обробив `onKeydown`.
     if (!this.paintMode() || event.detail === 0 || this.lastPointer !== 'touch') return;
+    if (!this.editable()[Math.floor(index / CELLS_PER_DAY)]) return;
     const action = this.paintAction() ?? this.stroke(index) ?? 'erase';
     this.paintAction.set(action);
     const value = action === 'erase' ? null : action;
@@ -482,7 +622,7 @@ export class AvailabilityEditor {
   }
 
   private setCell(index: number, value: Mark): void {
-    this.cells.update((cells) => cells.map((on, i) => (i === index ? value : on)));
+    this.updateView((cells) => cells.map((on, i) => (i === index ? value : on)));
     this.message.set(null);
   }
 
@@ -526,14 +666,14 @@ export class AvailabilityEditor {
 
   protected applyTemplate(name: keyof typeof TEMPLATES): void {
     const t: { template: WeekTemplate; mark?: 'free' | 'busy'; announce: string } = TEMPLATES[name];
-    this.cells.update((cells) => withTemplate(cells, t.template, t.mark));
+    this.updateView((cells) => withTemplate(cells, t.template, t.mark));
     this.message.set(null);
     this.say(t.announce);
   }
 
   /** «Решту — зайнято»: усі порожні клітинки. */
   protected fillBusy(): void {
-    this.cells.update((cells) => cells.map((m) => m ?? 'busy'));
+    this.updateView((cells) => cells.map((m) => m ?? 'busy'));
     this.message.set(null);
     this.say('calendar.templates.restBusyDone');
   }
@@ -550,7 +690,7 @@ export class AvailabilityEditor {
       restoreFocus: true,
     });
     if (!(await firstValueFrom(ref.afterClosed()))) return;
-    this.cells.set(slotsToCells([]));
+    this.updateView(() => slotsToCells([]));
     this.paintAction.set(null);
     this.message.set(null);
     void this.announcer.announce(this.translate.instant('calendar.cleared'), 'polite');
@@ -567,10 +707,12 @@ export class AvailabilityEditor {
     this.saving.set(true);
     this.message.set(null);
     try {
-      const { slots, busySlots, busyDates } = this.value();
-      const saved = await firstValueFrom(this.api.put({ slots, busySlots, busyDates }));
-      // Сервер старої версії (оновлення триває) зайнятого не зберіг: позначки лишаються в редакторі.
+      const { slots, busySlots, busyDates, days } = this.value();
+      const saved = await firstValueFrom(this.api.put({ slots, busySlots, busyDates, days }));
+      // Сервер старої версії (оновлення триває) зайнятого чи особливих днів не зберіг: позначки
+      // лишаються в редакторі.
       if (busySlots?.length && !saved.busySlots) throw new Error('busy slots not saved');
+      if (days?.length && !saved.days) throw new Error('special days not saved');
       this.apply(saved);
       if (this.paintMode()) this.togglePaintMode();
       this.message.set({ kind: 'info', key: 'calendar.saved' });

@@ -97,6 +97,23 @@ describe('TimePollPage', () => {
     expect(el.querySelector('[role=alert]')!.textContent).toContain('timePoll.nameRequired');
   });
 
+  it('довге опитування гортається по тижнях; клітинки другого тижня мають свої номери', async () => {
+    const { el, fixture, cells } = await open({ ...poll(), days: 10 });
+    expect(el.querySelectorAll('thead th[scope=col]')).toHaveLength(1 + 7);
+    expect(el.querySelector<HTMLButtonElement>('.page-prev')!.disabled).toBe(true);
+    el.querySelector<HTMLButtonElement>('.page-next')!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('thead th[scope=col]')).toHaveLength(1 + 3);
+    expect(el.querySelector<HTMLButtonElement>('.page-next')!.disabled).toBe(true);
+    // День 8 (індекс 7), 18:00 — клітинка 7 × 2 годин = 14.
+    expect(cells()[0]!.dataset['index']).toBe('14');
+  });
+
+  it('коротке опитування — без стрілок', async () => {
+    const { el } = await open(poll());
+    expect(el.querySelector('.week-nav')).toBeNull();
+  });
+
   it('хибне посилання — пояснення й кнопка створити нове', async () => {
     await TestBed.configureTestingModule({
       imports: [TimePollPage],

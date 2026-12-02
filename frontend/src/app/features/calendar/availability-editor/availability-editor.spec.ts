@@ -285,6 +285,7 @@ describe('AvailabilityEditor', () => {
       slots: [{ weekday: 1, startMin: 1140, endMin: 1380 }],
       busySlots: [],
       busyDates: [],
+      days: [],
     });
     const saved = { ...empty, slots: [{ weekday: 1 as const, startMin: 1140, endMin: 1380 }] };
     put.flush(saved);
@@ -395,6 +396,110 @@ describe('AvailabilityEditor', () => {
     expect(el().querySelector('.use-browser-tz')).toBeNull();
     expect(el().textContent).not.toContain('calendar.useBrowserTz');
     expect(el().textContent).not.toContain('calendar.timezoneHint');
+  });
+
+  describe('weeks ahead (special days)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // Середа 25.11, 12:00 за Києвом.
+      vi.setSystemTime(new Date('2026-11-25T10:00:00.000Z'));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const tueEvening: AvailabilityDto = {
+      ...empty,
+      slots: [{ weekday: 1, startMin: 1140, endMin: 1380 }],
+    };
+    const next = async () => {
+      button('week-next').click();
+      await settle();
+      flushGameBusy();
+      await settle();
+    };
+    const dayHead = (d: number) => el().querySelectorAll<HTMLElement>('.row.head .day')[d]!;
+
+    it('the typical week first; arrows show dated weeks with their own busy window', async () => {
+      await setup('save', tueEvening);
+      expect(el().querySelector('.week-title')!.textContent).toContain('calendar.weeks.typical');
+      expect(button('week-prev').disabled).toBe(true);
+      expect(el().querySelector('.row.head .date')).toBeNull();
+      await next();
+      expect(busyParams).toEqual({
+        from: '2026-11-22T22:00:00.000Z',
+        to: '2026-11-29T22:00:00.000Z',
+      });
+      expect(el().querySelector('.week-title')!.textContent).toContain('calendar.weeks.rel1');
+      expect(dayHead(0).querySelector('.date')!.textContent).toContain('23');
+      // Пн і вт уже минули — заблоковані; типовий вівторок видно.
+      expect(dayHead(1).classList).toContain('locked');
+      expect(dayHead(2).classList).not.toContain('locked');
+      expect(mark(1, 38)).toBe('free');
+      expect(cell(1, 38).getAttribute('aria-label')).toContain('24 лист.');
+    });
+
+    it('a change in a dated week becomes a special day; save sends it; the typical week stays', async () => {
+      await setup('save', tueEvening);
+      await next();
+      await next(); // 30.11 – 6.12
+      await edit();
+      cell(3, 38).focus();
+      key(cell(3, 38), ' ');
+      await settle();
+      expect(mark(3, 38)).toBe('free');
+      expect(dayHead(3).classList).toContain('special');
+      expect(dayHead(3).querySelector('.reset-day')).not.toBeNull();
+
+      button('save').click();
+      await settle();
+      const put = http.expectOne((r) => r.method === 'PUT');
+      expect(put.request.body).toEqual({
+        slots: [{ weekday: 1, startMin: 1140, endMin: 1380 }],
+        busySlots: [],
+        busyDates: [],
+        days: [{ date: '2026-12-03', slots: [{ startMin: 1140, endMin: 1170 }], busySlots: [] }],
+      });
+      put.flush({ ...tueEvening, days: put.request.body.days });
+      await settle();
+      expect(mark(3, 38)).toBe('free');
+      // Типовий тиждень: четвер як був — невідомо.
+      button('week-typical').click();
+      await settle();
+      flushGameBusy();
+      await settle();
+      expect(mark(3, 38)).toBeNull();
+    });
+
+    it('a day changed back to the typical one, or reset, is no longer special', async () => {
+      await setup('save', {
+        ...tueEvening,
+        days: [{ date: '2026-12-01', slots: [], busySlots: [] }],
+      });
+      await next();
+      await next();
+      // Вівторок 1.12 особливий: вечір невідомий.
+      expect(mark(1, 38)).toBeNull();
+      expect(dayHead(1).classList).toContain('special');
+      await edit();
+      dayHead(1).querySelector<HTMLButtonElement>('.reset-day')!.click();
+      await settle();
+      expect(mark(1, 38)).toBe('free');
+      expect(dayHead(1).classList).not.toContain('special');
+      expect(announce).toHaveBeenCalledWith('calendar.weeks.dayReset', 'polite');
+    });
+
+    it('busy dates show as a whole busy day that cannot be painted', async () => {
+      await setup('save', { ...tueEvening, busyDates: ['2026-12-02'] });
+      await next();
+      await next();
+      expect(mark(2, 10)).toBe('busy');
+      expect(dayHead(2).classList).toContain('locked');
+      await edit();
+      cell(2, 10).focus();
+      key(cell(2, 10), ' ');
+      await settle();
+      expect(mark(2, 10)).toBe('busy');
+      expect(dayHead(2).classList).not.toContain('special');
+    });
   });
 
   describe('game sessions', () => {
@@ -550,6 +655,7 @@ describe('AvailabilityEditor', () => {
         slots: [{ weekday: 1, startMin: 1140, endMin: 1200 }],
         busySlots: [{ weekday: 1, startMin: 1200, endMin: 1320 }],
         busyDates: [],
+        days: [],
       });
       put.flush({ ...empty, ...put.request.body });
       await settle();

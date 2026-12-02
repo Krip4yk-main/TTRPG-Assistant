@@ -137,6 +137,51 @@
         }
       </div>
 
+      @if (!custom) {
+        <div class="week-nav">
+          <button
+            mat-icon-button
+            type="button"
+            class="week-prev"
+            [disabled]="week() === 0"
+            [attr.aria-label]="'calendar.weeks.prev' | translate"
+            (click)="goWeek(-1)"
+          >
+            <mat-icon aria-hidden="true">chevron_left</mat-icon>
+          </button>
+          <p class="week-title" aria-live="polite">
+            @if (week() === 0) {
+              <strong>{{ 'calendar.weeks.typical' | translate }}</strong>
+            } @else {
+              <strong>{{ weekLabel() }}</strong>
+              @if (week() <= 2) {
+                <span class="nri-muted">{{ 'calendar.weeks.rel' + week() | translate }}</span>
+              }
+            }
+          </p>
+          <button
+            mat-icon-button
+            type="button"
+            class="week-next"
+            [disabled]="week() > weeksAhead"
+            [attr.aria-label]="'calendar.weeks.next' | translate"
+            (click)="goWeek(1)"
+          >
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          </button>
+          @if (week() > 0) {
+            <button mat-button type="button" class="week-typical" (click)="goWeek(-week())">
+              {{ 'calendar.weeks.backToTypical' | translate }}
+            </button>
+          }
+        </div>
+        <p class="nri-muted hint week-hint">
+          {{
+            (week() === 0 ? 'calendar.weeks.typicalHint' : 'calendar.weeks.datedHint') | translate
+          }}
+        </p>
+      }
+
       <div class="grid-scroll" [class.painting]="paintMode()">
         <div
           role="grid"
@@ -152,10 +197,29 @@
               <span class="nri-visually-hidden">{{ 'calendar.time' | translate }}</span>
             </span>
             @for (d of days; track d) {
-              <span role="columnheader" class="day">
+              <span
+                role="columnheader"
+                class="day"
+                [class.special]="isSpecial(d)"
+                [class.locked]="!editable()[d]"
+              >
                 <abbr [title]="'games.weekdaysLong.' + d | translate">{{
                   'games.weekdays.' + d | translate
                 }}</abbr>
+                @if (dateLabels(); as dl) {
+                  <span class="date">{{ dl[d] }}</span>
+                  @if (isSpecial(d) && editable()[d]) {
+                    <button
+                      type="button"
+                      class="reset-day"
+                      [attr.aria-label]="'calendar.weeks.resetDay' | translate: { day: dl[d] }"
+                      [attr.title]="'calendar.weeks.resetDay' | translate: { day: dl[d] }"
+                      (click)="resetDay(d)"
+                    >
+                      ↺
+                    </button>
+                  }
+                }
               </span>
             }
           </div>
@@ -166,7 +230,7 @@
               </span>
               @for (d of days; track d) {
                 @let i = d * rows.length + c;
-                <div role="gridcell" class="slot">
+                <div role="gridcell" class="slot" [class.locked]="!editable()[d]">
                   <button
                     type="button"
                     class="cell"
@@ -212,6 +276,12 @@
             <span class="swatch game-busy" aria-hidden="true"></span>
             {{ 'calendar.gameBusy.legend' | translate }}
           </li>
+          @if (week() > 0) {
+            <li>
+              <span class="swatch special" aria-hidden="true">↺</span>
+              {{ 'calendar.weeks.legendSpecial' | translate }}
+            </li>
+          }
         }
       </ul>
       @if (!custom) {

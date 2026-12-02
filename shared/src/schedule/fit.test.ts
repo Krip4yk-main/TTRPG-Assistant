@@ -393,3 +393,96 @@ describe('calendar contracts', () => {
     ).toBe(false);
   });
 });
+
+describe('special days (one date replaces the typical week)', () => {
+  const base: AvailabilityDto = {
+    timezone: 'Europe/Kyiv',
+    slots: [{ weekday: 1, startMin: 1140, endMin: 1380 }],
+    busyDates: [],
+  };
+  const tue1 = occ('2026-12-01T17:00:00Z', 240);
+  const tue2 = occ('2026-12-08T17:00:00Z', 240);
+
+  it('a special day overrides only its own date, both ways', () => {
+    const busyOn8th: AvailabilityDto = {
+      ...base,
+      days: [{ date: '2026-12-08', slots: [], busySlots: [{ startMin: 1200, endMin: 1260 }] }],
+    };
+    expect(fitOf([tue1], busyOn8th)).toBe('full');
+    expect(fitOf([tue2], busyOn8th)).toBe('none');
+    const unknownOn8th: AvailabilityDto = {
+      ...base,
+      days: [{ date: '2026-12-08', slots: [], busySlots: [] }],
+    };
+    expect(availabilityFit([tue2], unknownOn8th, [], { includeUnmarked: true })).toEqual({
+      fit: 'full',
+      unmarked: true,
+    });
+    // Середа зазвичай невідомо, але 2026-12-02 позначена вільною.
+    const wed = occ('2026-12-02T17:00:00Z', 240);
+    expect(fitOf([wed], base)).toBe('none');
+    expect(
+      fitOf([wed], {
+        ...base,
+        days: [{ date: '2026-12-02', slots: [{ startMin: 1080, endMin: 1440 }], busySlots: [] }],
+      }),
+    ).toBe('full');
+  });
+
+  it('a session past midnight checks each date by its own rules', () => {
+    const late = occ('2026-12-01T20:00:00Z', 240); // вт 22:00 – ср 02:00 Київ
+    const cal = weekCalendar({
+      ...base,
+      slots: [{ weekday: 1, startMin: 1260, endMin: 1440 }],
+      days: [{ date: '2026-12-02', slots: [{ startMin: 0, endMin: 180 }], busySlots: [] }],
+    });
+    expect(classifySegments(daySegments(late, 'Europe/Kyiv'), cal)).toBe('free');
+  });
+
+  it('PUT schema: days are optional, sorted, merged; overlaps and duplicates refused', () => {
+    expect(availabilityUpdateSchema.parse({ slots: [], busyDates: [] })).not.toHaveProperty('days');
+    expect(
+      availabilityUpdateSchema.parse({
+        slots: [],
+        busyDates: [],
+        days: [
+          { date: '2026-12-09', slots: [], busySlots: [] },
+          {
+            date: '2026-12-08',
+            slots: [
+              { startMin: 1200, endMin: 1260 },
+              { startMin: 1140, endMin: 1200 },
+            ],
+            busySlots: [],
+          },
+        ],
+      }).days,
+    ).toEqual([
+      { date: '2026-12-08', slots: [{ startMin: 1140, endMin: 1260 }], busySlots: [] },
+      { date: '2026-12-09', slots: [], busySlots: [] },
+    ]);
+    const day = (slots: object[], busySlots: object[], date = '2026-12-08') => ({
+      slots: [],
+      busyDates: [],
+      days: [{ date, slots, busySlots }],
+    });
+    expect(
+      availabilityUpdateSchema.safeParse(
+        day([{ startMin: 1140, endMin: 1260 }], [{ startMin: 1200, endMin: 1290 }]),
+      ).success,
+    ).toBe(false);
+    expect(
+      availabilityUpdateSchema.safeParse({
+        slots: [],
+        busyDates: [],
+        days: [
+          { date: '2026-12-08', slots: [], busySlots: [] },
+          { date: '2026-12-08', slots: [], busySlots: [] },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(availabilityUpdateSchema.safeParse(day([{ startMin: 10, endMin: 60 }], [])).success).toBe(
+      false,
+    );
+  });
+});

@@ -1,4 +1,13 @@
-import { bigint, char, mysqlTable, primaryKey, smallint, tinyint } from 'drizzle-orm/mysql-core';
+import {
+  bigint,
+  char,
+  json,
+  mysqlTable,
+  primaryKey,
+  smallint,
+  tinyint,
+} from 'drizzle-orm/mysql-core';
+import type { DayRange } from '@nri/shared';
 import { users } from './users.js';
 
 const userRef = () =>
@@ -34,6 +43,21 @@ export const availabilityBusyDates = mysqlTable(
   {
     userId: userRef(),
     date: char('date', { length: 10 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] })],
+);
+
+/**
+ * Особливі дні (План 54): на свою дату замінюють типовий тиждень — і вільне, і зайняте.
+ * Минулі стирає щоденна задача.
+ */
+export const availabilityDays = mysqlTable(
+  'availability_days',
+  {
+    userId: userRef(),
+    date: char('date', { length: 10 }).notNull(),
+    slots: json('slots').$type<DayRange[]>().notNull(),
+    busySlots: json('busy_slots').$type<DayRange[]>().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.date] })],
 );

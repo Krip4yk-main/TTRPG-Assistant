@@ -1,4 +1,4 @@
-import type { AvailabilityDto } from '../contracts/availability.js';
+import type { AvailabilityDayDto, AvailabilityDto } from '../contracts/availability.js';
 import {
   COMMON_TIMES_STEP_MINUTES,
   COMMON_TIMES_TOP,
@@ -42,6 +42,8 @@ export interface CommonTimesPerson {
   slots: AvailabilityDto['slots'];
   busySlots?: AvailabilityDto['slots'];
   busyDates: readonly string[];
+  /** Особливі дні (замінюють типовий тиждень на свою дату). */
+  days?: readonly AvailabilityDayDto[];
   /** Зайнятість: сесії інших ігор, імпортовані інтервали тощо (UTC). */
   busy: readonly BusyInterval[];
   /**

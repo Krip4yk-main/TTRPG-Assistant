@@ -1,5 +1,7 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gte, lt } from 'drizzle-orm';
 import {
+  AVAILABILITY_DAYS_MAX,
+  localDate,
   subtractSlots,
   type AvailabilityDto,
   type AvailabilityUpdate,
@@ -10,6 +12,7 @@ import {
 import type { AppDeps } from '../app.js';
 import {
   availabilityBusyDates,
+  availabilityDays,
   availabilityBusySlots,
   availabilitySlots,
   userSettings,
@@ -34,7 +37,8 @@ export async function getAvailability(deps: AppDeps, userId: number): Promise<Av
   const { db } = deps;
   const [u] = await db.select({ tz: users.timezone }).from(users).where(eq(users.id, userId));
   if (!u) throw new AppError(401, 'UNAUTHENTICATED');
-  const [slots, busySlots, busy, imported] = await Promise.all([
+  const today = localDate(new Date(), u.tz);
+  const [slots, busySlots, busy, days, imported] = await Promise.all([
     db
       .select()
       .from(availabilitySlots)
@@ -50,6 +54,11 @@ export async function getAvailability(deps: AppDeps, userId: number): Promise<Av
       .from(availabilityBusyDates)
       .where(eq(availabilityBusyDates.userId, userId))
       .orderBy(asc(availabilityBusyDates.date)),
+    db
+      .select()
+      .from(availabilityDays)
+      .where(and(eq(availabilityDays.userId, userId), gte(availabilityDays.date, today)))
+      .orderBy(asc(availabilityDays.date)),
     hasLiveImport(db, userId),
   ]);
   return {
@@ -57,8 +66,38 @@ export async function getAvailability(deps: AppDeps, userId: number): Promise<Av
     slots: slots.map(toSlot),
     busySlots: subtractSlots(busySlots.map(toSlot), slots.map(toSlot)),
     busyDates: busy.map((b) => b.date),
+    days: days.map((d) => ({ date: d.date, slots: d.slots, busySlots: d.busySlots })),
     imported,
   };
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Особливі дні для збереження: минулі (раніше вчора в поясі акаунта) тихо відкидаються —
+ * клієнт міг відкрити сторінку вчора; далі за `AVAILABILITY_DAYS_MAX` днів наперед — 400.
+ */
+function storableDays(
+  days: NonNullable<AvailabilityUpdate['days']>,
+  tz: string,
+  now = new Date(),
+): NonNullable<AvailabilityUpdate['days']> {
+  const yesterday = localDate(new Date(now.getTime() - DAY_MS), tz);
+  const last = localDate(new Date(now.getTime() + AVAILABILITY_DAYS_MAX * DAY_MS), tz);
+  if (days.some((d) => d.date > last)) {
+    throw new AppError(400, 'VALIDATION', { reason: 'AVAILABILITY_DAY_RANGE' });
+  }
+  return days.filter((d) => d.date >= yesterday);
+}
+
+/** Щоденна задача: особливі дні, що минули (із запасом на пояси). */
+export async function purgePastAvailabilityDays(
+  deps: Pick<AppDeps, 'db'>,
+  now = new Date(),
+): Promise<number> {
+  const before = new Date(now.getTime() - 2 * DAY_MS).toISOString().slice(0, 10);
+  const [res] = await deps.db.delete(availabilityDays).where(lt(availabilityDays.date, before));
+  return res.affectedRows;
 }
 
 /**
@@ -73,8 +112,13 @@ export async function replaceAvailability(
 ): Promise<AvailabilityDto> {
   const { db } = deps;
   await db.transaction(async (tx) => {
-    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+    const [u] = await tx
+      .select({ id: users.id, tz: users.timezone })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
     await assertLiveUser(tx, userId);
+    const days = input.days && u ? storableDays(input.days, u.tz) : undefined;
     const busySlots =
       input.busySlots ??
       subtractSlots(
@@ -100,13 +144,23 @@ export async function replaceAvailability(
         .insert(availabilityBusyDates)
         .values(input.busyDates.map((date) => ({ userId, date })));
     }
+    if (days) {
+      await tx.delete(availabilityDays).where(eq(availabilityDays.userId, userId));
+      if (days.length) {
+        await tx.insert(availabilityDays).values(days.map((d) => ({ userId, ...d })));
+      }
+    }
   });
   await logEvent(db, {
     type: 'availability.updated',
     userId,
     entityType: 'user',
     entityId: userId,
-    payload: { slots: input.slots.length, busyDates: input.busyDates.length },
+    payload: {
+      slots: input.slots.length,
+      busyDates: input.busyDates.length,
+      ...(input.days ? { days: input.days.length } : {}),
+    },
   });
   return getAvailability(deps, userId);
 }

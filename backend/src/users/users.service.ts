@@ -29,6 +29,8 @@ import { upsertTombstone } from '../auth/identity.service.js';
 import {
   achievementSettings,
   applicationConstraintResponses,
+  availabilityDays,
+  gameRolls,
   authIdentities,
   availabilityBusyDates,
   calendarFeeds,
@@ -746,6 +748,8 @@ async function erasePersonalData(
     availabilitySlots,
     availabilityBusySlots,
     availabilityBusyDates,
+    availabilityDays,
+    gameRolls,
     userSettings,
     notificationPrefs,
     // Разом із рядками черги Telegram (FK CASCADE) — у них id чату.

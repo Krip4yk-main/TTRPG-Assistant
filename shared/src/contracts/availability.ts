@@ -21,9 +21,33 @@ export interface AvailabilityDto {
   busySlots?: { weekday: Weekday; startMin: number; endMin: number }[];
   /** `YYYY-MM-DD` у поясі гравця. */
   busyDates: string[];
+  /**
+   * Особливі дні (лише власний календар): на свою дату замінюють типовий тиждень цілком —
+   * і вільне, і зайняте; порожні списки — «невідомо» весь день. Сервер віддає лише
+   * сьогоднішні й майбутні, відсортовані за датою.
+   */
+  days?: AvailabilityDayDto[];
   /** Лише відповіді `/api/me/availability`: підключено календар, і він оновлюється. */
   imported?: boolean;
 }
+
+/** Проміжок доби, хвилини: `0 ≤ startMin < endMin ≤ 1440`, кратні 30. */
+export interface DayRange {
+  startMin: number;
+  endMin: number;
+}
+
+/** Особливий день календаря (`YYYY-MM-DD` у поясі гравця). */
+export interface AvailabilityDayDto {
+  date: string;
+  slots: DayRange[];
+  busySlots: DayRange[];
+}
+
+/** Скільки тижнів після поточного можна позначати особливі дні. */
+export const AVAILABILITY_WEEKS_AHEAD = 12;
+/** Найбільше особливих днів у календарі: поточний тиждень і `AVAILABILITY_WEEKS_AHEAD` наступних. */
+export const AVAILABILITY_DAYS_MAX = 7 * (AVAILABILITY_WEEKS_AHEAD + 1);
 
 const minuteOfDay = z.number().int().min(0).max(1440).multipleOf(30);
 
@@ -94,6 +118,48 @@ interface RawCalendar {
   busyDates: string[];
 }
 
+const rangeSchema = z
+  .object({ startMin: minuteOfDay, endMin: minuteOfDay })
+  .refine((s) => s.startMin < s.endMin, 'startMin must be < endMin');
+
+/** Проміжки одного дня: відсортовані, суміжні злиті. */
+export function normalizeRanges(ranges: readonly DayRange[]): DayRange[] {
+  return normalizeSlots(ranges.map((r) => ({ ...r, weekday: 0 as Weekday }))).map(
+    ({ startMin, endMin }) => ({ startMin, endMin }),
+  );
+}
+
+const daysField = z
+  .array(
+    z.object({
+      date: isoDate,
+      slots: z.array(rangeSchema).max(48),
+      busySlots: z.array(rangeSchema).max(48),
+    }),
+  )
+  .max(AVAILABILITY_DAYS_MAX)
+  .superRefine((days, ctx) => {
+    if (new Set(days.map((d) => d.date)).size !== days.length) {
+      ctx.addIssue({ code: 'custom', message: 'Duplicate dates' });
+    }
+    for (const d of days) {
+      const all = [...d.slots, ...d.busySlots].sort((a, b) => a.startMin - b.startMin);
+      if (all.some((r, i) => i > 0 && r.startMin < all[i - 1]!.endMin)) {
+        ctx.addIssue({ code: 'custom', path: [d.date], message: 'Overlapping intervals' });
+        return;
+      }
+    }
+  })
+  .transform((days) =>
+    days
+      .map((d) => ({
+        date: d.date,
+        slots: normalizeRanges(d.slots),
+        busySlots: normalizeRanges(d.busySlots),
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  );
+
 const normalized = (v: RawCalendar) => ({
   slots: normalizeSlots(v.slots),
   ...(v.busySlots === undefined ? {} : { busySlots: normalizeSlots(v.busySlots) }),
@@ -125,9 +191,18 @@ export type AvailabilityInput = z.input<typeof availabilityInputSchema>;
  * пояс акаунта; передане поле `timezone` (як у `AvailabilityDto`) ігнорується й не змінює `users.timezone`.
  */
 export const availabilityUpdateSchema = z
-  .object({ slots: slotsField, busySlots: slotsField.optional(), busyDates: busyDatesField })
+  .object({
+    slots: slotsField,
+    busySlots: slotsField.optional(),
+    busyDates: busyDatesField,
+    /** Без поля (старий клієнт) особливі дні лишаються як є. */
+    days: daysField.optional(),
+  })
   .superRefine((v, ctx) => noOverlaps(v as RawCalendar, ctx))
-  .transform((v) => normalized(v as RawCalendar));
+  .transform((v) => ({
+    ...normalized(v as RawCalendar),
+    ...(v.days === undefined ? {} : { days: v.days }),
+  }));
 
 export type AvailabilityUpdateInput = z.input<typeof availabilityUpdateSchema>;
 export type AvailabilityUpdate = z.output<typeof availabilityUpdateSchema>;

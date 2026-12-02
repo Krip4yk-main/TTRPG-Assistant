@@ -3,7 +3,13 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { eq } from 'drizzle-orm';
 import { createSession } from '../../src/auth/session.service.js';
-import { availabilityBusySlots, availabilitySlots, users } from '../../src/db/schema/index.js';
+import {
+  availabilityBusySlots,
+  availabilityDays,
+  availabilitySlots,
+  users,
+} from '../../src/db/schema/index.js';
+import { purgePastAvailabilityDays } from '../../src/availability/availability.service.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 
 const deps = await testDeps();
@@ -36,6 +42,7 @@ describe('availability', () => {
       slots: [],
       busySlots: [],
       busyDates: [],
+      days: [],
       imported: false,
     });
   });
@@ -49,6 +56,7 @@ describe('availability', () => {
         { weekday: 0, startMin: 660, endMin: 780 },
       ],
       busyDates: [],
+      days: [],
     });
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).toContain('VALIDATION');
@@ -76,6 +84,7 @@ describe('availability', () => {
       slots: [{ weekday: 3, startMin: 600, endMin: 780 }],
       busySlots: [],
       busyDates: ['2030-02-02'],
+      days: [],
       imported: false,
     };
     expect(res.body).toEqual(expected);
@@ -164,5 +173,54 @@ describe('availability', () => {
     expect((await call('get', '/api/me/availability', await login(b.id))).body.slots).toEqual([]);
     expect((await request(app).get(`/api/users/${a.publicId}/availability`)).status).toBe(404);
     expect((await request(app).get('/api/me/availability')).status).toBe(401);
+  });
+});
+
+describe('special days (weeks ahead)', () => {
+  const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+  it('saved and read back; past ones dropped; a client without `days` keeps them', async () => {
+    const u = await createUser(db, { nickname: 'A', timezone: 'UTC' });
+    const cookie = await login(u.id);
+    const put = await call('put', '/api/me/availability', cookie, {
+      slots: [],
+      busyDates: [],
+      days: [
+        { date: iso(20), slots: [{ startMin: 1080, endMin: 1320 }], busySlots: [] },
+        { date: iso(-10), slots: [], busySlots: [] },
+        { date: iso(3), slots: [], busySlots: [{ startMin: 0, endMin: 1440 }] },
+      ],
+    });
+    expect(put.status).toBe(200);
+    expect(put.body.days).toEqual([
+      { date: iso(3), slots: [], busySlots: [{ startMin: 0, endMin: 1440 }] },
+      { date: iso(20), slots: [{ startMin: 1080, endMin: 1320 }], busySlots: [] },
+    ]);
+    const old = await call('put', '/api/me/availability', cookie, { slots: [], busyDates: [] });
+    expect(old.body.days).toHaveLength(2);
+    const cleared = await call('put', '/api/me/availability', cookie, {
+      slots: [],
+      busyDates: [],
+      days: [],
+    });
+    expect(cleared.body.days).toEqual([]);
+  });
+
+  it('too far ahead is 400; the daily job removes past days', async () => {
+    const u = await createUser(db, { nickname: 'A', timezone: 'UTC' });
+    const cookie = await login(u.id);
+    const far = await call('put', '/api/me/availability', cookie, {
+      slots: [],
+      busyDates: [],
+      days: [{ date: iso(120), slots: [], busySlots: [] }],
+    });
+    expect(far.status).toBe(400);
+    expect(far.body.error.details).toEqual({ reason: 'AVAILABILITY_DAY_RANGE' });
+    await db.insert(availabilityDays).values([
+      { userId: u.id, date: iso(-5), slots: [], busySlots: [] },
+      { userId: u.id, date: iso(5), slots: [], busySlots: [] },
+    ]);
+    expect(await purgePastAvailabilityDays(deps)).toBe(1);
+    expect((await db.select().from(availabilityDays)).map((d) => d.date)).toEqual([iso(5)]);
   });
 });

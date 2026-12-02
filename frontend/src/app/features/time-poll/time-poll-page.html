@@ -46,6 +46,36 @@
           autocomplete="nickname"
         />
       </mat-form-field>
+      @if (pages() > 1) {
+        <div class="week-nav">
+          <button
+            mat-icon-button
+            type="button"
+            class="page-prev"
+            [disabled]="page() === 0"
+            [attr.aria-label]="'timePoll.prevWeek' | translate"
+            (click)="goPage(-1)"
+          >
+            <mat-icon aria-hidden="true">chevron_left</mat-icon>
+          </button>
+          <p class="week-title" aria-live="polite">
+            <strong>{{ pageLabel() }}</strong>
+            <span class="nri-muted">{{
+              'timePoll.weekOf' | translate: { n: page() + 1, total: pages() }
+            }}</span>
+          </p>
+          <button
+            mat-icon-button
+            type="button"
+            class="page-next"
+            [disabled]="page() >= pages() - 1"
+            [attr.aria-label]="'timePoll.nextWeek' | translate"
+            (click)="goPage(1)"
+          >
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          </button>
+        </div>
+      }
       <div class="grid-scroll">
         <table class="grid" (pointerleave)="dragEnd()" (pointermove)="dragMove($event)">
           <caption class="nri-visually-hidden">
