@@ -312,6 +312,7 @@ describe('PATCH /api/me/timezone', () => {
       slots: [{ weekday: 1, startMin: 19 * 60, endMin: 23 * 60 }],
       busySlots: [],
       busyDates: [],
+      days: [],
       imported: false,
     });
     const [e] = await db.select().from(events).where(eq(events.type, 'user.timezone_changed'));
