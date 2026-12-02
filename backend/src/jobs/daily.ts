@@ -1,3 +1,4 @@
+import { purgeTimePolls } from '../time-polls/time-polls.js';
 import { and, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
 import { revokeTokenHashes } from '../auth/session.service.js';
@@ -243,6 +244,7 @@ export async function runDaily(deps: AppDeps, now = new Date()): Promise<void> {
     ['purgeTombstones', () => purgeTombstones(deps, now)],
     ['purgeUnreadNotifications', () => purgeUnreadNotifications(deps, now)],
     ['purgeReports', () => purgeReports(deps, now)],
+    ['purgeTimePolls', () => purgeTimePolls(deps, now)],
     ['warnDeactivated', () => warnDeactivated(deps, now)],
     ['eraseDeactivated', () => eraseDeactivated(deps, now)],
     ['clearDeletedGmContacts', () => clearDeletedGmContacts(deps.db)],

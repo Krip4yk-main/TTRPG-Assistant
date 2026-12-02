@@ -1,0 +1,189 @@
+<section class="nri-page time-poll">
+  @if (loadError(); as key) {
+    <div class="nri-card">
+      <h1>{{ 'timePoll.title' | translate }}</h1>
+      <p class="nri-alert" role="alert">
+        {{ (key === 'errors.NOT_FOUND' ? 'timePoll.gone' : key) | translate }}
+      </p>
+      <a mat-flat-button routerLink="/time">{{ 'timePoll.createOwn' | translate }}</a>
+    </div>
+  } @else if (poll(); as p) {
+    <div class="nri-card head">
+      <p class="nri-muted eyebrow">{{ 'timePoll.title' | translate }}</p>
+      <h1>{{ p.title }}</h1>
+      @if (created()) {
+        <p class="nri-notice" role="status">{{ 'timePoll.createdNote' | translate }}</p>
+      }
+      <div class="share">
+        <input
+          class="link"
+          readonly
+          [value]="link()"
+          [attr.aria-label]="'timePoll.link' | translate"
+          (focus)="$any($event.target).select()"
+        />
+        <button mat-flat-button type="button" class="copy" (click)="copy()">
+          <mat-icon aria-hidden="true">{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
+          {{ (copied() ? 'timePoll.copied' : 'timePoll.copy') | translate }}
+        </button>
+        <a mat-stroked-button [href]="telegramShare()" target="_blank" rel="noopener noreferrer">{{
+          'timePoll.telegram' | translate
+        }}</a>
+      </div>
+      <p class="nri-muted small">{{ 'timePoll.timezone' | translate: { tz: p.timezone } }}</p>
+    </div>
+
+    <div class="nri-card">
+      <h2>{{ 'timePoll.yours' | translate }}</h2>
+      <p class="nri-muted">{{ 'timePoll.howTo' | translate }}</p>
+      <mat-form-field appearance="outline" class="name">
+        <mat-label>{{ 'timePoll.name' | translate }}</mat-label>
+        <input
+          matInput
+          [formControl]="name"
+          required
+          [attr.maxlength]="nameMax"
+          autocomplete="nickname"
+        />
+      </mat-form-field>
+      <div class="grid-scroll">
+        <table class="grid" (pointerleave)="dragEnd()" (pointermove)="dragMove($event)">
+          <caption class="nri-visually-hidden">
+            {{
+              'timePoll.gridCaption' | translate
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span class="nri-visually-hidden">{{ 'timePoll.hour' | translate }}</span>
+              </th>
+              @for (d of days(); track $index) {
+                <th scope="col">{{ d }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.hour) {
+              <tr>
+                <th scope="row">{{ hourLabel(r.hour) }}</th>
+                @for (c of r.cells; track c.index) {
+                  <td>
+                    <button
+                      type="button"
+                      class="cell"
+                      [attr.data-level]="level(c.count)"
+                      [class.mine]="c.mine"
+                      [attr.aria-pressed]="c.mine"
+                      [attr.aria-label]="
+                        'timePoll.cellLabel' | translate: { when: c.label, n: c.count }
+                      "
+                      (pointerdown)="dragStart($event, c)"
+                      [attr.data-index]="c.index"
+                      (click)="click($event, c)"
+                    >
+                      @if (c.mine) {
+                        <span aria-hidden="true">✓</span>
+                      }
+                      @if (c.count) {
+                        {{ c.count }}
+                      }
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="legend nri-muted small">
+        <span class="swatch mine-swatch" aria-hidden="true">✓</span
+        >{{ 'timePoll.legendMine' | translate }}
+        <span class="swatch" data-level="4" aria-hidden="true"></span
+        >{{ 'timePoll.legendAll' | translate }}
+      </p>
+      <div aria-live="polite">
+        @if (notice(); as key) {
+          <p class="nri-notice">{{ key | translate }}</p>
+        }
+        @if (error(); as key) {
+          <p class="nri-alert" role="alert">{{ key | translate }}</p>
+        }
+      </div>
+      <button mat-flat-button type="button" class="save" [disabled]="busy()" (click)="save()">
+        {{ (myAnswerId() === null ? 'timePoll.save' : 'timePoll.update') | translate }}
+      </button>
+    </div>
+
+    <div class="nri-card">
+      <h2>{{ 'timePoll.best' | translate }}</h2>
+      @if (best().length) {
+        <ol class="best">
+          @for (b of best(); track b.cell) {
+            <li>
+              <strong>{{ b.label }}</strong>
+              <span class="nri-muted">
+                — {{ 'timePoll.canCount' | translate: { n: b.names.length, total: people() } }}:
+                {{ b.names.join(', ') }}</span
+              >
+              @if (signedIn() && $first) {
+                <a
+                  mat-button
+                  class="to-game"
+                  routerLink="/games/new"
+                  [queryParams]="{ start: b.start }"
+                  >{{ 'timePoll.toGame' | translate }}</a
+                >
+              }
+            </li>
+          }
+        </ol>
+        @if (!signedIn()) {
+          <p class="nri-muted small">
+            {{ 'timePoll.loginHint' | translate }}
+            <a routerLink="/login">{{ 'shell.login' | translate }}</a>
+          </p>
+        }
+      } @else {
+        <p class="nri-muted">{{ 'timePoll.empty' | translate }}</p>
+      }
+    </div>
+
+    <div class="nri-card">
+      <h2>{{ 'timePoll.answered' | translate: { n: answers().length } }}</h2>
+      @if (answers().length) {
+        <ul class="answers">
+          @for (a of answers(); track a.id) {
+            <li>
+              <span>{{ a.name }}</span>
+              <span class="nri-muted small">{{
+                'timePoll.hoursCount' | translate: { n: cellCount(a) }
+              }}</span>
+              @if (canRemove(a.id)) {
+                <button
+                  mat-button
+                  type="button"
+                  class="remove-answer"
+                  [disabled]="busy()"
+                  (click)="removeAnswer(a.id)"
+                >
+                  {{ 'timePoll.removeAnswer' | translate }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="nri-muted">{{ 'timePoll.noAnswers' | translate }}</p>
+      }
+      @if (isAdmin()) {
+        <button mat-button type="button" class="nri-danger remove-poll" (click)="removePoll()">
+          {{ 'timePoll.removePoll' | translate }}
+        </button>
+      }
+      <p class="nri-muted small">{{ 'timePoll.expires' | translate }}</p>
+    </div>
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</section>

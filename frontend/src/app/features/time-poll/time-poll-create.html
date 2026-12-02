@@ -1,0 +1,73 @@
+<section class="nri-page time-poll">
+  <div class="nri-card">
+    <h1>{{ 'timePoll.create.title' | translate }}</h1>
+    <p class="lead">{{ 'timePoll.create.intro' | translate }}</p>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'timePoll.create.name' | translate }}</mat-label>
+        <input
+          matInput
+          formControlName="title"
+          required
+          [attr.maxlength]="titleMax"
+          autocomplete="off"
+        />
+        <mat-hint>{{ 'timePoll.create.nameHint' | translate }}</mat-hint>
+        @if (form.controls.title.invalid) {
+          <mat-error>{{ 'report.required' | translate }}</mat-error>
+        }
+      </mat-form-field>
+      <div class="row">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'timePoll.create.from' | translate }}</mat-label>
+          <input
+            matInput
+            type="date"
+            formControlName="startDate"
+            [min]="today"
+            [max]="lastStart"
+            required
+          />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'timePoll.create.days' | translate }}</mat-label>
+          <mat-select formControlName="days">
+            @for (d of dayOptions; track d) {
+              <mat-option [value]="d">{{
+                'timePoll.create.daysValue' | translate: { n: d }
+              }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="row">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'timePoll.create.fromHour' | translate }}</mat-label>
+          <mat-select formControlName="fromHour">
+            @for (h of hours.slice(0, 24); track h) {
+              <mat-option [value]="h">{{ hourLabel(h) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'timePoll.create.toHour' | translate }}</mat-label>
+          <mat-select formControlName="toHour">
+            @for (h of hours.slice(1); track h) {
+              <mat-option [value]="h">{{ hourLabel(h) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <p class="nri-muted">{{ 'timePoll.timezone' | translate: { tz: timezone } }}</p>
+      <div aria-live="assertive">
+        @if (error(); as key) {
+          <p class="nri-alert" role="alert">{{ key | translate }}</p>
+        }
+      </div>
+      <button mat-flat-button type="submit" class="create" [disabled]="busy()">
+        {{ 'timePoll.create.submit' | translate }}
+      </button>
+      <p class="nri-muted small">{{ 'timePoll.create.privacy' | translate }}</p>
+    </form>
+  </div>
+</section>

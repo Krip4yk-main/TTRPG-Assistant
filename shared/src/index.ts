@@ -53,3 +53,4 @@ export * from './contracts/app-version.js';
 export * from './retention.js';
 export * from './tour/tour.js';
 export * from './tour/tour-schema.js';
+export * from './contracts/time-polls.js';

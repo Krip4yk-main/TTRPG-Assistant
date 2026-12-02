@@ -60,6 +60,7 @@ import { gameRatingsRouter, myRatingsRouter } from './ratings/ratings.routes.js'
 import { adminComplaintsRouter, complaintsRouter } from './moderation/complaints.routes.js';
 import { adminSanctionsRouter, mySanctionsRouter } from './moderation/sanctions.routes.js';
 import { adminRouter, mySanctionAppealsRouter } from './moderation/admin.routes.js';
+import { timePollsRouter } from './time-polls/time-polls.js';
 import { adminGuestReportsRouter, guestReportsRouter } from './moderation/guest-reports.js';
 import { adminLogRouter } from './moderation/log.routes.js';
 import {
@@ -142,6 +143,8 @@ export function createApp(deps: AppDeps): express.Express {
   const devFeedback = env.DEPLOY_ENV === 'dev';
   if (devFeedback) app.post('/api/tester-reports', limits.testerReport);
   app.post('/api/reports', limits.guestReport);
+  app.post('/api/time-polls', limits.timePollCreate);
+  app.use('/api/time-polls/:token/answers', limits.timePollAnswer);
   app.use('/api', limits.general);
   // Нотатки до 200 000 символів (кирилиця ≈ 400 КБ): окремий ліміт, змонтований ДО глобального
   // (body-parser пропускає вже розібране тіло).
@@ -206,6 +209,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/complaints', complaintsRouter(deps));
   app.use('/api/admin/complaints', adminComplaintsRouter(deps));
   app.use('/api/reports', guestReportsRouter(deps));
+  app.use('/api/time-polls', timePollsRouter(deps));
   app.use('/api/admin/reports', adminGuestReportsRouter(deps));
   app.use('/api/admin/log', adminLogRouter(deps));
   app.use('/api/admin/text-alerts', adminTextAlertsRouter(deps));

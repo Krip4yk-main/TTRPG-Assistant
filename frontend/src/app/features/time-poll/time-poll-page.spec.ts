@@ -1,0 +1,122 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { provideTranslateService } from '@ngx-translate/core';
+import type { TimePollDto } from '@nri/shared';
+import { TimePollPage } from './time-poll-page';
+import { readTimePollKeys, writeTimePollKeys } from './time-poll-store';
+
+const TOKEN = 'abcdefghijklmnop';
+const poll = (answers: TimePollDto['answers'] = []): TimePollDto => ({
+  token: TOKEN,
+  title: 'Срібна гавань',
+  timezone: 'Europe/Kyiv',
+  startDate: '2026-12-05',
+  days: 2,
+  fromHour: 18,
+  toHour: 20,
+  answers,
+  expiresAt: '2027-01-06T00:00:00.000Z',
+});
+
+describe('TimePollPage', () => {
+  afterEach(() => localStorage.clear());
+
+  async function open(p: TimePollDto) {
+    await TestBed.configureTestingModule({
+      imports: [TimePollPage],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideTranslateService(),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TimePollPage);
+    fixture.componentRef.setInput('token', TOKEN);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`/api/time-polls/${TOKEN}`).flush(p);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const cells = () => [...el.querySelectorAll<HTMLButtonElement>('button.cell')];
+    return { fixture, el, http, cells };
+  }
+
+  it('сітка: години × дні, числа — скільки можуть; найкращий час з іменами', async () => {
+    const { el, cells } = await open(
+      poll([
+        { id: 1, name: 'Марта', cells: [0, 2] },
+        { id: 2, name: 'Ігор', cells: [2] },
+      ]),
+    );
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(cells()).toHaveLength(4);
+    // Рядок 18:00: день 1 (клітинка 0) і день 2 (клітинка 2).
+    expect(cells().map((c) => c.textContent!.trim())).toEqual(['1', '2', '', '']);
+    expect(el.querySelector('ol.best li')!.textContent).toContain('Марта, Ігор');
+  });
+
+  it('своя відповідь: позначити, назватися, зберегти; ключ лишається в браузері', async () => {
+    const { el, http, cells, fixture } = await open(poll());
+    cells()[1]!.click();
+    fixture.detectChanges();
+    expect(cells()[1]!.getAttribute('aria-pressed')).toBe('true');
+    const name = el.querySelector<HTMLInputElement>('input[autocomplete=nickname]')!;
+    name.value = 'Юля';
+    name.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLButtonElement>('.save')!.click();
+    const req = http.expectOne((r) => r.method === 'POST');
+    expect(req.request.body).toEqual({ name: 'Юля', cells: [2] });
+    req.flush({ id: 7, key: 'k'.repeat(32) });
+    await new Promise((r) => setTimeout(r));
+    http.expectOne(`/api/time-polls/${TOKEN}`).flush(poll([{ id: 7, name: 'Юля', cells: [2] }]));
+    await fixture.whenStable();
+    expect(readTimePollKeys(TOKEN)).toEqual({ answerId: 7, answerKey: 'k'.repeat(32) });
+  });
+
+  it('без імені не зберігає; видаляти можна лише своє, творець — усе', async () => {
+    writeTimePollKeys(TOKEN, { answerId: 1, answerKey: 'a'.repeat(32) });
+    const { el, http, fixture } = await open(
+      poll([
+        { id: 1, name: 'Марта', cells: [0] },
+        { id: 2, name: 'Ігор', cells: [1] },
+      ]),
+    );
+    expect(el.querySelectorAll('.remove-answer')).toHaveLength(1);
+    expect(el.querySelector('.remove-poll')).toBeNull();
+    const name = el.querySelector<HTMLInputElement>('input[autocomplete=nickname]')!;
+    expect(name.value).toBe('Марта');
+    name.value = ' ';
+    name.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLButtonElement>('.save')!.click();
+    fixture.detectChanges();
+    http.expectNone((r) => r.method !== 'GET');
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('timePoll.nameRequired');
+  });
+
+  it('хибне посилання — пояснення й кнопка створити нове', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TimePollPage],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideTranslateService(),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TimePollPage);
+    fixture.componentRef.setInput('token', TOKEN);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne(`/api/time-polls/${TOKEN}`)
+      .flush({ error: { code: 'NOT_FOUND' } }, { status: 404, statusText: 'x' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('timePoll.gone');
+    expect(el.querySelector('a[href="/time"]')).not.toBeNull();
+  });
+});

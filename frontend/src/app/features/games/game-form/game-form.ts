@@ -312,6 +312,8 @@ export class GameForm {
 
   /** Параметр маршруту `/games/:id/edit`; немає — нова гра. */
   readonly id = input<string>();
+  /** `?start=YYYY-MM-DDTHH:mm` — час нової гри (зі «Спільного часу»). */
+  readonly start = input<string>();
 
   protected readonly durations = DURATIONS;
   protected readonly weekdays = WEEKDAYS;
@@ -553,6 +555,7 @@ export class GameForm {
     this.prefilling = false;
     if (raw === undefined) {
       this.startDraft();
+      this.prefillStart();
       return;
     }
     if (!/^\d{1,15}$/.test(raw)) {
@@ -1088,6 +1091,15 @@ export class GameForm {
       this.startDraft();
     }
     this.validate();
+  }
+
+  /** Нова гра з `?start=`: дата й час, якщо їх ще не підставила незбережена копія. */
+  private prefillStart(): void {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(this.start() ?? '');
+    if (!m || this.restored()) return;
+    const [, y, mo, d, h, mi] = m.map(Number) as number[];
+    this.c.startDate.setValue(new Date(y!, mo! - 1, d!));
+    this.c.startTime.setValue(`${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`);
   }
 
   // ---------- автозбереження ----------

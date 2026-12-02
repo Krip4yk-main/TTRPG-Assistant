@@ -90,6 +90,8 @@ export const TEXT_CHECK_LIMIT = 60;
 export const TEXT_CHECK_WINDOW_SEC = 300;
 
 export const GUEST_REPORTS_PER_HOUR = 5;
+export const TIME_POLLS_PER_HOUR = 10;
+export const TIME_POLL_ANSWERS_PER_HOUR = 30;
 export const DATA_EXPORTS_PER_HOUR = 5;
 
 export const IMAGE_CHECK_MAX = 20;
@@ -173,6 +175,15 @@ export function rateLimiters(env: Env, redis: Redis) {
       // Redis лежить — ліміт пропускаємо: авторизований запит має отримати 200 зі станом
       // (зокрема `redis: down`), а не 500 від сховища ліміту.
       { skipSuccessfulRequests: true, passOnStoreError: true },
+    ),
+    /** «Спільний час»: створити ≤ 10 на годину, відповісти чи змінити ≤ 30 на годину з однієї IP. */
+    timePollCreate: limiter(redis, 'tpcreate', 3600, TIME_POLLS_PER_HOUR),
+    timePollAnswer: limiter(
+      redis,
+      'tpanswer',
+      3600,
+      TIME_POLL_ANSWERS_PER_HOUR,
+      (req) => req.method === 'GET',
     ),
     /** Звернення без акаунта: ≤ 5 на годину з однієї IP. */
     guestReport: limiter(redis, 'guestreport', 3600, GUEST_REPORTS_PER_HOUR),

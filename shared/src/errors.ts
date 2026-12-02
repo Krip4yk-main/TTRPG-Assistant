@@ -59,6 +59,8 @@ export const ERROR_CODES = [
   'COMPLAINT_RESOLVED',
   'COMPLAINT_DUPLICATE',
   'CONTENT_REMOVED',
+  /** У «Спільному часі» вже найбільше відповідей. */
+  'TIME_POLL_FULL',
   'INVITE_NOT_ALLOWED',
   'INVITE_EXISTS',
   'INVITE_LIMIT',

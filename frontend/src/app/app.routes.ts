@@ -207,6 +207,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/about/about').then((m) => m.About),
   },
   {
+    path: 'time',
+    title: 'titles.timePoll',
+    loadComponent: () =>
+      import('./features/time-poll/time-poll-create').then((m) => m.TimePollCreate),
+  },
+  {
+    path: 'time/:token',
+    title: 'titles.timePoll',
+    data: { noindex: true },
+    loadComponent: () => import('./features/time-poll/time-poll-page').then((m) => m.TimePollPage),
+  },
+  {
     path: 'report',
     title: 'titles.report',
     loadComponent: () => import('./features/report/report-page').then((m) => m.ReportPage),
