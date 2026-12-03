@@ -110,7 +110,9 @@
           (click)="toggle(c.publicId)"
         >
           <span class="mode-mark" aria-hidden="true">{{ c.excluded ? '✕' : '✓' }}</span>
-          {{ c.gm?.nickname ?? ('search.filters.gms.unknown' | translate) }}
+          <span class="nick">{{
+            c.gm?.nickname ?? ('search.filters.gms.unknown' | translate)
+          }}</span>
           @if (c.gm?.games === 0) {
             <span class="no-games">{{ 'search.filters.gms.noGames' | translate }}</span>
           }
