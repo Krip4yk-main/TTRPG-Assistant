@@ -20,19 +20,44 @@
   width: 100%;
 }
 
-// Заголовок групи: назва зліва, «Скинути» групи справа (на рядку заголовка).
+// Заголовок групи: назва зліва, «Скинути» справа (на рядку заголовка). Висота — під кнопку
+// завжди: кнопка, що з'являється, нічого не зсуває.
 .group-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--nri-space-sm);
+  gap: var(--nri-space-xs);
   width: 100%;
+  min-height: 28px;
+
+  .legend-text {
+    margin-inline-end: auto;
+  }
+}
+
+// «Скинути фільтри» в рядку першого заголовка — компактна, як кнопки груп.
+.reset-top {
+  flex: none;
+  font-family: var(--nri-font-body, inherit);
+  font-size: 0.8125rem;
+  font-weight: 500;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.group-reset,
+.reset-top {
+  // Висота кнопок у заголовку — як у рядка заголовка (28px), інакше Material дає 40px і поява
+  // кнопки зсуває фільтри.
+  height: 28px;
+  min-height: 28px;
+  padding-inline: 8px;
 }
 
 .group-reset {
-  --mat-text-button-container-height: 28px;
-  --mat-text-button-horizontal-padding: 8px;
-
   flex: none;
   font-family: var(--nri-font-body, inherit);
   font-size: 0.8125rem;
