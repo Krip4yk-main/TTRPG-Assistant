@@ -1,0 +1,17 @@
+<input
+  #input
+  class="nri-select-search-input"
+  type="text"
+  autocomplete="off"
+  spellcheck="false"
+  [value]="query()"
+  [attr.placeholder]="'common.listSearch' | translate"
+  [attr.aria-label]="'common.listSearch' | translate"
+  (input)="setQuery(input.value)"
+  (keydown)="onKeydown($event)"
+/>
+@if (empty()) {
+  <p class="nri-select-search-empty" role="status">
+    {{ 'common.listSearchEmpty' | translate }}
+  </p>
+}

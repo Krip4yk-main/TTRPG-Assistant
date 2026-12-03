@@ -27,6 +27,7 @@
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="game">
             <mat-label>{{ 'players.game' | translate }}</mat-label>
             <mat-select name="game" [value]="d.gameId" (selectionChange)="pick($event.value)">
+              <nri-select-search />
               @for (g of d.games; track g.id) {
                 <mat-option [value]="g.id">{{ g.title }}</mat-option>
               }

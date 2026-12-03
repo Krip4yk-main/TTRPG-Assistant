@@ -37,6 +37,7 @@ import {
 import { SESSION_DURATIONS } from '../session-durations';
 import { StartTimeField } from '../start-time-field/start-time-field';
 import { formatHours } from '../../../core/i18n/duration';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
 export interface ScheduleRuleDialogData {
   game: Pick<
@@ -72,6 +73,7 @@ const isWeekly = (r: Recurrence) => r === 'weekly' || r === 'biweekly';
 @Component({
   selector: 'nri-schedule-rule-dialog',
   imports: [
+    SelectSearch,
     ReactiveFormsModule,
     MatButtonModule,
     MatButtonToggleModule,

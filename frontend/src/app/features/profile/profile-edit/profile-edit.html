@@ -72,8 +72,11 @@
           <mat-form-field appearance="outline">
             <mat-label>{{ 'profile.fields.favoriteSystems' | translate }}</mat-label>
             <mat-select multiple name="favoriteSystems" formControlName="favoriteSystemIds">
+              <nri-select-search />
               @for (s of catalog()?.systems ?? []; track s.id) {
-                <mat-option [value]="s.id">{{ s.name }}</mat-option>
+                <mat-option [value]="s.id" [attr.data-search]="s.slug | systemSearch">{{
+                  s.name
+                }}</mat-option>
               }
             </mat-select>
             <mat-hint>{{ 'profileEdit.systemsHint' | translate: { max: systemsMax } }}</mat-hint>

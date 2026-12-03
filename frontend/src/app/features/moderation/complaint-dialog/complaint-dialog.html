@@ -10,6 +10,7 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'moderation.complain.reason' | translate }}</mat-label>
       <mat-select class="reason" formControlName="reason" required>
+        <nri-select-search />
         @for (r of reasons; track r) {
           <mat-option [value]="r">{{ 'moderation.reasons.' + r | translate }}</mat-option>
         }

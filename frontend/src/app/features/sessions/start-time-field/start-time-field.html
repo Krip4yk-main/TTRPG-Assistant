@@ -39,6 +39,7 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
         <mat-label>{{ 'sessions.window.from' | translate }}</mat-label>
         <mat-select class="window-from" [formControl]="time()" [required]="required()">
+          <nri-select-search />
           @for (t of starts; track t) {
             <mat-option [value]="t">{{ t }}</mat-option>
           }
@@ -50,6 +51,7 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
         <mat-label>{{ 'sessions.window.to' | translate }}</mat-label>
         <mat-select class="window-to" [formControl]="window()">
+          <nri-select-search />
           @for (o of ends(); track o.minutes) {
             <mat-option [value]="o.minutes">
               @if (o.time === null) {

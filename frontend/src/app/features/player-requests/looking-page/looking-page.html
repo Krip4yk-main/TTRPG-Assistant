@@ -78,9 +78,11 @@
                 [value]="f.systemIds"
                 (selectionChange)="patch({ systemIds: $event.value })"
               >
+                <nri-select-search />
                 @for (s of catalog()?.systems ?? []; track s.id) {
                   <mat-option
                     [value]="s.id"
+                    [attr.data-search]="s.slug | systemSearch"
                     [disabled]="f.systemIds.length >= listMax && !f.systemIds.includes(s.id)"
                     >{{ s.name }}</mat-option
                   >
@@ -95,6 +97,7 @@
                 [value]="f.genreIds"
                 (selectionChange)="patch({ genreIds: $event.value })"
               >
+                <nri-select-search />
                 @for (g of catalog()?.genres ?? []; track g.id) {
                   <mat-option
                     [value]="g.id"

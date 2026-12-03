@@ -23,6 +23,7 @@ import { SchedulingApi } from '../../../core/scheduling/scheduling.api';
 import { SessionsApi } from '../../../core/sessions/sessions.api';
 import { ParticipantStatuses } from '../participant-statuses/participant-statuses';
 import { formatSlot, weeklySlot } from '../scheduling-format';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
 export interface CommonTimesDialogData {
   gameId: number;
@@ -55,6 +56,7 @@ type Tab = 'regular' | 'oneOff';
 @Component({
   selector: 'nri-common-times-dialog',
   imports: [
+    SelectSearch,
     MatButtonModule,
     MatButtonToggleModule,
     MatCheckboxModule,

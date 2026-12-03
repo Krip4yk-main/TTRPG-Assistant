@@ -38,6 +38,8 @@ import { TextAlertsBus } from '../../../core/text-alerts/text-alerts-bus';
 import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
 import { ProfileApi } from '../../../core/profile/profile.api';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
+import { SystemSearchPipe } from '../../../shared/forms/select-search/system-search.pipe';
 
 export const BIO_MAX = 1000;
 export const CITY_MAX = 80;
@@ -52,6 +54,8 @@ type PrivacyGroup = FormGroup<Record<ProfilePrivacyKey, FormControl<boolean>>>;
 @Component({
   selector: 'nri-profile-edit',
   imports: [
+    SelectSearch,
+    SystemSearchPipe,
     AvatarPicker,
     MyLimits,
     NgTemplateOutlet,

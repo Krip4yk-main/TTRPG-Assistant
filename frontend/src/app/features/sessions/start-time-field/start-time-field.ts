@@ -14,6 +14,7 @@ import {
   windowEndOptions,
 } from './start-window';
 import { formatHours } from '../../../core/i18n/duration';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
 let nextId = 0;
 
@@ -26,6 +27,7 @@ let nextId = 0;
 @Component({
   selector: 'nri-start-time-field',
   imports: [
+    SelectSearch,
     ReactiveFormsModule,
     MatButtonToggleModule,
     MatFormFieldModule,

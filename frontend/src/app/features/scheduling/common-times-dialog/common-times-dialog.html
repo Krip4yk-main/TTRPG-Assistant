@@ -145,6 +145,7 @@
                                 [value]="targetId()"
                                 (selectionChange)="setTarget($event.value)"
                               >
+                                <nri-select-search />
                                 @for (s of list; track s.id) {
                                   <mat-option [value]="s.id">{{ sessionLabel(s) }}</mat-option>
                                 }

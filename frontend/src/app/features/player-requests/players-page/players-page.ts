@@ -19,6 +19,7 @@ import { catchError, firstValueFrom, throwError } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { PlayerRequestsApi } from '../../../core/player-requests/player-requests.api';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
 type Mark = 'yes' | 'part' | 'no';
 const ICONS: Record<Mark, string> = { yes: 'check', part: 'contrast', no: 'close' };
@@ -30,6 +31,7 @@ const ICONS: Record<Mark, string> = { yes: 'check', part: 'contrast', no: 'close
 @Component({
   selector: 'nri-players-page',
   imports: [
+    SelectSearch,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,

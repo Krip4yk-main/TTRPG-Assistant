@@ -29,6 +29,7 @@ import { AdminApi, type AdminUserFilters } from '../../../core/moderation/admin.
 import { AdminDatePipe } from '../admin-date.pipe';
 import { Paged } from '../paged';
 import { AdminPager } from '../pager/pager';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
 // Значення — дзеркало `@nri/shared` (рантайм-імпорт затягнув би zod у чанк).
 const ROLES: readonly AdminUserRoleFilter[] = ['user', 'staff', 'moderator', 'admin', 'owner'];
@@ -60,6 +61,7 @@ function filtersOf(params: ParamMap): AdminUserFilters {
 @Component({
   selector: 'nri-admin-users',
   imports: [
+    SelectSearch,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

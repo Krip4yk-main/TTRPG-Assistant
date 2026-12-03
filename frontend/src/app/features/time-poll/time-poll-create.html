@@ -32,6 +32,7 @@
         <mat-form-field appearance="outline">
           <mat-label>{{ 'timePoll.create.days' | translate }}</mat-label>
           <mat-select formControlName="days">
+            <nri-select-search />
             @for (d of dayOptions; track d) {
               <mat-option [value]="d">{{
                 'timePoll.create.daysValue' | translate: { n: d }
@@ -44,6 +45,7 @@
         <mat-form-field appearance="outline">
           <mat-label>{{ 'timePoll.create.fromHour' | translate }}</mat-label>
           <mat-select formControlName="fromHour">
+            <nri-select-search />
             @for (h of hours.slice(0, 24); track h) {
               <mat-option [value]="h">{{ hourLabel(h) }}</mat-option>
             }
@@ -52,6 +54,7 @@
         <mat-form-field appearance="outline">
           <mat-label>{{ 'timePoll.create.toHour' | translate }}</mat-label>
           <mat-select formControlName="toHour">
+            <nri-select-search />
             @for (h of hours.slice(1); track h) {
               <mat-option [value]="h">{{ hourLabel(h) }}</mat-option>
             }

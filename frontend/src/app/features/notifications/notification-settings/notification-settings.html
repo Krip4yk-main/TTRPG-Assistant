@@ -98,6 +98,7 @@
                 [disabled]="!hasTelegram() || !quiet.enabled || saving()"
                 (selectionChange)="setQuiet({ start: $event.value })"
               >
+                <nri-select-search />
                 @for (t of quietTimes; track t) {
                   <mat-option [value]="t">{{ t }}</mat-option>
                 }
@@ -112,6 +113,7 @@
                 [disabled]="!hasTelegram() || !quiet.enabled || saving()"
                 (selectionChange)="setQuiet({ end: $event.value })"
               >
+                <nri-select-search />
                 @for (t of quietTimes; track t) {
                   <mat-option [value]="t">{{ t }}</mat-option>
                 }

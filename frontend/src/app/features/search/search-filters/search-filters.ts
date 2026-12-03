@@ -36,6 +36,8 @@ import {
   type EffectiveCalendarMode,
   type SearchFilterState,
 } from '../search-query';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
+import { SystemSearchPipe } from '../../../shared/forms/select-search/system-search.pipe';
 
 export type { EffectiveCalendarMode };
 
@@ -48,6 +50,8 @@ let nextId = 0;
 @Component({
   selector: 'nri-search-filters',
   imports: [
+    SelectSearch,
+    SystemSearchPipe,
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,

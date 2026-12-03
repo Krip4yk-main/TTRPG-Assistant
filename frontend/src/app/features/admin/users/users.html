@@ -21,6 +21,7 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'admin.users.filter.role' | translate }}</mat-label>
       <mat-select class="role" formControlName="role">
+        <nri-select-search />
         <mat-option value="">{{ 'admin.users.filter.any' | translate }}</mat-option>
         @for (r of roles; track r) {
           <mat-option [value]="r">{{

@@ -54,6 +54,7 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'admin.catalog.genre' | translate }}</mat-label>
       <mat-select class="genre" formControlName="genreId" required>
+        <nri-select-search />
         @for (g of data.genres; track g.id) {
           <mat-option [value]="g.id">{{ 'genres.' + g.slug | translate }}</mat-option>
         }
@@ -117,6 +118,7 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'admin.catalog.dice.choice' | translate }}</mat-label>
         <mat-select class="dice-choice" formControlName="choice">
+          <nri-select-search />
           @for (p of diceChoices; track p) {
             <mat-option [value]="p">{{ 'admin.catalog.dice.presets.' + p | translate }}</mat-option>
           }

@@ -23,6 +23,8 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { PlayerRequestsApi } from '../../../core/player-requests/player-requests.api';
 import { TextCheck } from '../../../shared/text-check/text-check';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
+import { SystemSearchPipe } from '../../../shared/forms/select-search/system-search.pipe';
 
 const EMPTY: PlayerRequestInput = {
   systemIds: [],
@@ -42,6 +44,8 @@ const EMPTY: PlayerRequestInput = {
 @Component({
   selector: 'nri-looking-page',
   imports: [
+    SelectSearch,
+    SystemSearchPipe,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,

@@ -29,6 +29,7 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'games.form.duration' | translate }}</mat-label>
         <mat-select formControlName="durationMinutes">
+          <nri-select-search />
           @for (m of durations; track m) {
             <mat-option [value]="m">{{
               'games.form.hours' | translate: { h: hours(m) }

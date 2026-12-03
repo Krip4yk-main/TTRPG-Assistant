@@ -28,6 +28,7 @@ import { SchedulingApi } from '../../../core/scheduling/scheduling.api';
 import { SessionsApi } from '../../../core/sessions/sessions.api';
 import type { PollOptionPrefill } from '../common-times-dialog/common-times-dialog';
 import { formatSlot, weeklySlot } from '../scheduling-format';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
 export interface PollCreateDialogData {
   gameId: number;
@@ -63,6 +64,7 @@ const draftKey = (o: Pick<OptionDraft, 'weekday' | 'startMin' | 'startsAt'>) =>
 @Component({
   selector: 'nri-poll-create-dialog',
   imports: [
+    SelectSearch,
     MatButtonModule,
     MatButtonToggleModule,
     MatDialogModule,

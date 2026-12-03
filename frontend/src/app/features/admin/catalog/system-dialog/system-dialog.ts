@@ -36,6 +36,7 @@ import {
 import { firstValueFrom, type Observable, pairwise, startWith } from 'rxjs';
 import { toApiError } from '../../../../core/api/api-error';
 import { AdminApi } from '../../../../core/moderation/admin.api';
+import { SelectSearch } from '../../../../shared/forms/select-search/select-search';
 
 /** Дані діалогу: `system` — редагування (slug незмінний), немає — нова система. */
 export interface SystemDialogData {
@@ -79,6 +80,7 @@ const pair = (a: number | null, b: number | null): DiceRange | null =>
 @Component({
   selector: 'nri-admin-system-dialog',
   imports: [
+    SelectSearch,
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,

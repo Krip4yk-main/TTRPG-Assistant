@@ -11,6 +11,7 @@ import { COMPLAINT_REASONS, MODERATION_TEXT_MAX, type ComplaintReason } from '@n
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { ModerationApi } from '../../../core/moderation/moderation.api';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
 /** Ціль скарги: людина (`publicId`) або гра; `name` — нік чи назва для заголовка. */
 export type ComplaintDialogData =
@@ -24,6 +25,7 @@ export type ComplaintDialogData =
 @Component({
   selector: 'nri-complaint-dialog',
   imports: [
+    SelectSearch,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,

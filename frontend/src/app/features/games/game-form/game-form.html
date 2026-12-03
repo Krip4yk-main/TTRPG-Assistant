@@ -65,8 +65,11 @@
                 required
                 [placeholder]="'games.form.systemPlaceholder' | translate"
               >
+                <nri-select-search />
                 @for (s of systemOptions(); track s.id) {
-                  <mat-option [value]="s.id">{{ s.name }}</mat-option>
+                  <mat-option [value]="s.id" [attr.data-search]="s.slug | systemSearch">{{
+                    s.name
+                  }}</mat-option>
                 }
                 <mat-option [value]="'other'">{{
                   'games.form.systemOther' | translate
@@ -107,6 +110,7 @@
                 required
                 [placeholder]="'games.form.genrePlaceholder' | translate"
               >
+                <nri-select-search />
                 @for (g of catalog()?.genres ?? []; track g.id) {
                   <mat-option [value]="g.id">{{ 'genres.' + g.slug | translate }}</mat-option>
                 }
@@ -155,6 +159,7 @@
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'games.form.uiTheme' | translate }}</mat-label>
               <mat-select formControlName="uiTheme" canSelectNullableOptions>
+                <nri-select-search />
                 <mat-option [value]="null">{{ 'games.form.uiThemeNone' | translate }}</mat-option>
                 @for (d of designs; track d.id) {
                   <mat-option [value]="d.id">{{ d.labelKey | translate }}</mat-option>
@@ -333,6 +338,7 @@
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'games.form.duration' | translate }}</mat-label>
               <mat-select formControlName="durationMinutes">
+                <nri-select-search />
                 @for (m of durations; track m) {
                   <mat-option [value]="m">
                     {{ 'games.form.hours' | translate: { h: hours(m) } }}

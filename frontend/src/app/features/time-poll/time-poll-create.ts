@@ -16,11 +16,13 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import { AuthStore } from '../../core/auth/auth.store';
 import { TimePollsApi, addDays, writeTimePollKeys } from './time-poll-store';
+import { SelectSearch } from '../../shared/forms/select-search/select-search';
 
 /** `/time`: нове опитування «Спільний час» без входу. */
 @Component({
   selector: 'nri-time-poll-create',
   imports: [
+    SelectSearch,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,

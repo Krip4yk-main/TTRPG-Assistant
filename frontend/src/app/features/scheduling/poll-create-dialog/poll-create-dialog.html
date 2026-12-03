@@ -73,6 +73,7 @@
                   [value]="addWeekday()"
                   (selectionChange)="setWeekday($event.value)"
                 >
+                  <nri-select-search />
                   @for (d of weekdays; track d) {
                     <mat-option [value]="d">{{ 'games.weekdaysLong.' + d | translate }}</mat-option>
                   }
@@ -129,6 +130,7 @@
         [value]="deadlineHours()"
         (selectionChange)="deadlineHours.set($event.value)"
       >
+        <nri-select-search />
         @for (h of deadlines; track h) {
           <mat-option [value]="h">{{ 'scheduling.create.deadlines.' + h | translate }}</mat-option>
         }
@@ -149,6 +151,7 @@
           [value]="targetId() ?? 0"
           (selectionChange)="setTarget($event.value)"
         >
+          <nri-select-search />
           <mat-option [value]="0">
             {{ 'scheduling.create.targetNone.' + (campaign ? 'campaign' : 'oneshot') | translate }}
           </mat-option>

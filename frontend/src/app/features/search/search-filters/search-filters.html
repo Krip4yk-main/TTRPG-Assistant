@@ -88,8 +88,11 @@
         [value]="f.systemIds"
         (selectionChange)="patch({ systemIds: $event.value })"
       >
+        <nri-select-search />
         @for (s of catalog()?.systems ?? []; track s.id) {
-          <mat-option [value]="s.id">{{ s.name }}</mat-option>
+          <mat-option [value]="s.id" [attr.data-search]="s.slug | systemSearch">{{
+            s.name
+          }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
@@ -102,6 +105,7 @@
         [value]="f.genreIds"
         (selectionChange)="patch({ genreIds: $event.value })"
       >
+        <nri-select-search />
         @for (g of catalog()?.genres ?? []; track g.id) {
           <mat-option [value]="g.id">{{ 'genres.' + g.slug | translate }}</mat-option>
         }

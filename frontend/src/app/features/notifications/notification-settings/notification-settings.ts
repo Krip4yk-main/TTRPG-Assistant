@@ -24,6 +24,7 @@ import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { trackUnsaved } from '../../../core/unsaved/unsaved-changes';
 import { NotificationsApi } from '../../../core/notifications/notifications.api';
+import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
 type TelegramPrefs = Record<NotificationCategory, boolean>;
 type SitePrefs = Record<SiteOptionalCategory, boolean>;
@@ -35,6 +36,7 @@ type SitePrefs = Record<SiteOptionalCategory, boolean>;
 @Component({
   selector: 'nri-notification-settings',
   imports: [
+    SelectSearch,
     RouterLink,
     MatButtonModule,
     MatChipsModule,

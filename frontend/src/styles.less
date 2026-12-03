@@ -318,6 +318,11 @@ html .cdk-overlay-dark-backdrop {
   --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--mat-sys-primary);
 }
 
+// Пункт списку, схований пошуком (nri-select-search): лишається в mat-select, тож вибране не губиться.
+.mat-mdc-option.nri-filtered-out {
+  display: none;
+}
+
 /* Програмний фокус (tabindex="-1") на заголовках і областях повідомлень — без рамки. */
 [tabindex='-1']:focus:not(:focus-visible) {
   outline: none;
