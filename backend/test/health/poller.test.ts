@@ -11,7 +11,8 @@ import { pollOnce, runServiceCheck, startHealthPoller } from '../../src/health/p
 import { SERVICES } from '../../src/health/registry.js';
 import { closeDeps, testDeps } from '../helpers.js';
 import {
-  FAKE_ARCHIVE_SECRET,
+  BACKUP_ROUTE,
+  LOGS_ROUTE,
   FAKE_S3_SECRET,
   FAKE_TG_TOKEN,
   FULL_ENV,
@@ -90,7 +91,6 @@ describe('pollOnce: everything connected and healthy', () => {
     for (const leak of [
       FAKE_TG_TOKEN,
       FAKE_S3_SECRET,
-      FAKE_ARCHIVE_SECRET,
       'cloudflarestorage',
       'frontend:8080',
       'nri.example',
@@ -108,14 +108,11 @@ describe('pollOnce: everything connected and healthy', () => {
     expect(pageCalls.sort()).toEqual(
       [
         'discordstatus.com/api/v2/status.json',
-        'status.axiom.co/api/v2/status.json',
         'status.cloud.google.com/incidents.json',
         'www.cloudflarestatus.com/api/v2/status.json',
       ].sort(),
     );
     const providers = await redis.hgetall(HEALTH_PROVIDERS_KEY);
-    // Backblaze — лише посилання (без машиночитного API): `unknown` без звернень.
-    expect(JSON.parse(providers.backblaze!).status).toBe('unknown');
     expect(JSON.parse(providers.discord!).status).toBe('operational');
 
     vi.setSystemTime(Date.now() + PROVIDER_REFRESH_MS + 1000);
@@ -133,17 +130,14 @@ describe('pollOnce: everything connected and healthy', () => {
           Response.json({ status: { indicator: 'critical' } }),
         'www.cloudflarestatus.com/api/v2/status.json': () =>
           Response.json({ status: { indicator: 'maintenance' } }),
-        'status.axiom.co/api/v2/status.json': () => new Response('<html>', { status: 200 }),
-        'status.cloud.google.com/incidents.json': () =>
-          Response.json([{ end: null, severity: 'medium' }, { severity: 'low' }]),
+        'status.cloud.google.com/incidents.json': () => new Response('<html>', { status: 200 }),
       },
     );
     await pollOnce(d);
     const p = await redis.hgetall(HEALTH_PROVIDERS_KEY);
     expect(JSON.parse(p.discord!).status).toBe('major_outage');
     expect(JSON.parse(p.cloudflare!).status).toBe('maintenance');
-    expect(JSON.parse(p.axiom!).status).toBe('unknown');
-    expect(JSON.parse(p.google_cloud!).status).toBe('partial_outage');
+    expect(JSON.parse(p.google_cloud!).status).toBe('unknown');
   });
 });
 
@@ -155,15 +149,11 @@ describe('not_configured — explicit rule per service, no network at all', () =
     GOOGLE_CLIENT_SECRET: undefined,
     DISCORD_CLIENT_ID: undefined,
     DISCORD_CLIENT_SECRET: undefined,
-    BACKUP_S3_ENDPOINT: undefined,
-    BACKUP_S3_BUCKET: undefined,
-    BACKUP_S3_ACCESS_KEY_ID: undefined,
-    BACKUP_S3_SECRET_ACCESS_KEY: undefined,
-    AXIOM_DATASET: undefined,
-    LOG_ARCHIVE_ENDPOINT: undefined,
-    LOG_ARCHIVE_BUCKET: undefined,
-    LOG_ARCHIVE_ACCESS_KEY_ID: undefined,
-    LOG_ARCHIVE_SECRET_ACCESS_KEY: undefined,
+    R2_ACCOUNT_ID: undefined,
+    R2_BACKUP_BUCKET: undefined,
+    R2_LOGS_BUCKET: undefined,
+    R2_READ_ACCESS_KEY_ID: undefined,
+    R2_READ_SECRET_ACCESS_KEY: undefined,
     PUBLIC_BASE_URL: 'http://localhost:4200',
     CLOUDFLARE_PROXIED: false,
     HEALTH_FRONTEND_URL: undefined,
@@ -201,13 +191,12 @@ describe('not_configured — explicit rule per service, no network at all', () =
         DISCORD_CLIENT_SECRET: undefined,
       },
     ],
-    ['backup_storage', { BACKUP_S3_SECRET_ACCESS_KEY: undefined }],
-    ['backup_storage', { BACKUP_S3_ENDPOINT: undefined }],
-    ['backup', { BACKUP_S3_BUCKET: undefined }],
-    ['backup', { BACKUP_S3_ACCESS_KEY_ID: undefined }],
-    ['logs_axiom', { AXIOM_DATASET: undefined }],
-    ['logs_archive', { LOG_ARCHIVE_BUCKET: undefined }],
-    ['logs_archive', { LOG_ARCHIVE_SECRET_ACCESS_KEY: undefined }],
+    ['backup_storage', { R2_READ_SECRET_ACCESS_KEY: undefined }],
+    ['backup_storage', { R2_ACCOUNT_ID: undefined }],
+    ['backup', { R2_BACKUP_BUCKET: undefined }],
+    ['backup', { R2_READ_ACCESS_KEY_ID: undefined }],
+    ['logs_archive', { R2_LOGS_BUCKET: undefined }],
+    ['logs_archive', { R2_READ_SECRET_ACCESS_KEY: undefined }],
     ['tls_certificate', { PUBLIC_BASE_URL: 'http://localhost:4200' }],
     ['dns_public', { PUBLIC_BASE_URL: 'http://localhost:4200' }],
     ['cloudflare', { CLOUDFLARE_PROXIED: false }],
@@ -328,40 +317,15 @@ describe('per-service failure statuses', () => {
       'down',
       'unreachable: discord, google, telegram',
     ],
-    [
-      'backup_storage',
-      { 'acct.r2.cloudflarestorage.com/backup-bucket': status(403) },
-      'down',
-      'access denied',
-    ],
-    [
-      'backup_storage',
-      { 'acct.r2.cloudflarestorage.com/backup-bucket': status(404) },
-      'down',
-      'bucket not found',
-    ],
-    [
-      'backup_storage',
-      { 'acct.r2.cloudflarestorage.com/backup-bucket': netFail },
-      'down',
-      'connection failed',
-    ],
-    [
-      'backup',
-      { 'acct.r2.cloudflarestorage.com/backup-bucket': status(403) },
-      'unknown',
-      'backup storage unavailable',
-    ],
-    [
-      'backup',
-      { 'acct.r2.cloudflarestorage.com/backup-bucket': () => new Response(listXml([])) },
-      'stale',
-      'no backups found',
-    ],
+    ['backup_storage', { [BACKUP_ROUTE]: status(403) }, 'down', 'access denied'],
+    ['backup_storage', { [BACKUP_ROUTE]: status(404) }, 'down', 'bucket not found'],
+    ['backup_storage', { [BACKUP_ROUTE]: netFail }, 'down', 'connection failed'],
+    ['backup', { [BACKUP_ROUTE]: status(403) }, 'unknown', 'backup storage unavailable'],
+    ['backup', { [BACKUP_ROUTE]: () => new Response(listXml([])) }, 'stale', 'no backups found'],
     [
       'backup',
       {
-        'acct.r2.cloudflarestorage.com/backup-bucket': () => {
+        [BACKUP_ROUTE]: () => {
           const at = Date.now() - 27 * 3_600_000;
           return new Response(listXml([{ key: backupKey(at), at }]));
         },
@@ -369,17 +333,10 @@ describe('per-service failure statuses', () => {
       'stale',
       'last backup 27 h ago',
     ],
-    ['logs_axiom', { 'api.axiom.co/': status(503) }, 'down', 'HTTP 503'],
-    ['logs_axiom', { 'api.axiom.co/': netFail }, 'down', 'connection failed'],
+    ['logs_archive', { [LOGS_ROUTE]: status(403) }, 'down', 'access denied'],
     [
       'logs_archive',
-      { 's3.us-west-004.backblazeb2.com/logs-bucket': status(403) },
-      'down',
-      'access denied',
-    ],
-    [
-      'logs_archive',
-      { 's3.us-west-004.backblazeb2.com/logs-bucket': () => new Response(listXml([])) },
+      { [LOGS_ROUTE]: () => new Response(listXml([])) },
       'stale',
       'no uploads in the last 3 days',
     ],
@@ -387,7 +344,7 @@ describe('per-service failure statuses', () => {
       // Тихий інстанс: Vector вивантажує лише коли є рядки — кілька годин без файлів не `stale`.
       'logs_archive',
       {
-        's3.us-west-004.backblazeb2.com/logs-bucket': () =>
+        [LOGS_ROUTE]: () =>
           new Response(listXml([{ key: 'logs/x.log.gz', at: Date.now() - 20.5 * 3_600_000 }])),
       },
       'ok',
@@ -396,7 +353,7 @@ describe('per-service failure statuses', () => {
     [
       'logs_archive',
       {
-        's3.us-west-004.backblazeb2.com/logs-bucket': (url) =>
+        [LOGS_ROUTE]: (url) =>
           new Response(
             url.searchParams.get('prefix')?.includes(TODAY)
               ? listXml([])
@@ -410,7 +367,7 @@ describe('per-service failure statuses', () => {
       // Сьогодні порожньо, а перелік учорашнього дня не вдався — не мовчимо.
       'logs_archive',
       {
-        's3.us-west-004.backblazeb2.com/logs-bucket': (url) =>
+        [LOGS_ROUTE]: (url) =>
           url.searchParams.get('prefix')?.includes(TODAY)
             ? new Response(listXml([]))
             : new Response('oops', { status: 500 }),
@@ -421,7 +378,7 @@ describe('per-service failure statuses', () => {
     [
       'logs_archive',
       {
-        's3.us-west-004.backblazeb2.com/logs-bucket': () =>
+        [LOGS_ROUTE]: () =>
           new Response(truncatedXml([{ key: 'logs/x.log.gz', at: Date.now() - 60_000 }], null)),
       },
       'unknown',
@@ -430,7 +387,7 @@ describe('per-service failure statuses', () => {
     [
       'backup',
       {
-        'acct.r2.cloudflarestorage.com/backup-bucket': () => {
+        [BACKUP_ROUTE]: () => {
           const at = Date.now() - 3_600_000;
           return new Response(truncatedXml([{ key: backupKey(at), at }], 'page-2'));
         },
@@ -619,7 +576,7 @@ describe('poller hardening (Task 2)', () => {
     const d = deps(
       {},
       {
-        'acct.r2.cloudflarestorage.com/backup-bucket': (url) => {
+        [BACKUP_ROUTE]: (url) => {
           const token = url.searchParams.get('continuation-token');
           seen.push(token);
           return new Response(

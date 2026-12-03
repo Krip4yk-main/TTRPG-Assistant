@@ -173,25 +173,20 @@ const schema = z
     HEALTH_FRONTEND_URL: z.url({ protocol: /^https?$/ }).optional(),
     /** Домен за Cloudflare (проксі): вмикає перевірку `cloudflare`. */
     CLOUDFLARE_PROXIED: bool,
-    /** Axiom (План 23): датасет задано — перевіряється доступність Axiom. Токен бекенду не потрібен. */
-    AXIOM_DATASET: optional,
-    AXIOM_URL: z.url({ protocol: /^https$/ }).default('https://api.axiom.co'),
-    /** Архів логів (План 23, S3-API R2/B2): бекенд лише читає перелік файлів (час останнього вивантаження). */
-    LOG_ARCHIVE_BUCKET: optional,
-    LOG_ARCHIVE_ENDPOINT: z.url({ protocol: /^https$/ }).optional(),
-    LOG_ARCHIVE_ACCESS_KEY_ID: optional,
-    LOG_ARCHIVE_SECRET_ACCESS_KEY: optional,
-    LOG_ARCHIVE_REGION: optional,
-    LOG_ARCHIVE_PREFIX: z.string().min(1).default('logs'),
     /**
-     * Позасерверні бекапи (ті самі `BACKUP_S3_*`, що в контейнера backup; краще — окремий ключ лише
-     * на читання): бекенд читає перелік `nri/daily/` — доступ до бакета й час останнього бекапу.
+     * Cloudflare R2 (бекапи й архів логів): ID акаунта Cloudflare (32 шістнадцяткові символи), адреса —
+     * `https://<ID>.r2.cloudflarestorage.com`. Бекенд лише читає перелік файлів у двох бакетах (час
+     * останнього бекапу й останнього вивантаження логів) — окремим ключем R2 лише на читання.
      */
-    BACKUP_S3_ENDPOINT: z.url({ protocol: /^https$/ }).optional(),
-    BACKUP_S3_BUCKET: optional,
-    BACKUP_S3_ACCESS_KEY_ID: optional,
-    BACKUP_S3_SECRET_ACCESS_KEY: optional,
-    BACKUP_S3_REGION: optional,
+    R2_ACCOUNT_ID: z
+      .string()
+      .regex(/^[0-9a-f]{32}$/i, 'expected the 32-character Cloudflare account ID')
+      .optional(),
+    R2_BACKUP_BUCKET: optional,
+    R2_LOGS_BUCKET: optional,
+    R2_LOGS_PREFIX: z.string().min(1).default('logs'),
+    R2_READ_ACCESS_KEY_ID: optional,
+    R2_READ_SECRET_ACCESS_KEY: optional,
   })
   .refine((e) => !e.TELEGRAM_CLIENT_ID === !e.TELEGRAM_CLIENT_SECRET, {
     path: ['TELEGRAM_CLIENT_SECRET'],
@@ -261,8 +256,7 @@ export function logSecrets(env: Env): string[] {
     env.CALENDAR_IMPORT_KEY,
     env.CALENDAR_IMPORT_KEY_PREVIOUS,
     env.HEALTH_TOKEN,
-    env.LOG_ARCHIVE_SECRET_ACCESS_KEY,
-    env.BACKUP_S3_SECRET_ACCESS_KEY,
+    env.R2_READ_SECRET_ACCESS_KEY,
     ...env.DEV_LOGIN_CODES.map((c) => c.code),
   ].filter((v): v is string => typeof v === 'string' && v.length > 0);
 }

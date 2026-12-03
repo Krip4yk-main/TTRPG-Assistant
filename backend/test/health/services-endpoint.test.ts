@@ -16,14 +16,7 @@ import { pollOnce } from '../../src/health/poller.js';
 import { SERVICES } from '../../src/health/registry.js';
 import { HEALTH_AUTH_FAIL_MAX } from '../../src/health/auth.js';
 import { closeDeps, testDeps } from '../helpers.js';
-import {
-  FAKE_ARCHIVE_SECRET,
-  FAKE_S3_SECRET,
-  FAKE_TG_TOKEN,
-  FULL_ENV,
-  stubFetch,
-  stubTls,
-} from './stubs.js';
+import { FAKE_S3_SECRET, FAKE_TG_TOKEN, FULL_ENV, stubFetch, stubTls } from './stubs.js';
 
 const HEALTH_TOKEN = randomBytes(24).toString('hex');
 const base = await testDeps();
@@ -182,8 +175,7 @@ describe('GET /api/health/services — body', () => {
       ['google_oauth', 'https://status.cloud.google.com'],
       ['discord_api', 'https://discordstatus.com'],
       ['backup_storage', 'https://www.cloudflarestatus.com'],
-      ['logs_axiom', 'https://status.axiom.co'],
-      ['logs_archive', 'https://status.backblaze.com'],
+      ['logs_archive', 'https://www.cloudflarestatus.com'],
       ['cloudflare', 'https://www.cloudflarestatus.com'],
     ]);
     // Telegram офіційної сторінки статусу не має.
@@ -198,9 +190,7 @@ describe('GET /api/health/services — body', () => {
       TELEGRAM_BOT_TOKEN: undefined,
       DISCORD_CLIENT_SECRET: undefined,
       GOOGLE_CLIENT_SECRET: undefined,
-      BACKUP_S3_ENDPOINT: undefined,
-      AXIOM_DATASET: undefined,
-      LOG_ARCHIVE_BUCKET: undefined,
+      R2_ACCOUNT_ID: undefined,
       PUBLIC_BASE_URL: 'http://localhost:4200',
       HEALTH_FRONTEND_URL: undefined,
     };
@@ -272,11 +262,10 @@ describe('GET /api/health/services — body', () => {
       HEALTH_TOKEN,
       FAKE_TG_TOKEN,
       FAKE_S3_SECRET,
-      FAKE_ARCHIVE_SECRET,
       INTERNAL_KEY,
       'frontend:8080',
       'cloudflarestorage',
-      'backblazeb2',
+      'r2.cloudflarestorage',
       'redis://',
       'mysql://',
     ]) {

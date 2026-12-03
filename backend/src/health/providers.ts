@@ -10,9 +10,8 @@ import {
 
 /**
  * Публічні сторінки статусу провайдерів (перевірено 2026-11-28):
- * - Discord, Cloudflare, Axiom — Atlassian Statuspage, `/api/v2/status.json` (`status.indicator`);
- * - Google Cloud — `status.cloud.google.com/incidents.json` (відкриті інциденти — без `end`);
- * - Backblaze — сторінка є (FireHydrant), але без машиночитного API: лише посилання, статус `unknown`.
+ * - Discord, Cloudflare (зокрема R2) — Atlassian Statuspage, `/api/v2/status.json` (`status.indicator`);
+ * - Google Cloud — `status.cloud.google.com/incidents.json` (відкриті інциденти — без `end`).
  * Telegram офіційної сторінки статусу не має — `provider` у його записах відсутній.
  */
 export type ProviderDef = {
@@ -34,34 +33,14 @@ export const PROVIDERS = {
     url: 'https://www.cloudflarestatus.com',
     feed: { kind: 'statuspage', url: 'https://www.cloudflarestatus.com/api/v2/status.json' },
   },
-  axiom: {
-    id: 'axiom',
-    url: 'https://status.axiom.co',
-    feed: { kind: 'statuspage', url: 'https://status.axiom.co/api/v2/status.json' },
-  },
   google_cloud: {
     id: 'google_cloud',
     url: 'https://status.cloud.google.com',
     feed: { kind: 'google_cloud', url: 'https://status.cloud.google.com/incidents.json' },
   },
-  backblaze: { id: 'backblaze', url: 'https://status.backblaze.com', feed: null },
 } as const satisfies Record<string, ProviderDef>;
 
 export type ProviderId = keyof typeof PROVIDERS;
-
-/** Провайдер S3-сховища за адресою: R2 → Cloudflare, B2 → Backblaze, інше — немає. */
-export function storageProvider(endpoint: string | undefined): ProviderId | null {
-  if (!endpoint) return null;
-  let host: string;
-  try {
-    host = new URL(endpoint).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-  if (host.endsWith('.r2.cloudflarestorage.com')) return 'cloudflare';
-  if (host.endsWith('.backblazeb2.com')) return 'backblaze';
-  return null;
-}
 
 const STATUSPAGE: Record<string, ProviderStatus> = {
   none: 'operational',

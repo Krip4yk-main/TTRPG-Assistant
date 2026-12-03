@@ -4,7 +4,7 @@
 # Ротація: 30 щоденних у $BACKUP_DIR + 12 місячних у $BACKUP_DIR/monthly (перша копія місяця —
 # зазвичай 1-го числа; повторний запуск копію не дублює). Каталог weekly/ зі старої схеми
 # не чіпаємо й не наповнюємо.
-# Копія поза сервером — rclone (S3: Cloudflare R2 / Backblaze B2): daily/ 30 днів, monthly/ 365 днів.
+# Копія поза сервером — rclone у Cloudflare R2 (S3-API): daily/ 30 днів, monthly/ 365 днів.
 # Документація: docs/ops/backups.md. `set -x` тут заборонено — він би показав секрети.
 set -euo pipefail
 
@@ -61,7 +61,7 @@ rotate_dir "$BACKUP_DIR" "$KEEP_DAILY"
 rotate_dir "$BACKUP_DIR/monthly" "$KEEP_MONTHLY"
 
 # Копія поза сервером. Налаштування rclone — лише зі змінних оточення (не з аргументів).
-S3_VARS="BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY"
+S3_VARS="R2_ACCOUNT_ID R2_BACKUP_BUCKET R2_BACKUP_ACCESS_KEY_ID R2_BACKUP_SECRET_ACCESS_KEY"
 set_count=0
 missing=""
 for v in $S3_VARS; do
@@ -73,7 +73,7 @@ for v in $S3_VARS; do
 done
 
 if [ "$set_count" -eq 0 ]; then
-  log "WARN: off-site copy disabled (BACKUP_S3_* not set) — backup kept locally only"
+  log "WARN: off-site copy disabled (R2_* not set) — backup kept locally only"
   exit 0
 fi
 if [ -n "$missing" ]; then
@@ -82,15 +82,15 @@ fi
 
 export RCLONE_CONFIG=/dev/null
 export RCLONE_CONFIG_OFFSITE_TYPE=s3
-export RCLONE_CONFIG_OFFSITE_PROVIDER=Other
-export RCLONE_CONFIG_OFFSITE_ENDPOINT="$BACKUP_S3_ENDPOINT"
-export RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID"
-export RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
-export RCLONE_CONFIG_OFFSITE_REGION="${BACKUP_S3_REGION:-}"
-# Ключ R2/B2 з доступом лише до одного бакета не може його створювати/перевіряти.
+export RCLONE_CONFIG_OFFSITE_PROVIDER=Cloudflare
+export RCLONE_CONFIG_OFFSITE_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+export RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID="$R2_BACKUP_ACCESS_KEY_ID"
+export RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY="$R2_BACKUP_SECRET_ACCESS_KEY"
+export RCLONE_CONFIG_OFFSITE_REGION=auto
+# Ключ R2 з доступом лише до одного бакета не може його створювати/перевіряти.
 export RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true
 
-REMOTE="offsite:$BACKUP_S3_BUCKET/nri"
+REMOTE="offsite:$R2_BACKUP_BUCKET/nri"
 rclone copyto --stats 0 "$TARGET" "$REMOTE/daily/$NAME" \
   || die "off-site upload failed (local backup is kept)"
 log "off-site copy uploaded: daily/$NAME"

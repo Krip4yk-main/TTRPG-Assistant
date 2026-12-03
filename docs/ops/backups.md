@@ -7,8 +7,8 @@
 - **Щодня о 03:30 UTC** — дамп БД `nri` (`mysqldump --single-transaction --routines --triggers`) → `gzip` → `openssl enc -aes-256-cbc -pbkdf2` одним пайпом. Незашифрований дамп на диск не пишеться ніколи. Файл `nri-YYYY-MM-DDTHHMMZ.sql.gz.enc` у volume `backups`.
 - Якщо контейнер стартував після 03:30, а сьогоднішнього бекапу ще немає, бекап робиться одразу. Якщо бекап не вдався, наступна спроба буде наступного дня (у лозі `ERROR`).
 - **Локальна ротація:** 30 останніх щоденних у корені volume + 12 місячних у `monthly/` (перша копія місяця: зазвичай бекап 1-го числа, інакше перший наявний; повторний запуск за той самий місяць копію не дублює). Стара папка `weekly/` зі схеми 7+4 скриптом більше не наповнюється й не чиститься; якщо вона є, її можна видалити вручну.
-- **Копія поза сервером:** Cloudflare R2 або Backblaze B2 (S3-API) через `rclone`, префікс `<bucket>/nri/`: `daily/` (файли старші за 30 днів видаляються) і `monthly/` (та сама логіка «перша копія місяця», видаляються старші за 365 днів; якщо перелік `monthly/` не вдався, у лозі `WARN: off-site monthly listing failed`, і місячну копію цього разу пропущено — наступний запуск її докладе). Старі файли в корені `nri/` (План 13) видаляються за правилом 30 днів. Якщо `BACKUP_S3_*` не задано, бекап лишається тільки локально, а в лозі буде `WARN: off-site copy disabled`. Якщо задано лише частину змінних, це `ERROR` і ненульовий код (локальний бекап при цьому зберігається).
-- **Обсяг:** дамп ≈3,8 МБ, після gzip ≈0,4 МБ. Повний набір (30 щоденних + 12 місячних) ≈17 МБ локально й стільки ж віддалено, тобто безкоштовних 10 ГБ вистачає з величезним запасом.
+- **Копія поза сервером:** Cloudflare R2 (S3-API, безкоштовний план) через `rclone`, префікс `<R2_BACKUP_BUCKET>/nri/`: `daily/` (файли старші за 30 днів видаляються) і `monthly/` (та сама логіка «перша копія місяця», видаляються старші за 365 днів; якщо перелік `monthly/` не вдався, у лозі `WARN: off-site monthly listing failed`, і місячну копію цього разу пропущено — наступний запуск її докладе). Старі файли в корені `nri/` (План 13) видаляються за правилом 30 днів. Якщо `R2_*` не задано, бекап лишається тільки локально, а в лозі буде `WARN: off-site copy disabled`. Якщо задано лише частину змінних, це `ERROR` і ненульовий код (локальний бекап при цьому зберігається).
+- **Обсяг:** дамп ≈3,8 МБ, після gzip ≈0,4 МБ. Повний набір (30 щоденних + 12 місячних) ≈17 МБ локально й стільки ж віддалено, тобто безкоштовних 10 ГБ R2 вистачає з величезним запасом (ліміти й операції — у [logging.md](logging.md#безкоштовний-план-r2)).
 - **Недописані файли:** бекап пишеться в `.nri-…partial` і перейменовується лише після перевірки цілісності. `.partial`, що лишився від обірваного запуску (kill, OOM, вимкнення сервера) і не змінювався понад 10 хв, видаляється на старті наступного бекапу (у лозі `removed stale partial`).
 - **Зупинка сервісу** (`docker compose stop`, оновлення) чекає до 10 хв (`stop_grace_period`), щоб бекап, що вже йде, завершився.
 - **Щонеділі о 04:30 UTC** — перевірка відновлення (див. нижче).
@@ -36,21 +36,26 @@ GRANT ALL PRIVILEGES ON `nri\_restore\_check`.* TO 'backup'@'%';
 docker compose -f docker-compose.prod.yml exec mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'
 ```
 
-## Бакет поза сервером (безкоштовно)
+## Бакет у Cloudflare R2 (безкоштовно)
 
-**Cloudflare R2** (10 ГБ безкоштовно; Cloudflare може попросити прив'язати картку для активації R2):
-1. Dashboard → R2 → Create bucket (наприклад, `nri-backups`).
-2. R2 → Manage API tokens → Create API token: дозвіл **Object Read & Write**, лише для цього бакета.
-3. Збережіть Access Key ID і Secret Access Key. Endpoint: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`, регіон `auto`.
+Бекапи й [архів логів](logging.md) лежать в одному акаунті Cloudflare R2, але в **різних бакетах**, щоб ключ збирача логів не мав доступу до бекапів. Безкоштовного плану (10 ГБ) вистачає на обидва; Cloudflare може попросити прив'язати картку для активації R2.
 
-**Backblaze B2** (10 ГБ безкоштовно, без картки):
-1. Buckets → Create a Bucket, тип **Private**. У Lifecycle Settings виберіть **Keep only the last version of the file**, бо інакше видалені файли лишаються прихованими версіями й займають місце.
-2. Application Keys → Add a New Application Key: доступ лише до цього бакета, Read and Write.
-3. `keyID` → access key, `applicationKey` → secret. Endpoint вказано на сторінці бакета: `https://s3.<регіон>.backblazeb2.com`, регіон — наприклад `eu-central-003`.
+1. Dashboard → R2 → **Create bucket**, наприклад `nri-backups`; Location — Automatic або підказка Western Europe. Правило життєвого циклу тут не потрібне: старі копії видаляє сам скрипт (30 / 365 днів).
+2. ID акаунта — R2 → Account details (32 символи) → `R2_ACCOUNT_ID`. Адреса S3-API складається сама: `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com`, регіон `auto`.
+
+### Ключі R2
+
+R2 → **Manage API tokens** → Create API token. Кожен ключ — лише для потрібних бакетів («Apply to specific buckets only»); Access Key ID і Secret Access Key показуються один раз.
+
+| Ключ          | Дозвіл              | Бакети          | Кому                                     |
+| ------------- | ------------------- | --------------- | ---------------------------------------- |
+| `R2_BACKUP_*` | Object Read & Write | бекапів         | контейнер `backup` (кореневий `.env`)    |
+| `R2_LOGS_*`   | Object Read & Write | логів           | Vector і `logs-prune` (кореневий `.env`) |
+| `R2_READ_*`   | Object Read only    | бекапів і логів | бекенд, перевірки стану (`backend/.env`) |
 
 ## Змінні (кореневий `.env`, див. `.env.template`)
 
-`BACKUP_PASSPHRASE`, `BACKUP_DB_USER` (за замовчуванням `backup`), `BACKUP_DB_PASSWORD`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_REGION` (необов'язково).
+`BACKUP_PASSPHRASE`, `BACKUP_DB_USER` (за замовчуванням `backup`), `BACKUP_DB_PASSWORD`, `R2_ACCOUNT_ID`, `R2_BACKUP_BUCKET`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`.
 
 Збережіть копію `BACKUP_PASSPHRASE` поза сервером (наприклад, у менеджері паролів), бо без неї бекапи не розшифрувати.
 
@@ -87,7 +92,7 @@ docker compose -f docker-compose.prod.yml run --rm -T --entrypoint sh backup -c 
 docker compose -f docker-compose.prod.yml start backend bot
 ```
 
-З копії в R2/B2 (на будь-якій машині з OpenSSL ≥ 1.1.1): завантажте файл з дашборда бакета, задайте `BACKUP_PASSPHRASE` в оточенні й виконайте:
+З копії в R2 (на будь-якій машині з OpenSSL ≥ 1.1.1): завантажте файл з дашборда бакета (R2 → бакет бекапів → Objects → `nri/daily/` або `nri/monthly/`), задайте `BACKUP_PASSPHRASE` в оточенні й виконайте:
 
 ```sh
 openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in nri-...sql.gz.enc | gzip -dc | mysql -h <хост> -u <користувач> -p nri

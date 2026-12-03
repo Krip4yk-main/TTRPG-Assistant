@@ -3,7 +3,7 @@ import { httpProbe, type ProbeFailure } from './probe.js';
 import type { CheckContext } from './model.js';
 
 /**
- * Мінімальний S3-клієнт для перевірок (R2/B2 через S3-API): лише `ListObjectsV2` з підписом
+ * Мінімальний S3-клієнт для перевірок (Cloudflare R2 через S3-API): лише `ListObjectsV2` з підписом
  * AWS Signature V4, без SDK. Ключі ніколи не потрапляють у результат чи помилку.
  */
 export type S3Target = {
@@ -11,8 +11,10 @@ export type S3Target = {
   bucket: string;
   accessKeyId: string;
   secretAccessKey: string;
-  region?: string | undefined;
 };
+
+/** Регіон підпису Cloudflare R2 — завжди `auto`. */
+export const R2_SIGNING_REGION = 'auto';
 
 export type S3Object = { key: string; lastModified: number };
 
@@ -41,13 +43,6 @@ export const uriEncode = (s: string): string =>
     /[!'()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-
-/** Регіон підпису: заданий, із адреси B2 (`s3.<регіон>.backblazeb2.com`), інакше `auto` (R2). */
-export function signingRegion(endpoint: string, region?: string): string {
-  if (region) return region;
-  const m = /^s3\.([a-z0-9-]+)\.backblazeb2\.com$/i.exec(new URL(endpoint).hostname);
-  return m ? m[1]!.toLowerCase() : 'auto';
-}
 
 export type SignInput = {
   method: string;
@@ -148,7 +143,7 @@ async function listPage(
     host: base.host,
     path,
     query,
-    region: signingRegion(target.endpoint, target.region),
+    region: R2_SIGNING_REGION,
     accessKeyId: target.accessKeyId,
     secretAccessKey: target.secretAccessKey,
     amzDate: amzDateOf(Date.now()),

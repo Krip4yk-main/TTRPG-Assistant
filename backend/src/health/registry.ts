@@ -1,5 +1,4 @@
 import type { Env } from '../config/env.js';
-import { storageProvider } from './providers.js';
 import { failureResult, httpProbe, httpStatusResult, okResult } from './probe.js';
 import { s3List, type S3ListResult, type S3Target } from './s3.js';
 import {
@@ -32,36 +31,25 @@ const googleConfigured = (env: Env): boolean =>
 const discordConfigured = (env: Env): boolean =>
   Boolean(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET);
 
-function backupTarget(env: Env): S3Target | null {
-  const {
-    BACKUP_S3_ENDPOINT,
-    BACKUP_S3_BUCKET,
-    BACKUP_S3_ACCESS_KEY_ID,
-    BACKUP_S3_SECRET_ACCESS_KEY,
-  } = env;
-  if (!BACKUP_S3_ENDPOINT || !BACKUP_S3_BUCKET || !BACKUP_S3_ACCESS_KEY_ID) return null;
-  if (!BACKUP_S3_SECRET_ACCESS_KEY) return null;
+/** Адреса S3-API Cloudflare R2 для акаунта. */
+export const r2Endpoint = (accountId: string): string =>
+  `https://${accountId.toLowerCase()}.r2.cloudflarestorage.com`;
+
+/** Бакет R2 з ключем бекенду лише на читання; чогось не задано — сервіс «не підключено». */
+function r2Target(env: Env, bucket: string | undefined): S3Target | null {
+  const { R2_ACCOUNT_ID, R2_READ_ACCESS_KEY_ID, R2_READ_SECRET_ACCESS_KEY } = env;
+  if (!R2_ACCOUNT_ID || !bucket || !R2_READ_ACCESS_KEY_ID || !R2_READ_SECRET_ACCESS_KEY)
+    return null;
   return {
-    endpoint: BACKUP_S3_ENDPOINT,
-    bucket: BACKUP_S3_BUCKET,
-    accessKeyId: BACKUP_S3_ACCESS_KEY_ID,
-    secretAccessKey: BACKUP_S3_SECRET_ACCESS_KEY,
-    region: env.BACKUP_S3_REGION,
+    endpoint: r2Endpoint(R2_ACCOUNT_ID),
+    bucket,
+    accessKeyId: R2_READ_ACCESS_KEY_ID,
+    secretAccessKey: R2_READ_SECRET_ACCESS_KEY,
   };
 }
 
-function logArchiveTarget(env: Env): S3Target | null {
-  const { LOG_ARCHIVE_ENDPOINT, LOG_ARCHIVE_BUCKET, LOG_ARCHIVE_ACCESS_KEY_ID } = env;
-  if (!LOG_ARCHIVE_ENDPOINT || !LOG_ARCHIVE_BUCKET || !LOG_ARCHIVE_ACCESS_KEY_ID) return null;
-  if (!env.LOG_ARCHIVE_SECRET_ACCESS_KEY) return null;
-  return {
-    endpoint: LOG_ARCHIVE_ENDPOINT,
-    bucket: LOG_ARCHIVE_BUCKET,
-    accessKeyId: LOG_ARCHIVE_ACCESS_KEY_ID,
-    secretAccessKey: env.LOG_ARCHIVE_SECRET_ACCESS_KEY,
-    region: env.LOG_ARCHIVE_REGION,
-  };
-}
+const backupTarget = (env: Env): S3Target | null => r2Target(env, env.R2_BACKUP_BUCKET);
+const logArchiveTarget = (env: Env): S3Target | null => r2Target(env, env.R2_LOGS_BUCKET);
 
 /** Каталог щоденних бекапів у бакеті (як у scripts/ops/backup.sh: `nri/daily/`). */
 export const BACKUP_DAILY_PREFIX = 'nri/daily/';
@@ -299,21 +287,11 @@ export const SERVICES: readonly ServiceDef[] = [
     required: false,
     source: 'polled',
     isConfigured: (env) => backupTarget(env) !== null,
-    provider: (env) => storageProvider(env.BACKUP_S3_ENDPOINT),
+    provider: () => 'cloudflare',
     async check(ctx) {
       const res = await listBackups(ctx);
       return res.ok ? okResult(res.latencyMs) : listFailure(res);
     },
-  },
-  {
-    // Доступність Axiom (без токена: бекенд його не має; доставку робить Vector).
-    id: 'logs_axiom',
-    kind: 'external',
-    required: false,
-    source: 'polled',
-    isConfigured: (env) => Boolean(env.AXIOM_DATASET),
-    provider: () => 'axiom',
-    check: (ctx) => reachable(ctx, ctx.env.AXIOM_URL),
   },
   {
     // Архів логів: найновіший файл за сьогодні/вчора (`<prefix>/date=РРРР-ММ-ДД/`).
@@ -322,10 +300,10 @@ export const SERVICES: readonly ServiceDef[] = [
     required: false,
     source: 'polled',
     isConfigured: (env) => logArchiveTarget(env) !== null,
-    provider: (env) => storageProvider(env.LOG_ARCHIVE_ENDPOINT),
+    provider: () => 'cloudflare',
     async check(ctx) {
       const target = logArchiveTarget(ctx.env)!;
-      const prefix = ctx.env.LOG_ARCHIVE_PREFIX.replace(/\/+$/, '');
+      const prefix = ctx.env.R2_LOGS_PREFIX.replace(/\/+$/, '');
       const now = Date.now();
       // Від сьогодні назад, доки не знайдемо файл: зазвичай — один перелік.
       let latency = 0;

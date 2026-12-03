@@ -48,9 +48,9 @@ services:
       timeout: 3s
       retries: 20
 
-  # Збирач логів (План 23): контейнери -> Axiom + щодобовий архів у R2/B2. Лише за профілем logs:
+  # Збирач логів (План 23): контейнери -> архів у Cloudflare R2 (180 днів). Лише за профілем logs:
   #   docker compose -f docker-compose.yml --profile logs up -d vector
-  # Потребує AXIOM_* і LOG_ARCHIVE_* у кореневому .env (обидві групи); compose їх не перевіряє (рахує змінні й без профілю), порожні зупинить сам Vector при завантаженні конфігу.
+  # Потребує R2_ACCOUNT_ID і R2_LOGS_* у кореневому .env; compose їх не перевіряє (рахує змінні й без профілю), порожні зупинить сам Vector при завантаженні конфігу.
   # Docker-сокет змонтовано для читання списку/логів контейнерів: це фактично доступ до Docker на
   # хості, тому образ закріплено тегом. Див. docs/ops/logging.md. Збирач не збирає власні логи.
   vector:
@@ -62,15 +62,11 @@ services:
       # Підстановка змінних у конфіг (вимкнена в Vector за замовчуванням)
       VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: 'true'
       DEPLOY_ENV: ${DEPLOY_ENV:-prod}
-      AXIOM_TOKEN: ${AXIOM_TOKEN:-}
-      AXIOM_DATASET: ${AXIOM_DATASET:-}
-      AXIOM_URL: ${AXIOM_URL:-https://api.axiom.co}
-      LOG_ARCHIVE_BUCKET: ${LOG_ARCHIVE_BUCKET:-}
-      LOG_ARCHIVE_ENDPOINT: ${LOG_ARCHIVE_ENDPOINT:-}
-      LOG_ARCHIVE_REGION: ${LOG_ARCHIVE_REGION:-auto}
-      LOG_ARCHIVE_ACCESS_KEY_ID: ${LOG_ARCHIVE_ACCESS_KEY_ID:-}
-      LOG_ARCHIVE_SECRET_ACCESS_KEY: ${LOG_ARCHIVE_SECRET_ACCESS_KEY:-}
-      LOG_ARCHIVE_PREFIX: ${LOG_ARCHIVE_PREFIX:-logs}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_LOGS_BUCKET: ${R2_LOGS_BUCKET:-}
+      R2_LOGS_ACCESS_KEY_ID: ${R2_LOGS_ACCESS_KEY_ID:-}
+      R2_LOGS_SECRET_ACCESS_KEY: ${R2_LOGS_SECRET_ACCESS_KEY:-}
+      R2_LOGS_PREFIX: ${R2_LOGS_PREFIX:-logs}
     volumes:
       - ./ops/vector/vector.yaml:/etc/vector/vector.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseGoogleCloud, parseStatuspage, storageProvider } from '../../src/health/providers.js';
-import { parseListObjects, signV4, signingRegion, uriEncode } from '../../src/health/s3.js';
+import { parseGoogleCloud, parseStatuspage } from '../../src/health/providers.js';
+import { r2Endpoint } from '../../src/health/registry.js';
+import { parseListObjects, signV4, uriEncode } from '../../src/health/s3.js';
 
 describe('S3 Signature V4', () => {
   it('matches the AWS documentation example (GET Bucket, list objects)', () => {
@@ -31,10 +32,8 @@ describe('S3 Signature V4', () => {
     );
   });
 
-  it('signing region: explicit, from a B2 endpoint, otherwise auto (R2)', () => {
-    expect(signingRegion('https://acct.r2.cloudflarestorage.com', 'eu')).toBe('eu');
-    expect(signingRegion('https://s3.us-west-004.backblazeb2.com')).toBe('us-west-004');
-    expect(signingRegion('https://acct.r2.cloudflarestorage.com')).toBe('auto');
+  it('R2 address from the account ID', () => {
+    expect(r2Endpoint('0F'.repeat(16))).toBe(`https://${'0f'.repeat(16)}.r2.cloudflarestorage.com`);
   });
 
   it('parses ListObjectsV2 keys and dates', () => {
@@ -66,12 +65,5 @@ describe('provider status pages', () => {
       'major_outage',
     );
     expect(parseGoogleCloud('{}')).toBe('unknown');
-  });
-
-  it('storage provider from the endpoint', () => {
-    expect(storageProvider('https://acct.r2.cloudflarestorage.com')).toBe('cloudflare');
-    expect(storageProvider('https://s3.eu-central-003.backblazeb2.com')).toBe('backblaze');
-    expect(storageProvider('https://minio.example')).toBeNull();
-    expect(storageProvider(undefined)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
-# Збирач логів (План 23) для Kubernetes (DaemonSet; розгортає Кейн): поди НРІ -> Axiom (пошук ~30 днів)
-# і щодобовий архів у R2/B2 (180 днів). Ті самі перетворення й приймачі, що в vector.yaml (docker-compose);
+# Збирач логів (План 23) для Kubernetes (DaemonSet; розгортає Кейн): поди НРІ -> архів у Cloudflare R2
+# (180 днів — правило життєвого циклу бакета). Ті самі перетворення й приймач, що в vector.yaml (docker-compose);
 # відрізняється лише джерело: логи подів з kubelet (/var/log/pods) через kubernetes_logs.
 # Потрібні: DaemonSet з образом timberio/vector (тег — як у docker-compose.prod.yml), hostPath /var/log
 # (лише читання; на Docker-runtime ще /var/lib/docker/containers) і hostPath /var/lib/vector для
@@ -38,30 +38,19 @@ transforms:
       if !exists(.env) { .env = "${DEPLOY_ENV:-prod}" }
 
 sinks:
-  axiom:
-    type: axiom
-    inputs: [normalize]
-    # API-токен Axiom (Settings -> API tokens) із правом Ingest лише на цей датасет.
-    token: '${AXIOM_TOKEN:?AXIOM_TOKEN required}'
-    dataset: '${AXIOM_DATASET:?AXIOM_DATASET required}'
-    url: '${AXIOM_URL:-https://api.axiom.co}'
-    buffer:
-      type: disk
-      max_size: 536870912
-      when_full: drop_newest
-
   archive:
     type: aws_s3
     inputs: [normalize]
-    bucket: '${LOG_ARCHIVE_BUCKET:?LOG_ARCHIVE_BUCKET required}'
-    endpoint: '${LOG_ARCHIVE_ENDPOINT:?LOG_ARCHIVE_ENDPOINT required}'
-    region: '${LOG_ARCHIVE_REGION:-auto}'
+    # Cloudflare R2 (S3-API): бакет логів і ключ «Object Read & Write» лише для нього.
+    bucket: '${R2_LOGS_BUCKET:?R2_LOGS_BUCKET required}'
+    endpoint: 'https://${R2_ACCOUNT_ID:?R2_ACCOUNT_ID required}.r2.cloudflarestorage.com'
+    region: auto
     force_path_style: true
     auth:
-      access_key_id: '${LOG_ARCHIVE_ACCESS_KEY_ID:?LOG_ARCHIVE_ACCESS_KEY_ID required}'
-      secret_access_key: '${LOG_ARCHIVE_SECRET_ACCESS_KEY:?LOG_ARCHIVE_SECRET_ACCESS_KEY required}'
+      access_key_id: '${R2_LOGS_ACCESS_KEY_ID:?R2_LOGS_ACCESS_KEY_ID required}'
+      secret_access_key: '${R2_LOGS_SECRET_ACCESS_KEY:?R2_LOGS_SECRET_ACCESS_KEY required}'
     # Щодобові «папки»: <prefix>/date=РРРР-ММ-ДД/<час>-<uuid>.log.gz
-    key_prefix: '${LOG_ARCHIVE_PREFIX:-logs}/date=%Y-%m-%d/'
+    key_prefix: '${R2_LOGS_PREFIX:-logs}/date=%Y-%m-%d/'
     compression: gzip
     encoding:
       codec: json

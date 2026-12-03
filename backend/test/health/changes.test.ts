@@ -271,7 +271,7 @@ describe('health monitor', () => {
     const logged = JSON.stringify(info.mock.calls);
     expect(logged).toContain('health: state changed');
     expect(logged).not.toContain(FAKE_TG_TOKEN);
-    expect(logged).not.toContain('backblazeb2');
+    expect(logged).not.toContain('cloudflarestorage');
     expect(await redis.hlen(HEALTH_RESULTS_KEY)).toBeGreaterThan(0);
   });
 });

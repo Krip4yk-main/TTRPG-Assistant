@@ -18,27 +18,25 @@ describe('health env (План 25)', () => {
     expect(() => loadEnv({ ...base, HEALTH_TOKEN: 'short' })).toThrow(/HEALTH_TOKEN/);
   });
 
-  it('defaults: Axiom URL, log archive prefix, Cloudflare off', () => {
+  it('defaults: log archive prefix in R2, Cloudflare off', () => {
     const env = loadEnv(base);
-    expect(env.AXIOM_URL).toBe('https://api.axiom.co');
-    expect(env.LOG_ARCHIVE_PREFIX).toBe('logs');
+    expect(env.R2_LOGS_PREFIX).toBe('logs');
     expect(env.CLOUDFLARE_PROXIED).toBe(false);
   });
 
-  it('storage endpoints must be https', () => {
-    expect(() => loadEnv({ ...base, BACKUP_S3_ENDPOINT: 'http://x.example' })).toThrow(
-      /BACKUP_S3_ENDPOINT/,
-    );
-    expect(() => loadEnv({ ...base, LOG_ARCHIVE_ENDPOINT: 'ftp://x.example' })).toThrow(
-      /LOG_ARCHIVE_ENDPOINT/,
-    );
+  it('R2 account ID: 32 hex characters (empty = not set), not an address', () => {
+    expect(loadEnv({ ...base, R2_ACCOUNT_ID: '' }).R2_ACCOUNT_ID).toBeUndefined();
+    const id = '0f'.repeat(16);
+    expect(loadEnv({ ...base, R2_ACCOUNT_ID: id }).R2_ACCOUNT_ID).toBe(id);
+    for (const bad of ['https://x.r2.cloudflarestorage.com', 'abc', 'g'.repeat(32)]) {
+      expect(() => loadEnv({ ...base, R2_ACCOUNT_ID: bad })).toThrow(/R2_ACCOUNT_ID/);
+    }
   });
 
   it('health token and storage secrets are masked in logs', () => {
     const vals = {
       HEALTH_TOKEN: 'a'.repeat(32),
-      BACKUP_S3_SECRET_ACCESS_KEY: ['b', 'secret'].join('-'),
-      LOG_ARCHIVE_SECRET_ACCESS_KEY: ['c', 'secret'].join('-'),
+      R2_READ_SECRET_ACCESS_KEY: ['b', 'secret'].join('-'),
     };
     const secrets = logSecrets(loadEnv({ ...base, ...vals }));
     for (const v of Object.values(vals)) expect(secrets).toContain(v);

@@ -18,7 +18,7 @@ RUN sed -i 's/\r$//' /opt/backup/*.sh \
 # від UID: Kubernetes може запустити його з довільним (runAsUser / fsGroup / OpenShift) — тому
 # /backups належить групі 0 і групово-записуваний, а пишемо лише в BACKUP_DIR (змонтований том)
 # і TMPDIR. HOME=/tmp — щоб rclone/openssl не шукали домашній каталог неіснуючого користувача.
-# Усе налаштовується лише змінними оточення (.env): BACKUP_*, BACKUP_S3_*, BACKUP_ENABLED.
+# Усе налаштовується лише змінними оточення (.env): BACKUP_*, R2_* (Cloudflare R2), BACKUP_ENABLED.
 USER 999
 ENV BACKUP_DIR=/backups TMPDIR=/tmp HOME=/tmp XDG_CACHE_HOME=/tmp
 VOLUME ["/backups"]

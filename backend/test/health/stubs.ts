@@ -5,11 +5,13 @@ import type { TlsInfo, TlsProbe } from '../../src/health/tls.js';
 
 /** Фальшиві секрети збираються під час виконання (без рядків, схожих на справжні токени). */
 export const FAKE_TG_TOKEN = ['123456789', 'X'.repeat(35)].join(':');
-export const FAKE_S3_SECRET = ['fake', 's3', 'secret', 'q'.repeat(24)].join('-');
-export const FAKE_ARCHIVE_SECRET = ['fake', 'archive', 'secret', 'w'.repeat(24)].join('-');
+/** Ключ бекенду для R2 лише на читання (бекапи й архів логів). */
+export const FAKE_S3_SECRET = ['fake', 'r2', 'read', 'secret', 'q'.repeat(24)].join('-');
 
-export const BACKUP_ENDPOINT = 'https://acct.r2.cloudflarestorage.com';
-export const ARCHIVE_ENDPOINT = 'https://s3.us-west-004.backblazeb2.com';
+/** ID акаунта Cloudflare (32 шістнадцяткові символи) і маршрути заглушки до бакетів R2. */
+export const R2_ACCOUNT = 'a'.repeat(32);
+export const BACKUP_ROUTE = `${R2_ACCOUNT}.r2.cloudflarestorage.com/backup-bucket`;
+export const LOGS_ROUTE = `${R2_ACCOUNT}.r2.cloudflarestorage.com/logs-bucket`;
 
 /** Усі сервіси підключені. */
 export const FULL_ENV: Partial<Env> = {
@@ -19,17 +21,12 @@ export const FULL_ENV: Partial<Env> = {
   GOOGLE_CLIENT_SECRET: ['fake', 'google', 'secret'].join('-'),
   DISCORD_CLIENT_ID: 'discord-client-id',
   DISCORD_CLIENT_SECRET: ['fake', 'discord', 'secret'].join('-'),
-  BACKUP_S3_ENDPOINT: BACKUP_ENDPOINT,
-  BACKUP_S3_BUCKET: 'backup-bucket',
-  BACKUP_S3_ACCESS_KEY_ID: 'fake-backup-key-id',
-  BACKUP_S3_SECRET_ACCESS_KEY: FAKE_S3_SECRET,
-  AXIOM_DATASET: 'nri',
-  AXIOM_URL: 'https://api.axiom.co',
-  LOG_ARCHIVE_ENDPOINT: ARCHIVE_ENDPOINT,
-  LOG_ARCHIVE_BUCKET: 'logs-bucket',
-  LOG_ARCHIVE_ACCESS_KEY_ID: 'fake-archive-key-id',
-  LOG_ARCHIVE_SECRET_ACCESS_KEY: FAKE_ARCHIVE_SECRET,
-  LOG_ARCHIVE_PREFIX: 'logs',
+  R2_ACCOUNT_ID: R2_ACCOUNT,
+  R2_BACKUP_BUCKET: 'backup-bucket',
+  R2_LOGS_BUCKET: 'logs-bucket',
+  R2_LOGS_PREFIX: 'logs',
+  R2_READ_ACCESS_KEY_ID: 'fake-r2-read-key-id',
+  R2_READ_SECRET_ACCESS_KEY: FAKE_S3_SECRET,
   PUBLIC_BASE_URL: 'https://nri.example',
   CLOUDFLARE_PROXIED: true,
   HEALTH_FRONTEND_URL: 'http://frontend:8080/',
@@ -66,12 +63,11 @@ export function happyRoutes(): Record<string, Handler> {
     'cdn.discordapp.com/': () => new Response(null, { status: 404 }),
     'lh3.googleusercontent.com/': () => new Response(null, { status: 404 }),
     't.me/': () => new Response(null, { status: 200 }),
-    'acct.r2.cloudflarestorage.com/backup-bucket': () =>
+    [BACKUP_ROUTE]: () =>
       new Response(
         listXml([{ key: backupKey(Date.now() - 2 * 3_600_000), at: Date.now() - 2 * 3_600_000 }]),
       ),
-    'api.axiom.co/': () => new Response('not found', { status: 404 }),
-    's3.us-west-004.backblazeb2.com/logs-bucket': (url) =>
+    [LOGS_ROUTE]: (url) =>
       new Response(
         url.searchParams.get('prefix')?.includes(new Date().toISOString().slice(0, 10))
           ? listXml([{ key: 'logs/date=x/a.log.gz', at: Date.now() - 30 * 60_000 }])
@@ -83,7 +79,6 @@ export function happyRoutes(): Record<string, Handler> {
     'frontend:8080/': () => new Response('<!doctype html>'),
     'discordstatus.com/api/v2/status.json': () => json({ status: { indicator: 'none' } }),
     'www.cloudflarestatus.com/api/v2/status.json': () => json({ status: { indicator: 'none' } }),
-    'status.axiom.co/api/v2/status.json': () => json({ status: { indicator: 'none' } }),
     'status.cloud.google.com/incidents.json': () =>
       json([{ end: '2026-01-01T00:00:00Z', severity: 'high' }]),
   };

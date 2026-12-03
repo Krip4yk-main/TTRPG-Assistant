@@ -40,9 +40,9 @@ kill -TERM "$pid" 2>/dev/null
 wait "$pid" 2>/dev/null && ok "disabled scheduler idles and stops on SIGTERM" || bad "disabled scheduler idles and stops on SIGTERM"
 
 # 5. Чистка архіву логів: без змінних чи з порожнім префіксом нічого не видаляє.
-out="$(env -u LOG_ARCHIVE_BUCKET bash "$HERE/logs-prune.sh" once 2>&1)" && rc=0 || rc=$?
-if [ "$rc" -ne 0 ] && echo "$out" | grep -q LOG_ARCHIVE_BUCKET; then ok "logs-prune refuses without settings"; else bad "logs-prune refuses without settings"; fi
-out="$(LOG_ARCHIVE_BUCKET=b LOG_ARCHIVE_ENDPOINT=https://x.invalid LOG_ARCHIVE_ACCESS_KEY_ID=x LOG_ARCHIVE_SECRET_ACCESS_KEY=x   LOG_ARCHIVE_PREFIX=/ bash "$HERE/logs-prune.sh" once 2>&1)" && rc=0 || rc=$?
-if [ "$rc" -ne 0 ] && echo "$out" | grep -q LOG_ARCHIVE_PREFIX; then ok "logs-prune refuses an empty prefix"; else bad "logs-prune refuses an empty prefix"; fi
+out="$(env -u R2_LOGS_BUCKET R2_ACCOUNT_ID=x bash "$HERE/logs-prune.sh" once 2>&1)" && rc=0 || rc=$?
+if [ "$rc" -ne 0 ] && echo "$out" | grep -q R2_LOGS_BUCKET; then ok "logs-prune refuses without settings"; else bad "logs-prune refuses without settings"; fi
+out="$(R2_ACCOUNT_ID=x R2_LOGS_BUCKET=b R2_LOGS_ACCESS_KEY_ID=x R2_LOGS_SECRET_ACCESS_KEY=x R2_LOGS_PREFIX=/ bash "$HERE/logs-prune.sh" once 2>&1)" && rc=0 || rc=$?
+if [ "$rc" -ne 0 ] && echo "$out" | grep -q R2_LOGS_PREFIX; then ok "logs-prune refuses an empty prefix"; else bad "logs-prune refuses an empty prefix"; fi
 
 exit "$fail"

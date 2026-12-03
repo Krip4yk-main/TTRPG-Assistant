@@ -111,7 +111,7 @@ curl -s http://127.0.0.1:3000/api/health        # повна перевірка:
 
 ## Логи (необов'язково)
 
-Застосунки й так пишуть JSON-логи в stdout із ротацією Docker (10 МБ × 5). Щоб зберігати їх і шукати (Axiom ~30 днів + архів R2/B2 на 180 днів), задайте в `.env` ключі `AXIOM_*` і `LOG_ARCHIVE_*` та запустіть `docker compose -f docker-compose.prod.yml --profile logs up -d vector logs-prune`. Без профілю ключі не потрібні. Докладно (запити, архів, збої) — [logging.md](logging.md).
+Застосунки й так пишуть JSON-логи в stdout із ротацією Docker (10 МБ × 5). Щоб зберігати їх 180 днів в архіві Cloudflare R2, задайте в `.env` ключі `R2_ACCOUNT_ID` і `R2_LOGS_*` та запустіть `docker compose -f docker-compose.prod.yml --profile logs up -d vector logs-prune`. Без профілю ключі не потрібні. Докладно (запити, архів, збої) — [logging.md](logging.md).
 
 ## Правові сторінки й дані (План 38)
 
