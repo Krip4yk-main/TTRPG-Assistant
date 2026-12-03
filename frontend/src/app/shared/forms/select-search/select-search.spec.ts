@@ -151,4 +151,30 @@ describe('SelectSearch', () => {
     await openOptions(many, settle);
     expect(visible(many)).toHaveLength(4);
   });
+
+  it('multiple: after a click on an option the focus is back in the search (no hidden picks)', async () => {
+    const many = el.querySelector<HTMLElement>('mat-select.many')!;
+    const options = await openOptions(many, settle);
+    await type(many, 'savage');
+    options.find((o) => o.textContent!.includes('Savage'))!.click();
+    await settle();
+    expect(host.many.value).toEqual([1, 3]);
+    expect(document.activeElement?.classList.contains('nri-select-search-input')).toBe(true);
+    // Клавіша на полі (якщо фокус таки там) іде в пошук, а не до прихованих пунктів.
+    many.focus();
+    key(many, 'ArrowDown');
+    await settle();
+    expect(document.activeElement?.classList.contains('nri-select-search-input')).toBe(true);
+  });
+
+  it('Escape returns focus to the field; the search is not a Tab stop', async () => {
+    const one = el.querySelector<HTMLElement>('mat-select.one')!;
+    await openOptions(one, settle);
+    const input = panelOf(one).querySelector<HTMLInputElement>('.nri-select-search-input')!;
+    expect(input.tabIndex).toBe(-1);
+    expect(input.getAttribute('role')).toBe('combobox');
+    key(input, 'Escape');
+    await settle();
+    expect(document.activeElement).toBe(one);
+  });
 });

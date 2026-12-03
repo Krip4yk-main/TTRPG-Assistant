@@ -1,12 +1,19 @@
 <label class="nri-select-search-row">
   <mat-icon class="nri-select-search-icon" aria-hidden="true">search</mat-icon>
+  <!-- tabindex="-1": Tab із пошуку йде до наступного поля форми, а не в саме поле пошуку. -->
   <input
     #input
     class="nri-select-search-input"
     type="text"
+    tabindex="-1"
+    role="combobox"
+    aria-autocomplete="list"
+    aria-expanded="true"
     autocomplete="off"
     spellcheck="false"
     [value]="query()"
+    [attr.aria-controls]="panelId() || null"
+    [attr.aria-activedescendant]="activeId()"
     [attr.placeholder]="'common.listSearch' | translate"
     [attr.aria-label]="'common.listSearch' | translate"
     (input)="setQuery(input.value)"
@@ -14,7 +21,15 @@
   />
 </label>
 @if (empty()) {
-  <p class="nri-select-search-empty" role="status">
+  <p class="nri-select-search-empty" aria-hidden="true">
     {{ 'common.listSearchEmpty' | translate }}
   </p>
 }
+<!-- Завжди в DOM: зміну тексту зчитувачі екрана оголошують (нова область — ні). -->
+<p class="nri-visually-hidden" role="status">
+  @if (found(); as n) {
+    {{ 'common.listSearchFound' | translate: { n } }}
+  } @else if (found() === 0) {
+    {{ 'common.listSearchEmpty' | translate }}
+  }
+</p>

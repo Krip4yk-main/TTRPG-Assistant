@@ -323,6 +323,16 @@ html .cdk-overlay-dark-backdrop {
   display: none;
 }
 
+// Панель із пошуком: без верхнього відступу (рядок пошуку прилягає до краю), а пункт, до якого
+// прокручують стрілками, не ховається під прилиплим рядком пошуку (48px + межа).
+.mat-mdc-select-panel.mat-mdc-select-panel:has(> nri-select-search) {
+  padding-top: 0;
+
+  .mat-mdc-option {
+    scroll-margin-top: 50px;
+  }
+}
+
 /* Програмний фокус (tabindex="-1") на заголовках і областях повідомлень — без рамки. */
 [tabindex='-1']:focus:not(:focus-visible) {
   outline: none;

@@ -1,34 +1,30 @@
-// Рядок пошуку — шапка самого списку, а не окреме поле: та сама поверхня, відступи й шрифт, що
-// в пунктів, без власної рамки; від пунктів відділяє тонка лінія, у фокусі — лінія акценту.
+// Рядок пошуку — шапка самого списку, а не окреме поле: та сама поверхня, лупа на місці галочок,
+// текст на місці назв пунктів, від пунктів відділяє лінія кольору рамки списку. Верхній відступ
+// панелі прибрано в styles.less (`:has(> nri-select-search)`), тож рядок прилягає до краю.
 :host {
   position: sticky; // лишається вгорі, коли список прокручують
-  top: 0;
+  top: 1px; // під верхньою межею панелі (рамка — outline усередині панелі)
   z-index: 1;
   display: block;
-  margin-top: -8px; // панель має відступ 8px згори — рядок прилягає до краю
+  margin: 1px 1px 0; // фон не перекриває межу панелі зліва, справа й згори
   background-color: var(--mat-select-panel-background-color, var(--mat-sys-surface-container));
 }
 
 .nri-select-search-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px; // як між галочкою й назвою в mat-option
   min-height: 48px;
-  padding: 0 16px; // як у mat-option
-  border-bottom: 1px solid var(--nri-border);
+  padding: 0 15px; // 16px пункту мінус 1px відступу рядка
+  border-bottom: 1px solid var(--nri-overlay-border);
   cursor: text;
-
-  &:focus-within {
-    border-bottom-color: var(--mat-sys-primary);
-    box-shadow: inset 0 -1px 0 var(--mat-sys-primary);
-  }
 }
 
 .nri-select-search-icon {
   flex: none;
-  width: 20px;
-  height: 20px;
-  font-size: 20px;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
   opacity: 0.6;
 }
 
@@ -40,7 +36,7 @@
   font: inherit;
   background: none;
   border: 0;
-  outline: none;
+  outline: none; // фокус видно з курсора: поле у фокусі весь час, поки список відкритий
 
   &::placeholder {
     color: inherit;
