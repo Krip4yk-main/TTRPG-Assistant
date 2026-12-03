@@ -1,0 +1,48 @@
+<mat-form-field
+  appearance="outline"
+  [subscriptSizing]="subscriptSizing()"
+  [floatLabel]="excluded().length ? 'always' : 'auto'"
+  [class.nri-tri-has-excluded]="excluded().length && !included().length"
+>
+  <mat-label>{{ label() }}</mat-label>
+  <!-- Лише «крім»: mat-select порожній — показує заповнювач; він і несе «крім …». -->
+  <mat-select
+    multiple
+    [attr.name]="name() || null"
+    [value]="included()"
+    [placeholder]="
+      excludedText() ? ('common.triSelect.except' | translate: { list: excludedText() }) : ''
+    "
+  >
+    <mat-select-trigger>
+      {{ includedText() }}
+      @if (excludedText()) {
+        <span class="nri-tri-except">{{
+          'common.triSelect.alsoExcept' | translate: { list: excludedText() }
+        }}</span>
+      }
+    </mat-select-trigger>
+    <nri-select-search />
+    @for (o of options(); track o.value) {
+      @if (o.divider) {
+        <div class="nri-tri-divider" role="presentation"></div>
+      }
+      <mat-option
+        [value]="o.value"
+        [class.nri-excluded]="isExcluded(o.value)"
+        [disabled]="isLocked(o.value)"
+        [attr.data-search]="o.search || null"
+        [attr.aria-label]="
+          isExcluded(o.value)
+            ? ('common.triSelect.excludedOption' | translate: { name: o.label })
+            : null
+        "
+        >{{ o.label }}</mat-option
+      >
+    }
+    <p class="nri-tri-hint" aria-hidden="true">{{ 'common.triSelect.hint' | translate }}</p>
+  </mat-select>
+  @if (hint(); as h) {
+    <mat-hint>{{ h }}</mat-hint>
+  }
+</mat-form-field>

@@ -84,7 +84,7 @@
 @if (chips().length) {
   <ul class="chips" [attr.aria-label]="'search.filters.gms.selected' | translate">
     @for (c of chips(); track c.publicId) {
-      <li class="chip" [attr.data-gm]="c.publicId">
+      <li class="chip" [class.excluded]="c.excluded" [attr.data-gm]="c.publicId">
         @if (c.gm?.avatarUrl; as url) {
           @if (!brokenAvatars().has(url)) {
             <img
@@ -98,12 +98,23 @@
             />
           }
         }
-        <span class="name">
+        <!-- Клік по імені: «лише» ↔ «крім» (три стани, як у списках систем і жанрів). -->
+        <button
+          type="button"
+          class="name chip-mode"
+          [attr.aria-pressed]="c.excluded"
+          [attr.aria-label]="
+            (c.excluded ? 'search.filters.gms.excludedToggle' : 'search.filters.gms.includedToggle')
+              | translate: { name: c.gm?.nickname ?? ('search.filters.gms.unknown' | translate) }
+          "
+          (click)="toggle(c.publicId)"
+        >
+          <span class="mode-mark" aria-hidden="true">{{ c.excluded ? '✕' : '✓' }}</span>
           {{ c.gm?.nickname ?? ('search.filters.gms.unknown' | translate) }}
           @if (c.gm?.games === 0) {
             <span class="no-games">{{ 'search.filters.gms.noGames' | translate }}</span>
           }
-        </span>
+        </button>
         <button
           mat-icon-button
           type="button"

@@ -1,0 +1,2 @@
+ALTER TABLE `player_requests` ADD `exclude_system_ids` json DEFAULT (json_array()) NOT NULL;--> statement-breakpoint
+ALTER TABLE `player_requests` ADD `exclude_genre_ids` json DEFAULT (json_array()) NOT NULL;

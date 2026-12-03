@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { INVITES_PER_DAY } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
@@ -74,6 +74,8 @@ describe('my request', () => {
     await db.update(playerRequests).set({ expiresAt: new Date(Date.now() - 1000) });
     expect((await get()).status).toBe('expired');
     expect((await look(u, { systemIds: [999999] })).status).toBe(400);
+    expect((await look(u, { excludeSystemIds: [999999] })).status).toBe(400);
+    expect((await look(u, { excludeGenreIds: [999999] })).status).toBe(400);
     expect((await look(u, { about: 'а'.repeat(501) })).status).toBe(400);
     expect((await call('delete', '/api/me/looking', u.cookie)).body.status).toBe('none');
     expect((await call('get', '/api/me/looking')).status).toBe(401);
@@ -199,6 +201,40 @@ describe('the list', () => {
     expect(players[2].match).toMatchObject({ system: null, format: null, time: 'unknown' });
     expect(players[3].match.format).toBe(false);
     expect(JSON.stringify(players)).not.toContain('birth');
+  });
+
+  it('«не хочу грати в…»: виключена система чи жанр — розбіжність; лише «не хочу» — байдуже', async () => {
+    const gm = await userWithAge(30, 'Майстер');
+    const id = await createGame(gm.cookie, {}, true);
+    const [game] = await db.select().from(games).where(eq(games.id, id));
+    const [other] = await db
+      .select({ id: gameSystems.id })
+      .from(gameSystems)
+      .where(ne(gameSystems.id, game!.systemId!))
+      .limit(1);
+    const no = await userWithAge(25, 'НеХоче');
+    const fine = await userWithAge(25, 'Нормально');
+    const saved = await look(no, {
+      excludeSystemIds: [game!.systemId!],
+      excludeGenreIds: [game!.genreId],
+    });
+    expect(saved.body.request).toMatchObject({
+      excludeSystemIds: [game!.systemId!],
+      excludeGenreIds: [game!.genreId],
+    });
+    await look(fine, { excludeSystemIds: [other!.id] });
+    const { players } = (await list(gm)).body;
+    expect(players.map((x: { player: { nickname: string } }) => x.player.nickname)).toEqual([
+      'Нормально',
+      'НеХоче',
+    ]);
+    expect(players[0].match).toMatchObject({ system: null, genre: null });
+    expect(players[1].match).toMatchObject({ system: false, genre: false });
+    expect(players[1].excludeSystemIds).toEqual([game!.systemId!]);
+    // Старий клієнт без нових полів — порожні списки.
+    const old = await userWithAge(25, 'Старий');
+    const res = await look(old);
+    expect(res.body.request).toMatchObject({ excludeSystemIds: [], excludeGenreIds: [] });
   });
 });
 

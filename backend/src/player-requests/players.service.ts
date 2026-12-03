@@ -152,6 +152,8 @@ export async function listPlayers(
           player: { publicId: u.publicId, nickname: u.nickname, avatarUrl: u.avatarUrl },
           systemIds: r.systemIds,
           genreIds: r.genreIds,
+          excludeSystemIds: r.excludeSystemIds,
+          excludeGenreIds: r.excludeGenreIds,
           format: r.format,
           city,
           kind: r.kind,
@@ -185,11 +187,21 @@ function matchOf(
       ? null
       : (r.format === null || r.format === game.format) &&
         (game.format === 'online' || !r.city || city(r.city) === city(game.city));
+  // «Не хочу» перемагає; без «хочу» гра не з виключених — байдуже (null).
+  const system =
+    game.systemId !== null && r.excludeSystemIds.includes(game.systemId)
+      ? false
+      : r.systemIds.length
+        ? game.systemId !== null && r.systemIds.includes(game.systemId)
+        : null;
+  const genre = r.excludeGenreIds.includes(game.genreId)
+    ? false
+    : r.genreIds.length
+      ? r.genreIds.includes(game.genreId)
+      : null;
   return {
-    system: r.systemIds.length
-      ? game.systemId !== null && r.systemIds.includes(game.systemId)
-      : null,
-    genre: r.genreIds.length ? r.genreIds.includes(game.genreId) : null,
+    system,
+    genre,
     format: place,
     kind: r.kind === null ? null : r.kind === game.kind,
     language: r.language === null ? null : r.language === game.language,

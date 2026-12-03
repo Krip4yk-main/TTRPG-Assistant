@@ -15,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AGE_RATINGS,
   GAME_EXPERIENCE,
@@ -37,7 +37,13 @@ import {
   type SearchFilterState,
 } from '../search-query';
 import { SelectSearch } from '../../../shared/forms/select-search/select-search';
-import { SystemSearchPipe } from '../../../shared/forms/select-search/system-search.pipe';
+import { TriSelect } from '../../../shared/forms/tri-select/tri-select';
+import {
+  genreOptions,
+  systemOptions,
+  systemsToTri,
+  triToSystems,
+} from '../../../shared/forms/tri-select/catalog-options';
 
 export type { EffectiveCalendarMode };
 
@@ -51,7 +57,7 @@ let nextId = 0;
   selector: 'nri-search-filters',
   imports: [
     SelectSearch,
-    SystemSearchPipe,
+    TriSelect,
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,
@@ -103,14 +109,33 @@ export class SearchFilters {
   protected readonly maxRangeDays = MAX_RANGE_DAYS;
 
   protected readonly catalog = this.catalogStore.catalog;
+  private readonly translate = inject(TranslateService);
+  /** Системи для списку з трьома станами + «Інша система» внизу. */
+  protected readonly systemChoices = computed(() =>
+    systemOptions(
+      this.catalog()?.systems ?? [],
+      this.translate.instant('search.filters.otherSystem') as string,
+    ),
+  );
+  protected readonly genreChoices = computed(() =>
+    genreOptions(
+      this.catalog()?.genres ?? [],
+      (slug) => this.translate.instant(`genres.${slug}`) as string,
+    ),
+  );
+  protected readonly systemsTri = computed(() => {
+    const f = this.filters();
+    return systemsToTri(f.systemIds, f.excludeSystemIds, f.otherSystem);
+  });
+  protected readonly triToSystems = triToSystems;
   protected readonly dateError = computed(() => dateRangeError(this.filters()));
   protected readonly active = computed(() => hasActiveFilters(this.filters()));
   /** Кількість заданих груп фільтрів — для кнопки «Фільтри» на вузькому екрані. */
   protected readonly activeCount = computed(() => {
     const f = this.filters();
     return [
-      f.systemIds.length,
-      f.genreIds.length,
+      f.systemIds.length || f.excludeSystemIds.length || f.otherSystem,
+      f.genreIds.length || f.excludeGenreIds.length,
       f.format,
       f.city,
       f.kind,
@@ -123,7 +148,7 @@ export class SearchFilters {
       f.hasFreeSlots,
       f.hasSafetyTools,
       f.excludeWarningIds.length,
-      f.gmPublicIds.length,
+      f.gmPublicIds.length || f.excludeGmPublicIds.length,
     ].filter(Boolean).length;
   });
 

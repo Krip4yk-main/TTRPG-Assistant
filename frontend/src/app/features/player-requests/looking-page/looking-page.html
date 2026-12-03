@@ -70,43 +70,30 @@
           <h2 id="looking-form">{{ 'looking.form.title' | translate }}</h2>
           <p class="nri-muted">{{ 'looking.form.hint' | translate: { max: listMax } }}</p>
           <div class="fields">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ 'search.filters.systems' | translate }}</mat-label>
-              <mat-select
-                multiple
-                name="systems"
-                [value]="f.systemIds"
-                (selectionChange)="patch({ systemIds: $event.value })"
-              >
-                <nri-select-search />
-                @for (s of catalog()?.systems ?? []; track s.id) {
-                  <mat-option
-                    [value]="s.id"
-                    [attr.data-search]="s.slug | systemSearch"
-                    [disabled]="f.systemIds.length >= listMax && !f.systemIds.includes(s.id)"
-                    >{{ s.name }}</mat-option
-                  >
-                }
-              </mat-select>
-            </mat-form-field>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ 'search.filters.genres' | translate }}</mat-label>
-              <mat-select
-                multiple
-                name="genres"
-                [value]="f.genreIds"
-                (selectionChange)="patch({ genreIds: $event.value })"
-              >
-                <nri-select-search />
-                @for (g of catalog()?.genres ?? []; track g.id) {
-                  <mat-option
-                    [value]="g.id"
-                    [disabled]="f.genreIds.length >= listMax && !f.genreIds.includes(g.id)"
-                    >{{ 'genres.' + g.slug | translate }}</mat-option
-                  >
-                }
-              </mat-select>
-            </mat-form-field>
+            <!-- Три стани: «хочу» / «не хочу» / байдуже (План 59) -->
+            <nri-tri-select
+              name="systems"
+              [label]="'search.filters.systems' | translate"
+              [options]="systemChoices()"
+              [included]="f.systemIds"
+              [excluded]="f.excludeSystemIds"
+              [max]="listMax"
+              (changed)="
+                patch({
+                  systemIds: asIds($event.included),
+                  excludeSystemIds: asIds($event.excluded),
+                })
+              "
+            />
+            <nri-tri-select
+              name="genres"
+              [label]="'search.filters.genres' | translate"
+              [options]="genreChoices()"
+              [included]="f.genreIds"
+              [excluded]="f.excludeGenreIds"
+              [max]="listMax"
+              (changed)="patch({ genreIds: $event.included, excludeGenreIds: $event.excluded })"
+            />
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'search.filters.format' | translate }}</mat-label>
               <mat-select

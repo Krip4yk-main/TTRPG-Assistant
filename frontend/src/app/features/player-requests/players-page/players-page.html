@@ -77,8 +77,16 @@
                       <span class="want">{{ w.text ?? (w.key | translate) }}</span>
                     }
                   </p>
-                } @else {
+                } @else if (!c.avoids.length) {
                   <p class="nri-muted">{{ 'players.anything' | translate }}</p>
+                }
+                @if (c.avoids.length) {
+                  <p class="wants avoids">
+                    <span class="nri-muted">{{ 'players.avoids' | translate }}</span>
+                    @for (w of c.avoids; track $index) {
+                      <span class="want avoid">{{ w.text ?? (w.key | translate) }}</span>
+                    }
+                  </p>
                 }
                 @if (c.p.about) {
                   <p class="about">{{ c.p.about }}</p>

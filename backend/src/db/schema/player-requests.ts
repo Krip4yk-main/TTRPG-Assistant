@@ -28,6 +28,15 @@ export const playerRequests = mysqlTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     systemIds: json('system_ids').$type<number[]>().notNull(),
     genreIds: json('genre_ids').$type<number[]>().notNull(),
+    /** «Не хочу грати в…» (План 59). */
+    excludeSystemIds: json('exclude_system_ids')
+      .$type<number[]>()
+      .notNull()
+      .default(sql`(json_array())`),
+    excludeGenreIds: json('exclude_genre_ids')
+      .$type<number[]>()
+      .notNull()
+      .default(sql`(json_array())`),
     /** NULL — будь-який. */
     format: mysqlEnum('format', ['online', 'offline']),
     city: varchar('city', { length: 80 }),

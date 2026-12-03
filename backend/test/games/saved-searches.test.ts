@@ -312,6 +312,23 @@ describe('щоденне зведення', () => {
     expect(await digests(player.id)).toHaveLength(2);
   });
 
+  it('виключення (План 59) зберігаються й діють у зведенні «Нові ігри»', async () => {
+    const { gm, player } = await setup({});
+    const { systemId } = await catalogIds();
+    const list = await save(player, {
+      filters: { excludeSystemIds: [systemId], otherSystem: 'only', excludePlatform: false },
+      notify: true,
+    });
+    expect(list.items.at(-1)!.filters).toMatchObject({
+      excludeSystemIds: [systemId],
+      otherSystem: 'only',
+    });
+    await publish(gm); // система з каталогу — виключена
+    const own = await publish(gm, { systemId: null, systemOther: 'Своя' });
+    await run();
+    expect(await digests(player.id)).toEqual([[own]]);
+  });
+
   it('пояс людини: 18:00 у Нью-Йорку — це 23:00 UTC; пропущений слот — найближчим прогоном', async () => {
     const { gm, player } = await setup();
     await db.update(users).set({ timezone: 'America/New_York' }).where(eq(users.id, player.id));

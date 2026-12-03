@@ -58,7 +58,12 @@ export class PlayersPage {
   private seq = 0;
 
   protected readonly cards = computed(() =>
-    (this.data()?.players ?? []).map((p) => ({ p, marks: this.marks(p), wants: this.wants(p) })),
+    (this.data()?.players ?? []).map((p) => ({
+      p,
+      marks: this.marks(p),
+      wants: this.wants(p),
+      avoids: this.avoids(p),
+    })),
   );
 
   constructor() {
@@ -149,6 +154,20 @@ export class PlayersPage {
       .map((key): { key: string; mark: Mark } => ({ key, mark: plain[key] ? 'yes' : 'no' }));
     if (time !== 'unknown') out.push({ key: 'time', mark: time });
     return out.map((x) => ({ ...x, icon: ICONS[x.mark] }));
+  }
+
+  /** «Не хоче грати в…» (План 59): системи — назвами, жанри — ключами перекладу. */
+  private avoids(p: PlayerCandidateDto): { text: string | null; key: string }[] {
+    return [
+      ...p.excludeSystemIds
+        .map((id) => this.catalog.systemName(id))
+        .filter((t): t is string => !!t)
+        .map((text) => ({ text, key: '' })),
+      ...p.excludeGenreIds
+        .map((id) => this.catalog.genreKey(id))
+        .filter((k): k is string => !!k)
+        .map((key) => ({ text: null, key })),
+    ];
   }
 
   /** Побажання людини: назви (системи, місто) і ключі перекладу (решта). */

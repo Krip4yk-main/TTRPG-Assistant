@@ -333,6 +333,56 @@ html .cdk-overlay-dark-backdrop {
   }
 }
 
+// Список із трьома станами (nri-tri-select, План 59): «крім» — хрестик замість галочки
+// кольором застереження й закреслена назва; лінія перед «Іншою системою»; підказка внизу.
+.mat-mdc-option.nri-excluded {
+  .mat-pseudo-checkbox {
+    position: relative;
+    background: var(--nri-danger);
+    border-color: var(--nri-danger);
+
+    &::after {
+      // Хрестик двома діагоналями (без шрифту іконок — однаково в усіх дизайнах).
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border: 0;
+      background:
+        linear-gradient(45deg, transparent 42%, var(--mat-sys-on-error) 42% 58%, transparent 58%),
+        linear-gradient(-45deg, transparent 42%, var(--mat-sys-on-error) 42% 58%, transparent 58%);
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  .mdc-list-item__primary-text {
+    text-decoration: line-through;
+    text-decoration-color: var(--nri-danger);
+  }
+}
+
+.nri-tri-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--nri-overlay-border, var(--nri-border));
+}
+
+.nri-tri-hint {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: 8px 16px 10px;
+  border-top: 1px solid var(--nri-overlay-border, var(--nri-border));
+  background-color: var(--mat-select-panel-background-color, var(--mat-sys-surface-container));
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+// Лише виключені: заповнювач mat-select — це «Крім …», тож і він кольором застереження.
+.nri-tri-has-excluded .mat-mdc-select-placeholder {
+  color: var(--nri-danger-text, var(--nri-danger));
+}
+
 /* Програмний фокус (tabindex="-1") на заголовках і областях повідомлень — без рамки. */
 [tabindex='-1']:focus:not(:focus-visible) {
   outline: none;

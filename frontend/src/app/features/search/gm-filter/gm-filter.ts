@@ -71,6 +71,9 @@ export class GmFilter {
   private readonly injector = inject(Injector);
 
   readonly selected = input.required<readonly string[]>();
+  /** «Крім цих майстрів» (План 59): плашка перемикається «лише» ↔ «крім» кліком по імені. */
+  readonly excluded = input<readonly string[]>([]);
+  readonly excludedChanged = output<string[]>();
   /** Тіло поточного пошуку: список звужується за рештою фільтрів. */
   readonly request = input<SearchFiltersInput | null>(null);
   readonly changed = output<string[]>();
@@ -84,9 +87,18 @@ export class GmFilter {
   /** Підписи вибраних; без підпису — ще вантажиться або не вдалося. */
   private readonly labels = signal<ReadonlyMap<string, SearchGmDto>>(new Map());
   protected readonly labelsError = signal<string | null>(null);
-  protected readonly chips = computed(() =>
-    this.selected().map((publicId) => ({ publicId, gm: this.labels().get(publicId) ?? null })),
-  );
+  protected readonly chips = computed(() => [
+    ...this.selected().map((publicId) => ({
+      publicId,
+      excluded: false,
+      gm: this.labels().get(publicId) ?? null,
+    })),
+    ...this.excluded().map((publicId) => ({
+      publicId,
+      excluded: true,
+      gm: this.labels().get(publicId) ?? null,
+    })),
+  ]);
   protected readonly full = computed(() => this.selected().length >= SEARCH_GMS_MAX);
 
   private readonly found = signal<readonly SearchGmDto[]>([]);
@@ -94,7 +106,9 @@ export class GmFilter {
   protected readonly state = signal<'idle' | 'loading' | 'loadingMore' | 'ready'>('idle');
   protected readonly error = signal<string | null>(null);
   protected readonly options = computed(() =>
-    this.found().filter((g) => !this.selected().includes(g.publicId)),
+    this.found().filter(
+      (g) => !this.selected().includes(g.publicId) && !this.excluded().includes(g.publicId),
+    ),
   );
   protected readonly hasMore = computed(() => this.nextCursor() !== null);
   protected readonly none = computed(
@@ -112,8 +126,8 @@ export class GmFilter {
 
   constructor() {
     effect(() => {
-      const selected = this.selected();
-      untracked(() => this.loadLabels(selected));
+      const all = [...this.selected(), ...this.excluded()];
+      untracked(() => this.loadLabels(all));
     });
     // Решта фільтрів змінилась — знайдене вже не про них; поле у фокусі лишається з живим списком.
     effect(() => {
@@ -140,7 +154,7 @@ export class GmFilter {
   }
 
   protected retryLabels(): void {
-    this.loadLabels(this.selected());
+    this.loadLabels([...this.selected(), ...this.excluded()]);
   }
 
   /**
@@ -197,6 +211,7 @@ export class GmFilter {
   private fetch(cursor: string | null, streak = 0): void {
     const filters = { ...this.request() };
     delete filters.gmPublicIds;
+    delete filters.excludeGmPublicIds;
     this.listSub = this.api
       .searchGms({ filters, q: this.query || undefined, cursor: cursor ?? undefined })
       .subscribe({
@@ -245,9 +260,26 @@ export class GmFilter {
     this.resetList();
   }
 
+  /** «Лише» ↔ «крім» (без місця в іншому списку — нічого). */
+  protected toggle(publicId: string): void {
+    if (this.excluded().includes(publicId)) {
+      if (this.full()) return;
+      this.excludedChanged.emit(this.excluded().filter((id) => id !== publicId));
+      this.changed.emit([...this.selected(), publicId]);
+    } else {
+      if (this.excluded().length >= SEARCH_GMS_MAX) return;
+      this.changed.emit(this.selected().filter((id) => id !== publicId));
+      this.excludedChanged.emit([...this.excluded(), publicId]);
+    }
+  }
+
   protected remove(publicId: string): void {
-    const index = this.selected().indexOf(publicId);
-    this.changed.emit(this.selected().filter((id) => id !== publicId));
+    const index = this.chips().findIndex((c) => c.publicId === publicId);
+    if (this.excluded().includes(publicId)) {
+      this.excludedChanged.emit(this.excluded().filter((id) => id !== publicId));
+    } else {
+      this.changed.emit(this.selected().filter((id) => id !== publicId));
+    }
     // Фокус — на сусідній вибраний, а без них — у поле.
     afterNextRender(
       () => {

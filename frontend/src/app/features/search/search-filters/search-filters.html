@@ -80,37 +80,24 @@
   <!-- Гра -->
   <fieldset class="group">
     <legend>{{ 'search.filters.game' | translate }}</legend>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'search.filters.systems' | translate }}</mat-label>
-      <mat-select
-        multiple
-        name="systems"
-        [value]="f.systemIds"
-        (selectionChange)="patch({ systemIds: $event.value })"
-      >
-        <nri-select-search />
-        @for (s of catalog()?.systems ?? []; track s.id) {
-          <mat-option [value]="s.id" [attr.data-search]="s.slug | systemSearch">{{
-            s.name
-          }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'search.filters.genres' | translate }}</mat-label>
-      <mat-select
-        multiple
-        name="genres"
-        [value]="f.genreIds"
-        (selectionChange)="patch({ genreIds: $event.value })"
-      >
-        <nri-select-search />
-        @for (g of catalog()?.genres ?? []; track g.id) {
-          <mat-option [value]="g.id">{{ 'genres.' + g.slug | translate }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    <!-- Три стани: «лише» / «крім» / нічого (План 59) -->
+    @let sys = systemsTri();
+    <nri-tri-select
+      name="systems"
+      [label]="'search.filters.systems' | translate"
+      [options]="systemChoices()"
+      [included]="sys.included"
+      [excluded]="sys.excluded"
+      (changed)="patch(triToSystems($event))"
+    />
+    <nri-tri-select
+      name="genres"
+      [label]="'search.filters.genres' | translate"
+      [options]="genreChoices()"
+      [included]="f.genreIds"
+      [excluded]="f.excludeGenreIds"
+      (changed)="patch({ genreIds: $event.included, excludeGenreIds: $event.excluded })"
+    />
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'search.filters.kind' | translate }}</mat-label>
@@ -160,6 +147,8 @@
     <legend>{{ 'search.filters.gms.legend' | translate }}</legend>
     <nri-gm-filter
       [selected]="f.gmPublicIds"
+      [excluded]="f.excludeGmPublicIds"
+      (excludedChanged)="patch({ excludeGmPublicIds: $event })"
       [request]="request()"
       (changed)="patch({ gmPublicIds: $event })"
       (vanished)="gmsVanished.emit($event)"
@@ -208,6 +197,14 @@
         />
         <mat-hint>{{ 'search.filters.exactHint' | translate }}</mat-hint>
       </mat-form-field>
+      @if (f.platform) {
+        <mat-checkbox
+          name="excludePlatform"
+          [checked]="f.excludePlatform"
+          (change)="patch({ excludePlatform: $event.checked })"
+          >{{ 'search.filters.excludePlatform' | translate }}</mat-checkbox
+        >
+      }
     }
   </fieldset>
 

@@ -255,10 +255,17 @@ export class SearchPage {
   /** Вибраних більше не можна вибрати: прибираємо з фільтра й кажемо про це. */
   protected onGmsVanished(ids: string[]): void {
     const gmPublicIds = this.filters().gmPublicIds.filter((id) => !ids.includes(id));
+    const excludeGmPublicIds = this.filters().excludeGmPublicIds.filter((id) => !ids.includes(id));
     const count = this.filters().gmPublicIds.length - gmPublicIds.length;
-    if (!count) return;
+    // Виключений майстер, якого вже немає, — тихо прибираємо: на видачу це не впливає.
+    if (!count) {
+      if (excludeGmPublicIds.length !== this.filters().excludeGmPublicIds.length) {
+        void this.navigate({ ...this.filters(), excludeGmPublicIds });
+      }
+      return;
+    }
     this.gmsGone.set({ count, all: gmPublicIds.length === 0 });
-    void this.navigate({ ...this.filters(), gmPublicIds });
+    void this.navigate({ ...this.filters(), gmPublicIds, excludeGmPublicIds });
   }
 
   protected onFiltersChanged(patch: Partial<SearchFilterState>): void {

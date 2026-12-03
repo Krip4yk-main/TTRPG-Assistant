@@ -28,6 +28,9 @@ export const playerRequestInputSchema = z
   .object({
     systemIds: ids,
     genreIds: ids,
+    /** «Не хочу грати в…» (План 59); старий клієнт без них — порожньо. */
+    excludeSystemIds: ids.default([]),
+    excludeGenreIds: ids.default([]),
     format: z.enum(GAME_FORMATS).nullable(),
     city: z
       .string()
@@ -66,7 +69,10 @@ export interface MyPlayerRequestDto {
   invites: GameInviteDto[];
 }
 
-/** Чи збігається бажання з грою; `null` — людині байдуже. */
+/**
+ * Чи збігається бажання з грою; `null` — людині байдуже. Система чи жанр гри серед «не хочу» —
+ * `false`; лише «не хочу» (без «хочу») і гра не з них — `null`.
+ */
 export interface PlayerMatch {
   system: boolean | null;
   genre: boolean | null;
@@ -82,6 +88,8 @@ export interface PlayerCandidateDto {
   player: GameGmDto;
   systemIds: number[];
   genreIds: number[];
+  excludeSystemIds: number[];
+  excludeGenreIds: number[];
   format: GameFormat | null;
   city: string | null;
   kind: GameKind | null;

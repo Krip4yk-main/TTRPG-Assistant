@@ -8,6 +8,7 @@ import {
   MAX_DATE_WINDOW_DAYS,
   PRICE_MODES,
   SEARCH_GMS_MAX,
+  SEARCH_OTHER_SYSTEM,
   SEARCH_SORTS,
   toZoned,
   zonedToUtc,
@@ -18,6 +19,7 @@ import {
   type GameKind,
   type GameLanguage,
   type SearchFiltersInput,
+  type SearchOtherSystem,
   type SearchSort,
 } from '@nri/shared';
 
@@ -28,7 +30,12 @@ export type UrlCalendarMode = 'off' | 'mine';
 /** Стан фільтрів пошуку, як він живе в URL. Дати — `YYYY-MM-DD` у поясі користувача. */
 export interface SearchFilterState {
   systemIds: number[];
+  /** «Крім цих» (три стани в списку, План 59). */
+  excludeSystemIds: number[];
+  /** «Інша система» (не з каталогу): лише / крім. */
+  otherSystem?: SearchOtherSystem;
   genreIds: number[];
+  excludeGenreIds: number[];
   format?: GameFormat;
   city?: string;
   kind?: GameKind;
@@ -39,6 +46,8 @@ export interface SearchFilterState {
   ageRatings: AgeRating[];
   experience?: GameExperience;
   platform?: string;
+  /** `platform` — «крім цієї». */
+  excludePlatform: boolean;
   language?: GameLanguage;
   hasFreeSlots: boolean;
   /** Лише ігри, де майстер зазначив інструменти безпеки, межі чи завіси. */
@@ -46,6 +55,8 @@ export interface SearchFilterState {
   excludeWarningIds: number[];
   /** Лише ігри цих майстрів (`publicId`). */
   gmPublicIds: string[];
+  /** Без ігор цих майстрів. */
+  excludeGmPublicIds: string[];
   /** Не задано — типовий режим (`mine`, якщо в користувача є дані календаря). */
   calendar?: UrlCalendarMode;
   includePartial: boolean;
@@ -56,7 +67,11 @@ export interface SearchFilterState {
 
 export const EMPTY_FILTERS: SearchFilterState = {
   systemIds: [],
+  excludeSystemIds: [],
   genreIds: [],
+  excludeGenreIds: [],
+  excludePlatform: false,
+  excludeGmPublicIds: [],
   priceMode: 'any',
   ageRatings: [],
   hasFreeSlots: false,
@@ -70,7 +85,10 @@ export const EMPTY_FILTERS: SearchFilterState = {
 /** Імена query-параметрів. */
 const P = {
   systems: 'systems',
+  noSystems: 'noSystems',
+  otherSystem: 'other',
   genres: 'genres',
+  noGenres: 'noGenres',
   format: 'format',
   city: 'city',
   kind: 'kind',
@@ -81,11 +99,13 @@ const P = {
   age: 'age',
   experience: 'exp',
   platform: 'platform',
+  noPlatform: 'noPlatform',
   language: 'lang',
   free: 'free',
   safety: 'safety',
   noWarnings: 'noWarn',
   gms: 'gms',
+  noGms: 'noGms',
   calendar: 'cal',
   partial: 'partial',
   unmarked: 'unmarked',
@@ -141,7 +161,10 @@ export function parseSearchParams(params: ParamMap): SearchFilterState {
     .filter((v): v is AgeRating => v !== undefined);
   return {
     systemIds: idList(params.get(P.systems)),
+    excludeSystemIds: idList(params.get(P.noSystems)),
+    otherSystem: oneOf(SEARCH_OTHER_SYSTEM, params.get(P.otherSystem)),
     genreIds: idList(params.get(P.genres)),
+    excludeGenreIds: idList(params.get(P.noGenres)),
     format: oneOf(GAME_FORMATS, params.get(P.format)),
     city: text(params.get(P.city), 80),
     kind: oneOf(GAME_KINDS, params.get(P.kind)),
@@ -153,11 +176,13 @@ export function parseSearchParams(params: ParamMap): SearchFilterState {
     ageRatings: [...new Set(ageRatings)],
     experience: oneOf(GAME_EXPERIENCE, params.get(P.experience)),
     platform: text(params.get(P.platform), 60),
+    excludePlatform: params.get(P.noPlatform) === '1',
     language: oneOf(GAME_LANGUAGES, params.get(P.language)),
     hasFreeSlots: params.get(P.free) === '1',
     hasSafetyTools: params.get(P.safety) === '1',
     excludeWarningIds: idList(params.get(P.noWarnings)),
     gmPublicIds: gmList(params.get(P.gms)),
+    excludeGmPublicIds: gmList(params.get(P.noGms)),
     calendar: oneOf(['off', 'mine'] as const, params.get(P.calendar)),
     includePartial: params.get(P.partial) === '1',
     includeUnmarked: { '1': true, '0': false }[params.get(P.unmarked) ?? ''],
@@ -170,7 +195,10 @@ export function toSearchParams(f: SearchFilterState): Params {
   const list = (xs: readonly (number | string)[]) => (xs.length ? xs.join(',') : null);
   return {
     [P.systems]: list(f.systemIds),
+    [P.noSystems]: list(f.excludeSystemIds),
+    [P.otherSystem]: f.otherSystem ?? null,
     [P.genres]: list(f.genreIds),
+    [P.noGenres]: list(f.excludeGenreIds),
     [P.format]: f.format ?? null,
     [P.city]: f.city ?? null,
     [P.kind]: f.kind ?? null,
@@ -181,11 +209,13 @@ export function toSearchParams(f: SearchFilterState): Params {
     [P.age]: list(f.ageRatings),
     [P.experience]: f.experience ?? null,
     [P.platform]: f.platform ?? null,
+    [P.noPlatform]: f.platform && f.excludePlatform ? '1' : null,
     [P.language]: f.language ?? null,
     [P.free]: f.hasFreeSlots ? '1' : null,
     [P.safety]: f.hasSafetyTools ? '1' : null,
     [P.noWarnings]: list(f.excludeWarningIds),
     [P.gms]: list(f.gmPublicIds),
+    [P.noGms]: list(f.excludeGmPublicIds),
     [P.calendar]: f.calendar ?? null,
     [P.partial]: f.includePartial ? '1' : null,
     [P.unmarked]: f.includeUnmarked === undefined ? null : f.includeUnmarked ? '1' : '0',
@@ -253,7 +283,10 @@ export function toSearchRequest(
     },
   };
   if (f.systemIds.length) req.systemIds = f.systemIds;
+  if (f.excludeSystemIds.length) req.excludeSystemIds = f.excludeSystemIds;
+  if (f.otherSystem) req.otherSystem = f.otherSystem;
   if (f.genreIds.length) req.genreIds = f.genreIds;
+  if (f.excludeGenreIds.length) req.excludeGenreIds = f.excludeGenreIds;
   if (f.format) req.format = f.format;
   if (f.city) req.city = f.city;
   if (f.kind) req.kind = f.kind;
@@ -266,11 +299,13 @@ export function toSearchRequest(
   if (f.ageRatings.length) req.ageRatings = f.ageRatings;
   if (f.experience) req.experience = f.experience;
   if (f.platform) req.platform = f.platform;
+  if (f.platform && f.excludePlatform) req.excludePlatform = true;
   if (f.language) req.language = f.language;
   if (f.hasFreeSlots) req.hasFreeSlots = true;
   if (f.hasSafetyTools) req.hasSafetyTools = true;
   if (f.excludeWarningIds.length) req.excludeWarningIds = f.excludeWarningIds;
   if (f.gmPublicIds.length) req.gmPublicIds = f.gmPublicIds;
+  if (f.excludeGmPublicIds.length) req.excludeGmPublicIds = f.excludeGmPublicIds;
   return req;
 }
 
@@ -298,7 +333,10 @@ export function fromSearchRequest(
   return {
     filters: {
       systemIds: req.systemIds ?? [],
+      excludeSystemIds: req.excludeSystemIds ?? [],
+      otherSystem: req.otherSystem,
       genreIds: req.genreIds ?? [],
+      excludeGenreIds: req.excludeGenreIds ?? [],
       format: req.format,
       city: req.city,
       kind: req.kind,
@@ -309,11 +347,13 @@ export function fromSearchRequest(
       ageRatings: req.ageRatings ?? [],
       experience: req.experience,
       platform: req.platform,
+      excludePlatform: Boolean(req.platform && req.excludePlatform),
       language: req.language,
       hasFreeSlots: req.hasFreeSlots ?? false,
       hasSafetyTools: req.hasSafetyTools ?? false,
       excludeWarningIds: req.excludeWarningIds ?? [],
       gmPublicIds: req.gmPublicIds ?? [],
+      excludeGmPublicIds: req.excludeGmPublicIds ?? [],
       calendar: calendar?.mode === 'mine' ? 'mine' : custom ? undefined : 'off',
       includePartial: calendar?.includePartial ?? false,
       includeUnmarked: calendar?.includeUnmarked,

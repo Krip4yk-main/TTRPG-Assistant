@@ -6,7 +6,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   GAME_FORMATS,
   GAME_KINDS,
@@ -24,11 +24,18 @@ import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { PlayerRequestsApi } from '../../../core/player-requests/player-requests.api';
 import { TextCheck } from '../../../shared/text-check/text-check';
 import { SelectSearch } from '../../../shared/forms/select-search/select-search';
-import { SystemSearchPipe } from '../../../shared/forms/select-search/system-search.pipe';
+import { TriSelect } from '../../../shared/forms/tri-select/tri-select';
+import {
+  genreOptions,
+  systemOptions,
+  type SystemChoice,
+} from '../../../shared/forms/tri-select/catalog-options';
 
 const EMPTY: PlayerRequestInput = {
   systemIds: [],
   genreIds: [],
+  excludeSystemIds: [],
+  excludeGenreIds: [],
   format: null,
   city: null,
   kind: null,
@@ -45,7 +52,7 @@ const EMPTY: PlayerRequestInput = {
   selector: 'nri-looking-page',
   imports: [
     SelectSearch,
-    SystemSearchPipe,
+    TriSelect,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -66,6 +73,17 @@ export class LookingPage {
   private readonly catalogStore = inject(CatalogStore);
 
   protected readonly catalog = this.catalogStore.catalog;
+  private readonly translate = inject(TranslateService);
+  /** Системи без «Іншої»: побажання — лише з каталогу. */
+  protected readonly systemChoices = computed(() => systemOptions(this.catalog()?.systems ?? []));
+  protected readonly genreChoices = computed(() =>
+    genreOptions(
+      this.catalog()?.genres ?? [],
+      (slug) => this.translate.instant(`genres.${slug}`) as string,
+    ),
+  );
+  protected readonly asIds = (xs: SystemChoice[]): number[] =>
+    xs.filter((x): x is number => typeof x === 'number');
   protected readonly formats = GAME_FORMATS;
   protected readonly kinds = GAME_KINDS;
   protected readonly languages = GAME_LANGUAGES;

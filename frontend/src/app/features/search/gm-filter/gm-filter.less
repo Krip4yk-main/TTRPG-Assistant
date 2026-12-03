@@ -54,6 +54,37 @@ mat-form-field {
   overflow-wrap: anywhere;
 }
 
+// Ім'я — кнопка перемикання «лише» ↔ «крім» (План 59): виглядає як текст плашки.
+.chip-mode {
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--nri-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--nri-radius-sm);
+  }
+}
+
+.mode-mark {
+  margin-inline-end: 4px;
+  font-weight: 700;
+}
+
+.chip.excluded {
+  border-color: var(--nri-danger);
+  color: var(--nri-danger-text, var(--nri-danger));
+
+  .chip-mode {
+    text-decoration: line-through;
+  }
+}
+
 .no-games {
   display: block;
   color: var(--nri-text-muted);

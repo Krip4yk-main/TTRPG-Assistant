@@ -121,6 +121,18 @@ describe('POST /api/games/search — gmPublicIds', () => {
     expect(next.status).toBe(200);
   });
 
+  it('excludeGmPublicIds ховає ігри майстрів без блокування; разом із «лише»', async () => {
+    const [a, b, c] = [await gmOf('A'), await gmOf('B'), await gmOf('C')];
+    const [a1] = await insertGames(a);
+    const [b1] = await insertGames(b);
+    const [c1] = await insertGames(c);
+    expect(await searchIds({ excludeGmPublicIds: [a.publicId] })).toEqual([b1, c1]);
+    expect(await searchIds({ excludeGmPublicIds: [a.publicId, b.publicId] })).toEqual([c1]);
+    expect(
+      await searchIds({ gmPublicIds: [a.publicId, b.publicId], excludeGmPublicIds: [b.publicId] }),
+    ).toEqual([a1]);
+  });
+
   it('невідомий, видалений, забанений, заблокований глядачем — без збігів і без помилки', async () => {
     const player = await userWithAge(30, 'Player');
     const [gone, banned, blocked, pending] = [

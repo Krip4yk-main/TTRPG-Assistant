@@ -66,9 +66,21 @@ export async function myRequest(
     myInvites(deps, userId),
   ]);
   if (!row) return { request: null, status: 'none', expiresAt: null, invites };
-  const { systemIds, genreIds, format, city, kind, language, freeOnly, about } = row;
+  const { systemIds, genreIds, excludeSystemIds, excludeGenreIds } = row;
+  const { format, city, kind, language, freeOnly, about } = row;
   return {
-    request: { systemIds, genreIds, format, city, kind, language, freeOnly, about },
+    request: {
+      systemIds,
+      genreIds,
+      excludeSystemIds,
+      excludeGenreIds,
+      format,
+      city,
+      kind,
+      language,
+      freeOnly,
+      about,
+    },
     status: row.paused ? 'paused' : row.expiresAt <= now ? 'expired' : 'active',
     expiresAt: row.expiresAt.toISOString(),
     invites,
@@ -96,7 +108,11 @@ export async function saveRequest(
   body: unknown,
 ): Promise<MyPlayerRequestDto> {
   const input = playerRequestInputSchema.parse(body);
-  await assertRefs(deps, input.systemIds, input.genreIds);
+  await assertRefs(
+    deps,
+    [...new Set([...input.systemIds, ...input.excludeSystemIds])],
+    [...new Set([...input.genreIds, ...input.excludeGenreIds])],
+  );
   const now = new Date();
   const city = input.format === 'online' ? null : input.city;
   await deps.db.transaction(async (tx) => {

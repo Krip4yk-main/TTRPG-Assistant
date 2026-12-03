@@ -109,6 +109,38 @@ describe('POST /api/games/search — filters', () => {
     expect(ids(await search({})).sort()).toEqual([a, b, c, d].sort());
   });
 
+  it('exclusions: systems, genres, «other system» (only / exclude), platform', async () => {
+    const { systems, genres: gs } = await catalog();
+    const a = await insertGame({ systemId: systems[0]!, genreId: gs[0]! });
+    const b = await insertGame({ systemId: systems[1]!, genreId: gs[1]! });
+    const other = await insertGame({
+      systemId: null,
+      systemOther: 'Своя система',
+      genreId: gs[1]!,
+    });
+    const discord = await insertGame({ platform: 'Discord' });
+    const foundry = await insertGame({ platform: 'Foundry' });
+
+    // Виключення систем не зачіпає «іншу систему»; жанр — звичайне «крім».
+    expect(ids(await search({ excludeSystemIds: [systems[0]!] }))).not.toContain(a);
+    expect(ids(await search({ excludeSystemIds: [systems[0]!] }))).toContain(other);
+    expect(ids(await search({ excludeGenreIds: [gs[1]!] }))).not.toContain(b);
+    expect(ids(await search({ excludeGenreIds: [gs[1]!] }))).not.toContain(other);
+    // «Інша система»: лише / разом із вибраними / без неї.
+    expect(ids(await search({ otherSystem: 'only' }))).toEqual([other]);
+    expect(ids(await search({ otherSystem: 'only', systemIds: [systems[1]!] })).sort()).toEqual(
+      [b, other].sort(),
+    );
+    expect(ids(await search({ otherSystem: 'exclude' }))).not.toContain(other);
+    // Лише й крім разом (інтерфейс так не робить, але сервер поєднує І).
+    expect(ids(await search({ systemIds: [systems[1]!], excludeGenreIds: [gs[1]!] }))).toEqual([]);
+    // Платформа: «крім цієї» — без регістру; ігри без платформи підходять.
+    const notDiscord = ids(await search({ platform: 'discord', excludePlatform: true }));
+    expect(notDiscord).not.toContain(discord);
+    expect(notDiscord).toEqual(expect.arrayContaining([foundry, a, b, other]));
+    expect(ids(await search({ platform: 'discord' }))).toEqual([discord]);
+  });
+
   it("priceMode 'free' → only games without price; priceMax", async () => {
     const free = await insertGame({ priceUah: null });
     const cheap = await insertGame({ priceUah: 100 });

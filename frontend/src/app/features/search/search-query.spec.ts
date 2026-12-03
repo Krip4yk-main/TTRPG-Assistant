@@ -227,4 +227,43 @@ describe('search-query', () => {
       ).toBe('mine');
     });
   });
+
+  it('exclusions (План 59): URL ↔ state ↔ request; «крім платформи» лише з платформою', () => {
+    const f = parse({
+      noSystems: '3,4',
+      other: 'exclude',
+      noGenres: '7',
+      noGms: 'gm1,gm2',
+      platform: 'Discord',
+      noPlatform: '1',
+    });
+    expect(f).toMatchObject({
+      excludeSystemIds: [3, 4],
+      otherSystem: 'exclude',
+      excludeGenreIds: [7],
+      excludeGmPublicIds: ['gm1', 'gm2'],
+      platform: 'Discord',
+      excludePlatform: true,
+    });
+    expect(parse({ other: 'nope' }).otherSystem).toBeUndefined();
+    const params = toSearchParams(f);
+    expect(params).toMatchObject({
+      noSystems: '3,4',
+      other: 'exclude',
+      noGenres: '7',
+      noGms: 'gm1,gm2',
+      noPlatform: '1',
+    });
+    expect(hasActiveFilters({ ...EMPTY_FILTERS, excludeGenreIds: [1] })).toBe(true);
+    const req = toSearchRequest(f, { mode: 'off' }, 'Europe/Kyiv');
+    expect(req).toMatchObject({
+      excludeSystemIds: [3, 4],
+      otherSystem: 'exclude',
+      excludeGenreIds: [7],
+      excludeGmPublicIds: ['gm1', 'gm2'],
+      excludePlatform: true,
+    });
+    // Без платформи «крім» нічого не означає — не пишемо.
+    expect(toSearchParams({ ...EMPTY_FILTERS, excludePlatform: true })['noPlatform']).toBeNull();
+  });
 });

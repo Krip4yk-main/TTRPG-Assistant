@@ -90,7 +90,8 @@ export async function searchGms(
   const input = searchGmsInputSchema.parse(body);
   const { publicIds } = input;
   const after = input.cursor === undefined || publicIds ? null : decodeCursor(input.cursor);
-  const filters = { ...input.filters, gmPublicIds: undefined };
+  // Майстрів фільтра (і виключених) показуємо далі — щоб їх можна було перемкнути.
+  const filters = { ...input.filters, gmPublicIds: undefined, excludeGmPublicIds: undefined };
   const { base, filter } = await searchConditions(deps, user?.userId, filters, true);
   if (publicIds?.length === 0) return { items: [], nextCursor: null };
   const person: SQL[] = [selectableGm, isNotNull(users.nickname)];

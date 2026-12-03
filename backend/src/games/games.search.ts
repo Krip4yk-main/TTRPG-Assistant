@@ -275,13 +275,33 @@ function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
     ),
     isNotNull(games.publishedAt),
   ];
-  if (f.systemIds?.length) c.push(inArray(games.systemId, f.systemIds));
+  // Системи: вибрані з каталогу та/або «інша» (власна назва без системи каталогу).
+  const otherSystem = and(isNull(games.systemId), isNotNull(games.systemOther));
+  if (f.systemIds?.length || f.otherSystem === 'only') {
+    c.push(
+      or(
+        f.systemIds?.length ? inArray(games.systemId, f.systemIds) : undefined,
+        f.otherSystem === 'only' ? otherSystem : undefined,
+      ),
+    );
+  }
+  if (f.excludeSystemIds?.length) {
+    c.push(or(isNull(games.systemId), notInArray(games.systemId, f.excludeSystemIds)));
+  }
+  if (f.otherSystem === 'exclude') c.push(isNotNull(games.systemId));
   if (f.genreIds?.length) c.push(inArray(games.genreId, f.genreIds));
+  if (f.excludeGenreIds?.length) c.push(notInArray(games.genreId, f.excludeGenreIds));
   if (f.format) c.push(eq(games.format, f.format));
   if (f.kind) c.push(eq(games.kind, f.kind));
   if (f.language) c.push(eq(games.language, f.language));
   if (f.city) c.push(sql`lower(${games.city}) = lower(${f.city})`);
-  if (f.platform) c.push(sql`lower(${games.platform}) = lower(${f.platform})`);
+  if (f.platform) {
+    c.push(
+      f.excludePlatform
+        ? or(isNull(games.platform), sql`lower(${games.platform}) <> lower(${f.platform})`)
+        : sql`lower(${games.platform}) = lower(${f.platform})`,
+    );
+  }
   if (f.ageRatings?.length) c.push(inArray(games.ageRating, f.ageRatings));
   // Рівень X → ігри з X або `any`; `any` у фільтрі — без обмеження.
   if (f.experience && f.experience !== 'any') {
@@ -330,6 +350,7 @@ function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
   if (f.gmPublicIds?.length) {
     c.push(inArray(users.publicId, f.gmPublicIds), selectableGm);
   }
+  if (f.excludeGmPublicIds?.length) c.push(notInArray(users.publicId, f.excludeGmPublicIds));
   // Грубий префільтр дат; точна перевірка (є сесія у вікні) — у пам'яті.
   if (f.dateTo) c.push(lt(games.startsAt, new Date(f.dateTo)));
   if (f.dateFrom) {
@@ -460,7 +481,10 @@ const RESTRICTED_RATINGS: AgeRating[] = AGE_RATINGS.filter((r) => r !== 'none');
 function hasDetailFilters(f: SearchFilters): boolean {
   return Boolean(
     f.systemIds?.length ||
+    f.excludeSystemIds?.length ||
+    f.otherSystem ||
     f.genreIds?.length ||
+    f.excludeGenreIds?.length ||
     f.format ||
     f.city ||
     f.kind ||
@@ -475,6 +499,7 @@ function hasDetailFilters(f: SearchFilters): boolean {
     f.excludeWarningIds?.length ||
     f.hasSafetyTools ||
     f.gmPublicIds?.length ||
+    f.excludeGmPublicIds?.length ||
     f.calendar.mode !== 'off',
   );
 }

@@ -585,6 +585,10 @@ const optFilter = (max: number) =>
 
 const idList = z.array(z.number().int().positive()).max(50);
 
+/** «Інша система» (не з каталогу) у фільтрі: лише / крім. */
+export const SEARCH_OTHER_SYSTEM = ['only', 'exclude'] as const;
+export type SearchOtherSystem = (typeof SEARCH_OTHER_SYSTEM)[number];
+
 /** Найбільше майстрів у фільтрі `gmPublicIds`. */
 export const SEARCH_GMS_MAX = 10;
 /** `publicId` майстрів без повторів; чи існує такий майстер, не перевіряється. */
@@ -620,6 +624,10 @@ const calendarSchema = z
  * - `hasSafetyTools` — лише ігри з хоча б одним інструментом безпеки, межею чи завісою;
  * - `gmPublicIds` — лише ігри цих майстрів (до `SEARCH_GMS_MAX`); невідомий, видалений, забанений чи
  *   заблокований глядачем майстер просто не дає збігів;
+ * - виключення (`exclude*`, План 59): `excludeSystemIds`, `excludeGenreIds`, `excludeGmPublicIds` —
+ *   без ігор із цими системами / жанрами / майстрами (гра з «іншою системою» під виключення систем не
+ *   потрапляє); `otherSystem` — «інша система» (не з каталогу): `only` додає такі ігри до вибраних
+ *   систем (без вибраних — лише вони), `exclude` — без них; `excludePlatform` — «крім цієї платформи»;
  * - `calendar` — фільтр відповідності календарю гравця на 4 тижні (`FIT_HORIZON_DAYS`):
  *   `full` проходить завжди, `partial` — лише з `includePartial`; непозначений час — за
  *   `includeUnmarked`;
@@ -628,7 +636,10 @@ const calendarSchema = z
 export const searchFiltersSchema = z
   .object({
     systemIds: idList.optional(),
+    excludeSystemIds: idList.optional(),
+    otherSystem: z.enum(SEARCH_OTHER_SYSTEM).optional(),
     genreIds: idList.optional(),
+    excludeGenreIds: idList.optional(),
     format: z.enum(GAME_FORMATS).optional(),
     city: optFilter(80),
     kind: z.enum(GAME_KINDS).optional(),
@@ -639,6 +650,8 @@ export const searchFiltersSchema = z
     ageRatings: z.array(z.enum(AGE_RATINGS)).max(AGE_RATINGS.length).optional(),
     experience: z.enum(GAME_EXPERIENCE).optional(),
     platform: optFilter(60),
+    /** `platform` — «крім цієї» (ігри без платформи теж підходять). */
+    excludePlatform: z.boolean().optional(),
     language: z.enum(GAME_LANGUAGES).optional(),
     hasFreeSlots: z.boolean().optional(),
     excludeWarningIds: idList.optional(),
@@ -646,6 +659,8 @@ export const searchFiltersSchema = z
     hasSafetyTools: z.boolean().optional(),
     /** Лише ігри цих майстрів. */
     gmPublicIds: gmIdList.optional(),
+    /** Без ігор цих майстрів (без блокування). */
+    excludeGmPublicIds: gmIdList.optional(),
     calendar: calendarSchema.default({ mode: 'off', includePartial: false }),
     sort: z.enum(SEARCH_SORTS).default('soonest'),
     cursor: z.string().max(512).optional(),

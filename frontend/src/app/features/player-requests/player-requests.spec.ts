@@ -26,6 +26,8 @@ const CATALOG = {
 const WISH: PlayerRequestInput = {
   systemIds: [1],
   genreIds: [2],
+  excludeSystemIds: [],
+  excludeGenreIds: [],
   format: 'offline',
   city: 'Київ',
   kind: 'campaign',
