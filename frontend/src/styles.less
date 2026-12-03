@@ -3,6 +3,16 @@
 @import 'styles/themes/_tokens.less';
 @import 'styles/_footer.less';
 @import 'styles/_print.less';
+
+// Зірка рейтингу (`<mat-icon svgIcon="nri-star">`, src/app/shared/star-icon): обводка поточним
+// кольором, заливка — за дизайном (`--nri-star-fill`, типово без заливки). Та сама, що у виборі
+// оцінки й у профілі.
+.mat-icon[data-mat-icon-name='nri-star'] svg {
+  fill: var(--nri-star-fill, none);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
 // Кольори, шрифти й Material кожного дизайну — окремі бандли `theme-<id>.css`
 // (src/app/theming/themes/<id>/), які підключає ThemeService.
 

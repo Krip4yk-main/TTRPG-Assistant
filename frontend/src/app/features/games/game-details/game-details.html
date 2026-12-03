@@ -140,7 +140,7 @@
           <div class="actions">
             @if (canRateMembers()) {
               <a mat-flat-button class="rate-members-link" [routerLink]="['/games', g.id, 'rate']">
-                <mat-icon aria-hidden="true">star</mat-icon>
+                <mat-icon aria-hidden="true" svgIcon="nri-star" />
                 {{ 'ratings.gameLink' | translate }}
               </a>
             }

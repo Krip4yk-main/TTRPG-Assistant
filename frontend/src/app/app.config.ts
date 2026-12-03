@@ -16,6 +16,7 @@ import { PublicConfigStore } from './core/config/public-config.store';
 import { TranslatedTitleStrategy } from './core/i18n/translated-title.strategy';
 import { ViewModeRouting } from './core/view-mode/view-mode-routing';
 import { ThemeService } from './theming/theme.service';
+import { registerStarIcon } from './shared/star-icon/star-icon';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -38,6 +39,8 @@ export const appConfig: ApplicationConfig = {
     // Перше завантаження /api/me (і кука CSRF) — до першої навігації; потім чинний дизайн
     // (права з /me) і його слоти — до першого рендера, без мигання. Вид за сторінкою
     // (`ViewModeRouting`) слухає роутер ще до першої навігації.
+    // Зірка рейтингу (SVG із заливкою за дизайном) — `<mat-icon svgIcon="nri-star">`.
+    provideAppInitializer(registerStarIcon),
     provideAppInitializer(async () => {
       // Публічні налаштування — паралельно, без очікування: першому рендеру не заважають.
       void inject(PublicConfigStore).ensureLoaded();
