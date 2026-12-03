@@ -40,7 +40,9 @@
         >{{ o.label }}</mat-option
       >
     }
-    <p class="nri-tri-hint" aria-hidden="true">{{ 'common.triSelect.hint' | translate }}</p>
+    @if (showHint()) {
+      <p class="nri-tri-hint" aria-hidden="true">{{ 'common.triSelect.hint' | translate }}</p>
+    }
   </mat-select>
   @if (hint(); as h) {
     <mat-hint>{{ h }}</mat-hint>

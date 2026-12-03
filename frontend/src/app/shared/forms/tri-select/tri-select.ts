@@ -14,6 +14,7 @@ import type { MatOptionSelectionChange } from '@angular/material/core';
 import { MatFormFieldModule, type SubscriptSizing } from '@angular/material/form-field';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
+import { UsageHints } from '../../../core/tour/usage-hints';
 import { SelectSearch } from '../select-search/select-search';
 
 /** Пункт списку з трьома станами. `search` — додаткові слова пошуку (коди, інші назви). */
@@ -59,6 +60,9 @@ export class TriSelect<T extends string | number> {
   readonly changed = output<TriSelectValue<T>>();
 
   private readonly select = viewChild.required(MatSelect);
+  private readonly hints = inject(UsageHints);
+  /** Підказка про стани — доки людина вперше щось не виключить (потім ніде; «Скинути навчання» повертає). */
+  protected readonly showHint = computed(() => this.hints.shows('exclude'));
 
   private readonly labels = computed(() => new Map(this.options().map((o) => [o.value, o.label])));
 
@@ -128,6 +132,7 @@ export class TriSelect<T extends string | number> {
   }
 
   private emit(included: T[], excluded: T[]): void {
+    if (excluded.length > this.excluded().length) this.hints.used('exclude');
     this.changed.emit({ included, excluded });
   }
 }

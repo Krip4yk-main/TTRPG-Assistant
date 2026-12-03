@@ -4,6 +4,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { openOptions } from '../../../../testing/mat-select';
 import { TriSelect, type TriSelectOption, type TriSelectValue } from './tri-select';
 import { OTHER_SYSTEM, systemsToTri, triToSystems, type SystemChoice } from './catalog-options';
+import { UsageHints } from '../../../core/tour/usage-hints';
 
 const OPTIONS: TriSelectOption<SystemChoice>[] = [
   { value: 1, label: 'D&D 5e' },
@@ -36,6 +37,7 @@ describe('TriSelect', () => {
   let settle: () => Promise<void>;
 
   beforeEach(async () => {
+    localStorage.removeItem('nri.hints.done');
     await TestBed.configureTestingModule({
       imports: [Host],
       providers: [provideTranslateService()],
@@ -98,6 +100,25 @@ describe('TriSelect', () => {
     await settle();
     expect(host.v()).toEqual({ included: [1], excluded: [2] });
     expect(option(options, 'Fate').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('the hint shows until the first exclusion, then nowhere; resetting the tutorial brings it back', async () => {
+    const panel = () => document.getElementById(select().getAttribute('aria-controls')!)!;
+    let options = await openOptions(select(), settle);
+    expect(panel().querySelector('.nri-tri-hint')).not.toBeNull();
+    const fate = option(options, 'Fate');
+    fate.click();
+    await settle();
+    expect(panel().querySelector('.nri-tri-hint')).not.toBeNull();
+    fate.click(); // перше виключення
+    await settle();
+    expect(panel().querySelector('.nri-tri-hint')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('nri.hints.done')!)).toEqual(['exclude']);
+    TestBed.inject(UsageHints).reset();
+    await settle();
+    options = [...panel().querySelectorAll<HTMLElement>('mat-option')];
+    expect(options.length).toBeGreaterThan(0);
+    expect(panel().querySelector('.nri-tri-hint')).not.toBeNull();
   });
 
   it('the hint about the states is in the list', async () => {

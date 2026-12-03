@@ -29,6 +29,7 @@ import { SEARCH_GMS_MAX, type SearchFiltersInput, type SearchGmDto } from '@nri/
 import type { Subscription } from 'rxjs';
 import { GamesApi } from '../../../core/games/games.api';
 import { GmRating } from '../../ratings/gm-rating/gm-rating';
+import { UsageHints } from '../../../core/tour/usage-hints';
 
 /** Пауза після введення перед запитом списку. */
 export const GM_DEBOUNCE_MS = 300;
@@ -69,6 +70,7 @@ export class GmFilter {
   private readonly api = inject(GamesApi);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly hints = inject(UsageHints);
 
   readonly selected = input.required<readonly string[]>();
   /** «Крім цих майстрів» (План 59): плашка перемикається «лише» ↔ «крім» кліком по імені. */
@@ -268,6 +270,7 @@ export class GmFilter {
       this.changed.emit([...this.selected(), publicId]);
     } else {
       if (this.excluded().length >= SEARCH_GMS_MAX) return;
+      this.hints.used('exclude');
       this.changed.emit(this.selected().filter((id) => id !== publicId));
       this.excludedChanged.emit([...this.excluded(), publicId]);
     }

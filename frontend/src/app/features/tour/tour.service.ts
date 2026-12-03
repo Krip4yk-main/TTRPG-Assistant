@@ -30,6 +30,7 @@ import { TourPreload } from './tour-preload';
 import { TourDom } from './tour-dom';
 import { TOUR_STEP_VIEWS, type TourStepView } from './tour-steps';
 import { TOUR_TEXT_SOURCE, type TourTexts, loadTourTexts } from './tour-texts';
+import { UsageHints } from '../../core/tour/usage-hints';
 
 /** Пауза перед автозапуском (сторінка вже показана й спокійна) і між спробами, коли заважають. */
 export const TOUR_START_DELAY_MS = 1200;
@@ -89,6 +90,7 @@ const pathOf = (url: string) => url.split(/[?#]/, 1)[0]!;
 @Injectable({ providedIn: 'root' })
 export class TourService {
   private readonly api = inject(TourApi);
+  private readonly usageHints = inject(UsageHints);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly viewMode = inject(ViewModeStore);
@@ -241,6 +243,7 @@ export class TourService {
   ): Promise<boolean> {
     if (this.run) this.close();
     this.cancelTimer();
+    if (action.type === 'reset') this.usageHints.reset();
     const token = this.token;
     const dto = await this.post(action);
     if (!dto) return false;

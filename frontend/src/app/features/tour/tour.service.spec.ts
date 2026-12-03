@@ -8,6 +8,7 @@ import { bothViewsPage, gmPage } from '../../core/view-mode/view-mode-routing';
 import { UnsavedChanges } from '../../core/unsaved/unsaved-changes';
 import { ViewModeStore } from '../../core/view-mode/view-mode.store';
 import { type FakeTourDom, tourDtoOf, tourMe, tourProviders } from '../../../testing/tour-testing';
+import { UsageHints } from '../../core/tour/usage-hints';
 import { TOUR_TEXT_SOURCE } from './tour-texts';
 import { LEAVE_CHECK_MS, TOUR_RETRY_MS, TOUR_START_DELAY_MS, TourService } from './tour.service';
 
@@ -761,6 +762,18 @@ describe('TourService', () => {
     await answerPosts(tourDtoOf(['welcome']));
     expect(await opened).toBe(false);
     expect(card()).toBeNull();
+  });
+
+  it('«Скинути навчання» повертає одноразові підказки (виключення у фільтрах)', async () => {
+    const hints = TestBed.inject(UsageHints);
+    hints.used('exclude');
+    expect(hints.shows('exclude')).toBe(false);
+    tour.start();
+    await answerGet(tourDtoOf([], { due: false }));
+    const opened = tour.open({ type: 'reset' });
+    expect(hints.shows('exclude')).toBe(true);
+    await answerPosts(500);
+    await opened;
   });
 
   it('налаштування: збій не відкриває нічого', async () => {
