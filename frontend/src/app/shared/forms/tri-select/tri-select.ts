@@ -15,6 +15,7 @@ import { MatFormFieldModule, type SubscriptSizing } from '@angular/material/form
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import { UsageHints } from '../../../core/tour/usage-hints';
+import { FieldClear } from '../field-clear/field-clear';
 import { SelectSearch } from '../select-search/select-search';
 
 /** Пункт списку з трьома станами. `search` — додаткові слова пошуку (коди, інші назви). */
@@ -41,7 +42,7 @@ export interface TriSelectValue<T extends string | number> {
  */
 @Component({
   selector: 'nri-tri-select',
-  imports: [MatFormFieldModule, MatSelectModule, SelectSearch, TranslatePipe],
+  imports: [FieldClear, MatFormFieldModule, MatSelectModule, SelectSearch, TranslatePipe],
   templateUrl: './tri-select.html',
   styleUrl: './tri-select.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +57,8 @@ export class TriSelect<T extends string | number> {
   readonly name = input('');
   readonly hint = input<string | null>(null);
   readonly subscriptSizing = input<SubscriptSizing>('dynamic');
+  /** Хрестик «Очистити» в полі, коли щось вибрано. */
+  readonly clearable = input(false);
 
   readonly changed = output<TriSelectValue<T>>();
 
@@ -129,6 +132,11 @@ export class TriSelect<T extends string | number> {
         exc.length >= max ? exc : [...exc, v],
       );
     }
+  }
+
+  /** Хрестик у полі: ні «лише», ні «крім». */
+  protected clearAll(): void {
+    this.emit([], []);
   }
 
   private emit(included: T[], excluded: T[]): void {

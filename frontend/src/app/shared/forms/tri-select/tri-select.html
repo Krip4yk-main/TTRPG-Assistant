@@ -44,6 +44,9 @@
       <p class="nri-tri-hint" aria-hidden="true">{{ 'common.triSelect.hint' | translate }}</p>
     }
   </mat-select>
+  @if (clearable() && (included().length || excluded().length)) {
+    <nri-field-clear matSuffix [field]="label()" (cleared)="clearAll()" />
+  }
   @if (hint(); as h) {
     <mat-hint>{{ h }}</mat-hint>
   }

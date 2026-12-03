@@ -78,6 +78,7 @@
     "add": "Додати",
     "loading": "Завантаження…",
     "close": "Закрити",
+    "clearField": "Очистити «{{field}}»",
     "listSearch": "Пошук у списку",
     "listSearchEmpty": "Нічого не знайдено",
     "listSearchFound": "Знайдено: {{n}}",
@@ -1567,6 +1568,8 @@
       "title": "Фільтри",
       "toggle": "Фільтри",
       "reset": "Скинути фільтри",
+      "resetGroup": "Скинути",
+      "resetGroupAria": "Скинути фільтри групи «{{group}}»",
       "calendar": {
         "legend": "Мій час",
         "mode": "Фільтр за календарем",

@@ -1,0 +1,11 @@
+<button
+  mat-icon-button
+  type="button"
+  class="nri-field-clear"
+  [attr.aria-label]="'common.clearField' | translate: { field: field() }"
+  [attr.title]="'common.clearField' | translate: { field: field() }"
+  (mousedown)="$event.stopPropagation()"
+  (click)="clear($event)"
+>
+  <mat-icon aria-hidden="true">close</mat-icon>
+</button>

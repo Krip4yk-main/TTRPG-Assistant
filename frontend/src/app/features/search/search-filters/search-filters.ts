@@ -46,6 +46,8 @@ import {
 } from '../../../shared/forms/tri-select/catalog-options';
 import { CityOptions } from '../../../shared/forms/city-options/city-options';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { NgTemplateOutlet } from '@angular/common';
+import { FieldClear } from '../../../shared/forms/field-clear/field-clear';
 
 export type { EffectiveCalendarMode };
 
@@ -55,9 +57,40 @@ let nextId = 0;
  * Панель фільтрів пошуку. Презентаційна: віддає зміни через `changed`, стан тримає сторінка
  * (у URL). Слот `[nriCalendarExtra]` — місце для редактора календаря «для цього пошуку».
  */
+/** Групи фільтрів (розділи панелі) — для «Скинути» групи. */
+type FilterGroup = 'calendar' | 'game' | 'gms' | 'place' | 'dates' | 'terms' | 'warnings';
+
+/** Типові значення групи: «Скинути» групи ставить їх. */
+const GROUP_RESET: Record<FilterGroup, Partial<SearchFilterState>> = {
+  calendar: { calendar: undefined, includePartial: false, includeUnmarked: undefined },
+  game: {
+    systemIds: [],
+    excludeSystemIds: [],
+    otherSystem: undefined,
+    genreIds: [],
+    excludeGenreIds: [],
+    kind: undefined,
+    experience: undefined,
+    language: undefined,
+  },
+  gms: { gmPublicIds: [], excludeGmPublicIds: [] },
+  place: { format: undefined, city: undefined, platform: undefined, excludePlatform: false },
+  dates: { dateFrom: undefined, dateTo: undefined },
+  terms: {
+    priceMode: 'any',
+    priceMax: undefined,
+    ageRatings: [],
+    hasFreeSlots: false,
+    hasSafetyTools: false,
+  },
+  warnings: { excludeWarningIds: [] },
+};
+
 @Component({
   selector: 'nri-search-filters',
   imports: [
+    NgTemplateOutlet,
+    FieldClear,
     CityOptions,
     MatAutocompleteModule,
     SelectSearch,
@@ -158,6 +191,29 @@ export class SearchFilters {
 
   protected patch(p: Partial<SearchFilterState>): void {
     this.changed.emit(p);
+  }
+
+  /** Чи задано щось у групі (тоді в її заголовку — «Скинути»). */
+  protected groupActive(group: FilterGroup): boolean {
+    const f = this.filters();
+    if (group === 'calendar') {
+      return (
+        f.calendar !== undefined ||
+        f.includePartial ||
+        f.includeUnmarked !== undefined ||
+        this.calendarMode() === 'custom'
+      );
+    }
+    const reset = GROUP_RESET[group];
+    return (Object.keys(reset) as (keyof SearchFilterState)[]).some(
+      (k) => JSON.stringify(f[k] ?? null) !== JSON.stringify(reset[k] ?? null),
+    );
+  }
+
+  /** Скинути групу фільтрів (решта лишаються). */
+  protected resetGroup(group: FilterGroup): void {
+    if (group === 'calendar' && this.calendarMode() === 'custom') this.customCleared.emit();
+    this.patch(GROUP_RESET[group]);
   }
 
   /** Значення `<input>`; порожнє → фільтр не задано. */

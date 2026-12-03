@@ -20,6 +20,25 @@
   width: 100%;
 }
 
+// Заголовок групи: назва зліва, «Скинути» групи справа (на рядку заголовка).
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+  width: 100%;
+}
+
+.group-reset {
+  --mat-text-button-container-height: 28px;
+  --mat-text-button-horizontal-padding: 8px;
+
+  flex: none;
+  font-family: var(--nri-font-body, inherit);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
 .count {
   margin-left: var(--nri-space-xs);
 }

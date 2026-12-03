@@ -17,9 +17,43 @@
 <div class="panel" [id]="uid" [class.open]="expanded()">
   <h2 class="nri-visually-hidden">{{ 'search.filters.title' | translate }}</h2>
 
+  <!-- Заголовок групи з «Скинути» (лише коли в групі щось вибрано). -->
+  <ng-template #head let-group let-title="title">
+    <span class="legend-text">{{ title | translate }}</span>
+    @if (groupActive(group)) {
+      <button
+        mat-button
+        type="button"
+        class="group-reset"
+        [attr.data-group]="group"
+        [attr.aria-label]="
+          'search.filters.resetGroupAria' | translate: { group: (title | translate) }
+        "
+        (click)="resetGroup(group)"
+      >
+        {{ 'search.filters.resetGroup' | translate }}
+      </button>
+    }
+  </ng-template>
+
+  @if (active()) {
+    <button mat-button type="button" class="reset reset-top" (click)="resetAll.emit()">
+      <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+      {{ 'search.filters.reset' | translate }}
+    </button>
+  }
+
   <!-- Календар -->
   <fieldset class="group">
-    <legend>{{ 'search.filters.calendar.legend' | translate }}</legend>
+    <legend class="group-head">
+      <ng-container
+        [ngTemplateOutlet]="head"
+        [ngTemplateOutletContext]="{
+          $implicit: 'calendar',
+          title: 'search.filters.calendar.legend',
+        }"
+      />
+    </legend>
     @if (signedIn()) {
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'search.filters.calendar.mode' | translate }}</mat-label>
@@ -79,7 +113,12 @@
 
   <!-- Гра -->
   <fieldset class="group">
-    <legend>{{ 'search.filters.game' | translate }}</legend>
+    <legend class="group-head">
+      <ng-container
+        [ngTemplateOutlet]="head"
+        [ngTemplateOutletContext]="{ $implicit: 'game', title: 'search.filters.game' }"
+      />
+    </legend>
     <!-- Три стани: «лише» / «крім» / нічого (План 59) -->
     @let sys = systemsTri();
     <nri-tri-select
@@ -88,6 +127,7 @@
       [options]="systemChoices()"
       [included]="sys.included"
       [excluded]="sys.excluded"
+      [clearable]="true"
       (changed)="patch(triToSystems($event))"
     />
     <nri-tri-select
@@ -96,6 +136,7 @@
       [options]="genreChoices()"
       [included]="f.genreIds"
       [excluded]="f.excludeGenreIds"
+      [clearable]="true"
       (changed)="patch({ genreIds: $event.included, excludeGenreIds: $event.excluded })"
     />
 
@@ -111,6 +152,13 @@
           <mat-option [value]="k">{{ 'games.kind.' + k | translate }}</mat-option>
         }
       </mat-select>
+      @if (f.kind) {
+        <nri-field-clear
+          matSuffix
+          [field]="'search.filters.kind' | translate"
+          (cleared)="patch({ kind: undefined })"
+        />
+      }
     </mat-form-field>
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -125,6 +173,13 @@
           <mat-option [value]="e">{{ 'games.experience.' + e | translate }}</mat-option>
         }
       </mat-select>
+      @if (f.experience) {
+        <nri-field-clear
+          matSuffix
+          [field]="'search.filters.experience' | translate"
+          (cleared)="patch({ experience: undefined })"
+        />
+      }
     </mat-form-field>
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -139,12 +194,24 @@
           <mat-option [value]="l">{{ 'games.language.' + l | translate }}</mat-option>
         }
       </mat-select>
+      @if (f.language) {
+        <nri-field-clear
+          matSuffix
+          [field]="'search.filters.language' | translate"
+          (cleared)="patch({ language: undefined })"
+        />
+      }
     </mat-form-field>
   </fieldset>
 
   <!-- Майстри -->
   <fieldset class="group">
-    <legend>{{ 'search.filters.gms.legend' | translate }}</legend>
+    <legend class="group-head">
+      <ng-container
+        [ngTemplateOutlet]="head"
+        [ngTemplateOutletContext]="{ $implicit: 'gms', title: 'search.filters.gms.legend' }"
+      />
+    </legend>
     <nri-gm-filter
       [selected]="f.gmPublicIds"
       [excluded]="f.excludeGmPublicIds"
@@ -157,7 +224,12 @@
 
   <!-- Формат і місце -->
   <fieldset class="group">
-    <legend>{{ 'search.filters.place' | translate }}</legend>
+    <legend class="group-head">
+      <ng-container
+        [ngTemplateOutlet]="head"
+        [ngTemplateOutletContext]="{ $implicit: 'place', title: 'search.filters.place' }"
+      />
+    </legend>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'search.filters.format' | translate }}</mat-label>
       <mat-select
@@ -170,6 +242,13 @@
           <mat-option [value]="fm">{{ 'games.format.' + fm | translate }}</mat-option>
         }
       </mat-select>
+      @if (f.format) {
+        <nri-field-clear
+          matSuffix
+          [field]="'search.filters.format' | translate"
+          (cleared)="patch({ format: undefined })"
+        />
+      }
     </mat-form-field>
 
     @if (f.format !== 'online') {
@@ -190,6 +269,13 @@
           [for]="cityInput"
           (picked)="patch({ city: $event.trim() || undefined })"
         />
+        @if (f.city) {
+          <nri-field-clear
+            matSuffix
+            [field]="'search.filters.city' | translate"
+            (cleared)="patch({ city: undefined })"
+          />
+        }
       </mat-form-field>
     }
     @if (f.format !== 'offline') {
@@ -202,6 +288,13 @@
           [value]="f.platform ?? ''"
           (change)="onSelect('platform', $event)"
         />
+        @if (f.platform) {
+          <nri-field-clear
+            matSuffix
+            [field]="'search.filters.platform' | translate"
+            (cleared)="patch({ platform: undefined, excludePlatform: false })"
+          />
+        }
         <mat-hint>{{ 'search.filters.exactHint' | translate }}</mat-hint>
       </mat-form-field>
       @if (f.platform) {
@@ -217,7 +310,12 @@
 
   <!-- Дати -->
   <fieldset class="group">
-    <legend>{{ 'search.filters.dates' | translate }}</legend>
+    <legend class="group-head">
+      <ng-container
+        [ngTemplateOutlet]="head"
+        [ngTemplateOutletContext]="{ $implicit: 'dates', title: 'search.filters.dates' }"
+      />
+    </legend>
     <div class="row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'search.filters.dateFrom' | translate }}</mat-label>
@@ -228,6 +326,13 @@
           [value]="f.dateFrom ?? ''"
           (change)="onSelect('dateFrom', $event)"
         />
+        @if (f.dateFrom) {
+          <nri-field-clear
+            matSuffix
+            [field]="'search.filters.dateFrom' | translate"
+            (cleared)="patch({ dateFrom: undefined })"
+          />
+        }
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'search.filters.dateTo' | translate }}</mat-label>
@@ -241,6 +346,13 @@
           [attr.aria-invalid]="dateError() ? true : null"
           (change)="onSelect('dateTo', $event)"
         />
+        @if (f.dateTo) {
+          <nri-field-clear
+            matSuffix
+            [field]="'search.filters.dateTo' | translate"
+            (cleared)="patch({ dateTo: undefined })"
+          />
+        }
       </mat-form-field>
     </div>
     @if (dateError(); as err) {
@@ -252,7 +364,12 @@
 
   <!-- Умови -->
   <fieldset class="group">
-    <legend>{{ 'search.filters.terms' | translate }}</legend>
+    <legend class="group-head">
+      <ng-container
+        [ngTemplateOutlet]="head"
+        [ngTemplateOutletContext]="{ $implicit: 'terms', title: 'search.filters.terms' }"
+      />
+    </legend>
     <div class="row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'search.filters.price' | translate }}</mat-label>
@@ -265,6 +382,13 @@
             <mat-option [value]="p">{{ 'search.filters.priceMode.' + p | translate }}</mat-option>
           }
         </mat-select>
+        @if (f.priceMode !== 'any') {
+          <nri-field-clear
+            matSuffix
+            [field]="'search.filters.price' | translate"
+            (cleared)="patch({ priceMode: 'any' })"
+          />
+        }
       </mat-form-field>
       @if (f.priceMode !== 'free') {
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -280,6 +404,13 @@
             [value]="f.priceMax ?? ''"
             (change)="onPriceMax($event)"
           />
+          @if (f.priceMax !== undefined) {
+            <nri-field-clear
+              matSuffix
+              [field]="'search.filters.priceMax' | translate"
+              (cleared)="patch({ priceMax: undefined })"
+            />
+          }
         </mat-form-field>
       }
     </div>
@@ -312,7 +443,15 @@
   <!-- Попередження -->
   @if (catalog()?.contentWarnings?.length) {
     <fieldset class="group">
-      <legend>{{ 'search.filters.excludeWarnings' | translate }}</legend>
+      <legend class="group-head">
+        <ng-container
+          [ngTemplateOutlet]="head"
+          [ngTemplateOutletContext]="{
+            $implicit: 'warnings',
+            title: 'search.filters.excludeWarnings',
+          }"
+        />
+      </legend>
       <p class="nri-muted hint">{{ 'search.filters.excludeWarningsHint' | translate }}</p>
       <div class="chips">
         @for (w of catalog()!.contentWarnings; track w.id) {
