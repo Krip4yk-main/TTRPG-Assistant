@@ -81,7 +81,7 @@ describe('admin catalog: list/create/patch', () => {
     await db.update(gameSystems).set({ isActive: false }).where(eq(gameSystems.slug, 'uesrpg'));
     const res = await call('get', BASE, admin.cookie);
     expect(res.status).toBe(200);
-    expect(res.body.items).toHaveLength(59);
+    expect(res.body.items).toHaveLength(62);
     const ues = res.body.items.find((s: { slug: string }) => s.slug === 'uesrpg');
     expect(ues).toMatchObject({
       isActive: false,
@@ -272,6 +272,24 @@ describe('inactive system in games (RF 5)', () => {
     const res = await call('patch', `/api/games/${id}`, gm.cookie, { systemId: b.id });
     expect(res.status).toBe(400);
     expect(res.body.error.details).toEqual({ reason: 'UNKNOWN_SYSTEM' });
+  });
+});
+
+describe('admin catalog: fan-made systems', () => {
+  it('isFan is stored, logged and shown in the public catalog', async () => {
+    const admin = await staff('admin');
+    const [sys] = await db.select().from(gameSystems).where(eq(gameSystems.slug, 'gurps'));
+    expect(sys!.isFan).toBe(false);
+    const res = await call('patch', `${BASE}/${sys!.id}`, admin.cookie, { isFan: true });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ isFan: true });
+    const pub = (await call('get', '/api/catalog')).body as CatalogDto;
+    expect(pub.systems.find((s) => s.slug === 'gurps')!.isFan).toBe(true);
+    const [log] = await db.select().from(moderationLog);
+    expect(log!.meta).toMatchObject({ before: { isFan: false }, after: { isFan: true } });
+    expect((await call('patch', `${BASE}/${sys!.id}`, admin.cookie, { isFan: 'yes' })).status).toBe(
+      400,
+    );
   });
 });
 

@@ -37,8 +37,26 @@ const me = {
 
 const catalog: CatalogDto = {
   systems: [
-    { id: 1, slug: 'dnd5e', name: 'D&D 5e', defaultGenreId: 1, diceRules: null, publisher: null, publisherUrl: null },
-    { id: 2, slug: 'coc', name: 'Call of Cthulhu', defaultGenreId: 1, diceRules: null, publisher: null, publisherUrl: null },
+    {
+      id: 1,
+      slug: 'dnd5e',
+      name: 'D&D 5e',
+      defaultGenreId: 1,
+      diceRules: null,
+      publisher: null,
+      publisherUrl: null,
+      isFan: false,
+    },
+    {
+      id: 2,
+      slug: 'coc',
+      name: 'Call of Cthulhu',
+      defaultGenreId: 1,
+      diceRules: null,
+      publisher: null,
+      publisherUrl: null,
+      isFan: false,
+    },
   ],
   genres: [{ id: 1, slug: 'fantasy' }],
   contentWarnings: [],

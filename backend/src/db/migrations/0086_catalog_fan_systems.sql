@@ -1,0 +1,1 @@
+ALTER TABLE `game_systems` ADD `is_fan` boolean DEFAULT false NOT NULL;

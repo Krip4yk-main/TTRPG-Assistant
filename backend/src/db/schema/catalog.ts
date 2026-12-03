@@ -21,6 +21,11 @@ export const gameSystems = mysqlTable('game_systems', {
   /** Правовласник і його сайт (сторінка «Системи»). */
   publisher: varchar('publisher', { length: 120 }),
   publisherUrl: varchar('publisher_url', { length: 255 }),
+  /**
+   * Фанатська (неофіційна) система на чужому світі: `publisher` — власник світу (він із системою не
+   * пов'язаний), посилання — лише на нього, не на авторів системи.
+   */
+  isFan: boolean('is_fan').notNull().default(false),
 });
 
 export const contentWarnings = mysqlTable('content_warnings', {

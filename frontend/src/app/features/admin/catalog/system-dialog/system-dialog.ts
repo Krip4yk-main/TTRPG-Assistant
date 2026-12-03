@@ -128,6 +128,7 @@ export class SystemDialog {
       nonNullable: true,
       validators: [Validators.maxLength(CATALOG_URL_MAX), httpsUrl],
     }),
+    isFan: new FormControl(this.data.system?.isFan ?? false, { nonNullable: true }),
     sort: new FormControl<number | null>(this.data.system?.sort ?? this.data.nextSort, [
       Validators.required,
       Validators.pattern(/^-?\d+$/),
@@ -272,6 +273,7 @@ export class SystemDialog {
     const sort = Number(this.c.sort.value);
     const publisher = this.c.publisher.value.trim() || null;
     const publisherUrl = this.c.publisherUrl.value.trim() || null;
+    const isFan = this.c.isFan.value;
     const current = this.data.system;
     if (!current) {
       return this.api.createCatalogSystem({
@@ -282,6 +284,7 @@ export class SystemDialog {
         diceRules: this.diceRules() ?? null,
         publisher,
         publisherUrl,
+        isFan,
       });
     }
     const patch: AdminCatalogSystemPatchInput = {};
@@ -290,6 +293,7 @@ export class SystemDialog {
     if (sort !== current.sort) patch.sort = sort;
     if (publisher !== (current.publisher ?? null)) patch.publisher = publisher;
     if (publisherUrl !== (current.publisherUrl ?? null)) patch.publisherUrl = publisherUrl;
+    if (isFan !== (current.isFan ?? false)) patch.isFan = isFan;
     const diceRules = this.diceRules() ?? null;
     if (JSON.stringify(diceRules) !== JSON.stringify(current.diceRules ?? null)) {
       patch.diceRules = diceRules;

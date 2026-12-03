@@ -603,6 +603,20 @@
       "when": 1796302717356,
       "tag": "0085_catalog_more_systems",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "5",
+      "when": 1796305493904,
+      "tag": "0086_catalog_fan_systems",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "5",
+      "when": 1796305508470,
+      "tag": "0087_catalog_fan_systems_data",
+      "breakpoints": true
     }
   ]
 }

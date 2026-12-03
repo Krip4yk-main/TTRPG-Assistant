@@ -16,6 +16,7 @@ const catalog: CatalogDto = {
       diceRules: null,
       publisher: 'Wizards of the Coast',
       publisherUrl: 'https://dnd.wizards.com',
+      isFan: false,
     },
     {
       id: 2,
@@ -25,6 +26,17 @@ const catalog: CatalogDto = {
       diceRules: null,
       publisher: null,
       publisherUrl: null,
+      isFan: false,
+    },
+    {
+      id: 3,
+      slug: 'uesrpg',
+      name: 'UESRPG',
+      defaultGenreId: 10,
+      diceRules: null,
+      publisher: 'Bethesda Softworks',
+      publisherUrl: 'https://bethesda.net',
+      isFan: true,
     },
   ],
   genres: [],
@@ -58,5 +70,15 @@ describe('SystemsPage', () => {
       'systems.noPublisher',
     );
     expect(el.querySelector('.disclaimer')!.textContent).toContain('systems.disclaimer');
+    // Офіційна — без позначки фанатської.
+    expect(dnd.querySelector('.fan')).toBeNull();
+    expect(dnd.textContent).toContain('systems.publisher');
+    // Фанатська: позначка, «правовласник світу» з одним посиланням (на нього) і примітка.
+    const fan = el.querySelector('[data-system="uesrpg"]')!;
+    expect(fan.querySelector('.fan')!.textContent).toContain('systems.fan');
+    expect(fan.textContent).toContain('systems.worldOwner');
+    expect(fan.querySelector('.fan-note')!.textContent).toContain('systems.fanNote');
+    const fanLinks = [...fan.querySelectorAll<HTMLAnchorElement>('a[href^="https://"]')];
+    expect(fanLinks.map((a) => a.href)).toEqual(['https://bethesda.net/']);
   });
 });

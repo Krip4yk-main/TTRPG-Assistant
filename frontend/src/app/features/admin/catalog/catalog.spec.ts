@@ -42,6 +42,7 @@ const catalog: CatalogDto = {
       diceRules: null,
       publisher: null,
       publisherUrl: null,
+      isFan: false,
     },
   ],
   genres: [
@@ -61,6 +62,7 @@ const dnd: AdminCatalogSystemDto = {
   diceRules: null,
   publisher: 'Wizards of the Coast',
   publisherUrl: 'https://dnd.wizards.com',
+  isFan: false,
 };
 const coc: AdminCatalogSystemDto = {
   id: 2,
@@ -73,6 +75,7 @@ const coc: AdminCatalogSystemDto = {
   diceRules: { crit: [1, 1], fail: [100, 100], mode: 'single', sides: 100 },
   publisher: null,
   publisherUrl: null,
+  isFan: false,
 };
 
 describe('AdminCatalog', () => {
@@ -190,6 +193,7 @@ describe('AdminCatalog', () => {
       diceRules: null,
       publisher: null,
       publisherUrl: null,
+      isFan: false,
     });
     req.flush({
       id: 3,
@@ -275,6 +279,18 @@ describe('AdminCatalog', () => {
     await chooseDice('d100');
     await submitDialog();
     http.expectNone('/api/admin/catalog/systems/2');
+  });
+
+  it('marks a system as fan-made (unofficial)', async () => {
+    row(2).querySelector<HTMLButtonElement>('button.edit')!.click();
+    await settle();
+    overlay().querySelector<HTMLInputElement>('.is-fan input')!.click();
+    await settle();
+    await submitDialog();
+    const req = http.expectOne('/api/admin/catalog/systems/2');
+    expect(req.request.body).toEqual({ isFan: true });
+    req.flush({ ...coc, isFan: true });
+    await settle();
   });
 
   it('unknown clears the rules', async () => {

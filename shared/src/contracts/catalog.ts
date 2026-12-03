@@ -12,6 +12,8 @@ export interface CatalogSystemDto {
   publisher: string | null;
   /** Сайт правовласника, лише https; `null` — немає. */
   publisherUrl: string | null;
+  /** Фанатська (неофіційна) система: `publisher` — власник світу, із системою не пов'язаний. */
+  isFan: boolean;
 }
 
 export interface CatalogGenreDto {
@@ -67,6 +69,7 @@ export const adminCatalogSystemCreateSchema = z
     diceRules: systemDiceRulesSchema.nullable().default(null),
     publisher: catalogPublisher.nullable().default(null),
     publisherUrl: catalogUrl.nullable().default(null),
+    isFan: z.boolean().default(false),
   })
   .strict();
 export type AdminCatalogSystemCreateInput = z.input<typeof adminCatalogSystemCreateSchema>;
@@ -81,6 +84,7 @@ export const adminCatalogSystemPatchSchema = z
     diceRules: systemDiceRulesSchema.nullable().optional(),
     publisher: catalogPublisher.nullable().optional(),
     publisherUrl: catalogUrl.nullable().optional(),
+    isFan: z.boolean().optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'empty patch' });

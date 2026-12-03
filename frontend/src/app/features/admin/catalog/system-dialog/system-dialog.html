@@ -104,6 +104,13 @@
       }
     </mat-form-field>
 
+    <div class="fan">
+      <mat-checkbox class="is-fan" formControlName="isFan">{{
+        'admin.catalog.isFan' | translate
+      }}</mat-checkbox>
+      <p class="nri-muted dice-hint">{{ 'admin.catalog.isFanHint' | translate }}</p>
+    </div>
+
     <fieldset class="dice" [formGroup]="dice">
       <legend>{{ 'admin.catalog.dice.title' | translate }}</legend>
       <p class="nri-muted dice-hint">{{ 'admin.catalog.dice.hint' | translate }}</p>

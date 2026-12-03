@@ -7,9 +7,16 @@
       @for (s of list; track s.id) {
         <li class="nri-card system" [attr.data-system]="s.slug">
           <h2>{{ s.name }}</h2>
+          @if (s.isFan) {
+            <p class="fan">{{ 'systems.fan' | translate }}</p>
+          }
           @if (s.publisher) {
             <p class="publisher">
-              <span class="nri-muted">{{ 'systems.publisher' | translate }}:&nbsp;</span>
+              <span class="nri-muted"
+                >{{
+                  (s.isFan ? 'systems.worldOwner' : 'systems.publisher') | translate
+                }}:&nbsp;</span
+              >
               @if (s.publisherUrl) {
                 <a [href]="s.publisherUrl" target="_blank" rel="noopener noreferrer">{{
                   s.publisher
@@ -18,6 +25,9 @@
                 {{ s.publisher }}
               }
             </p>
+            @if (s.isFan) {
+              <p class="nri-muted fan-note">{{ 'systems.fanNote' | translate }}</p>
+            }
           } @else {
             <p class="nri-muted publisher">{{ 'systems.noPublisher' | translate }}</p>
           }

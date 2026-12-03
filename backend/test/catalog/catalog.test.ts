@@ -20,11 +20,11 @@ afterAll(async () => {
 });
 
 describe('GET /api/catalog', () => {
-  it('returns 59 systems incl. uesrpg, 11 genres, 10 warnings, each system with defaultGenreId', async () => {
+  it('returns 62 systems incl. uesrpg, 11 genres, 10 warnings, each system with defaultGenreId', async () => {
     const res = await request(app).get('/api/catalog');
     expect(res.status).toBe(200);
     const dto = res.body as CatalogDto;
-    expect(dto.systems).toHaveLength(59);
+    expect(dto.systems).toHaveLength(62);
     expect(dto.genres).toHaveLength(11);
     expect(dto.contentWarnings).toHaveLength(10);
     expect(dto.systems.map((s) => s.slug)).toContain('uesrpg');
@@ -49,16 +49,26 @@ describe('GET /api/catalog', () => {
     expect(def('mutants-masterminds')).toBe('superhero');
   });
 
-  it('every system has a rights holder with an https site (UESRPG — fan project, no site); crits are valid', async () => {
+  it('every system has a rights holder with an https site; crits are valid', async () => {
     const dto = (await request(app).get('/api/catalog')).body as CatalogDto;
     for (const s of dto.systems) {
       expect(s.publisher, s.slug).toBeTruthy();
-      if (s.slug === 'uesrpg') continue;
       expect(s.publisherUrl, s.slug).toMatch(/^https:\/\/[^/]+/);
       if (s.diceRules)
         expect(systemDiceRulesSchema.safeParse(s.diceRules).success, s.slug).toBe(true);
     }
     const bySlug = (slug: string) => dto.systems.find((s) => s.slug === slug)!;
+    // Фанатські: правовласник — власник світу; решта — офіційні.
+    expect(
+      dto.systems
+        .filter((s) => s.isFan)
+        .map((s) => s.slug)
+        .sort(),
+    ).toEqual(['halo-mythic', 'naruto-5e', 'sw5e', 'uesrpg'].sort());
+    expect(bySlug('uesrpg')).toMatchObject({
+      publisher: 'ZeniMax Media / Bethesda Softworks (The Elder Scrolls)',
+      publisherUrl: 'https://bethesda.net',
+    });
     expect(bySlug('daggerheart').diceRules).toEqual({ mode: 'match', sides: 12, count: 2 });
     expect(bySlug('dragonbane').diceRules).toEqual({
       mode: 'single',
@@ -76,7 +86,7 @@ describe('GET /api/catalog', () => {
   it('caches the response in Redis for 5 minutes', async () => {
     await request(app).get('/api/catalog');
     expect(await redis.get(CATALOG_CACHE_KEY)).not.toBeNull();
-    expect(CATALOG_CACHE_KEY).toBe('catalog:v3');
+    expect(CATALOG_CACHE_KEY).toBe('catalog:v4');
     const ttl = await redis.ttl(CATALOG_CACHE_KEY);
     expect(ttl).toBeGreaterThan(290);
     expect(ttl).toBeLessThanOrEqual(300);
@@ -89,7 +99,11 @@ describe('GET /api/catalog', () => {
 
 describe('seed migration', () => {
   it('is idempotent: re-running the seed SQL does not duplicate rows', async () => {
-    for (const file of ['0005_catalog_seed.sql', '0085_catalog_more_systems.sql']) {
+    for (const file of [
+      '0005_catalog_seed.sql',
+      '0085_catalog_more_systems.sql',
+      '0087_catalog_fan_systems_data.sql',
+    ]) {
       const seed = readFileSync(`src/db/migrations/${file}`, 'utf8');
       for (const stmt of seed.split('--> statement-breakpoint')) {
         if (stmt.trim()) await db.execute(sql.raw(stmt));
@@ -101,7 +115,7 @@ describe('seed migration', () => {
       )) as unknown as [{ c: number }[]];
       return Number(rows[0]!.c);
     };
-    expect(await count('game_systems')).toBe(59);
+    expect(await count('game_systems')).toBe(62);
     expect(await count('genres')).toBe(11);
     expect(await count('content_warnings')).toBe(10);
   });
