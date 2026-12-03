@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { MatOption } from '@angular/material/core';
+import { MatIcon } from '@angular/material/icon';
 import { MatSelect } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import { textMatcher } from './text-match';
@@ -27,7 +28,7 @@ export const FILTERED_OUT = 'nri-filtered-out';
  */
 @Component({
   selector: 'nri-select-search',
-  imports: [TranslatePipe],
+  imports: [MatIcon, TranslatePipe],
   templateUrl: './select-search.html',
   styleUrl: './select-search.less',
   changeDetection: ChangeDetectionStrategy.OnPush,

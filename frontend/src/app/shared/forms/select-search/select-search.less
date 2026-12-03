@@ -1,40 +1,55 @@
+// Рядок пошуку — шапка самого списку, а не окреме поле: та сама поверхня, відступи й шрифт, що
+// в пунктів, без власної рамки; від пунктів відділяє тонка лінія, у фокусі — лінія акценту.
 :host {
-  // Пошук лишається вгорі, коли список прокручують.
-  position: sticky;
+  position: sticky; // лишається вгорі, коли список прокручують
   top: 0;
   z-index: 1;
   display: block;
-  margin-top: -8px; // панель має відступ 8px згори — поле прилягає до краю
-  padding: var(--nri-space-sm) var(--nri-space-sm) var(--nri-space-xs);
+  margin-top: -8px; // панель має відступ 8px згори — рядок прилягає до краю
   background-color: var(--mat-select-panel-background-color, var(--mat-sys-surface-container));
 }
 
+.nri-select-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px; // як у mat-option
+  border-bottom: 1px solid var(--nri-border);
+  cursor: text;
+
+  &:focus-within {
+    border-bottom-color: var(--mat-sys-primary);
+    box-shadow: inset 0 -1px 0 var(--mat-sys-primary);
+  }
+}
+
+.nri-select-search-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  opacity: 0.6;
+}
+
 .nri-select-search-input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 6px 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
   color: inherit;
   font: inherit;
-  font-size: 0.95rem;
-  background: transparent;
-  border: 1px solid var(--nri-border);
-  border-radius: var(--nri-radius-sm);
+  background: none;
+  border: 0;
   outline: none;
-
-  &:focus-visible,
-  &:focus {
-    border-color: var(--mat-sys-primary);
-    box-shadow: 0 0 0 1px var(--mat-sys-primary);
-  }
 
   &::placeholder {
     color: inherit;
-    opacity: 0.6;
+    opacity: 0.55;
   }
 }
 
 .nri-select-search-empty {
-  margin: var(--nri-space-sm) var(--nri-space-xs) var(--nri-space-xs);
-  font-size: 0.9rem;
-  opacity: 0.75;
+  margin: 0;
+  padding: 12px 16px;
+  opacity: 0.7;
 }
