@@ -41,6 +41,7 @@ import { viewerTimeZone } from '../../../core/i18n/dates';
 import { AvailabilityEditor } from '../../calendar/availability-editor/availability-editor';
 import { Slot } from '../../../theming/slot';
 import { GameCard } from '../game-card/game-card';
+import { FitViewport } from './fit-viewport.directive';
 import type {
   SavedSearchesDialog,
   SavedSearchesDialogData,
@@ -85,6 +86,7 @@ function isInvalidCursor(err: unknown): boolean {
 @Component({
   selector: 'nri-search-page',
   imports: [
+    FitViewport,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,

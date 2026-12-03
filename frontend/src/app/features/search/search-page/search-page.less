@@ -5,13 +5,17 @@
   gap: var(--nri-space-xl);
 }
 
-// Фільтри «прилипають» під шапкою каркаса й не вищі за видиму частину вікна (dvh — без
-// панелей браузера): довгий список фільтрів прокручується всередині панелі, а не подовжує
-// сторінку.
+// Фільтри «прилипають» під шапкою каркаса й завжди в межах видимої частини вікна (dvh — без
+// панелей браузера): висота — від фактичного верху панелі (`--nri-fit-top`, FitViewport; поки
+// сторінку не прокрутили, панель нижче заголовка) до низу екрана. Довгий список фільтрів
+// прокручується всередині панелі, а не подовжує сторінку.
 .filters {
   position: sticky;
   top: calc(var(--nri-header-height) + var(--nri-space-md));
-  max-height: calc(100dvh - var(--nri-header-height) - 2 * var(--nri-space-md));
+  max-height: calc(
+    100dvh - var(--nri-fit-top, calc(var(--nri-header-height) + var(--nri-space-md))) -
+      var(--nri-space-md)
+  );
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: var(--nri-space-xs);
