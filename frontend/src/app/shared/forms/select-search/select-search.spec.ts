@@ -14,6 +14,7 @@ const SYSTEMS = [
   { id: 4, name: 'Дике Поле', slug: 'dyke-pole' },
 ];
 
+/* eslint-disable no-restricted-syntax -- тестовий хост лише для цих тестів */
 @Component({
   imports: [MatSelectModule, ReactiveFormsModule, SelectSearch, SystemSearchPipe],
   template: `
