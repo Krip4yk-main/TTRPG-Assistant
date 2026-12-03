@@ -13,8 +13,17 @@ p {
   gap: var(--nri-space-xs);
 }
 
+// Та сама зірка, що у виборі оцінки (StarRating): обводка кольором акценту, заливка —
+// `--nri-star-fill` дизайну (типово без заливки).
 .star {
+  width: 24px;
+  height: 24px;
+  flex: none;
   color: var(--nri-accent-text);
+  fill: var(--nri-star-fill, none);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
 }
 
 .value {

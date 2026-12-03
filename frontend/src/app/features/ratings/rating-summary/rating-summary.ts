@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   GM_CRITERIA,
@@ -20,7 +19,7 @@ interface CriterionRow {
  */
 @Component({
   selector: 'nri-rating-summary',
-  imports: [MatIconModule, TranslatePipe],
+  imports: [TranslatePipe],
   templateUrl: './rating-summary.html',
   styleUrl: './rating-summary.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
