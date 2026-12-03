@@ -30,6 +30,8 @@ import {
   systemOptions,
   type SystemChoice,
 } from '../../../shared/forms/tri-select/catalog-options';
+import { CityOptions } from '../../../shared/forms/city-options/city-options';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 
 const EMPTY: PlayerRequestInput = {
   systemIds: [],
@@ -51,6 +53,8 @@ const EMPTY: PlayerRequestInput = {
 @Component({
   selector: 'nri-looking-page',
   imports: [
+    CityOptions,
+    MatAutocompleteModule,
     SelectSearch,
     TriSelect,
     MatButtonModule,

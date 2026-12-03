@@ -176,12 +176,19 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'search.filters.city' | translate }}</mat-label>
         <input
+          #cityInput
           matInput
           name="city"
           maxlength="80"
-          autocomplete="address-level2"
+          autocomplete="off"
           [value]="f.city ?? ''"
+          [matAutocomplete]="cityOpts.panel()"
           (change)="onSelect('city', $event)"
+        />
+        <nri-city-options
+          #cityOpts
+          [for]="cityInput"
+          (picked)="patch({ city: $event.trim() || undefined })"
         />
       </mat-form-field>
     }

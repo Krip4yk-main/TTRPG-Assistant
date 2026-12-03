@@ -1,0 +1,28 @@
+<mat-autocomplete class="nri-city-panel" (optionSelected)="onSelected($event)">
+  @if (query().trim()) {
+    @for (c of found(); track $index) {
+      <mat-option [value]="c.n">
+        {{ c.n }}
+        @if (c.o) {
+          <span class="nri-city-region">· {{ c.o }}</span>
+        }
+      </mat-option>
+    }
+    @if (typed(); as t) {
+      <mat-option class="nri-city-typed" [value]="t">
+        {{ 'common.city.useTyped' | translate: { city: t } }}
+      </mat-option>
+    }
+  } @else {
+    <mat-optgroup [label]="'common.city.centers' | translate">
+      @for (c of centers(); track $index) {
+        <mat-option [value]="c.n">
+          {{ c.n }}
+          @if (c.o && c.n !== 'Київ') {
+            <span class="nri-city-region">· {{ c.o }}</span>
+          }
+        </mat-option>
+      }
+    </mat-optgroup>
+  }
+</mat-autocomplete>

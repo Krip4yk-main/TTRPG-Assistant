@@ -40,6 +40,8 @@ import { focusFieldFromFragment } from '../../../core/text-alerts/focus-field';
 import { ProfileApi } from '../../../core/profile/profile.api';
 import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 import { SystemSearchPipe } from '../../../shared/forms/select-search/system-search.pipe';
+import { CityOptions } from '../../../shared/forms/city-options/city-options';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 
 export const BIO_MAX = 1000;
 export const CITY_MAX = 80;
@@ -54,6 +56,8 @@ type PrivacyGroup = FormGroup<Record<ProfilePrivacyKey, FormControl<boolean>>>;
 @Component({
   selector: 'nri-profile-edit',
   imports: [
+    CityOptions,
+    MatAutocompleteModule,
     SelectSearch,
     SystemSearchPipe,
     AvatarPicker,

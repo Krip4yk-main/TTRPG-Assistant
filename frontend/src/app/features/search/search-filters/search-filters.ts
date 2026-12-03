@@ -44,6 +44,8 @@ import {
   systemsToTri,
   triToSystems,
 } from '../../../shared/forms/tri-select/catalog-options';
+import { CityOptions } from '../../../shared/forms/city-options/city-options';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 
 export type { EffectiveCalendarMode };
 
@@ -56,6 +58,8 @@ let nextId = 0;
 @Component({
   selector: 'nri-search-filters',
   imports: [
+    CityOptions,
+    MatAutocompleteModule,
     SelectSearch,
     TriSelect,
     RouterLink,

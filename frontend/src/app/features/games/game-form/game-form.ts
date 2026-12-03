@@ -103,6 +103,8 @@ import { ThemeService } from '../../../theming/theme.service';
 import { formatHours } from '../../../core/i18n/duration';
 import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 import { SystemSearchPipe } from '../../../shared/forms/select-search/system-search.pipe';
+import { CityOptions } from '../../../shared/forms/city-options/city-options';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 
 type SystemChoice = number | 'other' | null;
 
@@ -275,6 +277,8 @@ function dateFromStored(x: unknown): Date | null | undefined {
 @Component({
   selector: 'nri-game-form',
   imports: [
+    CityOptions,
+    MatAutocompleteModule,
     SelectSearch,
     SystemSearchPipe,
     ReactiveFormsModule,

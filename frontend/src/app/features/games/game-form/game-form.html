@@ -205,12 +205,15 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'games.form.city' | translate }}</mat-label>
                 <input
+                  #cityInput
                   matInput
                   formControlName="city"
                   maxlength="80"
-                  autocomplete="address-level2"
+                  autocomplete="off"
                   required
+                  [matAutocomplete]="cityOpts.panel()"
                 />
+                <nri-city-options #cityOpts [for]="cityInput" />
                 @if (errorKey('city'); as key) {
                   <mat-error>{{ key | translate: { max: 80 } }}</mat-error>
                 }

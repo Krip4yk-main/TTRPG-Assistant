@@ -111,12 +111,19 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'search.filters.city' | translate }}</mat-label>
                 <input
+                  #cityInput
                   matInput
                   name="city"
                   maxlength="80"
-                  autocomplete="address-level2"
+                  autocomplete="off"
                   [value]="f.city ?? ''"
+                  [matAutocomplete]="cityOpts.panel()"
                   (input)="patch({ city: value($event) })"
+                />
+                <nri-city-options
+                  #cityOpts
+                  [for]="cityInput"
+                  (picked)="patch({ city: $event.trim() || null })"
                 />
                 <mat-hint>{{ 'looking.form.cityHint' | translate }}</mat-hint>
               </mat-form-field>

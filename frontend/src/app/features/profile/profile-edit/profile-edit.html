@@ -49,12 +49,15 @@
           <mat-form-field appearance="outline">
             <mat-label>{{ 'profile.fields.city' | translate }}</mat-label>
             <input
+              #cityInput
               matInput
               name="city"
               formControlName="city"
-              autocomplete="address-level2"
+              autocomplete="off"
               [maxlength]="cityMax"
+              [matAutocomplete]="cityOpts.panel()"
             />
+            <nri-city-options #cityOpts [for]="cityInput" />
             @if (form.controls.city.hasError('maxlength')) {
               <mat-error>{{
                 'profileEdit.errors.tooLong' | translate: { max: cityMax }

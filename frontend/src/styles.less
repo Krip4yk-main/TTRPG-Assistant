@@ -378,6 +378,18 @@ html .cdk-overlay-dark-backdrop {
   opacity: 0.85;
 }
 
+// Підказки міст (nri-city-options): область — приглушено; «як написано» — акцентом.
+.nri-city-region {
+  margin-inline-start: 4px;
+  font-size: 0.85em;
+  opacity: 0.65;
+}
+
+.mat-mdc-option.nri-city-typed {
+  border-top: 1px solid var(--nri-overlay-border, var(--nri-border));
+  color: var(--mat-sys-primary);
+}
+
 // Лише виключені: заповнювач mat-select — це «Крім …», тож і він кольором застереження.
 .nri-tri-has-excluded .mat-mdc-select-placeholder {
   color: var(--nri-danger-text, var(--nri-danger));
