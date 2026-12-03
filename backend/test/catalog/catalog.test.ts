@@ -20,11 +20,11 @@ afterAll(async () => {
 });
 
 describe('GET /api/catalog', () => {
-  it('returns 62 systems incl. uesrpg, 11 genres, 10 warnings, each system with defaultGenreId', async () => {
+  it('returns 78 systems incl. uesrpg, 11 genres, 10 warnings, each system with defaultGenreId', async () => {
     const res = await request(app).get('/api/catalog');
     expect(res.status).toBe(200);
     const dto = res.body as CatalogDto;
-    expect(dto.systems).toHaveLength(62);
+    expect(dto.systems).toHaveLength(78);
     expect(dto.genres).toHaveLength(11);
     expect(dto.contentWarnings).toHaveLength(10);
     expect(dto.systems.map((s) => s.slug)).toContain('uesrpg');
@@ -47,6 +47,9 @@ describe('GET /api/catalog', () => {
     expect(def('mork-borg')).toBe('dark-fantasy');
     expect(def('fallout-2d20')).toBe('postapoc');
     expect(def('mutants-masterminds')).toBe('superhero');
+    // Українські авторські системи.
+    expect(def('dyke-pole')).toBe('postapoc');
+    expect(dto.systems.find((s) => s.slug === 'navi')!.name).toBe('Нав’ї');
   });
 
   it('every system has a rights holder with an https site; crits are valid', async () => {
@@ -103,6 +106,7 @@ describe('seed migration', () => {
       '0005_catalog_seed.sql',
       '0085_catalog_more_systems.sql',
       '0087_catalog_fan_systems_data.sql',
+      '0088_catalog_ukrainian_systems.sql',
     ]) {
       const seed = readFileSync(`src/db/migrations/${file}`, 'utf8');
       for (const stmt of seed.split('--> statement-breakpoint')) {
@@ -115,7 +119,7 @@ describe('seed migration', () => {
       )) as unknown as [{ c: number }[]];
       return Number(rows[0]!.c);
     };
-    expect(await count('game_systems')).toBe(62);
+    expect(await count('game_systems')).toBe(78);
     expect(await count('genres')).toBe(11);
     expect(await count('content_warnings')).toBe(10);
   });

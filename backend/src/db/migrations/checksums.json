@@ -86,5 +86,6 @@
   "0084_dice_animation_pref.sql": "aef3e6c49eae8c9ad04e8bcb8366146181d6985cac0f293fd1bdd125e0954bd2",
   "0085_catalog_more_systems.sql": "bf54623bc750c960a87aefff7c8495205c4f530c939d7386cf7864b043f41de2",
   "0086_catalog_fan_systems.sql": "4e11f7067182c0a59a820b843f79af1ea2fce6d482254d79cb54df7b16d5ad85",
-  "0087_catalog_fan_systems_data.sql": "a1ef1969751944ef500bdc904369bbccc244ec615956f1af0a84513508cc26f1"
+  "0087_catalog_fan_systems_data.sql": "a1ef1969751944ef500bdc904369bbccc244ec615956f1af0a84513508cc26f1",
+  "0088_catalog_ukrainian_systems.sql": "1d0b4a47378d48e83766c4be3e05a97b7244ad190ad6e5bdf823d23d199df1b1"
 }

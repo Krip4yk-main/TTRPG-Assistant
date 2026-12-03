@@ -617,6 +617,13 @@
       "when": 1796305508470,
       "tag": "0087_catalog_fan_systems_data",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "5",
+      "when": 1796307911655,
+      "tag": "0088_catalog_ukrainian_systems",
+      "breakpoints": true
     }
   ]
 }

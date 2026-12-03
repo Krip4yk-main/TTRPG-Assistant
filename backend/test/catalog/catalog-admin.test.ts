@@ -81,7 +81,7 @@ describe('admin catalog: list/create/patch', () => {
     await db.update(gameSystems).set({ isActive: false }).where(eq(gameSystems.slug, 'uesrpg'));
     const res = await call('get', BASE, admin.cookie);
     expect(res.status).toBe(200);
-    expect(res.body.items).toHaveLength(62);
+    expect(res.body.items).toHaveLength(78);
     const ues = res.body.items.find((s: { slug: string }) => s.slug === 'uesrpg');
     expect(ues).toMatchObject({
       isActive: false,
