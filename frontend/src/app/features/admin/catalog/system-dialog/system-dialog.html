@@ -108,27 +108,37 @@
       <legend>{{ 'admin.catalog.dice.title' | translate }}</legend>
       <p class="nri-muted dice-hint">{{ 'admin.catalog.dice.hint' | translate }}</p>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'admin.catalog.dice.mode' | translate }}</mat-label>
-        <mat-select class="dice-mode" formControlName="mode">
-          @for (m of diceModes; track m) {
-            <mat-option [value]="m">{{ 'admin.catalog.dice.modes.' + m | translate }}</mat-option>
+        <mat-label>{{ 'admin.catalog.dice.choice' | translate }}</mat-label>
+        <mat-select class="dice-choice" formControlName="choice">
+          @for (p of diceChoices; track p) {
+            <mat-option [value]="p">{{ 'admin.catalog.dice.presets.' + p | translate }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
-      @if (d.mode.value !== 'unknown') {
+      @if (d.choice.value === 'custom') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'admin.catalog.dice.mode' | translate }}</mat-label>
+          <mat-select class="dice-mode" formControlName="mode">
+            @for (m of diceModes; track m) {
+              <mat-option [value]="m">{{ 'admin.catalog.dice.modes.' + m | translate }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
         <div class="row">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'admin.catalog.dice.sides' | translate }}</mat-label>
             <input matInput class="dice-sides" type="number" min="2" formControlName="sides" />
           </mat-form-field>
-          @if (d.mode.value === 'sum') {
+          @if (d.mode.value === 'sum' || d.mode.value === 'match') {
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'admin.catalog.dice.count' | translate }}</mat-label>
               <input matInput class="dice-count" type="number" min="1" formControlName="count" />
             </mat-form-field>
           }
         </div>
-        @if (d.mode.value === 'pool') {
+        @if (d.mode.value === 'match') {
+          <p class="nri-muted dice-hint">{{ 'admin.catalog.dice.matchHint' | translate }}</p>
+        } @else if (d.mode.value === 'pool') {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'admin.catalog.dice.critMax' | translate }}</mat-label>
             <input matInput class="dice-crit-max" type="number" min="1" formControlName="critMax" />

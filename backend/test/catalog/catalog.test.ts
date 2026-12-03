@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { sql } from 'drizzle-orm';
-import type { CatalogDto } from '@nri/shared';
+import { type CatalogDto, systemDiceRulesSchema } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import { CATALOG_CACHE_KEY } from '../../src/catalog/catalog.service.js';
 import { closeDeps, testDeps } from '../helpers.js';
@@ -20,11 +20,11 @@ afterAll(async () => {
 });
 
 describe('GET /api/catalog', () => {
-  it('returns 14 systems incl. uesrpg, 11 genres, 10 warnings, each system with defaultGenreId', async () => {
+  it('returns 59 systems incl. uesrpg, 11 genres, 10 warnings, each system with defaultGenreId', async () => {
     const res = await request(app).get('/api/catalog');
     expect(res.status).toBe(200);
     const dto = res.body as CatalogDto;
-    expect(dto.systems).toHaveLength(14);
+    expect(dto.systems).toHaveLength(59);
     expect(dto.genres).toHaveLength(11);
     expect(dto.contentWarnings).toHaveLength(10);
     expect(dto.systems.map((s) => s.slug)).toContain('uesrpg');
@@ -44,6 +44,33 @@ describe('GET /api/catalog', () => {
     expect(def('dnd5e-2014')).toBe('fantasy');
     expect(dto.systems.find((s) => s.slug === 'uesrpg')!.name).toBe('UESRPG (The Elder Scrolls)');
     expect(dto.systems.find((s) => s.slug === 'dnd5e-2024')!.name).toBe('D&D 5e (2024)');
+    expect(def('mork-borg')).toBe('dark-fantasy');
+    expect(def('fallout-2d20')).toBe('postapoc');
+    expect(def('mutants-masterminds')).toBe('superhero');
+  });
+
+  it('every system has a rights holder with an https site (UESRPG — fan project, no site); crits are valid', async () => {
+    const dto = (await request(app).get('/api/catalog')).body as CatalogDto;
+    for (const s of dto.systems) {
+      expect(s.publisher, s.slug).toBeTruthy();
+      if (s.slug === 'uesrpg') continue;
+      expect(s.publisherUrl, s.slug).toMatch(/^https:\/\/[^/]+/);
+      if (s.diceRules)
+        expect(systemDiceRulesSchema.safeParse(s.diceRules).success, s.slug).toBe(true);
+    }
+    const bySlug = (slug: string) => dto.systems.find((s) => s.slug === slug)!;
+    expect(bySlug('daggerheart').diceRules).toEqual({ mode: 'match', sides: 12, count: 2 });
+    expect(bySlug('dragonbane').diceRules).toEqual({
+      mode: 'single',
+      sides: 20,
+      crit: [1, 1],
+      fail: [20, 20],
+    });
+    expect(bySlug('werewolf-w5').diceRules).toEqual(bySlug('vtm-v5').diceRules);
+    // Складні правила (2d20, Year Zero, PbtA) не вгадуємо: невідомо.
+    expect(bySlug('fallout-2d20').diceRules).toBeNull();
+    expect(bySlug('alien-rpg').diceRules).toBeNull();
+    expect(bySlug('apocalypse-world').diceRules).toBeNull();
   });
 
   it('caches the response in Redis for 5 minutes', async () => {
@@ -62,9 +89,11 @@ describe('GET /api/catalog', () => {
 
 describe('seed migration', () => {
   it('is idempotent: re-running the seed SQL does not duplicate rows', async () => {
-    const seed = readFileSync('src/db/migrations/0005_catalog_seed.sql', 'utf8');
-    for (const stmt of seed.split('--> statement-breakpoint')) {
-      if (stmt.trim()) await db.execute(sql.raw(stmt));
+    for (const file of ['0005_catalog_seed.sql', '0085_catalog_more_systems.sql']) {
+      const seed = readFileSync(`src/db/migrations/${file}`, 'utf8');
+      for (const stmt of seed.split('--> statement-breakpoint')) {
+        if (stmt.trim()) await db.execute(sql.raw(stmt));
+      }
     }
     const count = async (t: string) => {
       const [rows] = (await db.execute(
@@ -72,7 +101,7 @@ describe('seed migration', () => {
       )) as unknown as [{ c: number }[]];
       return Number(rows[0]!.c);
     };
-    expect(await count('game_systems')).toBe(14);
+    expect(await count('game_systems')).toBe(59);
     expect(await count('genres')).toBe(11);
     expect(await count('content_warnings')).toBe(10);
   });

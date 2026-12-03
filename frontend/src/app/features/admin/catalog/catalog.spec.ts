@@ -33,7 +33,17 @@ const me = {
 } satisfies MeDto;
 
 const catalog: CatalogDto = {
-  systems: [{ id: 1, slug: 'dnd5e', name: 'D&D 5e', defaultGenreId: 10, diceRules: null, publisher: null, publisherUrl: null }],
+  systems: [
+    {
+      id: 1,
+      slug: 'dnd5e',
+      name: 'D&D 5e',
+      defaultGenreId: 10,
+      diceRules: null,
+      publisher: null,
+      publisherUrl: null,
+    },
+  ],
   genres: [
     { id: 10, slug: 'fantasy' },
     { id: 11, slug: 'horror' },
@@ -59,7 +69,8 @@ const coc: AdminCatalogSystemDto = {
   defaultGenreId: 11,
   sort: 20,
   isActive: false,
-  diceRules: { mode: 'single', sides: 100, crit: [1, 1], fail: [100, 100] },
+  // Порядок полів — як у JSON з MySQL (за алфавітом), не як у готових правилах.
+  diceRules: { crit: [1, 1], fail: [100, 100], mode: 'single', sides: 100 },
   publisher: null,
   publisherUrl: null,
 };
@@ -91,6 +102,10 @@ describe('AdminCatalog', () => {
   const chooseGenre = async (id: number) => {
     const select = overlay().querySelector<HTMLElement>('mat-select.genre')!;
     await pickText(select, id === 11 ? 'genres.horror' : 'genres.fantasy', settle);
+  };
+  const chooseDice = async (key: string) => {
+    const select = overlay().querySelector<HTMLElement>('mat-select.dice-choice')!;
+    await pickText(select, `admin.catalog.dice.presets.${key}`, settle);
   };
   const submitDialog = async () => {
     overlay().querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
@@ -202,6 +217,13 @@ describe('AdminCatalog', () => {
 
     row(2).querySelector<HTMLButtonElement>('button.edit')!.click();
     await settle();
+    // Правила CoC — готове правило зі списку; поля «своїх правил» сховані.
+    expect(overlay().querySelector('mat-select.dice-choice')!.textContent).toContain(
+      'admin.catalog.dice.presets.d100',
+    );
+    expect(overlay().querySelector('input.dice-sides')).toBeNull();
+    // «Свої правила» стартують із вибраного правила.
+    await chooseDice('custom');
     expect(overlay().querySelector<HTMLInputElement>('input.dice-sides')!.value).toBe('100');
     await typeIn('input.crit-to', '5');
     await submitDialog();
@@ -235,9 +257,41 @@ describe('AdminCatalog', () => {
     await settle();
   });
 
+  it('a ready rule from the list is sent as is (Daggerheart: 2d12 match)', async () => {
+    row(2).querySelector<HTMLButtonElement>('button.edit')!.click();
+    await settle();
+    await chooseDice('match-2d12');
+    await submitDialog();
+    const req = http.expectOne('/api/admin/catalog/systems/2');
+    expect(req.request.body).toEqual({ diceRules: { mode: 'match', sides: 12, count: 2 } });
+    req.flush({ ...coc, diceRules: { mode: 'match', sides: 12, count: 2 } });
+    await settle();
+  });
+
+  it('an unchanged ready rule sends nothing, even with JSON keys in another order', async () => {
+    row(2).querySelector<HTMLButtonElement>('button.edit')!.click();
+    await settle();
+    await chooseDice('d20');
+    await chooseDice('d100');
+    await submitDialog();
+    http.expectNone('/api/admin/catalog/systems/2');
+  });
+
+  it('unknown clears the rules', async () => {
+    row(2).querySelector<HTMLButtonElement>('button.edit')!.click();
+    await settle();
+    await chooseDice('unknown');
+    await submitDialog();
+    const req = http.expectOne('/api/admin/catalog/systems/2');
+    expect(req.request.body).toEqual({ diceRules: null });
+    req.flush({ ...coc, diceRules: null });
+    await settle();
+  });
+
   it('impossible crits are refused before any request', async () => {
     row(2).querySelector<HTMLButtonElement>('button.edit')!.click();
     await settle();
+    await chooseDice('custom');
     await typeIn('input.crit-from', '150');
     await typeIn('input.crit-to', '160');
     await submitDialog();

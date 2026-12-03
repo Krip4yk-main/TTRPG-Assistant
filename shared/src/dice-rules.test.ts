@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { DiceRollPart } from './dice.js';
-import { rollOutcome, systemDiceRulesSchema, type SystemDiceRules } from './dice-rules.js';
+import {
+  DICE_RULE_PRESETS,
+  diceRulePresetOf,
+  rollOutcome,
+  systemDiceRulesSchema,
+  type SystemDiceRules,
+} from './dice-rules.js';
 
 const d = (sides: number, ...values: number[]): DiceRollPart => ({
   kind: 'dice',
@@ -49,6 +55,33 @@ describe('rollOutcome', () => {
     expect(rollOutcome([d(6, 1, 1, 5, 6)], sr)).toBeNull();
     expect(rollOutcome([d(6, 1, 1, 1), d(10, 2)], sr)).toBeNull();
   });
+
+  it('match: both Duality d12 equal (Daggerheart), extra dice and modifiers allowed', () => {
+    const r: SystemDiceRules = { mode: 'match', sides: 12, count: 2 };
+    expect(rollOutcome([d(12, 7, 7), n(3)], r)).toBe('crit');
+    expect(rollOutcome([d(12, 4), d(12, 4), d(6, 5)], r)).toBe('crit');
+    expect(rollOutcome([d(12, 4, 9)], r)).toBeNull();
+    expect(rollOutcome([d(12, 4)], r)).toBeNull();
+    expect(rollOutcome([d(12, 4, 4, 4)], r)).toBeNull();
+    expect(rollOutcome([d(20, 20)], r)).toBeNull();
+  });
+});
+
+describe('DICE_RULE_PRESETS', () => {
+  it('every preset is valid, ids and rules are unique', () => {
+    for (const p of DICE_RULE_PRESETS)
+      expect(systemDiceRulesSchema.safeParse(p.rules).success).toBe(true);
+    expect(new Set(DICE_RULE_PRESETS.map((p) => p.id)).size).toBe(DICE_RULE_PRESETS.length);
+    for (const p of DICE_RULE_PRESETS) expect(diceRulePresetOf(p.rules)).toBe(p.id);
+  });
+
+  it('finds a preset whatever the key order (JSON from MySQL), otherwise null', () => {
+    const fromDb = JSON.parse(
+      '{"crit": [1, 5], "fail": [96, 100], "mode": "single", "sides": 100}',
+    );
+    expect(diceRulePresetOf(fromDb as SystemDiceRules)).toBe('d100-5');
+    expect(diceRulePresetOf({ mode: 'single', sides: 12, crit: [12, 12], fail: null })).toBeNull();
+  });
 });
 
 describe('systemDiceRulesSchema', () => {
@@ -86,5 +119,11 @@ describe('systemDiceRulesSchema', () => {
         failHalfOnes: false,
       }).success,
     ).toBe(false);
+    expect(systemDiceRulesSchema.safeParse({ mode: 'match', sides: 12, count: 2 }).success).toBe(
+      true,
+    );
+    expect(systemDiceRulesSchema.safeParse({ mode: 'match', sides: 12, count: 1 }).success).toBe(
+      false,
+    );
   });
 });

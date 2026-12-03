@@ -83,5 +83,6 @@
   "0081_plan55_dice.sql": "01bb773ff1bd255af9b3eb98ae47d449f9ded0c8fae7972f3718b5112054c0a3",
   "0082_plan55_dice_swings.sql": "a3284ede2cbf1e1f9dd5c96622ea86d37e62befdc1f0c14ac511b9f76beebd17",
   "0083_catalog_publishers.sql": "76931ae3303b794b5879ddfe61b66c44b5cbf3fe9aafa986556d082ea8753d2d",
-  "0084_dice_animation_pref.sql": "aef3e6c49eae8c9ad04e8bcb8366146181d6985cac0f293fd1bdd125e0954bd2"
+  "0084_dice_animation_pref.sql": "aef3e6c49eae8c9ad04e8bcb8366146181d6985cac0f293fd1bdd125e0954bd2",
+  "0085_catalog_more_systems.sql": "bf54623bc750c960a87aefff7c8495205c4f530c939d7386cf7864b043f41de2"
 }

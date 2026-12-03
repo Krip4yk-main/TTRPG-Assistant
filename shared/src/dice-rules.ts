@@ -8,17 +8,20 @@ import { DICE_SIDES_MAX, type DiceRollPart } from './dice.js';
  * - `single` — один кубик `dN` у виразі (інші кубики й числа дозволені): діапазони значень на ньому;
  * - `sum` — рівно `count` кубиків `dN` і жодних інших кубиків: діапазони суми цих кубиків;
  * - `pool` — лише кубики `dN`: крит — щонайменше `critMax` максимумів, провал — більше половини
- *   одиниць (`failHalfOnes`).
+ *   одиниць (`failHalfOnes`);
+ * - `match` — рівно `count` кубиків `dN` (інші кубики й числа дозволені): крит, коли на всіх
+ *   однакове значення (Daggerheart: дві d12 Надії й Страху збіглися).
  */
 export type DiceRange = [number, number];
 
 export type SystemDiceRules =
   | { mode: 'single'; sides: number; crit: DiceRange | null; fail: DiceRange | null }
   | { mode: 'sum'; sides: number; count: number; crit: DiceRange | null; fail: DiceRange | null }
-  | { mode: 'pool'; sides: number; critMax: number | null; failHalfOnes: boolean };
+  | { mode: 'pool'; sides: number; critMax: number | null; failHalfOnes: boolean }
+  | { mode: 'match'; sides: number; count: number };
 
 export type DiceRulesMode = SystemDiceRules['mode'];
-export const DICE_RULES_MODES: readonly DiceRulesMode[] = ['single', 'sum', 'pool'];
+export const DICE_RULES_MODES: readonly DiceRulesMode[] = ['single', 'sum', 'pool', 'match'];
 
 /** «Повний мішечок»: класичний набір кубиків. */
 export const DICE_BAG = [4, 6, 8, 10, 12, 20, 100] as const;
@@ -66,8 +69,10 @@ export const systemDiceRulesSchema = z
         failHalfOnes: z.boolean(),
       })
       .strict(),
+    z.object({ mode: z.literal('match'), sides, count: z.number().int().min(2).max(20) }).strict(),
   ])
   .superRefine((r, ctx) => {
+    if (r.mode === 'match') return;
     const max = r.mode === 'sum' ? r.sides * r.count : r.sides;
     if (r.mode === 'pool') {
       if (r.critMax === null && !r.failHalfOnes)
@@ -101,6 +106,10 @@ export function rollOutcome(
     const v = ours[0]!;
     return within(v, r.crit) ? 'crit' : within(v, r.fail) ? 'fail' : null;
   }
+  if (r.mode === 'match') {
+    if (ours.length !== r.count) return null;
+    return ours.every((v) => v === ours[0]) ? 'crit' : null;
+  }
   if (others) return null;
   if (r.mode === 'sum') {
     if (ours.length !== r.count) return null;
@@ -111,4 +120,35 @@ export function rollOutcome(
   if (r.critMax !== null && ours.filter((v) => v === r.sides).length >= r.critMax) return 'crit';
   if (r.failHalfOnes && ours.filter((v) => v === 1).length * 2 > ours.length) return 'fail';
   return null;
+}
+
+/**
+ * Готові правила критів для адмінки: основний спосіб задати систему — вибрати зі списку; «свої
+ * правила» — лише коли жоден не підходить. Назви — `admin.catalog.dice.presets.<id>` у перекладах.
+ */
+export const DICE_RULE_PRESETS = [
+  { id: 'd20', rules: { mode: 'single', sides: 20, crit: [20, 20], fail: [1, 1] } },
+  { id: 'd20-crit-only', rules: { mode: 'single', sides: 20, crit: [20, 20], fail: null } },
+  { id: 'd20-19', rules: { mode: 'single', sides: 20, crit: [19, 20], fail: [1, 1] } },
+  { id: 'd20-under', rules: { mode: 'single', sides: 20, crit: [1, 1], fail: [20, 20] } },
+  { id: 'd100', rules: { mode: 'single', sides: 100, crit: [1, 1], fail: [100, 100] } },
+  { id: 'd100-5', rules: { mode: 'single', sides: 100, crit: [1, 5], fail: [96, 100] } },
+  { id: 'd10', rules: { mode: 'single', sides: 10, crit: [10, 10], fail: [1, 1] } },
+  { id: '3d6', rules: { mode: 'sum', sides: 6, count: 3, crit: [3, 4], fail: [17, 18] } },
+  { id: 'pool-d10', rules: { mode: 'pool', sides: 10, critMax: 2, failHalfOnes: false } },
+  { id: 'pool-d6', rules: { mode: 'pool', sides: 6, critMax: 2, failHalfOnes: false } },
+  { id: 'pool-d6-glitch', rules: { mode: 'pool', sides: 6, critMax: null, failHalfOnes: true } },
+  { id: 'match-2d12', rules: { mode: 'match', sides: 12, count: 2 } },
+] as const satisfies readonly { id: string; rules: SystemDiceRules }[];
+
+export type DiceRulePresetId = (typeof DICE_RULE_PRESETS)[number]['id'];
+
+/** Ключі в сталому порядку: однакові правила з різним порядком полів (JSON з БД) рівні. */
+const canonical = (r: SystemDiceRules): string =>
+  JSON.stringify(Object.fromEntries(Object.entries(r).sort(([a], [b]) => a.localeCompare(b))));
+
+/** Готове правило, що збігається з цими правилами; `null` — свої правила. */
+export function diceRulePresetOf(rules: SystemDiceRules): DiceRulePresetId | null {
+  const key = canonical(rules);
+  return DICE_RULE_PRESETS.find((p) => canonical(p.rules) === key)?.id ?? null;
 }

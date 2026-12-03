@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   type AbstractControl,
   FormControl,
@@ -23,11 +24,16 @@ import {
   CATALOG_SLUG_MAX,
   CATALOG_SLUG_RE,
   type CatalogGenreDto,
+  DICE_RULE_PRESETS,
   type DiceRange,
+  type DiceRulePresetId,
+  type DiceRulesMode,
+  DICE_RULES_MODES,
+  diceRulePresetOf,
   type SystemDiceRules,
   systemDiceRulesSchema,
 } from '@nri/shared';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { firstValueFrom, type Observable, pairwise, startWith } from 'rxjs';
 import { toApiError } from '../../../../core/api/api-error';
 import { AdminApi } from '../../../../core/moderation/admin.api';
 
@@ -58,7 +64,8 @@ function trimmedRequired(control: AbstractControl<string>): ValidationErrors | n
   return control.value.trim() ? null : { required: true };
 }
 
-type DiceMode = 'unknown' | SystemDiceRules['mode'];
+/** Вибір у списку: «невідомо», готове правило або «свої правила» (поля нижче). */
+type DiceChoice = 'unknown' | DiceRulePresetId | 'custom';
 
 const num = (v: number | string | null | undefined): number | null =>
   v === null || v === undefined || v === '' ? null : Number(v);
@@ -130,12 +137,21 @@ export class SystemDialog {
   });
   protected readonly c = this.form.controls;
 
-  /** Крити й провали; «невідомо» — `null` на сервері. */
+  /**
+   * Крити й провали; «невідомо» — `null` на сервері. Основне — готове правило зі списку; «свої
+   * правила» відкривають поля, де адмін сам описує, як читати кидок.
+   */
   private readonly rules = this.data.system?.diceRules ?? null;
   protected readonly dice = new FormGroup({
-    mode: new FormControl<DiceMode>(this.rules?.mode ?? 'unknown', { nonNullable: true }),
+    choice: new FormControl<DiceChoice>(
+      this.rules ? (diceRulePresetOf(this.rules) ?? 'custom') : 'unknown',
+      { nonNullable: true },
+    ),
+    mode: new FormControl<DiceRulesMode>(this.rules?.mode ?? 'single', { nonNullable: true }),
     sides: new FormControl<number | null>(this.rules?.sides ?? 20),
-    count: new FormControl<number | null>(this.rules?.mode === 'sum' ? this.rules.count : 3),
+    count: new FormControl<number | null>(
+      this.rules?.mode === 'sum' || this.rules?.mode === 'match' ? this.rules.count : 2,
+    ),
     critFrom: new FormControl<number | null>(this.range('crit')?.[0] ?? null),
     critTo: new FormControl<number | null>(this.range('crit')?.[1] ?? null),
     failFrom: new FormControl<number | null>(this.range('fail')?.[0] ?? null),
@@ -146,7 +162,37 @@ export class SystemDialog {
     }),
   });
   protected readonly d = this.dice.controls;
-  protected readonly diceModes: readonly DiceMode[] = ['unknown', 'single', 'sum', 'pool'];
+  protected readonly diceChoices: readonly DiceChoice[] = [
+    'unknown',
+    ...DICE_RULE_PRESETS.map((p) => p.id),
+    'custom',
+  ];
+  protected readonly diceModes = DICE_RULES_MODES;
+
+  constructor() {
+    // З готового правила у «свої правила» — поля стартують із нього, щоб лише підправити.
+    this.d.choice.valueChanges
+      .pipe(startWith(this.d.choice.value), pairwise(), takeUntilDestroyed())
+      .subscribe(([prev, next]) => {
+        const preset = DICE_RULE_PRESETS.find((p) => p.id === prev);
+        if (next === 'custom' && preset) this.fill(preset.rules);
+      });
+  }
+
+  /** Поля «своїх правил» з готових правил. */
+  private fill(r: SystemDiceRules): void {
+    const single = r.mode === 'single' || r.mode === 'sum';
+    this.dice.patchValue({
+      mode: r.mode,
+      sides: r.sides,
+      ...(r.mode === 'sum' || r.mode === 'match' ? { count: r.count } : {}),
+      critFrom: single ? (r.crit?.[0] ?? null) : null,
+      critTo: single ? (r.crit?.[1] ?? null) : null,
+      failFrom: single ? (r.fail?.[0] ?? null) : null,
+      failTo: single ? (r.fail?.[1] ?? null) : null,
+      ...(r.mode === 'pool' ? { critMax: r.critMax, failHalfOnes: r.failHalfOnes } : {}),
+    });
+  }
 
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -190,24 +236,31 @@ export class SystemDialog {
 
   private range(kind: 'crit' | 'fail'): DiceRange | null {
     const r = this.data.system?.diceRules ?? null;
-    return r && r.mode !== 'pool' ? r[kind] : null;
+    return r && (r.mode === 'single' || r.mode === 'sum') ? r[kind] : null;
   }
 
   /** Правила з форми: `null` — невідомо, `undefined` — заповнено неправильно. */
   protected diceRules(): SystemDiceRules | null | undefined {
     const v = this.dice.getRawValue();
-    if (v.mode === 'unknown') return null;
+    if (v.choice === 'unknown') return null;
+    if (v.choice !== 'custom') {
+      // Те саме готове правило — збережені правила як є (без зайвого PATCH через порядок полів).
+      if (this.rules && diceRulePresetOf(this.rules) === v.choice) return this.rules;
+      return DICE_RULE_PRESETS.find((p) => p.id === v.choice)!.rules;
+    }
     const sides = num(v.sides) ?? 0;
     const raw =
       v.mode === 'pool'
         ? { mode: 'pool', sides, critMax: num(v.critMax), failHalfOnes: v.failHalfOnes }
-        : {
-            mode: v.mode,
-            sides,
-            ...(v.mode === 'sum' ? { count: num(v.count) ?? 0 } : {}),
-            crit: pair(num(v.critFrom), num(v.critTo)),
-            fail: pair(num(v.failFrom), num(v.failTo)),
-          };
+        : v.mode === 'match'
+          ? { mode: 'match', sides, count: num(v.count) ?? 0 }
+          : {
+              mode: v.mode,
+              sides,
+              ...(v.mode === 'sum' ? { count: num(v.count) ?? 0 } : {}),
+              crit: pair(num(v.critFrom), num(v.critTo)),
+              fail: pair(num(v.failFrom), num(v.failTo)),
+            };
     const parsed = systemDiceRulesSchema.safeParse(raw);
     return parsed.success ? (parsed.data as SystemDiceRules) : undefined;
   }
