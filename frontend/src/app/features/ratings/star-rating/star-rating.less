@@ -40,10 +40,18 @@
     opacity: 0.6;
   }
 
-  mat-icon {
+  .shape {
     width: 28px;
     height: 28px;
-    font-size: 28px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+  }
+
+  // Вибрана: дизайн вирішує, чи заливати (`--nri-star-fill`, типово лише обводка кольором акценту).
+  &.filled .shape {
+    fill: var(--nri-star-fill, none);
   }
 }
 

@@ -53,6 +53,19 @@ describe('StarRating', () => {
     expect(el.querySelector('.value')!.textContent).toContain('ratings.stars.of');
   });
 
+  it('marks the stars up to the choice as filled; each star is its own svg shape', async () => {
+    await create(3);
+    expect(radios().map((r) => r.classList.contains('filled'))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(radios().every((r) => r.querySelector('svg.shape path') !== null)).toBe(true);
+    expect(el.querySelector('mat-icon')).toBeNull();
+  });
+
   it('arrow keys move the choice and focus (wrapping), Home/End jump to the ends', async () => {
     await create(2);
     radios()[1]!.focus();

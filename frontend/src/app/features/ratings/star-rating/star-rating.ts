@@ -7,7 +7,6 @@ import {
   model,
   viewChildren,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RATING_SCORE_MAX, RATING_SCORE_MIN } from '@nri/shared';
 
@@ -20,10 +19,14 @@ const SCALE = Array.from(
  * Оцінка зірками 1–5 як доступна radiogroup: кожна зірка — `role="radio"` з `aria-checked`
  * і підписом «4 з 5»; фокус лише на вибраній (або першій), ←/→/↑/↓ — сусідня з вибором,
  * Home/End — крайні. Поруч видно вибране значення текстом.
+ *
+ * Зірка — власний SVG (шрифт іконок статичний, заливки не вміє): невибрана — обводка, вибрана —
+ * колір акценту й заливка `--nri-star-fill` (типово `none`; дизайни, де самого кольору мало,
+ * ставлять `currentColor`).
  */
 @Component({
   selector: 'nri-star-rating',
-  imports: [MatIconModule, TranslatePipe],
+  imports: [TranslatePipe],
   templateUrl: './star-rating.html',
   styleUrl: './star-rating.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
