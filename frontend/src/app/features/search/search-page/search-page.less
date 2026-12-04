@@ -30,6 +30,10 @@
   margin-bottom: var(--nri-space-md);
 }
 
+.refresh {
+  margin-left: auto;
+}
+
 .saved-actions {
   display: flex;
   flex-wrap: wrap;
@@ -114,15 +118,21 @@
   }
 }
 
-// Нові фільтри: попередні картки лишаються притьмареними до відповіді (без блимання й стрибка).
-.cards.refreshing {
-  opacity: 0.55;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
+// «Оновити»: значок крутиться, поки йде пошук за фільтрами (без притьмарення карток — воно блимало
+// на швидких відповідях). Один оберт — SPIN_MS у search-page.ts.
+.refresh mat-icon.spin {
+  animation: search-refresh-spin 0.8s linear infinite;
+}
+
+@keyframes search-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cards.refreshing {
-    transition: none;
+  .refresh mat-icon.spin {
+    animation: none;
+    opacity: 0.55;
   }
 }

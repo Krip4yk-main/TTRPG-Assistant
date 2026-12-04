@@ -835,6 +835,12 @@
   // Вік і скасована гра — віск.
   .badge:is(.age, .status[data-status='cancelled']) {
     padding: 4px 6px;
+
+    // Вік — текст обрізано по великій літері (scene-badge .age): відступи рівні.
+    &.age {
+      padding: 6px;
+    }
+
     border-color: #d2463a;
     border-radius: 0;
     background: rgba(163, 32, 31, 0.3);

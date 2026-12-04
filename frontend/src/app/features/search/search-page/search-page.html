@@ -61,6 +61,16 @@
             </a>
           }
         </div>
+        <button
+          mat-button
+          type="button"
+          class="refresh"
+          [attr.aria-busy]="busy() || null"
+          (click)="refresh()"
+        >
+          <mat-icon aria-hidden="true" [class.spin]="spinning()">refresh</mat-icon>
+          {{ 'search.refresh' | translate }}
+        </button>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
           <mat-label>{{ 'search.sort.label' | translate }}</mat-label>
           <mat-select name="sort" [value]="filters().sort" (selectionChange)="onSort($event.value)">
@@ -131,11 +141,7 @@
       }
 
       @if (items().length > 0) {
-        <ul
-          class="cards nri-card-grid"
-          [class.refreshing]="status() === 'refreshing'"
-          [attr.aria-busy]="status() === 'refreshing' || null"
-        >
+        <ul class="cards nri-card-grid" [attr.aria-busy]="status() === 'refreshing' || null">
           @for (game of items(); track game.id) {
             <li data-tour="game-card">
               <nri-game-card [game]="game" [guest]="!signedIn()" />

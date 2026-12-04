@@ -18,7 +18,7 @@ import type {
   SearchGameCardDto,
   SearchResultDto,
 } from '@nri/shared';
-import { SearchPage } from './search-page';
+import { SPIN_MS, SearchPage } from './search-page';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 import {
@@ -186,10 +186,11 @@ describe('SearchPage', () => {
     expect(ids()).toEqual([9]);
   });
 
-  it('a filter change keeps the previous cards dimmed until the answer (no blinking), an error clears them', async () => {
+  it('a filter change keeps the previous cards until the answer, «Refresh» spins meanwhile; an error clears them', async () => {
     await setup(null);
     await flush(expectSearch(), { items: [card(1), card(2)], nextCursor: 'c1' });
     const grid = () => el().querySelector<HTMLElement>('ul.cards');
+    const spin = () => el().querySelector('button.refresh mat-icon.spin');
 
     await pickText(
       el().querySelector<HTMLElement>('mat-select[name="format"]')!,
@@ -198,14 +199,15 @@ describe('SearchPage', () => {
     );
     let req = expectSearch();
     expect(ids()).toEqual([1, 2]);
-    expect(grid()!.classList).toContain('refreshing');
     expect(grid()!.getAttribute('aria-busy')).toBe('true');
+    expect(spin()).not.toBeNull();
+    expect(el().querySelector('button.refresh')!.getAttribute('aria-busy')).toBe('true');
     expect(el().querySelector('.live p.nri-muted[role="status"]')).toBeNull();
     expect(loadMore()).toBeNull();
     await flush(req, { items: [card(9)], nextCursor: null });
     expect(ids()).toEqual([9]);
-    expect(grid()!.classList).not.toContain('refreshing');
     expect(grid()!.hasAttribute('aria-busy')).toBe(false);
+    expect(el().querySelector('button.refresh')!.hasAttribute('aria-busy')).toBe(false);
 
     await pickText(
       el().querySelector<HTMLElement>('mat-select[name="format"]')!,
@@ -217,6 +219,34 @@ describe('SearchPage', () => {
     await settle();
     expect(ids()).toEqual([]);
     expect(el().querySelector('.search-error button')).not.toBeNull();
+  });
+
+  it('«Refresh» repeats the same search from page 1 keeping the cards; the icon finishes its turn', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      await setup(null);
+      await flush(expectSearch(), { items: [card(1)], nextCursor: 'c1' });
+      await vi.advanceTimersByTimeAsync(SPIN_MS);
+      await settle();
+      const button = el().querySelector<HTMLButtonElement>('button.refresh')!;
+      const spin = () => el().querySelector('button.refresh mat-icon.spin');
+      expect(spin()).toBeNull();
+      button.click();
+      await settle();
+      const req = expectSearch();
+      expect(body(req).cursor).toBeUndefined();
+      expect(ids()).toEqual([1]);
+      expect(spin()).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(100);
+      await flush(req, { items: [card(2)], nextCursor: null });
+      expect(ids()).toEqual([2]);
+      expect(spin()).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(SPIN_MS);
+      await settle();
+      expect(spin()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reads filters from the URL', async () => {

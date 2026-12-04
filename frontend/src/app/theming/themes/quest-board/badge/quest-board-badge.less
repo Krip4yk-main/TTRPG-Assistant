@@ -48,3 +48,13 @@
 .status[data-status='finished'] {
   color: var(--nri-text-muted);
 }
+
+// Вік («16+», «18+») — лише текст: блок обрізано по висоті великої літери й базовій лінії, тож
+// цифри точно посередині рамки (у Vollkorn великий запас під рядком — без обрізання цифри «їхали»
+// вгору). Без підтримки text-box (Firefox) — line-height: 1 і рівні відступи.
+.age {
+  display: inline-block;
+  padding: 5px 6px;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}

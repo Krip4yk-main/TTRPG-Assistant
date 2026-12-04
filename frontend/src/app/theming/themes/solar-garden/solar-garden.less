@@ -735,6 +735,12 @@
   // Вік — теракотова пігулка; скасована гра — так само.
   .badge:is(.age, .status[data-status='cancelled']) {
     padding: 4px 7px;
+
+    // Вік — текст обрізано по великій літері (scene-badge .age): відступи рівні.
+    &.age {
+      padding: 6px 7px;
+    }
+
     border: 0;
     border-radius: 999px;
     background: #fbe7df;

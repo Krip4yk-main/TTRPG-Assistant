@@ -809,6 +809,12 @@
   // Вік — маджентовий обвід олівцем, трохи навскіс; скасована гра — так само.
   .badge:is(.age, .status[data-status='cancelled']) {
     padding: 4px 6px 3px;
+
+    // Вік — текст обрізано по великій літері (scene-badge .age): відступи рівні.
+    &.age {
+      padding: 6px;
+    }
+
     border: 2px solid #ff4fae;
     border-radius: 3px;
     background: transparent;

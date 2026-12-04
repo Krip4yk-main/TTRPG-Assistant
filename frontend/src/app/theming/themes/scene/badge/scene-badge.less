@@ -69,3 +69,12 @@
 .status[data-status='finished'] {
   color: var(--sc-ink-muted);
 }
+
+// Вік («16+», «18+») — лише текст: обрізання по великій літері й базовій лінії ставить цифри точно
+// посередині рамки в будь-якому шрифті дизайну (як у «Дошці»).
+.age {
+  display: inline-block;
+  padding: 6px;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}

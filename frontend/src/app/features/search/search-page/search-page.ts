@@ -83,6 +83,9 @@ function isInvalidCursor(err: unknown): boolean {
  * будь-яка зміна фільтра перезапускає пошук з першої сторінки. Календар «для цього
  * пошуку» (`useCustomCalendar`) лише в пам'яті — збережений календар не змінюється.
  */
+/** Один оберт значка «Оновити», мс (як `animation-duration` у search-page.less). */
+export const SPIN_MS = 800;
+
 @Component({
   selector: 'nri-search-page',
   imports: [
@@ -164,8 +167,8 @@ export class SearchPage {
   protected readonly items = signal<SearchItem[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
   /**
-   * `refreshing` — нові фільтри, а попередні результати ще на місці (притьмарені): список не
-   * зникає на час запиту, тож сторінка не блимає й не стрибає.
+   * `refreshing` — нові фільтри, а попередні результати ще на місці: список не зникає на час
+   * запиту, тож сторінка не блимає й не стрибає; що йде пошук — показує значок «Оновити».
    */
   protected readonly status = signal<
     'loading' | 'refreshing' | 'loadingMore' | 'idle' | 'error' | 'errorMore'
@@ -177,6 +180,17 @@ export class SearchPage {
   /** Автодовантаження порожніх сторінок вичерпано — чекаємо на «Показати ще». */
   protected readonly paused = signal(false);
   protected readonly sorts = SEARCH_SORTS;
+  /** Іде пошук за фільтрами (перший чи після зміни) — не довантаження «ще». */
+  protected readonly busy = computed(
+    () => this.status() === 'loading' || this.status() === 'refreshing',
+  );
+  /**
+   * Значок «Оновити» крутиться, поки `busy`, і завжди докручує почате коло: швидка відповідь не
+   * дає «смикання» (`SPIN_MS` — один оберт, як у стилях).
+   */
+  protected readonly spinning = signal(false);
+  private spinSince = 0;
+  private spinTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly anyFilters = computed(() => hasActiveFilters(this.filters()));
 
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
@@ -213,8 +227,14 @@ export class SearchPage {
       if (req) untracked(() => this.restart(req));
     });
 
+    effect(() => {
+      const busy = this.busy();
+      untracked(() => this.updateSpin(busy));
+    });
+
     afterNextRender(() => this.observeSentinel());
     inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.spinTimer);
       this.sub?.unsubscribe();
       this.observer?.disconnect();
     });
@@ -359,6 +379,23 @@ export class SearchPage {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** «Оновити»: той самий пошук з першої сторінки (показане лишається до відповіді). */
+  protected refresh(): void {
+    if (this.base) this.restart(this.base);
+  }
+
+  private updateSpin(busy: boolean): void {
+    clearTimeout(this.spinTimer);
+    if (busy) {
+      if (!this.spinning()) this.spinSince = performance.now();
+      this.spinning.set(true);
+      return;
+    }
+    if (!this.spinning()) return;
+    const left = SPIN_MS - ((performance.now() - this.spinSince) % SPIN_MS);
+    this.spinTimer = setTimeout(() => this.spinning.set(false), left);
   }
 
   protected retry(): void {
