@@ -92,6 +92,9 @@ describe('SponsorsList', () => {
     expect(site.getAttribute('rel')).toBe('sponsored noopener');
     expect(second.querySelector('a.website')).toBeNull();
     expect(el.querySelector('.empty')).toBeNull();
+    // Під картками — запрошення стати спонсором.
+    expect(el.querySelector('.become')!.textContent).toContain(uk.sponsorsList.becomeText);
+    expect(el.querySelector('a.become-link')!.getAttribute('href')).toBe('/sponsors');
   });
 
   it('«Реклама» — коли є опис чи посилання; лише назва й логотип — без підпису', async () => {

@@ -1,6 +1,8 @@
 <div class="nri-page sponsors-list">
-  <h1>{{ 'sponsorsList.title' | translate }}</h1>
-  <p class="nri-muted intro">{{ 'sponsorsList.intro' | translate }}</p>
+  <header class="head">
+    <h1>{{ 'sponsorsList.title' | translate }}</h1>
+    <p class="nri-muted intro">{{ 'sponsorsList.intro' | translate }}</p>
+  </header>
 
   @if (loadFailed()) {
     <div class="nri-alert load-error" role="alert">
@@ -10,15 +12,11 @@
       </button>
     </div>
   } @else if (sponsors(); as list) {
-    @if (list.length === 0) {
-      <div class="nri-card empty">
-        <p>{{ 'sponsorsList.empty' | translate }}</p>
-      </div>
-    } @else {
+    @if (list.length > 0) {
       <ul class="cards">
         @for (s of list; track s.id) {
           <li class="nri-card sponsor" [attr.data-sponsor]="s.id">
-            <nri-sponsor-logo [src]="s.logoUrl" [name]="s.name" />
+            <nri-sponsor-logo class="plate" [src]="s.logoUrl" [name]="s.name" />
             <div class="body">
               <h2 class="name">{{ s.name }}</h2>
               <!-- Закон «Про рекламу»: усе, крім назви й логотипа, — реклама з підписом. -->
@@ -28,28 +26,43 @@
               @if (s.description) {
                 <p class="description">{{ s.description }}</p>
               }
-              @if (s.websiteUrl; as url) {
-                <a
-                  class="website"
-                  [href]="url"
-                  target="_blank"
-                  rel="sponsored noopener"
-                  [attr.aria-label]="'sponsorsList.websiteOf' | translate: { name: s.name }"
-                  >{{ 'sponsorsList.website' | translate }}</a
-                >
-              }
             </div>
+            @if (s.websiteUrl; as url) {
+              <a
+                mat-stroked-button
+                class="website"
+                [href]="url"
+                target="_blank"
+                rel="sponsored noopener"
+                [attr.aria-label]="'sponsorsList.websiteOf' | translate: { name: s.name }"
+              >
+                {{ 'sponsorsList.website' | translate }}
+                <mat-icon iconPositionEnd aria-hidden="true">open_in_new</mat-icon>
+              </a>
+            }
           </li>
         }
       </ul>
     }
+
+    <!-- Запрошення стати спонсором; порожній список — замість карток. -->
+    <section class="nri-card become" [class.empty]="list.length === 0">
+      <svg class="become-icon" viewBox="0 0 32 32" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M16 2 28.5 9.2v13.6L16 30 3.5 22.8V9.2Z" />
+          <path
+            d="M16 2 9 13h14Z M9 13l7 12 7-12 M3.5 9.2 9 13 3.5 22.8 16 25 28.5 22.8 23 13 28.5 9.2 M16 25v5"
+          />
+        </g>
+      </svg>
+      <p class="become-text">
+        {{ (list.length === 0 ? 'sponsorsList.empty' : 'sponsorsList.becomeText') | translate }}
+      </p>
+      <a mat-flat-button class="become-link" routerLink="/sponsors">{{
+        'sponsorsList.become' | translate
+      }}</a>
+    </section>
   } @else {
     <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
   }
-
-  <p class="become">
-    <a mat-stroked-button class="become-link" routerLink="/sponsors">{{
-      'sponsorsList.become' | translate
-    }}</a>
-  </p>
 </div>

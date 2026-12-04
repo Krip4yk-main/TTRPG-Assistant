@@ -2,34 +2,57 @@
   display: block;
 }
 
-.intro {
+.head {
+  max-width: 62ch;
   margin: 0 0 var(--nri-space-lg);
+}
+
+.head h1 {
+  margin-bottom: var(--nri-space-xs);
+}
+
+.intro {
+  margin: 0;
 }
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
-  gap: var(--nri-space-md);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--nri-space-lg);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-// Картка: логотип у фіксованій області зліва, текст праворуч; на вузьких — логотип над текстом.
+// Картка: велика світла табличка з логотипом зверху (логотипи брендів зазвичай малюють під
+// світлий фон, тож у темних дизайнах вони не губляться), далі назва й опис, кнопка сайту — внизу,
+// щоб у ряду кнопки стояли на одній лінії.
 .sponsor {
-  --nri-sponsor-logo-size: 96px;
+  --nri-sponsor-logo-size: 132px;
+  --nri-sponsor-logo-width: 100%;
+  --nri-sponsor-logo-bg: #fbfaf7;
+  --nri-sponsor-logo-fg: #4a4a4a;
+  --nri-sponsor-logo-pad: 18px;
 
   display: flex;
+  flex-direction: column;
   gap: var(--nri-space-md);
-  align-items: flex-start;
   min-width: 0;
 }
 
 .body {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--nri-space-xs);
   min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .ad {
@@ -39,28 +62,20 @@
   border: 1px solid currentcolor;
   border-radius: var(--nri-radius-sm);
   color: var(--nri-text-muted);
-  font-size: 0.8125rem;
-}
-
-.name {
-  margin: 0;
-  font-size: 1.15rem;
-  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.5;
 }
 
 .description {
   margin: 0;
+  line-height: 1.5;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
 .website {
   align-self: flex-start;
-  overflow-wrap: anywhere;
-}
-
-.empty p {
-  margin: 0;
+  max-width: 100%;
 }
 
 .load-error {
@@ -71,14 +86,47 @@
   gap: var(--nri-space-sm);
 }
 
+// Запрошення: під картками; коли спонсорів немає — замість них, по центру.
 .become {
-  margin: var(--nri-space-lg) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-md);
+  align-items: center;
+  margin: var(--nri-space-xl) 0 0;
+}
+
+.become-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--nri-accent-text);
+}
+
+.become-text {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.become.empty {
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  margin-top: 0;
+  padding-block: var(--nri-space-xl);
+  text-align: center;
+
+  .become-icon {
+    width: 56px;
+    height: 56px;
+  }
+
+  .become-text {
+    flex: none;
+    max-width: 44ch;
+  }
 }
 
 @media (max-width: 420px) {
   .sponsor {
-    --nri-sponsor-logo-size: 80px;
-
-    flex-direction: column;
+    --nri-sponsor-logo-size: 112px;
   }
 }

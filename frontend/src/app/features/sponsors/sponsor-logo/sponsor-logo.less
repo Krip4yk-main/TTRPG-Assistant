@@ -1,15 +1,21 @@
-// Фіксована квадратна область: картинка вписується (без обрізання), розкладка не стрибає ні до
-// завантаження, ні після помилки.
+// Фіксована область: картинка вписується (без обрізання), розкладка не стрибає ні до
+// завантаження, ні після помилки. Батько задає розмір (`--nri-sponsor-logo-size`, ширину окремо —
+// `--nri-sponsor-logo-width`), а для світлої таблички — фон, колір ініціалів і внутрішній відступ.
 :host {
   display: grid;
+  // Одна клітинка на всю область (без відступу): картинка з height: 100% вписується, а не
+  // розпирає рядок сітки.
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   flex: none;
-  width: var(--nri-sponsor-logo-size, 96px);
+  box-sizing: border-box;
+  width: var(--nri-sponsor-logo-width, var(--nri-sponsor-logo-size, 96px));
   height: var(--nri-sponsor-logo-size, 96px);
+  padding: var(--nri-sponsor-logo-pad, 0);
   overflow: hidden;
   border: 1px solid var(--nri-border);
   border-radius: var(--nri-radius-md);
-  background: var(--nri-surface-sunken);
+  background: var(--nri-sponsor-logo-bg, var(--nri-surface-sunken));
 }
 
 .logo-img {
@@ -24,7 +30,7 @@
   place-items: center;
   width: 100%;
   height: 100%;
-  color: var(--nri-text-muted);
+  color: var(--nri-sponsor-logo-fg, var(--nri-text-muted));
   font-size: calc(var(--nri-sponsor-logo-size, 96px) * 0.34);
   font-weight: 600;
   letter-spacing: 0.04em;
