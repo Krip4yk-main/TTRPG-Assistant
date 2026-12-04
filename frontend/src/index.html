@@ -8,7 +8,10 @@
     <!-- Токен апеляції з ?appeal= та інші параметри не потрапляють у Referer на інші сайти. -->
     <meta name="referrer" content="same-origin" />
     <meta name="color-scheme" content="light" />
-    <meta name="description" content="НРІ Асистент — пошук настільних рольових ігор і організація своєї групи" />
+    <meta
+      name="description"
+      content="НРІ Асистент — пошук настільних рольових ігор і організація своєї групи"
+    />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="icon" type="image/x-icon" sizes="16x16 32x32" href="favicon.ico" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -16,22 +19,22 @@
       Дизайн до старту застосунку (без мигання): data-theme, color-scheme (style і meta), ранній колір
       фону <html> (поки бандл стилів не завантажився й застосунок не відмалювався — колір, який
       дизайн показує найбільше) і <link> бандла стилів з останнього чинного дизайну в localStorage. Кеш — лише підказка: права й версію
-      перевіряє ThemeService після /api/me. Мапа «дизайн → [бандл, схема, фон]» — як THEMES у
+      перевіряє ThemeService після /api/me. Мапа «дизайн → [бандл, схема, фон, текст екрана завантаження]» — як THEMES у
       src/app/theming/theme.registry.ts (фон — як у бандлі дизайну: дерево «Дошки», --sc-wall-deep дизайнів сцени). Якщо з'явиться CSP зі script-src — потрібен хеш скрипту.
     -->
     <script>
       (function () {
         var themes = {
-          'quest-board': ['quest-board', 'light', '#1e130b'],
-          'neon-signs': ['neon-signs', 'dark', '#0b0910'],
-          'holo-market': ['holo-market', 'dark', '#070914'],
-          'night-city': ['night-city', 'dark', '#15171d'],
-          dungeon: ['dungeon', 'dark', '#0c0d0b'],
-          'gothic-gloom': ['gothic-gloom', 'dark', '#0b0a0c'],
-          magicpunk: ['magicpunk', 'dark', '#0c1030'],
-          'brass-steam': ['brass-steam', 'dark', '#142a46'],
-          'solar-garden': ['solar-garden', 'light', '#f6f1e4'],
-          'painted-city': ['painted-city', 'dark', '#101719'],
+          'quest-board': ['quest-board', 'light', '#1e130b', '#f1e3c8'],
+          'neon-signs': ['neon-signs', 'dark', '#0b0910', '#ffe3f3'],
+          'holo-market': ['holo-market', 'dark', '#070914', '#d9f6ff'],
+          'night-city': ['night-city', 'dark', '#15171d', '#e6e8ef'],
+          dungeon: ['dungeon', 'dark', '#0c0d0b', '#e2d8c2'],
+          'gothic-gloom': ['gothic-gloom', 'dark', '#0b0a0c', '#e8dcc4'],
+          magicpunk: ['magicpunk', 'dark', '#0c1030', '#f1e6c8'],
+          'brass-steam': ['brass-steam', 'dark', '#142a46', '#f3e3bd'],
+          'solar-garden': ['solar-garden', 'light', '#f6f1e4', '#2f3b2a'],
+          'painted-city': ['painted-city', 'dark', '#101719', '#f3e7cf'],
         };
         var id = 'quest-board';
         var v = '';
@@ -47,6 +50,25 @@
         root.setAttribute('data-theme', id);
         root.style.colorScheme = theme[1];
         root.style.backgroundColor = theme[2];
+        // Екран завантаження (#nri-splash) — у кольорах того ж дизайну; ховає SplashService.
+        root.style.setProperty('--nri-splash-bg', theme[2]);
+        root.style.setProperty('--nri-splash-fg', theme[3]);
+        root.classList.add('nri-loading');
+        // Запобіжник: застосунок так і не стартував (впав бандл, мережа) — підказка оновити.
+        setTimeout(function () {
+          var splash = document.getElementById('nri-splash');
+          if (!splash || !root.classList.contains('nri-loading')) return;
+          splash.classList.add('nri-splash-failed');
+          var text = splash.querySelector('.nri-splash-text');
+          if (text) text.textContent = 'Не вдалося завантажити сайт. Оновіть сторінку.';
+          var button = splash.querySelector('.nri-splash-retry');
+          if (button) {
+            button.hidden = false;
+            button.onclick = function () {
+              location.reload();
+            };
+          }
+        }, 20000);
         var meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', theme[1]);
         var link = document.createElement('link');
@@ -61,8 +83,142 @@
         document.head.appendChild(link);
       })();
     </script>
+    <!--
+      Екран завантаження (План 61): видно з першого кадру, поки не завантажились застосунок, бандл
+      дизайну й шрифти, які вжила перша сторінка; ховає src/app/core/splash/splash.ts
+      (згасання — клас nri-splash-fading на <html>). Лише системний
+      шрифт і інлайн-стилі — нічого не чекає. Без JS клас nri-loading не ставиться: екран прихований,
+      видно <noscript>.
+    -->
+    <style>
+      #nri-splash {
+        display: none;
+      }
+      html.nri-loading #nri-splash,
+      html.nri-splash-fading #nri-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        align-items: center;
+        justify-content: center;
+        background: var(--nri-splash-bg, #1e130b);
+        color: var(--nri-splash-fg, #f1e3c8);
+        font:
+          500 16px/1.4 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        transition: opacity 0.2s ease;
+      }
+      html.nri-splash-fading #nri-splash {
+        opacity: 0;
+        pointer-events: none;
+      }
+      html.nri-loading nri-root {
+        visibility: hidden;
+      }
+      .nri-splash-logo {
+        width: 64px;
+        height: 64px;
+        animation: nri-splash-pulse 1.6s ease-in-out infinite;
+      }
+      .nri-splash-name {
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .nri-splash-bar {
+        position: relative;
+        width: 160px;
+        height: 3px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: color-mix(in srgb, currentColor 20%, transparent);
+      }
+      .nri-splash-bar span {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 40%;
+        border-radius: 2px;
+        background: #c9a227;
+        animation: nri-splash-run 1.2s ease-in-out infinite;
+      }
+      .nri-splash-text {
+        opacity: 0.8;
+        font-size: 0.9rem;
+      }
+      .nri-splash-failed .nri-splash-bar,
+      .nri-splash-failed .nri-splash-logo {
+        animation: none;
+      }
+      .nri-splash-retry {
+        padding: 8px 18px;
+        border: 1px solid currentColor;
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .nri-splash-noscript {
+        padding: 24px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      @keyframes nri-splash-pulse {
+        50% {
+          opacity: 0.55;
+        }
+      }
+      @keyframes nri-splash-run {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(250%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html.nri-loading #nri-splash,
+        html.nri-splash-fading #nri-splash {
+          transition: none;
+        }
+        .nri-splash-logo,
+        .nri-splash-bar span {
+          animation: none;
+        }
+        .nri-splash-bar span {
+          left: 30%;
+        }
+      }
+    </style>
   </head>
   <body>
-    <nri-root></nri-root>
+    <div id="nri-splash" role="status">
+      <svg class="nri-splash-logo" viewBox="0 0 32 32" aria-hidden="true">
+        <g fill="none" stroke="#c9a227" stroke-width="2" stroke-linejoin="round">
+          <path d="M16 2 28.5 9.2v13.6L16 30 3.5 22.8V9.2Z" />
+          <path
+            d="M16 2 9 13h14Z M9 13l7 12 7-12 M3.5 9.2 9 13 3.5 22.8 16 25 28.5 22.8 23 13 28.5 9.2 M16 25v5"
+          />
+        </g>
+      </svg>
+      <div class="nri-splash-name">НРІ Асистент</div>
+      <div class="nri-splash-bar" aria-hidden="true"><span></span></div>
+      <div class="nri-splash-text">Завантаження…</div>
+      <button type="button" class="nri-splash-retry" hidden>Оновити сторінку</button>
+    </div>
+    <noscript
+      ><div class="nri-splash-noscript">
+        Для роботи сайту потрібен JavaScript. Увімкніть його в браузері.
+      </div></noscript
+    >
+    <nri-root aria-busy="true"></nri-root>
   </body>
 </html>

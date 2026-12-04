@@ -16,6 +16,7 @@ import { PublicConfigStore } from './core/config/public-config.store';
 import { TranslatedTitleStrategy } from './core/i18n/translated-title.strategy';
 import { ViewModeRouting } from './core/view-mode/view-mode-routing';
 import { ThemeService } from './theming/theme.service';
+import { Splash } from './core/splash/splash';
 import { registerStarIcon } from './shared/star-icon/star-icon';
 
 export const appConfig: ApplicationConfig = {
@@ -49,6 +50,10 @@ export const appConfig: ApplicationConfig = {
       inject(ViewModeRouting);
       await auth.load();
       await theme.init();
+    }),
+    // Екран завантаження з index.html ховається, коли перша сторінка готова (не блокує старт).
+    provideAppInitializer(() => {
+      void inject(Splash).hideWhenReady();
     }),
   ],
 };
