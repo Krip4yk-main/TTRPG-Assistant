@@ -84,8 +84,13 @@ describe('search-query', () => {
       expect(parse({ priceMax: '' }).priceMax).toBeUndefined();
       expect(parse({ priceMax: '12.5' }).priceMax).toBeUndefined();
       expect(parse({ priceMax: '100001' }).priceMax).toBeUndefined();
-      expect(parse({ priceMax: '0' }).priceMax).toBe(0);
-      expect(parse({ priceMax: '250' }).priceMax).toBe(250);
+      expect(parse({ price: 'paid', priceMax: '0' }).priceMax).toBe(0);
+      expect(parse({ price: 'paid', priceMax: '250' }).priceMax).toBe(250);
+    });
+
+    it('a price limit only goes with «paid only»', () => {
+      expect(parse({ priceMax: '250' }).priceMax).toBeUndefined();
+      expect(parse({ price: 'free', priceMax: '250' }).priceMax).toBeUndefined();
     });
 
     it('uses the first value of repeated (array) params without crashing', () => {

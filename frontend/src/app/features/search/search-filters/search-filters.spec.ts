@@ -77,6 +77,20 @@ describe('SearchFilters — reset all, groups and fields', () => {
     expect(patches.at(-1)).toMatchObject({ city: undefined, format: undefined });
   });
 
+  it('«up to, UAH» is shown only with «paid only»; another mode drops the limit', async () => {
+    const priceMax = () => el.querySelector('input[name="priceMax"]');
+    await render({});
+    expect(priceMax()).toBeNull();
+    await render({ priceMode: 'free' });
+    expect(priceMax()).toBeNull();
+    await render({ priceMode: 'paid', priceMax: 300 });
+    expect(priceMax()).not.toBeNull();
+    (fixture.componentInstance as unknown as { onPriceMode(m: string): void }).onPriceMode('any');
+    expect(patches.at(-1)).toEqual({ priceMode: 'any', priceMax: undefined });
+    (fixture.componentInstance as unknown as { onPriceMode(m: string): void }).onPriceMode('paid');
+    expect(patches.at(-1)).toEqual({ priceMode: 'paid' });
+  });
+
   it('every set field has its own clear button', async () => {
     await render({
       kind: 'campaign',

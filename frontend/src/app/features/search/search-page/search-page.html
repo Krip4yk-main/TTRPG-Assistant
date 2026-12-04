@@ -89,6 +89,8 @@
       <div class="live" aria-live="polite">
         @if (status() === 'loading') {
           <p class="nri-muted" role="status">{{ 'search.loading' | translate }}</p>
+        } @else if (status() === 'refreshing') {
+          <p class="nri-visually-hidden" role="status">{{ 'search.loading' | translate }}</p>
         } @else if (status() === 'idle' && items().length === 0 && !nextCursor()) {
           <div class="nri-card empty" data-tour="search-empty">
             <p class="empty-title">{{ 'search.empty.title' | translate }}</p>
@@ -129,7 +131,11 @@
       }
 
       @if (items().length > 0) {
-        <ul class="cards nri-card-grid">
+        <ul
+          class="cards nri-card-grid"
+          [class.refreshing]="status() === 'refreshing'"
+          [attr.aria-busy]="status() === 'refreshing' || null"
+        >
           @for (game of items(); track game.id) {
             <li data-tour="game-card">
               <nri-game-card [game]="game" [guest]="!signedIn()" />

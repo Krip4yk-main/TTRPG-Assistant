@@ -13,7 +13,8 @@
 
 @import '../font-face.less';
 
-.nri-font-face(pangolin; 'Pangolin'; 400);
+.nri-font-face(merriweather; 'Merriweather'; 400);
+.nri-font-face(merriweather; 'Merriweather'; 700);
 .nri-font-face(vollkorn; 'Vollkorn'; 400);
 .nri-font-face(vollkorn; 'Vollkorn'; 400; italic);
 .nri-font-face(vollkorn; 'Vollkorn'; 600);
@@ -144,7 +145,7 @@
   --nri-fab-shadow: var(--qb-brass-bevel), 0 2px 4px rgba(0, 0, 0, 0.5);
   --nri-fab-shape: 3px;
 
-  --nri-font-heading: 'Pangolin', Georgia, 'Times New Roman', serif;
+  --nri-font-heading: 'Merriweather', Georgia, 'Times New Roman', serif;
   --nri-font-body: 'Vollkorn', Georgia, 'Times New Roman', serif;
 
   // Папір майже без заокруглень.
@@ -196,8 +197,11 @@
 
   .qb-paper-tokens();
 
-  // У Pangolin лише звичайне накреслення: без штучного «жирного» заголовків.
+  // Merriweather має 400 і 700: без штучного «жирного» (600 бере 700).
   font-synthesis-weight: none;
+  // Цифри рівної висоти, як в інших дизайнах: у Vollkorn типово старовинні («2026», «16+» стрибали).
+  // Ознака шрифту успадковується й не скидається скороченням `font:`.
+  font-feature-settings: 'lnum' 1;
   // Скролбари: латунь на темному дереві (на пергаменті — див. нижче).
   scrollbar-color: var(--qb-brass) var(--qb-wood-dark);
 }
@@ -373,7 +377,7 @@
   h1,
   h2,
   h3 {
-    font-weight: 400;
+    font-weight: 700;
   }
 
   // ---- Пергамент ----

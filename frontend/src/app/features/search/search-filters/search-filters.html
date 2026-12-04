@@ -376,7 +376,7 @@
         <mat-select
           name="priceMode"
           [value]="f.priceMode"
-          (selectionChange)="patch({ priceMode: $event.value })"
+          (selectionChange)="onPriceMode($event.value)"
         >
           @for (p of priceModes; track p) {
             <mat-option [value]="p">{{ 'search.filters.priceMode.' + p | translate }}</mat-option>
@@ -386,11 +386,11 @@
           <nri-field-clear
             matSuffix
             [field]="'search.filters.price' | translate"
-            (cleared)="patch({ priceMode: 'any' })"
+            (cleared)="onPriceMode('any')"
           />
         }
       </mat-form-field>
-      @if (f.priceMode !== 'free') {
+      @if (f.priceMode === 'paid') {
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'search.filters.priceMax' | translate }}</mat-label>
           <input

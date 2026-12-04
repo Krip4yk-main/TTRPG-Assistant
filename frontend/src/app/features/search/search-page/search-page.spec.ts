@@ -186,6 +186,39 @@ describe('SearchPage', () => {
     expect(ids()).toEqual([9]);
   });
 
+  it('a filter change keeps the previous cards dimmed until the answer (no blinking), an error clears them', async () => {
+    await setup(null);
+    await flush(expectSearch(), { items: [card(1), card(2)], nextCursor: 'c1' });
+    const grid = () => el().querySelector<HTMLElement>('ul.cards');
+
+    await pickText(
+      el().querySelector<HTMLElement>('mat-select[name="format"]')!,
+      'games.format.online',
+      settle,
+    );
+    let req = expectSearch();
+    expect(ids()).toEqual([1, 2]);
+    expect(grid()!.classList).toContain('refreshing');
+    expect(grid()!.getAttribute('aria-busy')).toBe('true');
+    expect(el().querySelector('.live p.nri-muted[role="status"]')).toBeNull();
+    expect(loadMore()).toBeNull();
+    await flush(req, { items: [card(9)], nextCursor: null });
+    expect(ids()).toEqual([9]);
+    expect(grid()!.classList).not.toContain('refreshing');
+    expect(grid()!.hasAttribute('aria-busy')).toBe(false);
+
+    await pickText(
+      el().querySelector<HTMLElement>('mat-select[name="format"]')!,
+      'games.format.offline',
+      settle,
+    );
+    req = expectSearch();
+    req.flush(null, { status: 0, statusText: 'Network error' });
+    await settle();
+    expect(ids()).toEqual([]);
+    expect(el().querySelector('.search-error button')).not.toBeNull();
+  });
+
   it('reads filters from the URL', async () => {
     await setup(null, '/?format=offline&city=Київ&systems=1&sort=newest&free=1');
     const b = body(expectSearch());

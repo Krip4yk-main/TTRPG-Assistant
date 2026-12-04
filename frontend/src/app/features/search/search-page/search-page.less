@@ -113,3 +113,16 @@
     width: 100%;
   }
 }
+
+// Нові фільтри: попередні картки лишаються притьмареними до відповіді (без блимання й стрибка).
+.cards.refreshing {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cards.refreshing {
+    transition: none;
+  }
+}

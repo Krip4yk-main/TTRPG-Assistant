@@ -163,9 +163,13 @@ export class SearchPage {
 
   protected readonly items = signal<SearchItem[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
-  protected readonly status = signal<'loading' | 'loadingMore' | 'idle' | 'error' | 'errorMore'>(
-    'loading',
-  );
+  /**
+   * `refreshing` — нові фільтри, а попередні результати ще на місці (притьмарені): список не
+   * зникає на час запиту, тож сторінка не блимає й не стрибає.
+   */
+  protected readonly status = signal<
+    'loading' | 'refreshing' | 'loadingMore' | 'idle' | 'error' | 'errorMore'
+  >('loading');
   /** Сервер старої версії ще не знає фільтра за майстрами. */
   protected readonly gmsUnsupported = signal(false);
   /** Скільки вибраних майстрів прибрано з фільтра; `all` — більше нікого не вибрано. */
@@ -374,10 +378,8 @@ export class SearchPage {
     this.base = base;
     this.emptyStreak = 0;
     this.paused.set(false);
-    if (!keepItems) {
-      this.items.set([]);
-      this.nextCursor.set(null);
-    }
+    // Попередні результати лишаються до відповіді (`refreshing`); курсор — уже не їхній.
+    if (!keepItems) this.nextCursor.set(null);
     this.fetch(null, true);
   }
 
@@ -385,7 +387,9 @@ export class SearchPage {
     const base = this.base;
     if (!base) return;
     this.sub?.unsubscribe();
-    this.status.set(replace && this.items().length === 0 ? 'loading' : 'loadingMore');
+    this.status.set(
+      !replace ? 'loadingMore' : this.items().length === 0 ? 'loading' : 'refreshing',
+    );
     this.sub = this.api.search(cursor ? { ...base, cursor } : base).subscribe({
       next: (res) => this.onPage(res, replace),
       error: (err: unknown) => {
@@ -393,6 +397,8 @@ export class SearchPage {
         if (cursor && isInvalidCursor(err)) this.restart(base, true);
         else {
           this.gmsUnsupported.set(isUnknownField(toApiError(err), 'gmPublicIds'));
+          // Нові фільтри не вдались — старі результати вже не відповідають запиту.
+          if (!cursor) this.items.set([]);
           this.status.set(cursor ? 'errorMore' : 'error');
         }
       },

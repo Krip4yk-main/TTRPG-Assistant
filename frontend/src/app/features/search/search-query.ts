@@ -155,6 +155,7 @@ function isoDate(v: string | null): string | undefined {
 export function parseSearchParams(params: ParamMap): SearchFilterState {
   const rawPriceMax = params.get(P.priceMax)?.trim();
   const priceMax = rawPriceMax ? Number(rawPriceMax) : NaN;
+  const priceMode = oneOf(PRICE_MODES, params.get(P.price)) ?? 'any';
   const ageRatings = (params.get(P.age) ?? '')
     .split(',')
     .map((v) => oneOf(AGE_RATINGS, v))
@@ -170,9 +171,12 @@ export function parseSearchParams(params: ParamMap): SearchFilterState {
     kind: oneOf(GAME_KINDS, params.get(P.kind)),
     dateFrom: isoDate(params.get(P.from)),
     dateTo: isoDate(params.get(P.to)),
-    priceMode: oneOf(PRICE_MODES, params.get(P.price)) ?? 'any',
+    priceMode,
+    // Межа ціни — лише з «Лише платні» (старі посилання з межею без режиму — без неї).
     priceMax:
-      Number.isInteger(priceMax) && priceMax >= 0 && priceMax <= 100_000 ? priceMax : undefined,
+      priceMode === 'paid' && Number.isInteger(priceMax) && priceMax >= 0 && priceMax <= 100_000
+        ? priceMax
+        : undefined,
     ageRatings: [...new Set(ageRatings)],
     experience: oneOf(GAME_EXPERIENCE, params.get(P.experience)),
     platform: text(params.get(P.platform), 60),
@@ -205,7 +209,7 @@ export function toSearchParams(f: SearchFilterState): Params {
     [P.from]: f.dateFrom ?? null,
     [P.to]: f.dateTo ?? null,
     [P.price]: f.priceMode === 'any' ? null : f.priceMode,
-    [P.priceMax]: f.priceMode === 'free' || f.priceMax === undefined ? null : f.priceMax,
+    [P.priceMax]: f.priceMode !== 'paid' || f.priceMax === undefined ? null : f.priceMax,
     [P.age]: list(f.ageRatings),
     [P.experience]: f.experience ?? null,
     [P.platform]: f.platform ?? null,
@@ -295,7 +299,8 @@ export function toSearchRequest(
     // Кінцева дата включно: до півночі наступного дня.
     if (f.dateTo) req.dateTo = midnight(f.dateTo, timezone, 1);
   }
-  if (f.priceMax !== undefined && f.priceMode !== 'free') req.priceMax = f.priceMax;
+  // Межа ціни — лише з «Лише платні» (поле «До, грн» є лише там).
+  if (f.priceMax !== undefined && f.priceMode === 'paid') req.priceMax = f.priceMax;
   if (f.ageRatings.length) req.ageRatings = f.ageRatings;
   if (f.experience) req.experience = f.experience;
   if (f.platform) req.platform = f.platform;

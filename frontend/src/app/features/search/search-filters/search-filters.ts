@@ -34,6 +34,7 @@ import {
   dateRangeError,
   hasActiveFilters,
   type EffectiveCalendarMode,
+  type PriceMode,
   type SearchFilterState,
 } from '../search-query';
 import { TriSelect } from '../../../shared/forms/tri-select/tri-select';
@@ -175,7 +176,7 @@ export class SearchFilters {
       f.city,
       f.kind,
       f.dateFrom || f.dateTo,
-      f.priceMode !== 'any' || f.priceMax !== undefined,
+      f.priceMode !== 'any',
       f.ageRatings.length,
       f.experience,
       f.platform,
@@ -227,6 +228,11 @@ export class SearchFilters {
 
   protected onSelect<K extends keyof SearchFilterState>(key: K, event: Event): void {
     this.patch({ [key]: this.value(event) } as Partial<SearchFilterState>);
+  }
+
+  /** «До, грн» є лише в режимі «Лише платні»: інший режим прибирає й межу ціни. */
+  protected onPriceMode(mode: PriceMode): void {
+    this.patch(mode === 'paid' ? { priceMode: mode } : { priceMode: mode, priceMax: undefined });
   }
 
   protected onPriceMax(event: Event): void {

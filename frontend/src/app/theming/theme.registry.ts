@@ -150,7 +150,7 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
   'quest-board': theme(
     'quest-board',
     'light',
-    '400 1em Pangolin',
+    '700 1em Merriweather',
     () => import('./themes/quest-board/slots').then((m) => m.QUEST_BOARD_SLOTS),
     ['sendAnimation'],
     { achievement: achievement('stamp') },
