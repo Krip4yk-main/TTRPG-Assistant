@@ -4,9 +4,9 @@
  * для українських назв («dyke pole» → «Дике Поле») і українські назви відомих систем.
  */
 
-/** Українська (і російська) розкладка ЙЦУКЕН ↔ QWERTY: та сама клавіша. */
-const LAYOUT_CYR = 'йцукенгшщзхїфівапролджєячсмитьбюыэъё';
-const LAYOUT_LAT = "qwertyuiop[]asdfghjkl;'zxcvbnm,.s']`";
+/** Українська розкладка ЙЦУКЕН ↔ QWERTY: та сама клавіша. */
+const LAYOUT_CYR = 'йцукенгшщзхїфівапролджєячсмитьбю';
+const LAYOUT_LAT = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
 
 const TRANSLIT: Record<string, string> = {
   а: 'a',
@@ -42,10 +42,6 @@ const TRANSLIT: Record<string, string> = {
   ь: '',
   ю: 'iu',
   я: 'ia',
-  ы: 'y',
-  э: 'e',
-  ё: 'e',
-  ъ: '',
 };
 
 /** Українські й поширені назви систем (за slug каталогу). */
