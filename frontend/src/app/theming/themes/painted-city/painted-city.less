@@ -1,15 +1,15 @@
 // Дизайн «Мальоване місто» (родина сцени, макет .media/design-concepts/themes2/painterly-undercity.html
 // і painterly-undercity-card.html): окремий бандл `theme-painted-city.css` (`inject: false` в
 // angular.json), який підключає ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут —
-// шрифти (Yeseva One — логотип, заголовки, назви карток; Alegreya Sans — текст; Oswald — мітки,
-// рядок системи, ціна; Rubik Wet Paint — лише декоративне графіті; @fontsource: лише кирилиця й
+// шрифти (Playfair Display — логотип, заголовки, назви карток; Alegreya Sans — текст; Sofia Sans Condensed — мітки,
+// рядок системи, ціна; Kablammo — лише декоративне графіті; @fontsource: лише кирилиця й
 // латиниця), токени --sc-* і вигляд. Мальовниче місто у два яруси: згори — світле «верхнє
 // місто» (кремова шапка; смуга заголовка сторінки — вохристе небо з мазками, сонячне сяйво,
 // золоті вежі з банями й шпилями, обведені чорнилом), під ним — позолочений карниз, з якого
 // стікає фарба (рожева, бірюзова, золота), і темне «нижнє місто» (стіна #121A1C з мазками пензля,
 // бірюзове й маджентове сяйво, бризки фарби). Панелі й картки — темні з товстим чорнильним
 // контуром і жорсткою зсунутою тінню без розмиття, згори — позолочена планка з вигином і
-// цвяшком. Картка: рядок системи кольором варіанта, назва — Yeseva One, «Підходить» — бірюзовий
+// цвяшком. Картка: рядок системи кольором варіанта, назва — Playfair Display, «Підходить» — бірюзовий
 // мазок пензля, ціна — маджентовий мазок-наліпка («без плати» — бірюзовий), місця — крапки
 // фарби; обкладинка — наклеєна афіша зі скотчем (у спокої — тьмяна, дуотон рожевий→бірюзовий,
 // нахилена за кутом картки; наперед — відклеюється, виходить на картку, справжні кольори;
@@ -46,13 +46,13 @@
 // ../font-face.less).
 @import '../font-face.less';
 
-.nri-font-face(yeseva-one; 'Yeseva One'; 400);
+.nri-font-face(playfair-display; 'Playfair Display'; 900);
 .nri-font-face(alegreya-sans; 'Alegreya Sans'; 400);
 .nri-font-face(alegreya-sans; 'Alegreya Sans'; 500);
 .nri-font-face(alegreya-sans; 'Alegreya Sans'; 700);
-.nri-font-face(oswald; 'Oswald'; 500);
-.nri-font-face(oswald; 'Oswald'; 600);
-.nri-font-face(rubik-wet-paint; 'Rubik Wet Paint'; 400);
+.nri-font-face(sofia-sans-condensed; 'Sofia Sans Condensed'; 500);
+.nri-font-face(sofia-sans-condensed; 'Sofia Sans Condensed'; 600);
+.nri-font-face(kablammo; 'Kablammo'; 400);
 @import '../scene/scene-base.less';
 
 @pc: ~":root[data-theme='painted-city']";
@@ -184,9 +184,9 @@
 }
 
 @{pc} {
-  --sc-font-display: 'Yeseva One', Georgia, 'Times New Roman', serif;
+  --sc-font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --sc-font-body: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
-  --sc-font-mono: 'Oswald', 'Arial Narrow', 'Segoe UI', sans-serif;
+  --sc-font-mono: 'Sofia Sans Condensed', 'Arial Narrow', 'Segoe UI', sans-serif;
 
   --sc-wall: #121a1c;
   --sc-wall-deep: #101719;
@@ -385,7 +385,7 @@
   .top .brand {
     color: #1b140c;
     font:
-      400 1.5rem/1 'Yeseva One',
+      900 1.5rem/1 'Playfair Display',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
     letter-spacing: 0.01em;
@@ -414,7 +414,7 @@
     }
   }
 
-  // Аватар — темний кружок із золотим обідком і літерою Yeseva One.
+  // Аватар — темний кружок із золотим обідком і літерою Playfair Display.
   .top .avatar {
     border: 2px solid #d4a648;
     background: #1b140c;
@@ -499,7 +499,7 @@
   .sc-sign-title {
     color: #1b140c;
     font:
-      400 clamp(2.25rem, 4.2vw, 3.75rem) / 1.05 'Yeseva One',
+      900 clamp(2.25rem, 4.2vw, 3.75rem) / 1.05 'Playfair Display',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
     letter-spacing: 0.005em;
@@ -555,7 +555,7 @@
   }
 
   // Панель фільтрів: планка — шарами фону (панель прокручується); неонова трубка основи
-  // прихована; заголовки розділів — Yeseva One золотом.
+  // прихована; заголовки розділів — Playfair Display золотом.
   .nri-page.nri-board .nri-panel {
     padding: 34px 20px 22px;
     border-radius: @pc-radius;
@@ -568,7 +568,7 @@
     legend {
       color: #f3d58e;
       font:
-        400 1.125rem/1.25 'Yeseva One',
+        900 1.125rem/1.25 'Playfair Display',
         var(--sc-font-display);
       font-variant-numeric: lining-nums;
     }
@@ -603,7 +603,7 @@
   nri-sc-empty-state .message {
     color: #f3d58e;
     font:
-      400 1.25rem/1.3 'Yeseva One',
+      900 1.25rem/1.3 'Playfair Display',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
   }
@@ -655,7 +655,7 @@
   :is(nri-sc-game-card, nri-sc-my-game-item) .title {
     color: #f8eedb;
     font:
-      400 1.28125rem/1.2 'Yeseva One',
+      900 1.28125rem/1.2 'Playfair Display',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
     letter-spacing: 0.005em;
@@ -671,7 +671,7 @@
     line-height: 1.36;
   }
 
-  // Факти — під мазком золотої лінії; мітки — Oswald.
+  // Факти — під мазком золотої лінії; мітки — Sofia Sans Condensed.
   :is(nri-sc-game-card, nri-sc-my-game-item) .facts {
     margin-top: 9px;
     padding-top: 8px;
@@ -1001,7 +1001,7 @@
     z-index: 1;
     color: #ff4fae;
     font:
-      400 2.5rem/1 'Rubik Wet Paint',
+      400 2.5rem/1 'Kablammo',
       var(--sc-font-display);
     white-space: nowrap;
     text-shadow:

@@ -73,7 +73,7 @@ export interface ThemeDefinition {
   /** Декоративні ефекти дизайну (немає — поведінка звичайна). */
   effects?: Partial<Record<ThemeEffectName, ThemeEffectDef>>;
   /**
-   * Шрифт заголовка-вивіски (CSS-скорочення `font` з розміром, напр. `700 1em Jura`): його
+   * Шрифт заголовка-вивіски (CSS-скорочення `font` з розміром, напр. `700 1em "Exo 2"`): його
    * грані ThemeService довантажує до показу дизайну, щоб заголовок не малювався запасним
    * шрифтом (Chrome інколи лишає запасний гліф в окремому вузлі тексту, як-от «і» вивіски).
    */
@@ -166,7 +166,7 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
     achievement: achievement('ignite'),
   }),
   // Фірмова анімація «відкриття гри»: картка згортається в проєктор, далі відкривається гра.
-  'holo-market': theme('holo-market', 'dark', '700 1em Jura', loadSceneSlots, [], {
+  'holo-market': theme('holo-market', 'dark', '700 1em "Exo 2"', loadSceneSlots, [], {
     gameOpened: signatureEffect(() =>
       import('./themes/holo-market/projector/game-opened').then((m) => m.foldIntoProjector),
     ),
@@ -181,7 +181,7 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
   }),
   // Інші дизайни сцени (План 10): той самий чанк слотів, свій бандл стилів.
   // «Підземелля» — фірмова анімація «відкриття гри»: на картці піднімаються ґрати.
-  dungeon: theme('dungeon', 'dark', '400 1em "Ruslan Display"', loadSceneSlots, [], {
+  dungeon: theme('dungeon', 'dark', '900 1em "Alegreya SC"', loadSceneSlots, [], {
     gameOpened: signatureEffect(() =>
       import('./themes/dungeon/portcullis/game-opened').then((m) => m.raisePortcullis),
     ),
@@ -211,15 +211,22 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
   }),
   // «Сонячний сад» — світлий дизайн сцени: світла сторінка, поля й оверлеї Material.
   // Фірмова анімація «заявку подано»: з насінини проклюнувся паросток з биркою.
-  'solar-garden': theme('solar-garden', 'light', '400 1em Alice', loadSceneSlots, [], {
-    applicationSent: signatureEffect(() =>
-      import('./themes/solar-garden/sprout/application-sent').then((m) => m.growSprout),
-    ),
-    achievement: achievement('grow'),
-  }),
+  'solar-garden': theme(
+    'solar-garden',
+    'light',
+    '600 1em "Cormorant Garamond"',
+    loadSceneSlots,
+    [],
+    {
+      applicationSent: signatureEffect(() =>
+        import('./themes/solar-garden/sprout/application-sent').then((m) => m.growSprout),
+      ),
+      achievement: achievement('grow'),
+    },
+  ),
   // «Мальоване місто» — темний дизайн сцени (світла лише смуга верхнього міста в заголовку).
   // Фірмова анімація «заявку подано»: пензель виписує тег «Я в грі!».
-  'painted-city': theme('painted-city', 'dark', '400 1em "Yeseva One"', loadSceneSlots, [], {
+  'painted-city': theme('painted-city', 'dark', '900 1em "Playfair Display"', loadSceneSlots, [], {
     applicationSent: signatureEffect(() =>
       import('./themes/painted-city/brush-tag/application-sent').then((m) => m.paintBrushTag),
     ),

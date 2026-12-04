@@ -36,7 +36,6 @@ import {
   type EffectiveCalendarMode,
   type SearchFilterState,
 } from '../search-query';
-import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 import { TriSelect } from '../../../shared/forms/tri-select/tri-select';
 import {
   genreOptions,
@@ -93,7 +92,6 @@ const GROUP_RESET: Record<FilterGroup, Partial<SearchFilterState>> = {
     FieldClear,
     CityOptions,
     MatAutocompleteModule,
-    SelectSearch,
     TriSelect,
     RouterLink,
     MatButtonModule,

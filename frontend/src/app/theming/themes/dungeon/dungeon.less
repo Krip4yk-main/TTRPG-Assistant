@@ -1,7 +1,7 @@
 // Дизайн «Підземелля» (родина сцени, макет .media/design-concepts/themes2/dungeon-crawl.html):
 // окремий бандл `theme-dungeon.css` (`inject: false` в angular.json), який підключає
-// ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут — шрифти (Podkova — заголовки,
-// Alegreya Sans — текст, Alegreya Sans SC — підписи, Ruslan Display — лише заголовок-вивіска;
+// ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут — шрифти (Bitter — заголовки,
+// Alegreya Sans — текст, Alegreya Sans SC — підписи, Alegreya SC — лише заголовок-вивіска;
 // @fontsource: лише кирилиця й латиниця), токени --sc-* і вигляд: кам'яна кладка з мохом і
 // потьоками води при смолоскипах, залізна шапка з заклепками, вивіска — висічений камінь між
 // смолоскипами з клаптем мапи й червоним d20 поруч, панель фільтрів — кам'яна ніша в залізній
@@ -32,10 +32,10 @@
 .nri-font-face(alegreya-sans; 'Alegreya Sans'; 700);
 .nri-font-face(alegreya-sans-sc; 'Alegreya Sans SC'; 500);
 .nri-font-face(alegreya-sans-sc; 'Alegreya Sans SC'; 700);
-.nri-font-face(podkova; 'Podkova'; 500);
-.nri-font-face(podkova; 'Podkova'; 600);
-.nri-font-face(podkova; 'Podkova'; 700);
-.nri-font-face(ruslan-display; 'Ruslan Display'; 400);
+.nri-font-face(bitter; 'Bitter'; 500);
+.nri-font-face(bitter; 'Bitter'; 600);
+.nri-font-face(bitter; 'Bitter'; 700);
+.nri-font-face(alegreya-sc; 'Alegreya SC'; 900);
 @import '../scene/scene-base.less';
 
 @dg: ~":root[data-theme='dungeon']";
@@ -91,7 +91,7 @@
 //   стіну; вивіска лежить на власному камені).
 
 @{dg} {
-  --sc-font-display: 'Podkova', Georgia, 'Times New Roman', serif;
+  --sc-font-display: 'Bitter', Georgia, 'Times New Roman', serif;
   --sc-font-body: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
   --sc-font-mono: 'Alegreya Sans SC', 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
 
@@ -424,7 +424,7 @@
 
   .sc-sign-title {
     color: #e2d8c2;
-    font-family: 'Ruslan Display', var(--sc-font-display);
+    font-family: 'Alegreya SC', var(--sc-font-display);
     font-weight: 400;
     letter-spacing: 0.03em;
     text-shadow:

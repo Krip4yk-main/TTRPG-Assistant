@@ -76,7 +76,7 @@ describe('paintBrushTag («Мальоване місто»: тег пензле�
       Element.prototype.animate = animate;
       const done = paintBrushTag(source, new AbortController().signal, text);
       // Зразок — сам напис: без нього вантажиться лише латинська грань.
-      expect(load).toHaveBeenCalledWith("400 1em 'Rubik Wet Paint'", 'Я в грі!');
+      expect(load).toHaveBeenCalledWith("400 1em 'Kablammo'", 'Я в грі!');
       await Promise.resolve();
       expect(document.querySelector('.pc-send')).toBeNull();
       loaded();

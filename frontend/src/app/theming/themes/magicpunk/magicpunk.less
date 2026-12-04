@@ -2,7 +2,7 @@
 // magicpunk-card.html): окремий бандл `theme-magicpunk.css` (`inject: false` в angular.json),
 // який підключає ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут — шрифти
 // (Cormorant Unicase — логотип і заголовок сторінки, Cormorant SC — мітки, «Фільтри», числа
-// печатки, Lora — текст і назви карток, Spectral SC — дрібні підписи; @fontsource: лише кирилиця
+// печатки, Spectral — текст і назви карток, Spectral SC — дрібні підписи; @fontsource: лише кирилиця
 // й латиниця), токени --sc-* і вигляд: зоряна стеля опівнічного індиго (кілька шарів зірок
 // різного розміру — без помітної сітки, склепінчасті дуги, туманності), свічки, що ширяють, і
 // рунічна астролябія біля заголовка; шапка — темна балка з позолоченою рейкою й бірюзовими
@@ -47,10 +47,10 @@
 .nri-font-face(cormorant-unicase; 'Cormorant Unicase'; 700);
 .nri-font-face(cormorant-sc; 'Cormorant SC'; 600);
 .nri-font-face(cormorant-sc; 'Cormorant SC'; 700);
-.nri-font-face(lora; 'Lora'; 400);
-.nri-font-face(lora; 'Lora'; 400; italic);
-.nri-font-face(lora; 'Lora'; 600);
-.nri-font-face(lora; 'Lora'; 700);
+.nri-font-face(spectral; 'Spectral'; 400);
+.nri-font-face(spectral; 'Spectral'; 400; italic);
+.nri-font-face(spectral; 'Spectral'; 600);
+.nri-font-face(spectral; 'Spectral'; 700);
 .nri-font-face(spectral-sc; 'Spectral SC'; 500);
 .nri-font-face(spectral-sc; 'Spectral SC'; 600);
 @import '../scene/scene-base.less';
@@ -245,7 +245,7 @@
   // Оцінка зірками: вибрані зірки заливаються — самого кольору акценту на цьому тлі замало.
   --nri-star-fill: currentColor;
   --sc-font-display: 'Cormorant SC', Georgia, 'Times New Roman', serif;
-  --sc-font-body: 'Lora', Georgia, 'Times New Roman', serif;
+  --sc-font-body: 'Spectral', Georgia, 'Times New Roman', serif;
   --sc-font-mono: 'Spectral SC', Georgia, 'Times New Roman', serif;
 
   --sc-wall: #11163a;

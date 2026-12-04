@@ -23,7 +23,6 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { PlayerRequestsApi } from '../../../core/player-requests/player-requests.api';
 import { TextCheck } from '../../../shared/text-check/text-check';
-import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 import { TriSelect } from '../../../shared/forms/tri-select/tri-select';
 import {
   genreOptions,
@@ -55,7 +54,6 @@ const EMPTY: PlayerRequestInput = {
   imports: [
     CityOptions,
     MatAutocompleteModule,
-    SelectSearch,
     TriSelect,
     MatButtonModule,
     MatFormFieldModule,

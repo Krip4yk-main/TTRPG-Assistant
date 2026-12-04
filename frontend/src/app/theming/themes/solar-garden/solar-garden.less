@@ -2,11 +2,11 @@
 // solarpunk-card.html): окремий бандл `theme-solar-garden.css` (`inject: false` в angular.json),
 // який підключає ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Єдиний ПОВНІСТЮ
 // СВІТЛИЙ дизайн сцени: `.sc-base(light)` + `sc.material(light)` (solar-garden-material.scss),
-// color-scheme light у реєстрі й інлайн-мапі index.html. Тут — шрифти (Alice — логотип і
-// заголовки; Literata — назви карток і розділів фільтрів; Manrope — текст, мітки, ціна;
+// color-scheme light у реєстрі й інлайн-мапі index.html. Тут — шрифти (Cormorant Garamond — логотип і
+// заголовки; Spectral — назви карток і розділів фільтрів; Commissioner — текст, мітки, ціна;
 // @fontsource: лише кирилиця й латиниця), токени --sc-* і вигляд: стіна — кремова, згори небо
 // з сонячним сяйвом і м'якими променями праворуч, уздовж лівого краю — лоза з листям; шапка й
-// підвал — кремова смуга з тонкою стрічкою сонячних панелей угорі; заголовок сторінки — Alice
+// підвал — кремова смуга з тонкою стрічкою сонячних панелей угорі; заголовок сторінки — Cormorant Garamond
 // без пластини, праворуч (широкий екран, сторінка без кнопок дій) — арочне вікно в стилі модерн
 // із сонячними панелями, сходом сонця й плющем. Панель фільтрів, порожні стани й сторінки-
 // панелі — кремовий папір з арковим верхом (фільтри, порожній стан) або м'якими кутами.
@@ -44,12 +44,12 @@
 // ../font-face.less).
 @import '../font-face.less';
 
-.nri-font-face(alice; 'Alice'; 400);
-.nri-font-face(literata; 'Literata'; 600);
-.nri-font-face(manrope; 'Manrope'; 400);
-.nri-font-face(manrope; 'Manrope'; 500);
-.nri-font-face(manrope; 'Manrope'; 600);
-.nri-font-face(manrope; 'Manrope'; 700);
+.nri-font-face(cormorant-garamond; 'Cormorant Garamond'; 600);
+.nri-font-face(spectral; 'Spectral'; 600);
+.nri-font-face(commissioner; 'Commissioner'; 400);
+.nri-font-face(commissioner; 'Commissioner'; 500);
+.nri-font-face(commissioner; 'Commissioner'; 600);
+.nri-font-face(commissioner; 'Commissioner'; 700);
 @import '../scene/scene-base.less';
 
 @sg: ~":root[data-theme='solar-garden']";
@@ -96,9 +96,9 @@
 @{sg} {
   // Оцінка зірками: вибрані зірки заливаються — самого кольору акценту на цьому тлі замало.
   --nri-star-fill: currentColor;
-  --sc-font-display: 'Alice', Georgia, 'Times New Roman', serif;
-  --sc-font-body: 'Manrope', 'Segoe UI', system-ui, sans-serif;
-  --sc-font-mono: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --sc-font-body: 'Commissioner', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-mono: 'Commissioner', 'Segoe UI', system-ui, sans-serif;
 
   --sc-wall: #f6f1e4;
   --sc-wall-deep: #f6f1e4;
@@ -245,10 +245,10 @@
   --nri-radius-md: 14px;
   --nri-radius-lg: 18px;
 
-  // Alice / Literata мають старовинні цифри — по всьому сайту цифри рівної висоти. Скорочення
+  // Cormorant Garamond і Spectral мають старовинні цифри — по всьому сайту цифри рівної висоти. Скорочення
   // `font:` скидає font-variant-numeric — у правилах цього бандла з `font:` їх задано ще раз.
-  // Alice — лише одна вага: жирні заголовки сторінок (форми, сторінка гри) не отримують
-  // штучного «жирного» (Manrope й Literata мають справжні ваги).
+  // Cormorant Garamond — лише одна вага (600): жирні заголовки сторінок (форми, сторінка гри) не отримують
+  // штучного «жирного» (Commissioner і Spectral мають справжні ваги).
   body {
     font-variant-numeric: lining-nums;
     font-synthesis-weight: none;
@@ -334,7 +334,7 @@
   .top .brand {
     color: #1d3a28;
     font:
-      400 1.5625rem/1 'Alice',
+      600 1.5625rem/1 'Cormorant Garamond',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
     letter-spacing: 0;
@@ -372,7 +372,7 @@
     box-shadow: 0 0 0 1.5px #c99a1e;
   }
 
-  // ---- Заголовок сторінки: Alice на небі; праворуч — арочне вікно ----
+  // ---- Заголовок сторінки: Cormorant Garamond на небі; праворуч — арочне вікно ----
   .sc-sign {
     padding: 0;
   }
@@ -380,7 +380,7 @@
   .sc-sign-title {
     color: #183522;
     font:
-      400 clamp(2.25rem, 4.2vw, 3.75rem) / 1.05 'Alice',
+      600 clamp(2.25rem, 4.2vw, 3.75rem) / 1.05 'Cormorant Garamond',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
     letter-spacing: -0.005em;
@@ -455,13 +455,13 @@
   nri-sc-empty-state .message {
     color: #1d3a28;
     font:
-      600 1.25rem/1.3 'Literata',
+      600 1.25rem/1.3 'Spectral',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
   }
 
   // Панель фільтрів: папір з арковим верхом (неонова трубка основи прихована); заголовки
-  // розділів — Literata.
+  // розділів — Spectral.
   .nri-page.nri-board .nri-panel {
     padding: 34px 20px 20px;
     border-radius: 150px 150px 18px 18px / 44px 44px 18px 18px;
@@ -474,7 +474,7 @@
     legend {
       color: #1d3a28;
       font:
-        600 1.0625rem/1.25 'Literata',
+        600 1.0625rem/1.25 'Spectral',
         var(--sc-font-display);
       font-variant-numeric: lining-nums;
     }
@@ -537,7 +537,7 @@
   :is(nri-sc-game-card, nri-sc-my-game-item) .title {
     color: #182a1f;
     font:
-      600 1.21875rem/1.25 'Literata',
+      600 1.21875rem/1.25 'Spectral',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
     letter-spacing: 0;
@@ -628,7 +628,7 @@
     background: var(--sc-n-core, #e9f4dc);
     color: var(--sc-n-text, #2f6b3c);
     font:
-      600 0.875rem/1 'Literata',
+      600 0.875rem/1 'Spectral',
       var(--sc-font-display);
     font-variant-numeric: lining-nums;
     box-shadow: inset 0 0 0 1.5px currentcolor;

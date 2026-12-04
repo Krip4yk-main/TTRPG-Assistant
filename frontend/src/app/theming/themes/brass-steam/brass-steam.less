@@ -1,8 +1,8 @@
 // Дизайн «Латунь і пара» (родина сцени, макет .media/design-concepts/themes2/steampunk.html і
 // steampunk-card.html): окремий бандл `theme-brass-steam.css` (`inject: false` в angular.json),
 // який підключає ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут — шрифти
-// (Playfair Display SC — логотип, заголовки, числа монет; Old Standard TT — назви карток; PT
-// Serif — текст; PT Mono — телеграфні мітки й підписи; @fontsource: лише кирилиця й латиниця),
+// (Playfair Display SC — логотип, заголовки, числа монет; Playfair Display — назви карток; Noto
+// Serif — текст; IBM Plex Mono — телеграфні мітки й підписи; @fontsource: лише кирилиця й латиниця),
 // токени --sc-* і вигляд: стіна — креслення прусської сині (сітка 120 / 24px, контури
 // шестерень без повтору вгорі праворуч і внизу ліворуч), шапка й підвал — латунна смуга з
 // рядом заклепок, заголовок сторінки — латунна табличка з чотирма заклепками (лід — «депеша»
@@ -46,11 +46,11 @@
 
 .nri-font-face(playfair-display-sc; 'Playfair Display SC'; 700);
 .nri-font-face(playfair-display-sc; 'Playfair Display SC'; 900);
-.nri-font-face(old-standard-tt; 'Old Standard TT'; 700);
-.nri-font-face(pt-serif; 'PT Serif'; 400);
-.nri-font-face(pt-serif; 'PT Serif'; 400; italic);
-.nri-font-face(pt-serif; 'PT Serif'; 700);
-.nri-font-face(pt-mono; 'PT Mono'; 400);
+.nri-font-face(playfair-display; 'Playfair Display'; 700);
+.nri-font-face(noto-serif; 'Noto Serif'; 400);
+.nri-font-face(noto-serif; 'Noto Serif'; 400; italic);
+.nri-font-face(noto-serif; 'Noto Serif'; 700);
+.nri-font-face(ibm-plex-mono; 'IBM Plex Mono'; 400);
 @import '../scene/scene-base.less';
 
 @bs: ~":root[data-theme='brass-steam']";
@@ -286,8 +286,8 @@
   // Оцінка зірками: вибрані зірки заливаються — самого кольору акценту на цьому тлі замало.
   --nri-star-fill: currentColor;
   --sc-font-display: 'Playfair Display SC', Georgia, 'Times New Roman', serif;
-  --sc-font-body: 'PT Serif', Georgia, 'Times New Roman', serif;
-  --sc-font-mono: 'PT Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --sc-font-body: 'Noto Serif', Georgia, 'Times New Roman', serif;
+  --sc-font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   --sc-wall: #17324f;
   --sc-wall-deep: #142a46;
@@ -786,7 +786,7 @@
   :is(nri-sc-game-card, nri-sc-my-game-item) .title {
     color: #20140a;
     font:
-      700 1.25rem/1.2 'Old Standard TT',
+      700 1.25rem/1.2 'Playfair Display',
       var(--sc-font-body);
     font-variant-numeric: lining-nums;
     letter-spacing: 0;

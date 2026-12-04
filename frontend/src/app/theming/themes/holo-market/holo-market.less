@@ -1,6 +1,6 @@
 // Дизайн «Голо-ринок» (кібер-родина, макет docs/design-concepts/cyberpunk/cyber-c-holo.html):
 // окремий бандл `theme-holo-market.css` (`inject: false` в angular.json), який підключає
-// ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут — заголовковий шрифт (Jura,
+// ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут — заголовковий шрифт (Exo 2,
 // @fontsource: лише кирилиця й латиниця), токени --sc-* і вигляд варіанта: розмитий нічний
 // ринок з українськими вивісками (маленький inline SVG, без растрових файлів), шапка з ціановою
 // лінією, великий заголовок з хроматичним краєм, картки — напівпрозорі голо-панелі зі
@@ -15,18 +15,18 @@
 // сканлайни біля країв панелі; sc-accent — ціанова лінія вгорі. sc-d4, sc-p2, sc-s1 — не вживаються.
 
 // Шрифти (локально, @fontsource: лише кирилиця й латиниця): текст і підписи кібер-родини,
-// заголовки — Jura (500 — Material, 600 — дрібні заголовки, 700 — логотип, заголовок сторінки,
+// заголовки — Exo 2 (500 — Material, 600 — дрібні заголовки, 700 — логотип, заголовок сторінки,
 // назви карток, ціна).
 @import '../font-face.less';
 
-.nri-font-face(golos-text; 'Golos Text'; 400);
-.nri-font-face(golos-text; 'Golos Text'; 500);
-.nri-font-face(golos-text; 'Golos Text'; 600);
-.nri-font-face(jetbrains-mono; 'JetBrains Mono'; 500);
-.nri-font-face(jetbrains-mono; 'JetBrains Mono'; 700);
-.nri-font-face(jura; 'Jura'; 500);
-.nri-font-face(jura; 'Jura'; 600);
-.nri-font-face(jura; 'Jura'; 700);
+.nri-font-face(inter; 'Inter'; 400);
+.nri-font-face(inter; 'Inter'; 500);
+.nri-font-face(inter; 'Inter'; 600);
+.nri-font-face(ibm-plex-mono; 'IBM Plex Mono'; 500);
+.nri-font-face(ibm-plex-mono; 'IBM Plex Mono'; 700);
+.nri-font-face(exo-2; 'Exo 2'; 500);
+.nri-font-face(exo-2; 'Exo 2'; 600);
+.nri-font-face(exo-2; 'Exo 2'; 700);
 @import '../scene/scene-base.less';
 
 @hm: ~":root[data-theme='holo-market']";
@@ -61,7 +61,7 @@
 //     й нижнього країв; рамка, конус, проєктор, світіння — декор поза текстом.
 
 @{hm} {
-  --sc-font-display: 'Jura', 'Golos Text', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-display: 'Exo 2', 'Inter', 'Segoe UI', system-ui, sans-serif;
 
   --sc-wall: #070914;
   --sc-wall-deep: #070914;
@@ -301,7 +301,7 @@
     font-weight: 700;
   }
 
-  // ---- Заголовок сторінки: великий Jura з хроматичним краєм (без пластини) ----
+  // ---- Заголовок сторінки: великий Exo 2 з хроматичним краєм (без пластини) ----
   .sc-sign-title {
     color: #f2feff;
     font-weight: 700;
