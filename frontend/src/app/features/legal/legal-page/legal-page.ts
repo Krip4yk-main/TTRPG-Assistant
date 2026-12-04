@@ -31,7 +31,7 @@ function viewOf(b: LegalBlock) {
   return { kind: 'table' as const, head: b.table[0]!, rows: b.table.slice(1) };
 }
 
-/** «Політика приватності» чи «Умови користування» (`data.doc` маршруту). */
+/** «Політика конфіденційності» чи «Умови користування» (`data.doc` маршруту). */
 @Component({
   selector: 'nri-legal-page',
   imports: [LegalContact, LegalLine, RouterLink, TranslatePipe],
