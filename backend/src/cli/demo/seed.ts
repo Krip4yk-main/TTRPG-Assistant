@@ -722,9 +722,10 @@ class Seeder {
             status: 'active' as const,
             timezone: p.timezone,
             locale: 'uk',
-            // Більшість — з аваткою-твариною (зовнішнє фото за URL, без завантаження).
+            // Більшість — з аватаркою (зовнішнє фото picsum.photos за URL, без завантаження; seed — тварина
+            // з номером: той самий виклик r.pick, що й раніше, тож решта сиду не зсувається).
             avatarUrl: r.chance(0.8)
-              ? `https://loremflickr.com/256/256/${r.pick(T.AVATAR_ANIMALS)}?lock=${r.int(1, 99999)}`
+              ? `https://picsum.photos/seed/nri-ava-${r.pick(T.AVATAR_ANIMALS)}-${r.int(1, 99999)}/256/256`
               : null,
             createdAt: p.createdAt,
             updatedAt: p.createdAt,

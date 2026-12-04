@@ -31,10 +31,25 @@ function walk(dir) {
 
 walk(root);
 const items = [...seen.values()].filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+// Шрифти, покладені в public/fonts/<тека> (немає пакета npm, напр. Fixel): ліцензія — файл у теці.
+const fonts = join(root, 'public', 'fonts');
+if (existsSync(fonts)) {
+  for (const dir of readdirSync(fonts).sort()) {
+    const file = readdirSync(join(fonts, dir)).find((f) => /^(ofl|licen[cs]e)/i.test(f));
+    if (file)
+      items.push({
+        name: `fonts/${dir}`,
+        version: '',
+        license: /^ofl/i.test(file) ? 'OFL-1.1' : 'font',
+        file,
+        path: join(fonts, dir),
+      });
+  }
+}
 const text = items
   .map(({ name, version, license, file, path }) => {
     const body = file ? readFileSync(join(path, file), 'utf8').trim() : `License: ${license}`;
-    return `${name} ${version} (${license})\n\n${body}`;
+    return `${name}${version ? ` ${version}` : ''} (${license})\n\n${body}`;
   })
   .join(`\n\n${'-'.repeat(72)}\n\n`);
 writeFileSync(join(root, 'public', 'licenses.txt'), `${text}\n`);

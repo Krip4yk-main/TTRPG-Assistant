@@ -150,7 +150,7 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
   'quest-board': theme(
     'quest-board',
     'light',
-    '400 1em Kurale',
+    '400 1em Pangolin',
     () => import('./themes/quest-board/slots').then((m) => m.QUEST_BOARD_SLOTS),
     ['sendAnimation'],
     { achievement: achievement('stamp') },
@@ -181,7 +181,7 @@ export const THEMES: Record<ThemeId, ThemeDefinition> = {
   }),
   // Інші дизайни сцени (План 10): той самий чанк слотів, свій бандл стилів.
   // «Підземелля» — фірмова анімація «відкриття гри»: на картці піднімаються ґрати.
-  dungeon: theme('dungeon', 'dark', '900 1em "Alegreya SC"', loadSceneSlots, [], {
+  dungeon: theme('dungeon', 'dark', '700 1em "Bona Nova SC"', loadSceneSlots, [], {
     gameOpened: signatureEffect(() =>
       import('./themes/dungeon/portcullis/game-opened').then((m) => m.raisePortcullis),
     ),

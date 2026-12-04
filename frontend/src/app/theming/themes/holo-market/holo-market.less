@@ -19,9 +19,9 @@
 // назви карток, ціна).
 @import '../font-face.less';
 
-.nri-font-face(inter; 'Inter'; 400);
-.nri-font-face(inter; 'Inter'; 500);
-.nri-font-face(inter; 'Inter'; 600);
+.nri-font-face-file(fixel; FixelText-Regular; 'Fixel Text'; 400);
+.nri-font-face-file(fixel; FixelText-Medium; 'Fixel Text'; 500);
+.nri-font-face-file(fixel; FixelText-SemiBold; 'Fixel Text'; 600);
 .nri-font-face(ibm-plex-mono; 'IBM Plex Mono'; 500);
 .nri-font-face(ibm-plex-mono; 'IBM Plex Mono'; 700);
 .nri-font-face(exo-2; 'Exo 2'; 500);
@@ -61,7 +61,7 @@
 //     й нижнього країв; рамка, конус, проєктор, світіння — декор поза текстом.
 
 @{hm} {
-  --sc-font-display: 'Exo 2', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-display: 'Exo 2', 'Fixel Text', 'Segoe UI', system-ui, sans-serif;
 
   --sc-wall: #070914;
   --sc-wall-deep: #070914;

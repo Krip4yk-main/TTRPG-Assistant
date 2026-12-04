@@ -16,9 +16,9 @@
 // заголовки — M PLUS Rounded 1c (500 — дрібні заголовки, 700 — вивіски, назви, ціна).
 @import '../font-face.less';
 
-.nri-font-face(inter; 'Inter'; 400);
-.nri-font-face(inter; 'Inter'; 500);
-.nri-font-face(inter; 'Inter'; 600);
+.nri-font-face-file(fixel; FixelText-Regular; 'Fixel Text'; 400);
+.nri-font-face-file(fixel; FixelText-Medium; 'Fixel Text'; 500);
+.nri-font-face-file(fixel; FixelText-SemiBold; 'Fixel Text'; 600);
 .nri-font-face(ibm-plex-mono; 'IBM Plex Mono'; 500);
 .nri-font-face(ibm-plex-mono; 'IBM Plex Mono'; 700);
 .nri-font-face(m-plus-rounded-1c; 'M PLUS Rounded 1c'; 500);
@@ -49,7 +49,7 @@
 //   Неонові трубки, плями світла, світіння літер — декор поверх/навколо, не фон тексту.
 
 @{ns} {
-  --sc-font-display: 'M PLUS Rounded 1c', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-display: 'M PLUS Rounded 1c', 'Fixel Text', 'Segoe UI', system-ui, sans-serif;
 
   --sc-wall: #0b0910;
   --sc-wall-deep: #0b0910;

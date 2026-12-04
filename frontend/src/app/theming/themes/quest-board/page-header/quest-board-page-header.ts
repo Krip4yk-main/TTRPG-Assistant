@@ -6,7 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { PageHeaderSlot, SlotLinkAction } from '../../../slots';
 
 /**
- * Слот `page-header` дизайну «Дошка оголошень»: великий заголовок Kurale (на дереві — з
+ * Слот `page-header` дизайну «Дошка оголошень»: великий заголовок Pangolin (на дереві — з
  * тінню), підзаголовок і кнопки праворуч.
  */
 @Component({

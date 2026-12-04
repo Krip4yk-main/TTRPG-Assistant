@@ -1,7 +1,7 @@
 // Дизайн «Підземелля» (родина сцени, макет .media/design-concepts/themes2/dungeon-crawl.html):
 // окремий бандл `theme-dungeon.css` (`inject: false` в angular.json), який підключає
-// ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут — шрифти (Bitter — заголовки,
-// Alegreya Sans — текст, Alegreya Sans SC — підписи, Alegreya SC — лише заголовок-вивіска;
+// ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут — шрифти (Roboto Slab — заголовки,
+// Fira Sans — текст, Bona Nova SC — підписи й заголовок-вивіска;
 // @fontsource: лише кирилиця й латиниця), токени --sc-* і вигляд: кам'яна кладка з мохом і
 // потьоками води при смолоскипах, залізна шапка з заклепками, вивіска — висічений камінь між
 // смолоскипами з клаптем мапи й червоним d20 поруч, панель фільтрів — кам'яна ніша в залізній
@@ -27,15 +27,14 @@
 // Шрифти (локально, @fontsource: лише кирилиця й латиниця).
 @import '../font-face.less';
 
-.nri-font-face(alegreya-sans; 'Alegreya Sans'; 400);
-.nri-font-face(alegreya-sans; 'Alegreya Sans'; 500);
-.nri-font-face(alegreya-sans; 'Alegreya Sans'; 700);
-.nri-font-face(alegreya-sans-sc; 'Alegreya Sans SC'; 500);
-.nri-font-face(alegreya-sans-sc; 'Alegreya Sans SC'; 700);
-.nri-font-face(bitter; 'Bitter'; 500);
-.nri-font-face(bitter; 'Bitter'; 600);
-.nri-font-face(bitter; 'Bitter'; 700);
-.nri-font-face(alegreya-sc; 'Alegreya SC'; 900);
+.nri-font-face(fira-sans; 'Fira Sans'; 400);
+.nri-font-face(fira-sans; 'Fira Sans'; 500);
+.nri-font-face(fira-sans; 'Fira Sans'; 700);
+.nri-font-face(roboto-slab; 'Roboto Slab'; 500);
+.nri-font-face(roboto-slab; 'Roboto Slab'; 600);
+.nri-font-face(roboto-slab; 'Roboto Slab'; 700);
+.nri-font-face(bona-nova-sc; 'Bona Nova SC'; 400);
+.nri-font-face(bona-nova-sc; 'Bona Nova SC'; 700);
 @import '../scene/scene-base.less';
 
 @dg: ~":root[data-theme='dungeon']";
@@ -91,9 +90,9 @@
 //   стіну; вивіска лежить на власному камені).
 
 @{dg} {
-  --sc-font-display: 'Bitter', Georgia, 'Times New Roman', serif;
-  --sc-font-body: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
-  --sc-font-mono: 'Alegreya Sans SC', 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-display: 'Roboto Slab', Georgia, 'Times New Roman', serif;
+  --sc-font-body: 'Fira Sans', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-mono: 'Bona Nova SC', 'Fira Sans', 'Segoe UI', system-ui, sans-serif;
 
   --sc-wall: #0c0d0b;
   --sc-wall-deep: #0c0d0b;
@@ -254,7 +253,7 @@
   --nri-radius-lg: 6px;
   --nri-header-height: 70px;
 
-  // Alegreya Sans типово має старовинні цифри: «3» майже як «з» («1 з 4» читалося б «1 3 4») —
+  // Шрифти дизайну можуть мати старовинні цифри: «3» майже як «з» («1 з 4» читалося б «1 3 4») —
   // по всьому сайту цифри рівної висоти.
   body {
     font-variant-numeric: lining-nums;
@@ -424,8 +423,8 @@
 
   .sc-sign-title {
     color: #e2d8c2;
-    font-family: 'Alegreya SC', var(--sc-font-display);
-    font-weight: 400;
+    font-family: 'Bona Nova SC', var(--sc-font-display);
+    font-weight: 700;
     letter-spacing: 0.03em;
     text-shadow:
       0 -2px 0 rgba(0, 0, 0, 0.85),

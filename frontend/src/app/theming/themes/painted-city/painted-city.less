@@ -1,8 +1,8 @@
 // Дизайн «Мальоване місто» (родина сцени, макет .media/design-concepts/themes2/painterly-undercity.html
 // і painterly-undercity-card.html): окремий бандл `theme-painted-city.css` (`inject: false` в
 // angular.json), який підключає ThemeService / інлайн-скрипт index.html з `?v=<версія>`. Тут —
-// шрифти (Playfair Display — логотип, заголовки, назви карток; Alegreya Sans — текст; Sofia Sans Condensed — мітки,
-// рядок системи, ціна; Kablammo — лише декоративне графіті; @fontsource: лише кирилиця й
+// шрифти (Playfair Display — логотип, заголовки, назви карток; Fira Sans — текст; Sofia Sans Condensed — мітки,
+// рядок системи, ціна; Pacifico — лише декоративне графіті; @fontsource: лише кирилиця й
 // латиниця), токени --sc-* і вигляд. Мальовниче місто у два яруси: згори — світле «верхнє
 // місто» (кремова шапка; смуга заголовка сторінки — вохристе небо з мазками, сонячне сяйво,
 // золоті вежі з банями й шпилями, обведені чорнилом), під ним — позолочений карниз, з якого
@@ -21,7 +21,7 @@
 // `.sc-local-scheme(light)`): шапка й підвал (.sc-bar) і заголовок сторінки
 // (`nri-sc-page-header .page-header` — кнопки дій «Моїх ігор» стоять на світлій смузі неба).
 //
-// Цифри. Alegreya Sans має старовинні (різновисокі) цифри — по всьому сайту цифри рівної висоти
+// Цифри. Шрифти дизайну можуть мати старовинні (різновисокі) цифри — по всьому сайту цифри рівної висоти
 // («1 з 4», а не «1 3 4»): `font-feature-settings: 'lnum'` на :root успадковується й НЕ
 // скидається скороченням `font:` (на відміну від font-variant-numeric — його в правилах цього
 // бандла з `font:` задано ще раз).
@@ -47,12 +47,12 @@
 @import '../font-face.less';
 
 .nri-font-face(playfair-display; 'Playfair Display'; 900);
-.nri-font-face(alegreya-sans; 'Alegreya Sans'; 400);
-.nri-font-face(alegreya-sans; 'Alegreya Sans'; 500);
-.nri-font-face(alegreya-sans; 'Alegreya Sans'; 700);
+.nri-font-face(fira-sans; 'Fira Sans'; 400);
+.nri-font-face(fira-sans; 'Fira Sans'; 500);
+.nri-font-face(fira-sans; 'Fira Sans'; 700);
 .nri-font-face(sofia-sans-condensed; 'Sofia Sans Condensed'; 500);
 .nri-font-face(sofia-sans-condensed; 'Sofia Sans Condensed'; 600);
-.nri-font-face(kablammo; 'Kablammo'; 400);
+.nri-font-face(pacifico; 'Pacifico'; 400);
 @import '../scene/scene-base.less';
 
 @pc: ~":root[data-theme='painted-city']";
@@ -185,7 +185,7 @@
 
 @{pc} {
   --sc-font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --sc-font-body: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-body: 'Fira Sans', 'Segoe UI', system-ui, sans-serif;
   --sc-font-mono: 'Sofia Sans Condensed', 'Arial Narrow', 'Segoe UI', sans-serif;
 
   --sc-wall: #121a1c;
@@ -1001,7 +1001,7 @@
     z-index: 1;
     color: #ff4fae;
     font:
-      400 2.5rem/1 'Kablammo',
+      400 2.5rem/1 'Pacifico',
       var(--sc-font-display);
     white-space: nowrap;
     text-shadow:

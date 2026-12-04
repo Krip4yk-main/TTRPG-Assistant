@@ -198,7 +198,8 @@ describe('seed-demo', () => {
     expect(allGames.some((g) => g.ageRating === '16+')).toBe(true);
     const demoUsers = await db.select().from(users).where(inArray(users.id, first.demoUserIds));
     expect(
-      demoUsers.filter((u) => u.avatarUrl?.startsWith('https://loremflickr.com/')).length,
+      demoUsers.filter((u) => u.avatarUrl?.startsWith('https://picsum.photos/seed/nri-ava-'))
+        .length,
     ).toBeGreaterThan(demoUsers.length / 2);
     expect(demoUsers.some((u) => u.avatarUrl === null)).toBe(true);
     const firstSample = await sample();

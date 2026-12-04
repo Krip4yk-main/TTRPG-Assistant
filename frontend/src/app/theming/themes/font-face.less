@@ -5,7 +5,7 @@
 // з тієї (у заголовку «і» малювалась чужим гліфом). Тут кожна грань має свій діапазон
 // (діапазони — як у index.css самого @fontsource).
 //
-// Ужиток: `@import '../font-face.less';` і `.nri-font-face(bitter; 'Bitter'; 600);`
+// Ужиток: `@import '../font-face.less';` і `.nri-font-face(roboto-slab; 'Roboto Slab'; 600);`
 // (необов'язково — стиль `italic` і font-display, типово `swap`).
 // Адреси — екранованим рядком: інакше Less переписав би відносні url() під файл, що імпортує
 // міксин (`../@fontsource/…`), а збірка шукає `@fontsource/…` у node_modules.
@@ -31,5 +31,20 @@
     font-weight: @weight;
     src: ~"url('@fontsource/@{pkg}/files/@{pkg}-latin-@{weight}-@{style}.woff2') format('woff2'), url('@fontsource/@{pkg}/files/@{pkg}-latin-@{weight}-@{style}.woff') format('woff')";
     unicode-range: @nri-font-lat;
+  }
+}
+
+// Шрифт без пакета @fontsource, покладений у public/fonts/<тека> (напр. Fixel від MacPaw — OFL,
+// ліцензія поруч у теці й у licenses.txt). Один файл на вагу з усіма знаками — без unicode-range.
+// Назви файлів без хешу, а nginx кешує .woff2 на рік (immutable): нову версію шрифту класти під
+// новою назвою, а не поверх старої.
+// Ужиток: `.nri-font-face-file(fixel; FixelText-Regular; 'Fixel Text'; 400);`.
+.nri-font-face-file(@dir; @file; @family; @weight; @style: normal; @display: swap) {
+  @font-face {
+    font-family: @family;
+    font-style: @style;
+    font-display: @display;
+    font-weight: @weight;
+    src: ~"url('/fonts/@{dir}/@{file}.woff2') format('woff2')";
   }
 }

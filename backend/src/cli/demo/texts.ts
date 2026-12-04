@@ -996,7 +996,7 @@ export const SYSTEM_GENRES: Record<string, readonly string[]> = {
   uesrpg: ['fantasy'],
 };
 
-/** Тварини для аватарок демо-користувачів (фото з loremflickr за тегом). */
+/** Тварини в seed-рядку аватарок демо-користувачів (picsum.photos: різні фото для різних seed). */
 export const AVATAR_ANIMALS = [
   'cat',
   'dog',
