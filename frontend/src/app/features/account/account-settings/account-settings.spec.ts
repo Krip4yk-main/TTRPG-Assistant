@@ -82,9 +82,11 @@ describe('AccountSettings nickname', () => {
 
   afterEach(() => {
     http.match('/api/me/text-alerts').forEach((r) => r.flush({ items: [] }));
+    // Інший пояс — перевірка ігор майстра (для вибору перенесення сесій, План 66).
     http
       .match('/api/me/tour')
       .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
+    http.match('/api/games/mine').forEach((r) => r.flush([]));
     http.verify();
     vi.restoreAllMocks();
   });
@@ -292,12 +294,52 @@ describe('AccountSettings nickname', () => {
       tzForm().dispatchEvent(new Event('submit'));
       const req = http.expectOne('/api/me/timezone');
       expect(req.request.method).toBe('PATCH');
-      expect(req.request.body).toEqual({ timezone: 'America/New_York' });
+      // Без вибору — нічого не переносимо (План 66).
+      expect(req.request.body).toEqual({
+        timezone: 'America/New_York',
+        moveMarks: false,
+        sessions: 'keep',
+      });
       req.flush({ ...me, timezone: 'America/New_York' });
       await fixture.whenStable();
       fixture.detectChanges();
       expect(auth.me()?.timezone).toBe('America/New_York');
       expect(el.textContent).toContain('account.timezone.saved');
+    });
+
+    it('another zone: «move calendar marks» and, for a GM, how to move sessions (all off by default) — sent as chosen (План 66)', async () => {
+      fixture.detectChanges();
+      expect(el.querySelector('.tz-transfer')).toBeNull();
+      await typeTz('Europe/Berlin');
+      http.expectOne('/api/games/mine').flush([{ id: 1, status: 'recruiting' }] as never);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const marks = el.querySelector<HTMLButtonElement>('.move-marks button')!;
+      expect(marks.getAttribute('aria-checked')).toBe('false');
+      const radios = [...el.querySelectorAll<HTMLElement>('mat-radio-button')];
+      expect(radios.map((r) => r.dataset['mode'])).toEqual(['keep', 'wallclock', 'moment']);
+      marks.click();
+      radios[1]!.querySelector<HTMLInputElement>('input')!.click();
+      fixture.detectChanges();
+      tzForm().dispatchEvent(new Event('submit'));
+      const req = http.expectOne('/api/me/timezone');
+      expect(req.request.body).toEqual({
+        timezone: 'Europe/Berlin',
+        moveMarks: true,
+        sessions: 'wallclock',
+      });
+      req.flush({ ...me, timezone: 'Europe/Berlin' });
+      await fixture.whenStable();
+    });
+
+    it('not a GM of any game — no session choice, only the marks toggle', async () => {
+      fixture.detectChanges();
+      await typeTz('Europe/Berlin');
+      http.expectOne('/api/games/mine').flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('.move-marks')).not.toBeNull();
+      expect(el.querySelector('mat-radio-button')).toBeNull();
     });
 
     it('an invalid zone is not sent and shows an error', async () => {
@@ -405,6 +447,7 @@ describe('AccountSettings Discord identity', () => {
     http
       .match('/api/me/tour')
       .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
+    http.match('/api/games/mine').forEach((r) => r.flush([]));
     http.verify();
   });
 
@@ -521,6 +564,7 @@ describe('AccountSettings staff Telegram', () => {
     http
       .match('/api/me/tour')
       .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
+    http.match('/api/games/mine').forEach((r) => r.flush([]));
     http.verify();
   });
 
@@ -596,6 +640,7 @@ describe('AccountSettings — removing the account', () => {
     http
       .match('/api/me/tour')
       .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
+    http.match('/api/games/mine').forEach((r) => r.flush([]));
     http.verify();
   });
 

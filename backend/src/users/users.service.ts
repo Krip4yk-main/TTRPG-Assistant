@@ -13,6 +13,7 @@ import {
   type MeChangedPing,
   type MeDto,
   type ThemeId,
+  type TimezoneSessionMode,
   type UpdateAvatarInput,
   type UpdateUiPrefsInput,
   type ViewMode,
@@ -80,6 +81,7 @@ import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
 import { applyLimitsConsent, legalState, recordRegistration } from './legal.service.js';
 import { hasRequests } from './my-requests.service.js';
+import { moveCalendarMarks, moveGmSessions } from './timezone-transfer.js';
 import { assertUpdated, liveUser } from './live-account.js';
 import { clearGameContacts, gamesWithContacts } from './game-contacts.js';
 import { assertNicknameNotReserved } from './nickname.js';
@@ -320,22 +322,42 @@ export async function changeNickname(
  * Змінює пояс акаунта. Слоти календаря не перераховуються — лишаються тим самим «настінним»
  * часом у новому поясі (R5). Сесійний кеш пояса не містить (`SessionUser`), тож не чіпаємо.
  */
+/**
+ * Зміна поясу акаунта (План 66). За бажанням людини (типово — ні) — перенести позначки календаря
+ * на ті самі реальні моменти (`moveMarks`, тією самою транзакцією) і сесії ігор, де вона майстер
+ * (`sessions`: `wallclock` — та сама година, `moment` — той самий момент; див. `timezone-transfer`).
+ */
 export async function changeTimezone(
   deps: AppDeps,
   userId: number,
-  timezone: string,
+  input: { timezone: string; moveMarks?: boolean; sessions?: TimezoneSessionMode },
 ): Promise<MeDto> {
   const { db } = deps;
+  const { timezone } = input;
+  const now = new Date();
   const from = await db.transaction(async (tx) => {
     const [u] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
     if (!u || u.status !== 'active') throw new AppError(401, 'UNAUTHENTICATED');
     if (u.timezone !== timezone) {
       await tx.update(users).set({ timezone }).where(eq(users.id, userId));
+      if (input.moveMarks) await moveCalendarMarks(tx, userId, u.timezone, timezone, now);
     }
     return u.timezone;
   });
   if (from !== timezone) {
-    await logEvent(db, { type: 'user.timezone_changed', userId, payload: { from, to: timezone } });
+    await logEvent(db, {
+      type: 'user.timezone_changed',
+      userId,
+      payload: {
+        from,
+        to: timezone,
+        moveMarks: input.moveMarks === true,
+        sessions: input.sessions ?? 'keep',
+      },
+    });
+    if (input.sessions && input.sessions !== 'keep') {
+      await moveGmSessions(deps, userId, from, timezone, input.sessions, now);
+    }
   }
   return getMe(deps, userId);
 }

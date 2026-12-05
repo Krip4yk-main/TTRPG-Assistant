@@ -15,6 +15,7 @@ export * from './contracts/availability.js';
 export * from './schedule/tz.js';
 export * from './schedule/occurrences.js';
 export * from './schedule/fit.js';
+export * from './schedule/shift-availability.js';
 export * from './contracts/catalog.js';
 export * from './contracts/profile.js';
 export * from './achievements/catalog.js';

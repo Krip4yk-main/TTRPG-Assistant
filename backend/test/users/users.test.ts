@@ -323,7 +323,12 @@ describe('PATCH /api/me/timezone', () => {
       imported: false,
     });
     const [e] = await db.select().from(events).where(eq(events.type, 'user.timezone_changed'));
-    expect(e!.payload).toEqual({ from: 'Europe/Kyiv', to: 'America/New_York' });
+    expect(e!.payload).toEqual({
+      from: 'Europe/Kyiv',
+      to: 'America/New_York',
+      moveMarks: false,
+      sessions: 'keep',
+    });
   });
 
   it('400 for an invalid zone or extra keys; 401 without a session; 403 for pending', async () => {

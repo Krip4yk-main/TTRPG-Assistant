@@ -4,6 +4,7 @@ import { devLoginMode } from '../../../environments/runtime-config';
 import { throwError, type Observable } from 'rxjs';
 import { withReturnTo } from './return-to';
 import type {
+  ChangeTimezoneInput,
   AcceptLegalInput,
   AccountRestoredDto,
   CompleteProfileInput,
@@ -69,9 +70,12 @@ export class AuthApi {
     return this.http.patch<MeDto>('/api/me/birth-date', { birthDate });
   }
 
-  /** Пояс акаунта; слоти календаря лишаються тим самим «настінним» часом (R5). */
-  changeTimezone(timezone: string): Observable<MeDto> {
-    return this.http.patch<MeDto>('/api/me/timezone', { timezone });
+  /**
+   * Пояс акаунта; за бажанням — перенести позначки календаря й сесії своїх ігор (План 66).
+   * Без цього позначки лишаються тим самим «настінним» часом (R5).
+   */
+  changeTimezone(input: ChangeTimezoneInput): Observable<MeDto> {
+    return this.http.patch<MeDto>('/api/me/timezone', input);
   }
 
   /** Джерело аватара; `customUrl` — лише для `custom`. */

@@ -3,12 +3,15 @@ import {
   Component,
   type WritableSignal,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatRadioModule } from '@angular/material/radio';
+import { GamesApi } from '../../../core/games/games.api';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -25,6 +28,8 @@ import {
   MIN_REGISTRATION_AGE,
   changeNicknameSchema,
   changeTimezoneSchema,
+  TIMEZONE_SESSION_MODES,
+  type TimezoneSessionMode,
   isBlockedTimezone,
   normalizeTimezone,
   type ErrorCode,
@@ -92,6 +97,7 @@ interface Message {
     MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
+    MatRadioModule,
     MatTooltipModule,
     TimezoneField,
     TranslatePipe,
@@ -107,6 +113,7 @@ interface Message {
 })
 export class AccountSettings {
   private readonly api = inject(AuthApi);
+  private readonly gamesApi = inject(GamesApi);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
@@ -229,6 +236,36 @@ export class AccountSettings {
 
   protected readonly timezoneForm = new FormGroup({ timezone: this.timezone });
 
+  // ---- Перенесення при зміні поясу (План 66): обидва — лише за бажанням, типово ні ----
+  private readonly timezoneValue = toSignal(this.timezone.valueChanges, { initialValue: '' });
+  /** Вибрано інший (чинний) пояс, ніж у акаунта — показуємо, що можна перенести. */
+  protected readonly zoneChanged = computed(() => {
+    const v = this.timezoneValue().trim();
+    return !!v && v !== this.me()?.timezone && this.timezone.valid;
+  });
+  protected readonly moveMarks = signal(false);
+  protected readonly sessionsMode = signal<TimezoneSessionMode>('keep');
+  protected readonly sessionModes = TIMEZONE_SESSION_MODES;
+  /** Чи є ігри, де людина майстер і які ще не завершені (`null` — ще не перевіряли). */
+  protected readonly hasGmGames = signal<boolean | null>(null);
+  private checkingGames = false;
+
+  /** Ігри майстра — лише коли вперше вибрано інший пояс (без зайвого запиту для всіх). */
+  private async checkGmGames(): Promise<void> {
+    if (this.hasGmGames() !== null || this.checkingGames) return;
+    this.checkingGames = true;
+    try {
+      const mine = await firstValueFrom(this.gamesApi.mine());
+      this.hasGmGames.set(
+        mine.some((g) => ['draft', 'recruiting', 'started', 'paused'].includes(g.status)),
+      );
+    } catch {
+      this.hasGmGames.set(false);
+    } finally {
+      this.checkingGames = false;
+    }
+  }
+
   private readonly timezoneQuery = signal('');
   // Пояс пристрою як підказка — з правильною назвою; заблокований не пропонуємо.
   private readonly deviceTz = isBlockedTimezone(browserTimeZone())
@@ -240,6 +277,9 @@ export class AccountSettings {
   );
 
   constructor() {
+    effect(() => {
+      if (this.zoneChanged()) void this.checkGmGames();
+    });
     trackUnsaved(() => {
       const me = this.me();
       const birth = this.birthDate.value;
@@ -364,16 +404,22 @@ export class AccountSettings {
   }
 
   protected async saveTimezone(): Promise<void> {
-    const parsed = changeTimezoneSchema.safeParse({ timezone: this.timezone.value.trim() });
+    const parsed = changeTimezoneSchema.safeParse({
+      timezone: this.timezone.value.trim(),
+      moveMarks: this.moveMarks(),
+      sessions: this.hasGmGames() ? this.sessionsMode() : 'keep',
+    });
     if (this.timezone.invalid || !parsed.success) {
       this.timezone.markAsTouched();
       return;
     }
     this.timezoneSaved.set(false);
     await this.run(this.timezoneMessage, async () => {
-      const me = await firstValueFrom(this.api.changeTimezone(parsed.data.timezone));
+      const me = await firstValueFrom(this.api.changeTimezone(parsed.data));
       this.auth.setMe(me);
       this.timezone.setValue(me.timezone);
+      this.moveMarks.set(false);
+      this.sessionsMode.set('keep');
       this.timezoneSaved.set(true);
     });
   }

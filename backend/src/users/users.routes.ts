@@ -92,8 +92,7 @@ export function usersRouter(deps: AppDeps): Router {
   });
 
   router.patch('/timezone', auth, requireActive, async (req, res) => {
-    const { timezone } = changeTimezoneSchema.parse(req.body);
-    res.json(await changeTimezone(deps, req.user!.userId, timezone));
+    res.json(await changeTimezone(deps, req.user!.userId, changeTimezoneSchema.parse(req.body)));
   });
 
   router.put('/avatar', auth, requireActive, async (req, res) => {

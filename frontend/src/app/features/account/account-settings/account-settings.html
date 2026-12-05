@@ -345,6 +345,42 @@
             hint="account.timezone.search"
             describedBy="timezone-hint"
           />
+          <!-- Вибрано інший пояс: що перенести разом із ним (План 66). Типово — нічого. -->
+          @if (zoneChanged()) {
+            <div class="tz-transfer">
+              <mat-slide-toggle
+                class="move-marks"
+                [checked]="moveMarks()"
+                aria-describedby="tz-move-marks-hint"
+                (change)="moveMarks.set($event.checked)"
+                >{{ 'account.timezone.transfer.marks' | translate }}</mat-slide-toggle
+              >
+              <p class="nri-muted hint" id="tz-move-marks-hint">
+                {{ 'account.timezone.transfer.marksHint' | translate }}
+              </p>
+              @if (hasGmGames()) {
+                <fieldset class="tz-sessions">
+                  <legend>{{ 'account.timezone.transfer.sessions' | translate }}</legend>
+                  <mat-radio-group
+                    [value]="sessionsMode()"
+                    (change)="sessionsMode.set($event.value)"
+                    [attr.aria-label]="'account.timezone.transfer.sessions' | translate"
+                  >
+                    @for (mode of sessionModes; track mode) {
+                      <mat-radio-button [value]="mode" [attr.data-mode]="mode">
+                        <span class="mode-label">{{
+                          'account.timezone.transfer.mode.' + mode | translate
+                        }}</span>
+                        <span class="nri-muted mode-hint">{{
+                          'account.timezone.transfer.modeHint.' + mode | translate
+                        }}</span>
+                      </mat-radio-button>
+                    }
+                  </mat-radio-group>
+                </fieldset>
+              }
+            </div>
+          }
           <button mat-flat-button type="submit" [disabled]="busy()">
             {{ 'common.save' | translate }}
           </button>
