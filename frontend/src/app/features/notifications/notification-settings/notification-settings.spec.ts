@@ -181,23 +181,19 @@ describe('NotificationSettings', () => {
     expect(site().getAttribute('aria-checked')).toBe('false');
   });
 
-  it('the most important categories are always on the site: locked toggles with a lock note (План 64)', async () => {
+  it('categories that cannot be changed are not shown; descriptions are in (i) tooltips (План 64)', async () => {
     await start(true);
     for (const c of ['applications', 'members', 'sessions', 'games', 'moderation']) {
-      const t = el.querySelector<HTMLButtonElement>(
-        `mat-slide-toggle[data-site-category="${c}"] button`,
-      )!;
-      expect(t.getAttribute('aria-checked'), c).toBe('true');
-      expect(t.disabled, c).toBe(true);
+      expect(el.querySelector(`mat-slide-toggle[data-site-category="${c}"]`), c).toBeNull();
     }
-    expect(el.querySelector('.lock-hint')!.textContent).toContain(
-      uk.notifications.settings.site.locked,
-    );
     for (const c of ['reminders', 'ratings']) {
       const t = el.querySelector<HTMLButtonElement>(
         `mat-slide-toggle[data-site-category="${c}"] button`,
       )!;
       expect(t.disabled, c).toBe(false);
+      // Опис — у підказці (i) і для читачів екрана, а не абзацом під перемикачем.
+      expect(t.closest('li')!.querySelector('button.info')).not.toBeNull();
+      expect(t.closest('li')!.querySelector('p.hint')).toBeNull();
     }
   });
 
@@ -234,12 +230,13 @@ describe('NotificationSettings', () => {
     await flushAsync();
   });
 
-  it('no Telegram linked: callout with a link to /account, toggles visible but disabled', async () => {
+  it('no Telegram linked: callout with a link to /account; Telegram toggles are not shown', async () => {
     await start(false);
     const callout = el.querySelector('.telegram-callout')!;
     expect(callout.textContent).toContain(uk.notifications.settings.telegram.notLinked);
     expect(callout.querySelector('a[href="/account"]')).not.toBeNull();
-    for (const c of NOTIFICATION_CATEGORIES) expect(toggleInput(c).disabled).toBe(true);
+    for (const c of NOTIFICATION_CATEGORIES)
+      expect(el.querySelector(`mat-slide-toggle[data-category="${c}"]`), c).toBeNull();
   });
 
   it('Save is disabled while the form is pristine (and again after toggling back)', async () => {
@@ -367,10 +364,9 @@ describe('NotificationSettings', () => {
       expect(el.querySelector<HTMLButtonElement>('button.save')!.disabled).toBe(true);
     });
 
-    it('no Telegram linked: quiet hours are disabled', async () => {
+    it('no Telegram linked: no quiet hours section (they are only for Telegram)', async () => {
       await start(false);
-      expect(quietToggle().disabled).toBe(true);
-      expect(select('quiet-start').getAttribute('aria-disabled')).toBe('true');
+      expect(el.querySelector('.quiet-hours')).toBeNull();
     });
   });
 

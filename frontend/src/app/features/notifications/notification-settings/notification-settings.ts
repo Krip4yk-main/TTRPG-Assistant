@@ -6,6 +6,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { TapTooltip } from '../../../shared/tap-tooltip/tap-tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -13,7 +15,6 @@ import {
   NOTIFICATION_CATEGORIES,
   QUIET_HOURS_TIMES,
   REMINDER_OFFSETS,
-  SITE_LOCKED_CATEGORIES,
   SITE_OPTIONAL_CATEGORIES,
   type NotificationCategory,
   type NotificationPrefsDto,
@@ -45,6 +46,8 @@ type SitePrefs = Record<SiteOptionalCategory, boolean>;
     MatIconModule,
     MatSelectModule,
     MatSlideToggleModule,
+    MatTooltipModule,
+    TapTooltip,
     TranslatePipe,
   ],
   templateUrl: './notification-settings.html',
@@ -60,8 +63,6 @@ export class NotificationSettings {
   protected readonly categories = NOTIFICATION_CATEGORIES;
   /** Категорії, які можна вимкнути й на сайті (зараз — «Розклад»). */
   protected readonly siteCategories = SITE_OPTIONAL_CATEGORIES;
-  /** Найважливіше — на сайті завжди (План 64). */
-  protected readonly siteLocked = SITE_LOCKED_CATEGORIES;
   /** Від найближчого до найдальшого (15 хв … 48 год). */
   protected readonly offsets = REMINDER_OFFSETS;
   /** Варіанти часу тихих годин: 00:00 … 23:30 з кроком 30 хв. */

@@ -18,24 +18,6 @@
         <h2 id="site-title">{{ 'notifications.settings.site.title' | translate }}</h2>
         <p class="nri-muted">{{ 'notifications.settings.site.hint' | translate }}</p>
         <ul class="categories">
-          <!-- Найважливіше — завжди на сайті (План 64): перемикач увімкнений і замкнений. -->
-          @for (category of siteLocked; track category) {
-            <li class="locked">
-              <mat-slide-toggle
-                [attr.data-site-category]="category"
-                [checked]="true"
-                [disabled]="true"
-                [aria-describedby]="'site-hint-' + category"
-                >{{
-                  'notifications.categories.' + category + '.label' | translate
-                }}</mat-slide-toggle
-              >
-              <p class="nri-muted hint lock-hint" [id]="'site-hint-' + category">
-                <mat-icon aria-hidden="true">lock</mat-icon>
-                {{ 'notifications.settings.site.locked' | translate }}
-              </p>
-            </li>
-          }
           @for (category of siteCategories; track category) {
             <li>
               <mat-slide-toggle
@@ -48,9 +30,18 @@
                   'notifications.categories.' + category + '.label' | translate
                 }}</mat-slide-toggle
               >
-              <p class="nri-muted hint" [id]="'site-hint-' + category">
-                {{ 'notifications.settings.site.' + category | translate }}
-              </p>
+              <button
+                type="button"
+                class="info"
+                [matTooltip]="'notifications.settings.site.' + category | translate"
+                nriTapTooltip
+                [attr.aria-label]="'notifications.settings.about' | translate"
+              >
+                <mat-icon aria-hidden="true">info</mat-icon>
+              </button>
+              <span class="nri-visually-hidden" [id]="'site-hint-' + category">{{
+                'notifications.settings.site.' + category | translate
+              }}</span>
             </li>
           }
         </ul>
@@ -71,29 +62,42 @@
           </div>
         }
 
-        <ul class="categories">
-          @for (category of categories; track category) {
-            <li>
-              <mat-slide-toggle
-                [attr.data-category]="category"
-                [checked]="tg[category]"
-                [disabled]="!hasTelegram() || saving()"
-                [aria-describedby]="'category-hint-' + category"
-                (change)="setTelegram(category, $event.checked)"
-                >{{
-                  'notifications.categories.' + category + '.label' | translate
-                }}</mat-slide-toggle
-              >
-              <p class="nri-muted hint" [id]="'category-hint-' + category">
-                {{ 'notifications.categories.' + category + '.hint' | translate }}
-              </p>
-            </li>
-          }
-        </ul>
+        <!-- Без прив'язаного Telegram перемикачі нічого не змінюють — не показуємо їх. -->
+        @if (hasTelegram()) {
+          <ul class="categories">
+            @for (category of categories; track category) {
+              <li>
+                <mat-slide-toggle
+                  [attr.data-category]="category"
+                  [checked]="tg[category]"
+                  [disabled]="saving()"
+                  [aria-describedby]="'category-hint-' + category"
+                  (change)="setTelegram(category, $event.checked)"
+                  >{{
+                    'notifications.categories.' + category + '.label' | translate
+                  }}</mat-slide-toggle
+                >
+                <button
+                  type="button"
+                  class="info"
+                  [matTooltip]="'notifications.categories.' + category + '.hint' | translate"
+                  nriTapTooltip
+                  [attr.aria-label]="'notifications.settings.about' | translate"
+                >
+                  <mat-icon aria-hidden="true">info</mat-icon>
+                </button>
+                <span class="nri-visually-hidden" [id]="'category-hint-' + category">{{
+                  'notifications.categories.' + category + '.hint' | translate
+                }}</span>
+              </li>
+            }
+          </ul>
+        }
       </section>
 
       <!-- Тихі години (лише Telegram) -->
-      @if (quietHours(); as quiet) {
+      <!-- Тихі години — лише для Telegram: без нього не показуємо. -->
+      @if (hasTelegram() && quietHours(); as quiet) {
         <section class="nri-card quiet-hours" aria-labelledby="quiet-title">
           <h2 id="quiet-title">{{ 'notifications.settings.quietHours.title' | translate }}</h2>
           <p class="nri-muted" id="quiet-hint">

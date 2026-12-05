@@ -28,16 +28,48 @@ h1,
 }
 
 .categories {
-  list-style: none;
-  margin: 0;
+  // Компактна сітка: по кілька перемикачів у ряд, опис — у підказці (i).
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: var(--nri-space-xs) var(--nri-space-md);
+  margin: var(--nri-space-sm) 0 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--nri-space-md);
+  list-style: none;
 
-  .hint {
-    margin: var(--nri-space-xs) 0 0;
-    font-size: 0.9rem;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 44px;
+  }
+}
+
+.info {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--nri-text-muted);
+  cursor: help;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--nri-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nri-focus-ring);
   }
 }
 
@@ -85,18 +117,4 @@ h1,
 .actions {
   display: flex;
   justify-content: flex-end;
-}
-
-// Найважливіше — завжди на сайті (План 64): замкнений перемикач і пояснення із замком.
-.lock-hint {
-  display: flex;
-  align-items: center;
-  gap: var(--nri-space-xs);
-
-  mat-icon {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-  }
 }
