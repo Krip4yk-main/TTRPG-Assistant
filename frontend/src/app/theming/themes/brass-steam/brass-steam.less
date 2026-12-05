@@ -122,12 +122,18 @@
 
   --sc-neon-a: #5a4013;
   // Сяйво внизу панелі фільтрів, коли нижче є ще фільтри: латунний відблиск і пара.
-  --nri-scroll-aura: radial-gradient(
-    120% 100% at 50% 100%,
-    rgba(201, 159, 72, 0.5),
-    rgba(255, 255, 255, 0.2) 50%,
-    transparent 75%
-  );
+  // Сепієвий папір сам золотавий — латунь на ньому губиться; тому відсвіт розжареної топки котла
+  // (жар) з латунною кромкою.
+  --nri-scroll-aura:
+    linear-gradient(90deg, transparent 6%, rgba(122, 84, 22, 0.8) 50%, transparent 94%) 50% 100% /
+      100% 2px no-repeat,
+    radial-gradient(
+      130% 100% at 50% 100%,
+      rgba(214, 86, 24, 0.8),
+      rgba(232, 140, 50, 0.4) 50%,
+      transparent 75%
+    );
+  --nri-scroll-aura-height: 68px;
   --sc-neon-a-core: #c99f48;
   --sc-neon-a-text: #5a4013;
   --sc-on-neon-a: #fbecc0;
