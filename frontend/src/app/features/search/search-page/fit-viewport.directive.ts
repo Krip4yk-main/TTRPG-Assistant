@@ -17,6 +17,11 @@ export class FitViewport {
       frame = 0;
       el.style.setProperty('--nri-fit-top', `${Math.max(0, el.getBoundingClientRect().top)}px`);
       el.classList.toggle('nri-more-below', el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+      // Відступи панелі (у кожного дизайну свої): сяйво сідає на самий її край, а не над відступом.
+      const cs = getComputedStyle(el);
+      el.style.setProperty('--nri-fit-pad-bottom', cs.paddingBottom);
+      el.style.setProperty('--nri-fit-pad-left', cs.paddingLeft);
+      el.style.setProperty('--nri-fit-pad-right', cs.paddingRight);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);

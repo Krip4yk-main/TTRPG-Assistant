@@ -20,26 +20,34 @@
   overscroll-behavior: contain;
   padding-right: var(--nri-space-xs);
 
-  // Нижче ще фільтри: м'яке сяйво кольору акценту біля нижнього краю панелі — видно, що панель
-  // гортається, і нічого не закриває (прозоре для натискань, лише кілька пікселів фарби).
-  &::after {
+  // Нижче ще фільтри: сяйво біля самого нижнього краю панелі (без відступу, на всю ширину й з її
+  // заокругленням) — видно, що панель гортається; прозоре для натискань. Вигляд задає дизайн
+  // змінною `--nri-scroll-aura` (шари `background`); типово — м'яке світло кольору акценту.
+  // Відступи панелі (`--nri-fit-pad-*`) рахує FitViewport. Окремий елемент, а не ::after: псевдоелементи
+  // панелі дизайни займають своїм декором (заклепки, фронтон).
+  .scroll-aura {
     content: '';
     position: sticky;
-    bottom: 0;
+    bottom: calc(-1 * var(--nri-fit-pad-bottom, 0px));
+    z-index: 1;
     display: block;
     height: 0;
-    margin-top: 0;
+    margin: 0 calc(-1 * var(--nri-fit-pad-right, 0px)) 0 calc(-1 * var(--nri-fit-pad-left, 0px));
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
     pointer-events: none;
-    transition: height var(--nri-transition);
   }
 
-  &.nri-more-below::after {
-    height: 48px;
-    margin-top: -48px;
-    background: radial-gradient(
-      120% 100% at 50% 100%,
-      color-mix(in srgb, var(--nri-accent) 70%, transparent),
-      transparent 70%
+  &.nri-more-below .scroll-aura {
+    height: var(--nri-scroll-aura-height, 56px);
+    margin-top: calc(-1 * var(--nri-scroll-aura-height, 56px));
+    background: var(
+      --nri-scroll-aura,
+      radial-gradient(
+        130% 100% at 50% 100%,
+        color-mix(in srgb, var(--nri-accent) 65%, transparent),
+        transparent 72%
+      )
     );
   }
 }
