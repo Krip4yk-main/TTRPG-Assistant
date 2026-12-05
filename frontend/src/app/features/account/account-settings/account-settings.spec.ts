@@ -310,6 +310,8 @@ describe('AccountSettings nickname', () => {
     it('another zone: «keep my time» for sessions (GM only) and the calendar, both off — a warning before saving when on (План 66)', async () => {
       fixture.detectChanges();
       expect(el.querySelector('.tz-transfer')).toBeNull();
+      // Той самий пояс — нічого зберігати, кнопки немає.
+      expect(el.querySelector('.tz-actions button[type="submit"]')).toBeNull();
       await typeTz('Europe/Berlin');
       http.expectOne('/api/games/mine').flush([{ id: 1, status: 'recruiting' }] as never);
       await fixture.whenStable();
@@ -320,6 +322,7 @@ describe('AccountSettings nickname', () => {
       expect(calendar.getAttribute('aria-checked')).toBe('false');
       // Опис — у підказці (i).
       expect(el.querySelectorAll('.tz-transfer button.info')).toHaveLength(2);
+      expect(el.querySelector('.tz-actions button[type="submit"]')).not.toBeNull();
       sessions.click();
       fixture.detectChanges();
       const open = vi

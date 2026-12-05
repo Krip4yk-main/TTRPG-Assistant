@@ -396,9 +396,12 @@
             </div>
           }
           <div class="tz-actions">
-            <button mat-flat-button type="submit" [disabled]="busy()">
-              {{ 'common.save' | translate }}
-            </button>
+            <!-- «Зберегти» — лише коли є що зберігати (вибрано інший пояс). -->
+            @if (zoneChanged()) {
+              <button mat-flat-button type="submit" [disabled]="busy()">
+                {{ 'common.save' | translate }}
+              </button>
+            }
             @if (deviceZone(); as device) {
               <button
                 mat-stroked-button
