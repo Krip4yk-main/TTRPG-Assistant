@@ -20,33 +20,27 @@
   overscroll-behavior: contain;
   padding-right: var(--nri-space-xs);
 
-  // Нижче ще фільтри: внизу панелі — кружечок зі стрілкою (не перехоплює натискань).
-  .scroll-cue {
+  // Нижче ще фільтри: м'яке сяйво кольору акценту біля нижнього краю панелі — видно, що панель
+  // гортається, і нічого не закриває (прозоре для натискань, лише кілька пікселів фарби).
+  &::after {
+    content: '';
     position: sticky;
-    bottom: var(--nri-space-xs);
-    display: none;
-    justify-content: center;
+    bottom: 0;
+    display: block;
     height: 0;
-    overflow: visible;
+    margin-top: 0;
     pointer-events: none;
+    transition: height var(--nri-transition);
   }
 
-  &.nri-more-below .scroll-cue {
-    display: flex;
-  }
-
-  .scroll-cue mat-icon {
-    width: 28px;
-    height: 28px;
-    margin-top: -32px;
-    border: 1px solid var(--nri-border);
-    border-radius: 50%;
-    background: var(--nri-surface-raised);
-    box-shadow: var(--nri-shadow-md);
-    color: var(--nri-text);
-    font-size: 22px;
-    line-height: 28px;
-    text-align: center;
+  &.nri-more-below::after {
+    height: 48px;
+    margin-top: -48px;
+    background: radial-gradient(
+      120% 100% at 50% 100%,
+      color-mix(in srgb, var(--nri-accent) 70%, transparent),
+      transparent 70%
+    );
   }
 }
 

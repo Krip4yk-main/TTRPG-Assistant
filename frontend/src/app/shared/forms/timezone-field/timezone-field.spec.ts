@@ -44,10 +44,14 @@ describe('TimezoneField', () => {
   });
   afterEach(() => el.remove());
 
-  it('the arrow opens all zones even when one is chosen, the chosen one first, and closes them', async () => {
+  it('the arrow opens all zones (ordered by UTC offset, minus first) even when one is chosen, and closes them', async () => {
     arrow().click();
     await settle();
-    expect(options()[0]).toBe(label('Europe/Kyiv'));
+    // Від «−» до «+»: перший — з найменшим зміщенням (UTC−11/−12), Київ — серед «+».
+    expect(options()[0]).toMatch(/\(UTC−1[0-2]\)$/);
+    expect(options().indexOf(label('Europe/Kyiv'))).toBeGreaterThan(
+      options().indexOf(label('America/Toronto')),
+    );
     expect(options().length).toBeGreaterThan(100);
     expect(options().filter((o) => o === label('Europe/Kyiv'))).toHaveLength(1);
     expect(options()).not.toContain('Europe/Moscow');
@@ -90,7 +94,8 @@ describe('TimezoneField', () => {
     expect(tz.value).toBe('America/New_York');
     arrow().click();
     await settle();
-    expect(options()[0]).toBe(label('America/New_York'));
+    // Знову весь список у тому самому порядку (обраний — позначений, не переставлений).
+    expect(options()).toContain(label('America/New_York'));
     expect(options().length).toBeGreaterThan(100);
   });
 

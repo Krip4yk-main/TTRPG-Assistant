@@ -167,6 +167,20 @@ describe('MyGames', () => {
     expect(el.querySelectorAll('.nri-card-grid > li')).toHaveLength(8);
   });
 
+  it('groups games by status — current first — with a quick-jump bar (like «Мої заявки»)', () => {
+    const groups = [...el.querySelectorAll('section.group')].map((g) =>
+      g.getAttribute('data-status'),
+    );
+    expect(groups).toEqual(['started', 'recruiting', 'draft', 'finished']);
+    const jumps = [...el.querySelectorAll<HTMLButtonElement>('nav.group-nav button.group-jump')];
+    expect(jumps.map((b) => b.getAttribute('data-status'))).toEqual(groups);
+    expect(jumps[0]!.textContent).toContain('games.my.group.started');
+    expect(jumps[0]!.querySelector('.count')!.textContent).toBe('3');
+    expect(el.querySelector('section[data-status="recruiting"] h2')!.id).toBe(
+      'my-games-recruiting',
+    );
+  });
+
   it('renders cards with a status badge and status-specific actions', () => {
     expect(article(1).querySelector('.status')!.textContent).toContain('games.status.draft');
     expect(actions(1)).toEqual(['publish', 'edit', 'cancel']);

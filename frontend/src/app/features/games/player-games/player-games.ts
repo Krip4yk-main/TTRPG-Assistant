@@ -120,6 +120,25 @@ export class PlayerGames {
   private generation = 0;
   private destroyed = false;
 
+  /** Кнопки швидкого переходу: найближчі сесії, поточні ігри й архів (коли він є). */
+  protected readonly jumps = computed(() => {
+    const d = this.data();
+    if (!d) return [];
+    const all = [
+      { id: 'upcoming-title', label: 'games.player.upcoming', count: d.upcoming.length },
+      { id: 'current-title', label: 'games.player.current', count: d.current.length },
+      { id: 'archive-title', label: 'games.player.archive', count: d.archive.items.length },
+    ];
+    return all.filter((j) => j.id !== 'archive-title' || j.count > 0);
+  });
+
+  /** Прокрутка до розділу й фокус на його заголовок. */
+  protected jump(id: string): void {
+    const h = this.host.nativeElement.querySelector<HTMLElement>(`#${id}`);
+    h?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    h?.focus({ preventScroll: true });
+  }
+
   protected readonly isEmpty = computed(() => {
     const d = this.data();
     return !!d && !d.upcoming.length && !d.current.length && !d.archive.items.length;

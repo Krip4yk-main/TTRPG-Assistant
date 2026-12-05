@@ -23,6 +23,29 @@ export function tocItems(root: ParentNode): TocItem[] {
     .filter((i) => i.label.length > 0);
 }
 
+/** Відступ від верху видимої області для розділу, вищого за екран. */
+export const TOC_TOP_GAP = 48;
+
+/**
+ * Куди прокрутити сторінку (`scrollY`), щоб розділ було видно: уміщається у видиму область (під
+ * шапкою й іншими липкими смугами, `topInset`) — по центру неї; вищий — з відступом `TOC_TOP_GAP`
+ * від її верху, а не впритул.
+ */
+export function tocScrollTarget(
+  section: { top: number; height: number },
+  scrollY: number,
+  viewportHeight: number,
+  topInset: number,
+): number {
+  const visible = viewportHeight - topInset;
+  const absTop = section.top + scrollY;
+  const y =
+    section.height + 2 * TOC_TOP_GAP <= visible
+      ? absTop - topInset - (visible - section.height) / 2
+      : absTop - topInset - TOC_TOP_GAP;
+  return Math.max(0, Math.round(y));
+}
+
 /**
  * Зміст довгої сторінки (налаштування акаунта): посилання на її розділи. Пункти збирає сам із
  * заголовків `section > h2[id]` у `root` і оновлює, коли розділи з'являються чи зникають;
@@ -41,12 +64,15 @@ export class PageToc {
   /** Ключ перекладу підпису навігації (для читачів екрана). */
   readonly label = input.required<string>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly items = signal<TocItem[]>([]);
   protected readonly active = signal<string | null>(null);
+  /** До цього моменту підсвітку тримає натиснутий пункт (а не прокрутка). */
+  private pinnedUntil = 0;
 
   constructor() {
     const destroy = inject(DestroyRef);
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const host = this.host;
     // Стрічка на телефоні: активний пункт — посередині (гортаємо лише саму стрічку, не сторінку).
     effect(() => {
       const id = this.active();
@@ -65,9 +91,11 @@ export class PageToc {
               (entries) => {
                 for (const e of entries) visible.set(e.target.id, e.isIntersecting);
                 const first = this.items().find((i) => visible.get(i.id));
-                if (first) this.active.set(first.id);
+                // Щойно натиснутий пункт не перебиваємо, поки сторінка плавно прокручується.
+                if (first && Date.now() > this.pinnedUntil) this.active.set(first.id);
               },
-              { rootMargin: '-80px 0px -55% 0px' },
+              // Активний — розділ, чий заголовок у смузі біля середини екрана (розділи туди й ставимо).
+              { rootMargin: '-30% 0px -45% 0px' },
             );
       const rebuild = () => {
         const next = tocItems(root);
@@ -99,9 +127,22 @@ export class PageToc {
     const h = this.root().querySelector<HTMLElement>(`#${CSS.escape(id)}`);
     if (!h) return;
     const reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    h.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    const section = h.closest('section') ?? h;
+    const rect = section.getBoundingClientRect();
+    // Зверху — липка шапка каркаса й (на телефоні) липка стрічка самого змісту.
+    const header =
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--nri-header-height'),
+      ) || 64;
+    const strip = getComputedStyle(this.host).position === 'sticky' && innerWidth < 900;
+    const inset = header + (strip ? this.host.offsetHeight : 0);
+    scrollTo({
+      top: tocScrollTarget({ top: rect.top, height: rect.height }, scrollY, innerHeight, inset),
+      behavior: reduce ? 'auto' : 'smooth',
+    });
     if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1');
     h.focus({ preventScroll: true });
     this.active.set(id);
+    this.pinnedUntil = Date.now() + 1200;
   }
 }

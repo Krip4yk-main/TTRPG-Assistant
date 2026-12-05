@@ -43,17 +43,40 @@
         }"
       />
     } @else {
-      <ul class="cards nri-card-grid">
-        @for (row of list; track row.game.id) {
-          <li>
-            <nri-slot
-              name="my-game-item"
-              [inputs]="{ item: row.vm, busy: busyId() !== null }"
-              (output)="onItemOutput(row.game, $event)"
-            />
-          </li>
-        }
-      </ul>
+      @if (groups().length > 1) {
+        <nav class="nri-card group-nav" [attr.aria-label]="'games.my.groupsNav' | translate">
+          @for (group of groups(); track group.status) {
+            <button
+              type="button"
+              class="group-jump"
+              [attr.data-status]="group.status"
+              (click)="jump(group.status)"
+            >
+              {{ 'games.my.group.' + group.status | translate }}
+              <span class="count">{{ group.rows.length }}</span>
+            </button>
+          }
+        </nav>
+      }
+      @for (group of groups(); track group.status) {
+        <section class="group" [attr.data-status]="group.status">
+          <h2 tabindex="-1" [id]="'my-games-' + group.status">
+            {{ 'games.my.group.' + group.status | translate }}
+            <span class="count">({{ group.rows.length }})</span>
+          </h2>
+          <ul class="cards nri-card-grid">
+            @for (row of group.rows; track row.game.id) {
+              <li>
+                <nri-slot
+                  name="my-game-item"
+                  [inputs]="{ item: row.vm, busy: busyId() !== null }"
+                  (output)="onItemOutput(row.game, $event)"
+                />
+              </li>
+            }
+          </ul>
+        </section>
+      }
     }
   } @else {
     <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>

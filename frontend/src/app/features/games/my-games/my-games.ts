@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -7,6 +14,7 @@ import {
   GAME_TEXT_FIELDS,
   isRestrictedGame,
   type GameAction,
+  type GameStatus,
   type GameTextField,
   type MyGameCardDto,
 } from '@nri/shared';
@@ -59,6 +67,26 @@ const EMPTY_ACTION: SlotLinkAction = {
   primary: true,
 };
 
+/** Порядок груп «Моїх ігор»: те, що йде зараз, — першим, минуле — в кінці. */
+export const MY_GAMES_GROUP_ORDER: readonly GameStatus[] = [
+  'started',
+  'recruiting',
+  'paused',
+  'draft',
+  'finished',
+  'cancelled',
+];
+
+interface Row {
+  game: MyGameCardDto;
+  vm: MyGameItemVm;
+}
+
+interface Group {
+  status: GameStatus;
+  rows: Row[];
+}
+
 /** Повідомлення сторінки: ключ i18n. */
 interface Message {
   kind: 'error' | 'info';
@@ -100,8 +128,10 @@ export class MyGames {
   protected readonly headerActions = HEADER_ACTIONS;
   protected readonly emptyAction = EMPTY_ACTION;
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   /** Рядки для слоту: гра + її view-model. */
-  protected readonly items = computed<{ game: MyGameCardDto; vm: MyGameItemVm }[] | null>(() => {
+  protected readonly items = computed<Row[] | null>(() => {
     const me = this.auth.me();
     const viewMode = this.viewMode.mode();
     return (
@@ -111,6 +141,22 @@ export class MyGames {
       })) ?? null
     );
   });
+
+  /** Непорожні групи за станом гри (`MY_GAMES_GROUP_ORDER`); у групі — порядок сервера. */
+  protected readonly groups = computed<Group[]>(() => {
+    const rows = this.items() ?? [];
+    return MY_GAMES_GROUP_ORDER.map((status) => ({
+      status,
+      rows: rows.filter((r) => r.game.status === status),
+    })).filter((g) => g.rows.length > 0);
+  });
+
+  /** Швидкий перехід до групи: прокрутка й фокус на її заголовок. */
+  protected jump(status: GameStatus): void {
+    const h = this.host.nativeElement.querySelector<HTMLElement>(`#my-games-${status}`);
+    h?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    h?.focus({ preventScroll: true });
+  }
 
   constructor() {
     void this.load();

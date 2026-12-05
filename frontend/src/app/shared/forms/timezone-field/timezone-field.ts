@@ -16,7 +16,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { DEFAULT_TIMEZONE, selectableTimezones, timezoneLabel } from '@nri/shared';
+import {
+  DEFAULT_TIMEZONE,
+  selectableTimezones,
+  sortTimezonesByOffset,
+  timezoneLabel,
+} from '@nri/shared';
 import { eagerErrorState } from '../profile-validators';
 import { translatedCity } from '../../timezone-label/timezone-label.pipe';
 
@@ -59,8 +64,6 @@ export class TimezoneField {
   protected readonly errorState = eagerErrorState;
   /** Набране відтоді, як список відкрито. */
   protected readonly query = signal('');
-  /** Обраний пояс на мить відкриття — першим у повному списку. */
-  private readonly current = signal('');
   private readonly all = supportedTimezones();
   private readonly translate = inject(TranslateService);
   private readonly lang = toSignal(this.translate.onLangChange, { initialValue: null });
@@ -73,20 +76,22 @@ export class TimezoneField {
   /** У полі й у списку — підпис; значення форми лишається назвою IANA. */
   protected readonly display = (tz: string | null): string =>
     tz ? (this.labels().get(tz) ?? timezoneLabel(tz, translatedCity(this.translate))) : '';
+  /** Список поясів за зміщенням від UTC (від «−» до «+»), однакове зміщення — за містом. */
+  private readonly sorted = computed(() => {
+    const labels = this.labels();
+    return sortTimezonesByOffset(this.all, (tz) => labels.get(tz) ?? tz);
+  });
 
   /** Пошук і за містом українською («київ»), і за назвою IANA («europe/kyiv», «new york»). */
   protected readonly options = computed(() => {
     const q = this.query().trim().toLowerCase();
     if (q) {
       const iana = q.replace(/\s+/g, '_');
-      return this.all.filter(
+      return this.sorted().filter(
         (tz) => tz.toLowerCase().includes(iana) || this.display(tz).toLowerCase().includes(q),
       );
     }
-    const current = this.current();
-    return this.all.includes(current)
-      ? [current, ...this.all.filter((tz) => tz !== current)]
-      : this.all;
+    return this.sorted();
   });
 
   /** Стрілка: відкриває й закриває список (клік по полю лише відкриває). */
@@ -103,13 +108,15 @@ export class TimezoneField {
 
   protected opened(): void {
     const value = this.control().value;
-    this.current.set(value);
     // Позначка — і в поясу, який підставив сайт: сама вона ставиться лише після вибору зі списку.
     afterNextRender(
       () => {
         for (const option of this.trigger().autocomplete.options) {
-          if (option.value === value) option.select(false);
-          else option.deselect(false);
+          if (option.value === value) {
+            option.select(false);
+            // Список за зміщенням: відкривається прокрученим до обраного поясу.
+            option._getHostElement().scrollIntoView?.({ block: 'center' });
+          } else option.deselect(false);
         }
       },
       { injector: this.injector },

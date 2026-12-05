@@ -177,6 +177,23 @@ describe('PlayerGames', () => {
     expect(el.querySelector('.more-archive')).toBeNull();
   });
 
+  it('a quick-jump bar to the sections, like «Мої заявки» (archive — only when there is one)', async () => {
+    await show(dto({ upcoming: [session(1)], current: [card(10)] }));
+    const jumps = () =>
+      [...el.querySelectorAll<HTMLButtonElement>('nav.group-nav button.group-jump')].map((b) => [
+        b.dataset['jump'],
+        b.querySelector('.count')!.textContent,
+      ]);
+    expect(jumps()).toEqual([
+      ['upcoming-title', '1'],
+      ['current-title', '1'],
+    ]);
+    TestBed.resetTestingModule();
+    el.remove();
+    await show(dto({ current: [card(10)], archive: { items: [archived(40)], nextCursor: null } }));
+    expect(jumps().map(([id]) => id)).toEqual(['upcoming-title', 'current-title', 'archive-title']);
+  });
+
   it('a deleted GM has no link; a started session has no RSVP', async () => {
     const started = session(1, { startsAt: at(-1) });
     started.game.gm.nickname = null;

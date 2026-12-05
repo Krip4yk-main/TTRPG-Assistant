@@ -18,7 +18,7 @@ import type {
   SearchGameCardDto,
   SearchResultDto,
 } from '@nri/shared';
-import { SPIN_MS, SearchPage } from './search-page';
+import { LAST_CALENDAR_KEY, SPIN_MS, SearchPage, readLastCalendar } from './search-page';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 import {
@@ -434,6 +434,27 @@ describe('SearchPage', () => {
   it('user without slots: calendar defaults to "off"', async () => {
     await setup(me, '/', { ...slots, slots: [] });
     expect(body(expectSearch()).calendar?.mode).toBe('off');
+  });
+
+  describe('the last «calendar filter» choice is remembered in this browser', () => {
+    afterEach(() => localStorage.removeItem(LAST_CALENDAR_KEY));
+
+    it('a remembered «off» wins over the default «mine» when the URL says nothing', async () => {
+      localStorage.setItem(LAST_CALENDAR_KEY, 'off');
+      await setup(me, '/', slots);
+      expect(body(expectSearch()).calendar?.mode).toBe('off');
+    });
+
+    it('the URL still wins over the remembered choice', async () => {
+      localStorage.setItem(LAST_CALENDAR_KEY, 'off');
+      await setup(me, '/?cal=mine', slots);
+      expect(body(expectSearch()).calendar?.mode).toBe('mine');
+    });
+
+    it('garbage in storage is ignored', async () => {
+      localStorage.setItem(LAST_CALENDAR_KEY, 'weird');
+      expect(readLastCalendar()).toBeUndefined();
+    });
   });
 
   it('cal=off in the URL overrides the default', async () => {

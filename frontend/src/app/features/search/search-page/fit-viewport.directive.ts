@@ -6,7 +6,7 @@ import { DestroyRef, Directive, ElementRef, afterNextRender, inject } from '@ang
  * нижче заголовка, а не одразу під шапкою). Висоту рахує CSS: `100dvh - --nri-fit-top - відступ`.
  * Оновлюється при прокрутці (будь-якого контейнера) і зміні розміру, раз на кадр.
  * Клас `nri-more-below` — у панелі нижче є ще вміст (прокрутка всередині): CSS показує внизу
- * згасання й стрілку, щоб було видно, що фільтри прокручуються.
+ * м'яке сяйво, щоб було видно, що фільтри прокручуються.
  */
 @Directive({ selector: '[nriFitViewport]' })
 export class FitViewport {

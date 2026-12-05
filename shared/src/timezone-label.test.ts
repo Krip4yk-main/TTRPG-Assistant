@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { timezoneCity, timezoneLabel, timezoneOffset } from './timezone-label.js';
+import {
+  sortTimezonesByOffset,
+  timezoneCity,
+  timezoneLabel,
+  timezoneOffset,
+  timezoneOffsetMinutes,
+} from './timezone-label.js';
 
 const CITY: Record<string, string> = {
   'Europe/Kyiv': 'Київ',
@@ -30,5 +36,30 @@ describe('timezoneLabel', () => {
     expect(timezoneCity('America/Argentina/Cordoba')).toBe('Cordoba');
     expect(timezoneCity('Pacific/Port_Moresby')).toBe('Port Moresby');
     expect(timezoneLabel('Nowhere/Land', uk, winter)).toBe('Nowhere/Land');
+  });
+});
+
+describe('sortTimezonesByOffset', () => {
+  const winter = new Date('2026-01-15T12:00:00Z');
+  it('from minus to plus, same offset — by name', () => {
+    expect(timezoneOffsetMinutes('America/Toronto', winter)).toBe(-300);
+    expect(timezoneOffsetMinutes('Asia/Kolkata', winter)).toBe(330);
+    expect(timezoneOffsetMinutes('UTC', winter)).toBe(0);
+    const zones = [
+      'Europe/Kyiv',
+      'Asia/Kolkata',
+      'America/Toronto',
+      'Europe/Berlin',
+      'Europe/Warsaw',
+      'UTC',
+    ];
+    expect(sortTimezonesByOffset(zones, (tz) => timezoneLabel(tz, uk, winter), winter)).toEqual([
+      'America/Toronto',
+      'UTC',
+      'Europe/Berlin',
+      'Europe/Warsaw',
+      'Europe/Kyiv',
+      'Asia/Kolkata',
+    ]);
   });
 });

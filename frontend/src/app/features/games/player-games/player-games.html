@@ -31,8 +31,17 @@
         }"
       />
     } @else {
+      <!-- Швидкий перехід між розділами — як у «Моїх заявках». -->
+      <nav class="nri-card group-nav" [attr.aria-label]="'games.player.groupsNav' | translate">
+        @for (j of jumps(); track j.id) {
+          <button type="button" class="group-jump" [attr.data-jump]="j.id" (click)="jump(j.id)">
+            {{ j.label | translate }}
+            <span class="count">{{ j.count }}</span>
+          </button>
+        }
+      </nav>
       <section class="block upcoming" aria-labelledby="upcoming-title">
-        <h2 id="upcoming-title">{{ 'games.player.upcoming' | translate }}</h2>
+        <h2 id="upcoming-title" tabindex="-1">{{ 'games.player.upcoming' | translate }}</h2>
         @if (d.upcoming.length === 0) {
           <p class="nri-muted none">{{ 'games.player.noUpcoming' | translate }}</p>
         } @else {
@@ -138,7 +147,7 @@
       </section>
 
       <section class="block current" aria-labelledby="current-title">
-        <h2 id="current-title">{{ 'games.player.current' | translate }}</h2>
+        <h2 id="current-title" tabindex="-1">{{ 'games.player.current' | translate }}</h2>
         @if (d.current.length === 0) {
           <p class="nri-muted none">{{ 'games.player.noCurrent' | translate }}</p>
         } @else {

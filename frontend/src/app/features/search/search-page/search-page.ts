@@ -60,6 +60,7 @@ import {
   toSearchRequest,
   type CalendarRequest,
   type SearchFilterState,
+  type UrlCalendarMode,
 } from '../search-query';
 
 type SearchItem = SearchGameCardDto | RestrictedGameDto;
@@ -83,6 +84,27 @@ function isInvalidCursor(err: unknown): boolean {
  * будь-яка зміна фільтра перезапускає пошук з першої сторінки. Календар «для цього
  * пошуку» (`useCustomCalendar`) лише в пам'яті — збережений календар не змінюється.
  */
+/** Сховище браузера: останній вибір «Фільтр за календарем» (`off` чи `mine`). */
+export const LAST_CALENDAR_KEY = 'nri.search.calendar';
+
+export function readLastCalendar(): UrlCalendarMode | undefined {
+  try {
+    const v = localStorage.getItem(LAST_CALENDAR_KEY);
+    return v === 'off' || v === 'mine' ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeLastCalendar(value: UrlCalendarMode | undefined): void {
+  try {
+    if (value) localStorage.setItem(LAST_CALENDAR_KEY, value);
+    else localStorage.removeItem(LAST_CALENDAR_KEY);
+  } catch {
+    // Сховище недоступне — щоразу типовий вибір.
+  }
+}
+
 /** Один оберт значка «Оновити», мс (як `animation-duration` у search-page.less). */
 export const SPIN_MS = 800;
 
@@ -140,11 +162,14 @@ export class SearchPage {
   });
   protected readonly customActive = computed(() => this.customCalendar() !== null);
 
+  /** Останній вибір «Фільтр за календарем» у цьому браузері — коли в адресі його немає. */
+  private readonly lastCalendar = signal<UrlCalendarMode | undefined>(readLastCalendar());
+
   protected readonly calendarMode = computed<EffectiveCalendarMode>(() =>
     resolveCalendarMode({
       signedIn: this.auth.isAuthenticated(),
       custom: this.customCalendar() !== null,
-      chosen: this.filters().calendar,
+      chosen: this.filters().calendar ?? this.lastCalendar(),
       hasCalendar: this.hasCalendar(),
     }),
   );
@@ -264,8 +289,15 @@ export class SearchPage {
     this.customCalendar.set(start);
   }
 
+  /** Запам'ятати вибір «Фільтр за календарем» (`undefined` — скинуто до типового). */
+  private rememberCalendar(value: UrlCalendarMode | undefined): void {
+    this.lastCalendar.set(value);
+    writeLastCalendar(value);
+  }
+
   /** «Скинути»: назад до збереженого календаря (`mine`), навіть якщо в URL було `cal=off`. */
   protected resetCustomCalendar(): void {
+    this.rememberCalendar(undefined);
     if (this.filters().calendar !== 'off') {
       this.useCustomCalendar(null);
       return;
@@ -294,7 +326,10 @@ export class SearchPage {
 
   protected onFiltersChanged(patch: Partial<SearchFilterState>): void {
     this.gmsGone.set(null);
-    if ('calendar' in patch) this.customCalendar.set(null);
+    if ('calendar' in patch) {
+      this.customCalendar.set(null);
+      this.rememberCalendar(patch.calendar);
+    }
     void this.navigate({ ...this.filters(), ...patch });
   }
 

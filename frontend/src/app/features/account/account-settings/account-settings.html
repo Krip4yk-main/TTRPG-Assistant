@@ -21,10 +21,6 @@
             <mat-icon aria-hidden="true">edit</mat-icon>
             {{ 'account.profile.edit' | translate }}
           </a>
-          <a mat-stroked-button routerLink="/calendar">
-            <mat-icon aria-hidden="true">calendar_month</mat-icon>
-            {{ 'account.profile.calendar' | translate }}
-          </a>
           <a mat-stroked-button routerLink="/chronicle">
             <mat-icon aria-hidden="true">menu_book</mat-icon>
             {{ 'chronicle.title' | translate }}
@@ -89,6 +85,12 @@
       <!-- Календар: автозайнятість від ігор -->
       <section class="nri-card auto-busy" aria-labelledby="auto-busy-title">
         <h2 id="auto-busy-title">{{ 'account.calendar.title' | translate }}</h2>
+        <div class="link-actions calendar-link">
+          <a mat-stroked-button routerLink="/calendar">
+            <mat-icon aria-hidden="true">calendar_month</mat-icon>
+            {{ 'account.profile.calendar' | translate }}
+          </a>
+        </div>
         @if (autoBusy() !== null) {
           <mat-slide-toggle
             [checked]="!!autoBusy()"
