@@ -119,6 +119,25 @@ describe('notificationView', () => {
     }
   });
 
+  it('session.first_rsvp (План 64): with a session — «Будете?»; without a fixed time — «remind the GM»', () => {
+    expect(
+      notificationView(
+        dto('session.first_rsvp', { sessionId: 5, startsAt: '2026-12-08T17:00:00Z' }),
+        'Europe/Kyiv',
+      ).key,
+    ).toBe('notifications.session.first_rsvp');
+    expect(notificationView(dto('session.first_rsvp', { noTime: true }), 'Europe/Kyiv').key).toBe(
+      'notifications.session.first_rsvp_notime',
+    );
+  });
+
+  it('replies of the administration (План 63): resolved with a reply and later replies', () => {
+    expect(notificationView(dto('complaint.resolved', { replied: true }), 'Europe/Kyiv').key).toBe(
+      'notifications.complaint.resolved_replied',
+    );
+    expect(notificationView(dto('tester.replied', {}), 'Europe/Kyiv').icon).toBe('forum');
+  });
+
   it('session.x_card: own text and icon, no actor even if one slipped into params', () => {
     const v = notificationView(
       dto('session.x_card', {

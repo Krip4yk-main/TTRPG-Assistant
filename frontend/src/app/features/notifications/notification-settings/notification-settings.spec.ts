@@ -137,7 +137,13 @@ describe('NotificationSettings', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({
       telegram: { ...defaultNotificationPrefs().telegram, applications: false },
-      site: { schedule: true, discovery: false, achievements: true },
+      site: {
+        reminders: true,
+        ratings: true,
+        schedule: true,
+        discovery: false,
+        achievements: true,
+      },
       reminderOffsets: [60, 15],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
     });
@@ -162,6 +168,8 @@ describe('NotificationSettings', () => {
     el.querySelector<HTMLButtonElement>('button.save')!.click();
     const req = http.expectOne('/api/me/notification-prefs');
     expect(req.request.body.site).toEqual({
+      reminders: true,
+      ratings: true,
       schedule: false,
       discovery: false,
       achievements: true,
@@ -173,10 +181,36 @@ describe('NotificationSettings', () => {
     expect(site().getAttribute('aria-checked')).toBe('false');
   });
 
+  it('the most important categories are always on the site: locked toggles with a lock note (План 64)', async () => {
+    await start(true);
+    for (const c of ['applications', 'members', 'sessions', 'games', 'moderation']) {
+      const t = el.querySelector<HTMLButtonElement>(
+        `mat-slide-toggle[data-site-category="${c}"] button`,
+      )!;
+      expect(t.getAttribute('aria-checked'), c).toBe('true');
+      expect(t.disabled, c).toBe(true);
+    }
+    expect(el.querySelector('.lock-hint')!.textContent).toContain(
+      uk.notifications.settings.site.locked,
+    );
+    for (const c of ['reminders', 'ratings']) {
+      const t = el.querySelector<HTMLButtonElement>(
+        `mat-slide-toggle[data-site-category="${c}"] button`,
+      )!;
+      expect(t.disabled, c).toBe(false);
+    }
+  });
+
   it('a stored site opt-out is shown off; no Telegram does not disable it', async () => {
     await start(false, {
       ...defaultNotificationPrefs(),
-      site: { schedule: false, discovery: false, achievements: true },
+      site: {
+        reminders: true,
+        ratings: true,
+        schedule: false,
+        discovery: false,
+        achievements: true,
+      },
     });
     const site = el.querySelector<HTMLButtonElement>(
       'mat-slide-toggle[data-site-category="schedule"] button',
@@ -313,7 +347,13 @@ describe('NotificationSettings', () => {
       });
       req.flush({
         ...req.request.body,
-        site: { schedule: true, discovery: false, achievements: true },
+        site: {
+          reminders: true,
+          ratings: true,
+          schedule: true,
+          discovery: false,
+          achievements: true,
+        },
       });
       await flushAsync();
     });

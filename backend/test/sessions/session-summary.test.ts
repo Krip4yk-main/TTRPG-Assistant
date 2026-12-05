@@ -213,11 +213,13 @@ describe('POST /api/sessions/:id/summary/send', () => {
     expect(row!.summarySentAt).toBeNull();
   });
 
-  it('a member who muted «Розклад» on the site gets nothing', async () => {
+  it('a member who muted «Розклад» on the site and in Telegram gets nothing', async () => {
     const { gm, sessionId, p1, p4 } = await party();
     const prefs = (await call('get', '/api/me/notification-prefs', p1.cookie)).body;
+    // Лише на сайті — прихована Telegram-копія (План 64); і там, і там — нічого.
     const put = await call('put', '/api/me/notification-prefs', p1.cookie, {
       ...prefs,
+      telegram: { ...prefs.telegram, schedule: false },
       site: { schedule: false },
     });
     expect(put.status).toBe(200);

@@ -64,6 +64,11 @@ export const notifications = mysqlTable(
       .notNull()
       .default(sql`CURRENT_TIMESTAMP(3)`),
     readAt: datetime('read_at', { fsp: 3 }),
+    /**
+     * Категорію вимкнено на сайті, але не в Telegram (План 64): рядок лише для Telegram-копії —
+     * у списку й лічильнику сайту не показується.
+     */
+    siteHidden: boolean('site_hidden').notNull().default(false),
   },
   (t) => [
     uniqueIndex('notifications_event_user_category_uq').on(t.eventId, t.userId, t.category),

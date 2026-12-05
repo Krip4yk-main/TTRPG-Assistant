@@ -18,6 +18,24 @@
         <h2 id="site-title">{{ 'notifications.settings.site.title' | translate }}</h2>
         <p class="nri-muted">{{ 'notifications.settings.site.hint' | translate }}</p>
         <ul class="categories">
+          <!-- Найважливіше — завжди на сайті (План 64): перемикач увімкнений і замкнений. -->
+          @for (category of siteLocked; track category) {
+            <li class="locked">
+              <mat-slide-toggle
+                [attr.data-site-category]="category"
+                [checked]="true"
+                [disabled]="true"
+                [aria-describedby]="'site-hint-' + category"
+                >{{
+                  'notifications.categories.' + category + '.label' | translate
+                }}</mat-slide-toggle
+              >
+              <p class="nri-muted hint lock-hint" [id]="'site-hint-' + category">
+                <mat-icon aria-hidden="true">lock</mat-icon>
+                {{ 'notifications.settings.site.locked' | translate }}
+              </p>
+            </li>
+          }
           @for (category of siteCategories; track category) {
             <li>
               <mat-slide-toggle

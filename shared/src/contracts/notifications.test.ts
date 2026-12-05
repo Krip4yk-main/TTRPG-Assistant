@@ -28,6 +28,7 @@ describe('notification contracts', () => {
       'session.time_unpinned',
       // Анонімно: подія в журналі не пишеться (хто натиснув, не зберігається).
       'session.x_card',
+      'session.first_rsvp',
       'complaint.resolved',
       'complaint.replied',
       'tester.replied',
@@ -101,7 +102,13 @@ describe('notification contracts', () => {
     const d = defaultNotificationPrefs();
     const off = Object.entries(d.telegram).flatMap(([c, on]) => (on ? [] : [c]));
     expect(off).toEqual(['discovery', 'achievements']);
-    expect(d.site).toEqual({ schedule: true, discovery: false, achievements: true });
+    expect(d.site).toEqual({
+      reminders: true,
+      ratings: true,
+      schedule: true,
+      discovery: false,
+      achievements: true,
+    });
     expect(d.reminderOffsets).toEqual([1440, 60]);
     expect(d.telegram.ratings).toBe(true);
     expect(d.telegram.moderation).toBe(true);

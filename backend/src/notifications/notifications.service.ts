@@ -48,27 +48,40 @@ const isSiteOptional = (c: NotificationCategory): boolean =>
   (SITE_OPTIONAL_CATEGORIES as readonly string[]).includes(c);
 
 /**
- * Прибирає сповіщення категорій, які одержувач вимкнув на сайті (`prefs.site`, напр. «Розклад») чи
- * не вмикав (вимкнені за замовчуванням «Нові ігри»):
- * такі не створюються взагалі — ні на сайті, ні в Telegram. Один запит, лише якщо є такі категорії.
+ * Вимкнене на сайті (`prefs.site`, План 64; вимикаються лише `SITE_OPTIONAL_CATEGORIES`, напр.
+ * «Нагадування», «Ачівки»; «Нові ігри» — вимкнені за замовчуванням): у Telegram категорія
+ * увімкнена — сповіщення створюється прихованим на сайті (`siteHidden`, лише для Telegram-копії);
+ * вимкнена й там — не створюється взагалі. Один запит, лише якщо є такі категорії.
  */
 export async function dropSiteMuted<T extends Pick<NewNotification, 'userId' | 'category'>>(
   tx: DbLike,
   list: T[],
-): Promise<T[]> {
+): Promise<(T & { siteHidden?: boolean })[]> {
   const optional = list.filter((n) => isSiteOptional(n.category));
   if (optional.length === 0) return list;
   const rows = await tx
-    .select({ userId: notificationPrefs.userId, site: notificationPrefs.site })
+    .select({
+      userId: notificationPrefs.userId,
+      site: notificationPrefs.site,
+      telegram: notificationPrefs.telegram,
+    })
     .from(notificationPrefs)
     .where(inArray(notificationPrefs.userId, [...new Set(optional.map((n) => n.userId))]));
-  const defaults: Record<string, boolean> = defaultNotificationPrefs().site;
-  const site = new Map<number, Record<string, boolean>>(
-    rows.map((r) => [r.userId, { ...defaults, ...r.site }]),
+  const d = defaultNotificationPrefs();
+  const siteDefaults: Record<string, boolean> = d.site;
+  const tgDefaults: Record<string, boolean> = d.telegram;
+  const prefs = new Map<number, { site: Record<string, boolean>; tg: Record<string, boolean> }>(
+    rows.map((r) => [
+      r.userId,
+      { site: { ...siteDefaults, ...r.site }, tg: { ...tgDefaults, ...r.telegram } },
+    ]),
   );
-  return list.filter(
-    (n) => !isSiteOptional(n.category) || (site.get(n.userId) ?? defaults)[n.category] !== false,
-  );
+  return list.flatMap((n) => {
+    if (!isSiteOptional(n.category)) return [n];
+    const p = prefs.get(n.userId) ?? { site: siteDefaults, tg: tgDefaults };
+    if (p.site[n.category] !== false) return [n];
+    return p.tg[n.category] === false ? [] : [{ ...n, siteHidden: true }];
+  });
 }
 
 /**
@@ -92,7 +105,8 @@ async function dropDeleted<T extends Pick<NewNotification, 'userId'>>(
   return deleted.size === 0 ? list : list.filter((n) => !deleted.has(n.userId));
 }
 
-const toInsert = (n: NewNotification) => ({
+const toInsert = (n: NewNotification & { siteHidden?: boolean }) => ({
+  siteHidden: n.siteHidden === true,
   eventId: n.eventId,
   userId: n.userId,
   type: n.type,
@@ -144,11 +158,12 @@ export async function createNotification(
   tx: DbLike,
   input: Omit<NewNotification, 'eventId'>,
 ): Promise<NotificationRow | null> {
-  const [kept] = await dropDeleted(tx, [input]);
+  // Вимкнене на сайті — приховане (лише для Telegram) чи взагалі без сповіщення (План 64).
+  const [kept] = await dropDeleted(tx, await dropSiteMuted(tx, [input]));
   if (!kept) return null;
   const [res] = await tx
     .insert(notifications)
-    .values(toInsert({ ...input, eventId: null }))
+    .values(toInsert({ ...kept, eventId: null }))
     .$returningId();
   const [row] = await tx.select().from(notifications).where(eq(notifications.id, res!.id));
   await afterNotificationsCreated(deps, [row!], tx);
@@ -164,17 +179,19 @@ export async function createOptionalNotification(
   tx: DbLike,
   input: Omit<NewNotification, 'eventId'>,
 ): Promise<NotificationRow | null> {
-  const [kept] = await dropSiteMuted(tx, [input]);
-  return kept ? createNotification(deps, tx, kept) : null;
+  // Вимкнене на сайті враховує сама `createNotification` (План 64); тут — лише сумісна назва.
+  const row = await createNotification(deps, tx, input);
+  return row ?? null;
 }
 
 /** Пінг `notification.new {id}` у `user:<id>` — лише після коміту; без realtime — нічого. */
 export function emitNotificationsNew(
   deps: Pick<AppDeps, 'realtime'>,
-  rows: Pick<NotificationRow, 'id' | 'userId'>[],
+  rows: (Pick<NotificationRow, 'id' | 'userId'> & { siteHidden?: boolean })[],
 ): void {
   if (!deps.realtime) return;
-  for (const r of rows) {
+  // Приховане на сайті (лише Telegram-копія) — без пінгу дзвіночка.
+  for (const r of rows.filter((x) => !x.siteHidden)) {
     try {
       deps.realtime.toUser(r.userId, NOTIFICATION_NEW_EVENT, { id: r.id });
     } catch (err) {
@@ -217,6 +234,7 @@ export async function listNotifications(
     .where(
       and(
         eq(notifications.userId, userId),
+        eq(notifications.siteHidden, false),
         cursor !== undefined ? lt(notifications.id, cursor) : undefined,
       ),
     )
@@ -233,7 +251,13 @@ export async function unreadCount(deps: AppDeps, userId: number): Promise<Unread
   const [r] = await deps.db
     .select({ n: count() })
     .from(notifications)
-    .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        eq(notifications.siteHidden, false),
+        isNull(notifications.readAt),
+      ),
+    );
   return { count: r?.n ?? 0 };
 }
 

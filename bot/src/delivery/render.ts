@@ -196,6 +196,10 @@ export function renderNotification(
     if (kind === 'session.rsvp_declined' && (params.count ?? 0) > 0) {
       key = 'notify.session.rsvp_declined_many';
     }
+    // «Будете?» без точного часу першої сесії — «нагадайте майстру» (без кнопок).
+    if (kind === 'session.first_rsvp' && params.noTime === true) {
+      key = 'notify.session.first_rsvp_notime';
+    }
     // Скаргу розглянуто з поясненням адміністрації (сам текст — на «Моїх зверненнях»).
     if (kind === 'complaint.resolved' && params.replied === true) {
       key = 'notify.complaint.resolved_replied';

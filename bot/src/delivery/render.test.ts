@@ -209,6 +209,23 @@ describe('renderNotification', () => {
     expect(tester.text).toContain(`${SITE}my-requests?report=3`);
   });
 
+  it('session.first_rsvp (План 64): the nearest session with «Буду / Не зможу»; no time — «remind the GM»', () => {
+    const r = render('session.first_rsvp', base, [
+      { action: 'rsvp', sessionId: 56, value: 'going' },
+      { action: 'rsvp', sessionId: 56, value: 'not_going' },
+    ]);
+    expect(r.text).toContain('Прокляття Страда');
+    expect(r.text).toContain('Будете?');
+    expect(r.keyboard).toBeDefined();
+    const none = render('session.first_rsvp', {
+      gameId: 12,
+      gameTitle: 'Прокляття Страда',
+      noTime: true,
+    });
+    expect(none.text).toContain('нагадайте майстру');
+    expect(none.keyboard).toBeUndefined();
+  });
+
   it('every NotificationType has a uk.json template', () => {
     for (const kind of NOTIFICATION_TYPES) {
       const [group, name] = kind.split('.') as [string, string];

@@ -251,9 +251,11 @@ describe('smart reschedule: «не буду» → GM notification', () => {
     expect(await declinedFor(gm.id)).toHaveLength(1);
     expect(await db.select().from(telegramOutbox)).toHaveLength(0);
 
-    // Вимкнено на сайті — не створюється взагалі.
+    // Вимкнено і на сайті, і в Telegram — не створюється взагалі (лише на сайті — прихована
+    // Telegram-копія, План 64).
     await call('put', '/api/me/notification-prefs', gm.cookie, {
       ...prefs,
+      telegram: { ...prefs.telegram, schedule: false },
       site: { schedule: false },
     });
     await db.delete(notifications);
@@ -449,6 +451,7 @@ describe('empty-calendar reminder', () => {
     const prefs = (await call('get', '/api/me/notification-prefs', c.cookie)).body;
     await call('put', '/api/me/notification-prefs', c.cookie, {
       ...prefs,
+      telegram: { ...prefs.telegram, schedule: false },
       site: { schedule: false },
     });
     expect((await call('post', `/api/games/${gameId}/leave`, ex.cookie, LEAVE)).status).toBe(204);

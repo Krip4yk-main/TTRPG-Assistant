@@ -85,7 +85,7 @@ export function buttonsFor(
       })),
     );
   }
-  const rsvpTypes = ['session.reminder', 'session.created'];
+  const rsvpTypes = ['session.reminder', 'session.created', 'session.first_rsvp'];
   if (rsvpTypes.includes(n.type) && p.sessionId !== undefined && !recipientIsGm) {
     return [
       { action: 'rsvp', sessionId: p.sessionId, value: 'going' },

@@ -20,13 +20,32 @@ export const NOTIFICATION_CATEGORIES = [
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
 /**
- * Категорії, які можна вимкнути й на сайті (не лише в Telegram): «Розклад» — голосування за
- * час, нагадування про календар, пропозиції перенесення (Plan 12); «Нові ігри» — зведення за
- * збереженими фільтрами (План 33); «Ачівки». Вимкнена — сповіщення цієї категорії не створюються взагалі (ні
- * на сайті, ні в Telegram).
+ * Категорії, які можна вимкнути й на сайті (не лише в Telegram, План 64): «Нагадування»,
+ * «Оцінки», «Розклад» — голосування за час, нагадування про календар, пропозиції перенесення;
+ * «Нові ігри» — зведення за збереженими фільтрами; «Ачівки». Сайт і Telegram незалежні: вимкнена на
+ * сайті категорія не показується на сайті, але Telegram-копія йде, якщо там увімкнено; вимкнена
+ * в обох — сповіщення не створюється взагалі.
  */
-export const SITE_OPTIONAL_CATEGORIES = ['schedule', 'discovery', 'achievements'] as const;
+export const SITE_OPTIONAL_CATEGORIES = [
+  'reminders',
+  'ratings',
+  'schedule',
+  'discovery',
+  'achievements',
+] as const;
 export type SiteOptionalCategory = (typeof SITE_OPTIONAL_CATEGORIES)[number];
+
+/**
+ * Найважливіше — на сайті завжди (План 64): рішення щодо заявок, склад гри, сесії (перенесення,
+ * скасування), зміни гри (зокрема умов — потрібна згода) і модерація. Вимкнути можна лише в Telegram.
+ */
+export const SITE_LOCKED_CATEGORIES: readonly NotificationCategory[] = [
+  'applications',
+  'members',
+  'sessions',
+  'games',
+  'moderation',
+];
 
 /** Категорії, вимкнені за замовчуванням на сайті (і в Telegram): лише за явним бажанням. */
 export const OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = ['discovery'];
@@ -105,6 +124,7 @@ export const NOTIFICATION_TYPES = [
   'session.cancelled',
   'session.created',
   'session.reminder',
+  'session.first_rsvp',
   'session.summary',
   'session.time_unpinned',
   'session.x_card',
@@ -187,6 +207,8 @@ export interface NotificationParams {
   testerReportId?: number;
   /** `complaint.resolved`: адміністрація додала відповідь (текст — на «Моїх зверненнях»). */
   replied?: boolean;
+  /** `session.first_rsvp`: у гри ще немає сесії з точним часом — «нагадайте майстру». */
+  noTime?: boolean;
   gameId?: number;
   /** Назва гри на момент створення сповіщення. */
   gameTitle?: string | null;
@@ -386,6 +408,8 @@ export const notificationPrefsInputSchema = z
     site: z
       .object({
         ...sitePrefsShape,
+        reminders: z.boolean().optional(),
+        ratings: z.boolean().optional(),
         discovery: z.boolean().optional(),
         achievements: z.boolean().optional(),
       })

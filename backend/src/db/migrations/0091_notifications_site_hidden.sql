@@ -1,0 +1,1 @@
+ALTER TABLE `notifications` ADD `site_hidden` boolean DEFAULT false NOT NULL;

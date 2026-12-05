@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import {
   PAUSE_REASONS,
   POLL_CLOSE_REASONS,
@@ -205,6 +205,31 @@ async function planEventNotifications(db: DbLike, batch: EventRow[]): Promise<Ne
     for (const r of rows) sessionStarts.set(r.id, r);
   }
 
+  // «Будете?» одразу після прийняття заявки (План 64): найближча запланована сесія кожної гри.
+  const approvedGames = [
+    ...new Set(todo.filter((t) => t.ev.type === 'application.approved').map((t) => t.gameId)),
+  ];
+  const nextSession = new Map<number, { id: number } & SessionTime>();
+  if (approvedGames.length) {
+    const rows = await db
+      .select({
+        id: gameSessions.id,
+        gameId: gameSessions.gameId,
+        startsAt: gameSessions.startsAt,
+        startWindowMinutes: gameSessions.startWindowMinutes,
+      })
+      .from(gameSessions)
+      .where(
+        and(
+          inArray(gameSessions.gameId, approvedGames),
+          eq(gameSessions.status, 'scheduled'),
+          gt(gameSessions.startsAt, new Date()),
+        ),
+      )
+      .orderBy(asc(gameSessions.startsAt));
+    for (const r of rows) if (!nextSession.has(r.gameId)) nextSession.set(r.gameId, r);
+  }
+
   // Отримувачі кожної події (до фільтра активності).
   const planned = todo.flatMap(({ ev, rule, gameId }) => {
     const game = gameById.get(gameId);
@@ -264,17 +289,53 @@ async function planEventNotifications(db: DbLike, batch: EventRow[]): Promise<Ne
       recipients
         // Заблокованому події не йдуть: про саме блокування він дізнається окремо.
         .filter((u) => userById.get(u)?.status === 'active' && !userById.get(u)!.isBanned)
-        .map((userId): NewNotification => ({
-          eventId: ev.id,
-          userId,
-          type: ev.type as NotificationType,
-          category: rule.category,
-          params,
-          entityType: ev.entityType,
-          entityId: ev.entityId,
-        }))
+        .flatMap((userId): NewNotification[] => {
+          const main: NewNotification = {
+            eventId: ev.id,
+            userId,
+            type: ev.type as NotificationType,
+            category: rule.category,
+            params,
+            entityType: ev.entityType,
+            entityId: ev.entityId,
+          };
+          return ev.type === 'application.approved'
+            ? [main, firstRsvp(ev.id, userId, game, nextSession.get(game.id))]
+            : [main];
+        })
     );
   });
+}
+
+/**
+ * «Будете?» новому учасникові (План 64, категорія «Нагадування» — вимикається): найближча сесія
+ * з точним часом — з кнопками «Буду / Не зможу» (`sessionId`); немає її чи час приблизний —
+ * `noTime`, текст «нагадайте майстру» без кнопок. Та сама подія, що й «заявку затверджено»
+ * (інша категорія — UNIQUE не заважає), тож у Telegram іде одразу після неї.
+ */
+function firstRsvp(
+  eventId: number,
+  userId: number,
+  game: { id: number; title: string },
+  next: ({ id: number } & SessionTime) | undefined,
+): NewNotification {
+  const exact = next && next.startWindowMinutes === null ? next : undefined;
+  return {
+    eventId,
+    userId,
+    type: 'session.first_rsvp',
+    category: 'reminders',
+    params: exact
+      ? {
+          gameId: game.id,
+          gameTitle: game.title,
+          sessionId: exact.id,
+          startsAt: exact.startsAt.toISOString(),
+        }
+      : { gameId: game.id, gameTitle: game.title, noTime: true },
+    entityType: exact ? 'session' : 'game',
+    entityId: exact ? exact.id : game.id,
+  };
 }
 
 /**

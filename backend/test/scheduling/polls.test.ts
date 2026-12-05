@@ -332,13 +332,15 @@ describe('polls: notifications and opt-out', () => {
       await db.insert(authIdentities).values({ userId: u.id, provider: 'telegram', subject: tg });
     }
     const prefs = (await call('get', '/api/me/notification-prefs', b.cookie)).body;
-    // b вимикає «Розклад» лише в Telegram, c — повністю (і на сайті).
+    // b вимикає «Розклад» лише в Telegram, c — повністю (і на сайті, і в Telegram; План 64:
+    // вимкнене лише на сайті ще йде в Telegram).
     await call('put', '/api/me/notification-prefs', b.cookie, {
       ...prefs,
       telegram: { ...prefs.telegram, schedule: false },
     });
     await call('put', '/api/me/notification-prefs', c.cookie, {
       ...prefs,
+      telegram: { ...prefs.telegram, schedule: false },
       site: { schedule: false },
     });
     await dispatchEvents(deps);
