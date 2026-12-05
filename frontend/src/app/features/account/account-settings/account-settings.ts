@@ -431,7 +431,6 @@ export class AccountSettings {
             data: {
               title: 'account.timezone.keep.confirmTitle',
               text: `account.timezone.keep.confirm.${which}`,
-              note: 'account.timezone.keep.confirmNote',
               confirm: 'account.timezone.keep.confirmAction',
               danger: true,
             },
