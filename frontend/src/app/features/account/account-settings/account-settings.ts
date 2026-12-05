@@ -10,7 +10,11 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { MatRadioModule } from '@angular/material/radio';
+import { TapTooltip } from '../../../shared/tap-tooltip/tap-tooltip';
+import {
+  ConfirmDialog,
+  type ConfirmDialogData,
+} from '../../../shared/confirm-dialog/confirm-dialog';
 import { GamesApi } from '../../../core/games/games.api';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -28,8 +32,6 @@ import {
   MIN_REGISTRATION_AGE,
   changeNicknameSchema,
   changeTimezoneSchema,
-  TIMEZONE_SESSION_MODES,
-  type TimezoneSessionMode,
   isBlockedTimezone,
   normalizeTimezone,
   type ErrorCode,
@@ -97,7 +99,7 @@ interface Message {
     MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
-    MatRadioModule,
+    TapTooltip,
     MatTooltipModule,
     TimezoneField,
     TranslatePipe,
@@ -243,9 +245,9 @@ export class AccountSettings {
     const v = this.timezoneValue().trim();
     return !!v && v !== this.me()?.timezone && this.timezone.valid;
   });
-  protected readonly moveMarks = signal(false);
-  protected readonly sessionsMode = signal<TimezoneSessionMode>('keep');
-  protected readonly sessionModes = TIMEZONE_SESSION_MODES;
+  /** «Зберегти мій час для сесій» / «…для календаря» — типово ні (реальний час не змінюється). */
+  protected readonly keepSessions = signal(false);
+  protected readonly keepCalendar = signal(false);
   /** Чи є ігри, де людина майстер і які ще не завершені (`null` — ще не перевіряли). */
   protected readonly hasGmGames = signal<boolean | null>(null);
   private checkingGames = false;
@@ -404,22 +406,47 @@ export class AccountSettings {
   }
 
   protected async saveTimezone(): Promise<void> {
+    const keepSessionsClock = !!this.hasGmGames() && this.keepSessions();
+    const keepCalendarClock = this.keepCalendar();
     const parsed = changeTimezoneSchema.safeParse({
       timezone: this.timezone.value.trim(),
-      moveMarks: this.moveMarks(),
-      sessions: this.hasGmGames() ? this.sessionsMode() : 'keep',
+      keepSessionsClock,
+      keepCalendarClock,
     });
     if (this.timezone.invalid || !parsed.success) {
       this.timezone.markAsTouched();
       return;
+    }
+    // Зберегти час за годинником — означає змінити реальний час: спершу попередження.
+    if (keepSessionsClock || keepCalendarClock) {
+      const which =
+        keepSessionsClock && keepCalendarClock
+          ? 'both'
+          : keepSessionsClock
+            ? 'sessions'
+            : 'calendar';
+      const ok = await firstValueFrom(
+        this.dialog
+          .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+            data: {
+              title: 'account.timezone.keep.confirmTitle',
+              text: `account.timezone.keep.confirm.${which}`,
+              note: 'account.timezone.keep.confirmNote',
+              confirm: 'account.timezone.keep.confirmAction',
+              danger: true,
+            },
+          })
+          .afterClosed(),
+      );
+      if (ok !== true) return;
     }
     this.timezoneSaved.set(false);
     await this.run(this.timezoneMessage, async () => {
       const me = await firstValueFrom(this.api.changeTimezone(parsed.data));
       this.auth.setMe(me);
       this.timezone.setValue(me.timezone);
-      this.moveMarks.set(false);
-      this.sessionsMode.set('keep');
+      this.keepSessions.set(false);
+      this.keepCalendar.set(false);
       this.timezoneSaved.set(true);
     });
   }

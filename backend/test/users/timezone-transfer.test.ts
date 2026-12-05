@@ -39,7 +39,7 @@ async function kyivUser(name: string) {
 }
 
 describe('calendar marks', () => {
-  it('moveMarks: the same real moments (Tue 19–23 Kyiv → Tue 18–22 Berlin); special days too', async () => {
+  it('default: marks keep their real moments (Tue 19–23 Kyiv → Tue 18–22 Berlin); special days too', async () => {
     const u = await kyivUser('U');
     await db
       .insert(availabilitySlots)
@@ -51,7 +51,7 @@ describe('calendar marks', () => {
       slots: [{ startMin: 600, endMin: 720 }],
       busySlots: [],
     });
-    const res = await change(u.cookie, { timezone: BERLIN, moveMarks: true });
+    const res = await change(u.cookie, { timezone: BERLIN });
     expect(res.status).toBe(200);
     expect(res.body.timezone).toBe(BERLIN);
     const slots = await db
@@ -68,12 +68,14 @@ describe('calendar marks', () => {
     expect(day!.slots).toEqual([{ startMin: 540, endMin: 660 }]);
   });
 
-  it('without moveMarks (default) — the marks stay as they were (wall-clock time)', async () => {
+  it('«keep my time for the calendar» — the marks stay the same clock time', async () => {
     const u = await kyivUser('U');
     await db
       .insert(availabilitySlots)
       .values({ userId: u.id, weekday: 1, startMin: 1140, endMin: 1380 });
-    expect((await change(u.cookie, { timezone: BERLIN })).status).toBe(200);
+    expect((await change(u.cookie, { timezone: BERLIN, keepCalendarClock: true })).status).toBe(
+      200,
+    );
     const [s] = await db.select().from(availabilitySlots).where(eq(availabilitySlots.userId, u.id));
     expect([s!.startMin, s!.endMin]).toEqual([1140, 1380]);
   });
@@ -100,7 +102,7 @@ async function gmCampaign() {
 }
 
 describe('GM sessions', () => {
-  it('keep (default): neither the games nor the sessions change', async () => {
+  it('default: neither the games nor the sessions change (shown in the new clock only)', async () => {
     const { gm, gameId, sessions } = await gmCampaign();
     const before = (await sessions()).map((s) => s.startsAt.getTime());
     await change(gm.cookie, { timezone: BERLIN });
@@ -109,23 +111,11 @@ describe('GM sessions', () => {
     expect((await sessions()).map((s) => s.startsAt.getTime())).toEqual(before);
   });
 
-  it('moment: the game moves to the new zone, sessions stay at the same moments, no notifications', async () => {
-    const { gm, gameId, sessions } = await gmCampaign();
-    const before = (await sessions()).map((s) => s.startsAt.getTime());
-    await db.delete(events);
-    await change(gm.cookie, { timezone: BERLIN, sessions: 'moment' });
-    const [g] = await db.select().from(games).where(eq(games.id, gameId));
-    expect(g!.timezone).toBe(BERLIN);
-    expect((await sessions()).map((s) => s.startsAt.getTime())).toEqual(before);
-    const types = (await db.select().from(events)).map((e) => e.type);
-    expect(types).not.toContain('game.rule_changed');
-  });
-
-  it('wallclock: the same clock time — now in Berlin (an hour later in real time); members are told', async () => {
+  it('«keep my time for sessions»: the same clock time — now in Berlin (an hour later in real time); members are told', async () => {
     const { gm, gameId, first, sessions } = await gmCampaign();
     expect((await sessions()).length).toBeGreaterThan(0);
     await db.delete(events);
-    await change(gm.cookie, { timezone: BERLIN, sessions: 'wallclock' });
+    await change(gm.cookie, { timezone: BERLIN, keepSessionsClock: true });
     const [g] = await db.select().from(games).where(eq(games.id, gameId));
     expect(g!.timezone).toBe(BERLIN);
     // Київ на годину попереду Берліна — і взимку, і влітку.

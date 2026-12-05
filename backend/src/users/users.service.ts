@@ -13,7 +13,6 @@ import {
   type MeChangedPing,
   type MeDto,
   type ThemeId,
-  type TimezoneSessionMode,
   type UpdateAvatarInput,
   type UpdateUiPrefsInput,
   type ViewMode,
@@ -323,14 +322,16 @@ export async function changeNickname(
  * часом у новому поясі (R5). Сесійний кеш пояса не містить (`SessionUser`), тож не чіпаємо.
  */
 /**
- * Зміна поясу акаунта (План 66). За бажанням людини (типово — ні) — перенести позначки календаря
- * на ті самі реальні моменти (`moveMarks`, тією самою транзакцією) і сесії ігор, де вона майстер
- * (`sessions`: `wallclock` — та сама година, `moment` — той самий момент; див. `timezone-transfer`).
+ * Зміна поясу акаунта (План 66). Типово реальний час нічого не змінюється: позначки календаря
+ * перераховуються на ті самі моменти (тією самою транзакцією), сесії лишаються. За бажанням:
+ * `keepCalendarClock` — позначки лишаються тим самим часом за годинником; `keepSessionsClock` —
+ * ігри, які людина веде, переходять у новий пояс із тією самою годиною сесій
+ * (див. `timezone-transfer`).
  */
 export async function changeTimezone(
   deps: AppDeps,
   userId: number,
-  input: { timezone: string; moveMarks?: boolean; sessions?: TimezoneSessionMode },
+  input: { timezone: string; keepSessionsClock?: boolean; keepCalendarClock?: boolean },
 ): Promise<MeDto> {
   const { db } = deps;
   const { timezone } = input;
@@ -340,7 +341,9 @@ export async function changeTimezone(
     if (!u || u.status !== 'active') throw new AppError(401, 'UNAUTHENTICATED');
     if (u.timezone !== timezone) {
       await tx.update(users).set({ timezone }).where(eq(users.id, userId));
-      if (input.moveMarks) await moveCalendarMarks(tx, userId, u.timezone, timezone, now);
+      if (!input.keepCalendarClock) {
+        await moveCalendarMarks(tx, userId, u.timezone, timezone, now);
+      }
     }
     return u.timezone;
   });
@@ -351,13 +354,11 @@ export async function changeTimezone(
       payload: {
         from,
         to: timezone,
-        moveMarks: input.moveMarks === true,
-        sessions: input.sessions ?? 'keep',
+        keepSessionsClock: input.keepSessionsClock === true,
+        keepCalendarClock: input.keepCalendarClock === true,
       },
     });
-    if (input.sessions && input.sessions !== 'keep') {
-      await moveGmSessions(deps, userId, from, timezone, input.sessions, now);
-    }
+    if (input.keepSessionsClock) await moveGmSessions(deps, userId, from, timezone, now);
   }
   return getMe(deps, userId);
 }

@@ -7,7 +7,6 @@ import {
   timezoneOffsetMinutes,
   toZoned,
   zonedToUtc,
-  type TimezoneSessionMode,
   type Weekday,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
@@ -31,7 +30,8 @@ type GameRow = typeof games.$inferSelect;
 type Slot = { weekday: Weekday; startMin: number; endMin: number };
 
 /**
- * Позначки календаря — на ті самі реальні моменти в новому поясі (План 66): тижневі вільні й
+ * Позначки календаря — на ті самі реальні моменти в новому поясі (План 66; типово, якщо людина не
+ * вибрала «Зберегти мій час для календаря»): тижневі вільні й
  * зайняті інтервали та особливі дні (сьогоднішні й майбутні) зсуваються на різницю зміщень UTC
  * (на сьогодні, округлено до 30 хв). Разові зайняті дати — цілі дні, лишаються. Повертає
  * зміщення в хвилинах (0 — нічого не змінилось). Викликати в транзакції зміни поясу.
@@ -94,32 +94,21 @@ export function sameWallClock(at: Date, fromTz: string, toTz: string): Date {
   );
 }
 
-/** На скільки днів зсувається дата моменту `at` між поясами (−1, 0, +1). */
-function dayShift(at: Date, fromTz: string, toTz: string): number {
-  const a = localDate(at, fromTz);
-  const b = localDate(at, toTz);
-  return a === b ? 0 : b > a ? 1 : -1;
-}
-
 /**
- * Сесії ігор майстра при зміні його поясу (План 66). Лише ігри в старому поясі й ще не завершені
- * (чернетка, набір, триває, пауза). Кожна гра — окремою транзакцією: збій однієї (лог) не
- * зупиняє решту. Повертає кількість змінених ігор.
- * - `moment`: пояс гри — новий, моменти сесій ті самі; дні тижня правила — зсунуті, якщо дата
- *   першої сесії в новому поясі інша (напр. пн 00:30 за Києвом — нд 23:30 за Берліном).
- * - `wallclock`: пояс гри — новий, перша сесія правила й майбутні сесії — о тій самій годині
- *   за годинником; майбутні сесії правила перебудовуються (як «Змінити розклад», учасники
- *   отримують `game.rule_changed`), ручні й перенесені — переносяться (`session.rescheduled`).
+ * «Зберегти мій час для сесій» (План 66): ігри майстра в старому поясі, ще не завершені (чернетка,
+ * набір, триває, пауза), переходять у новий пояс, перша сесія правила й майбутні сесії — о тій
+ * самій годині за годинником. Майбутні сесії правила перебудовуються (як «Змінити розклад»,
+ * учасники отримують `game.rule_changed`), ручні й перенесені — переносяться (`session.rescheduled`).
+ * Кожна гра — окремою транзакцією: збій однієї (лог) не зупиняє решту. Повертає кількість ігор.
  */
 export async function moveGmSessions(
   deps: AppDeps,
   userId: number,
   fromTz: string,
   toTz: string,
-  mode: TimezoneSessionMode,
   now: Date,
 ): Promise<number> {
-  if (mode === 'keep' || fromTz === toTz) return 0;
+  if (fromTz === toTz) return 0;
   const owned = await deps.db
     .select({ id: games.id })
     .from(games)
@@ -133,11 +122,7 @@ export async function moveGmSessions(
   let changed = 0;
   for (const { id } of owned) {
     try {
-      const ok =
-        mode === 'moment'
-          ? await moveGameMoment(deps, id, fromTz, toTz)
-          : await moveGameWallClock(deps, userId, id, fromTz, toTz, now);
-      if (ok) changed++;
+      if (await moveGameWallClock(deps, userId, id, fromTz, toTz, now)) changed++;
     } catch (err) {
       logger.error({ err, gameId: id }, 'timezone transfer: game failed');
     }
@@ -148,25 +133,6 @@ export async function moveGmSessions(
 async function lockGame(tx: Tx, id: number, fromTz: string): Promise<GameRow | null> {
   const [row] = await tx.select().from(games).where(eq(games.id, id)).for('update');
   return row && row.timezone === fromTz ? row : null;
-}
-
-async function moveGameMoment(
-  deps: AppDeps,
-  id: number,
-  fromTz: string,
-  toTz: string,
-): Promise<boolean> {
-  return deps.db.transaction(async (tx) => {
-    const row = await lockGame(tx, id, fromTz);
-    if (!row) return false;
-    const shift = row.startsAt ? dayShift(row.startsAt, fromTz, toTz) : 0;
-    const weekdays =
-      shift === 0 || !Array.isArray(row.weekdays)
-        ? row.weekdays
-        : row.weekdays.map((w) => ((w + shift + 7) % 7) as Weekday).sort((a, b) => a - b);
-    await tx.update(games).set({ timezone: toTz, weekdays }).where(eq(games.id, id));
-    return true;
-  });
 }
 
 async function moveGameWallClock(

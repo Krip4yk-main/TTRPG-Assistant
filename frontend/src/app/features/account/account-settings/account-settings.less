@@ -152,48 +152,62 @@
   width: min(100%, 320px);
 }
 
-// Перенесення при зміні поясу (План 66).
+// Перенесення при зміні поясу (План 66): перемикачі з (i) — між полем і кнопками.
 .tz-transfer {
-  // Між полем і «Зберегти» — на всю ширину рядка форми: вибір видно до збереження.
-  flex-basis: 100%;
   display: flex;
-  flex-direction: column;
-  gap: var(--nri-space-xs);
-  margin-top: var(--nri-space-md);
-  padding: var(--nri-space-sm) var(--nri-space-md);
-  border-left: 3px solid var(--nri-accent);
-  border-radius: var(--nri-radius-sm);
-  background: var(--nri-surface-sunken);
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs) var(--nri-space-lg);
+}
 
-  .hint {
-    margin: 0;
-    font-size: 0.9rem;
+.tz-option {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+}
+
+.info {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--nri-text-muted);
+  cursor: help;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--nri-text);
   }
 }
 
-.tz-sessions {
-  margin: var(--nri-space-sm) 0 0;
-  padding: 0;
-  border: 0;
+// «Зберегти» й «Використати пояс пристрою» — одним рядком, вирівняні по верху.
+.tz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-sm);
 
-  legend {
-    margin-bottom: var(--nri-space-xs);
-    font-weight: 600;
+  button {
+    margin-top: 0 !important;
   }
+}
 
-  mat-radio-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--nri-space-xs);
-  }
-
-  .mode-label {
-    display: block;
-    font-weight: 600;
-  }
-
-  .mode-hint {
-    display: block;
-    font-size: 0.85rem;
+// Телефон: обидві кнопки — на всю ширину, одна під одною (рівно, без «сходинок»).
+@media (max-width: 599.98px) {
+  .tz-actions button {
+    flex: 1 1 100%;
   }
 }

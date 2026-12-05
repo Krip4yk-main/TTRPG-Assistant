@@ -79,26 +79,20 @@ export type UpdateDefaultViewInput = z.infer<typeof updateDefaultViewSchema>;
  * слоти календаря при зміні поясу не перераховуються — лишаються тим самим «настінним» часом.
  */
 /**
- * Що робити з сесіями ігор, де людина майстер, при зміні поясу (План 66):
- * - `keep` — не переносити (як раніше): ні сесії, ні пояс ігор не змінюються;
- * - `wallclock` — та сама година за годинником: ігри переходять на новий пояс, майбутні сесії —
- *   о тій самій годині вже в новому поясі (реальний час зсувається, учасники отримують сповіщення);
- * - `moment` — той самий момент: сесії не рухаються, змінюється лише пояс ігор (правило розкладу
- *   рахується в новому поясі), без сповіщень.
- */
-export const TIMEZONE_SESSION_MODES = ['keep', 'wallclock', 'moment'] as const;
-export type TimezoneSessionMode = (typeof TIMEZONE_SESSION_MODES)[number];
-
-/**
- * `PATCH /api/me/timezone`. `moveMarks` — перенести позначки календаря на ті самі реальні моменти
- * (інакше — лишаються «настінним» часом); `sessions` — див. `TIMEZONE_SESSION_MODES`. Обидва
- * необов'язкові й типово вимкнені (`false` / `keep`).
+ * `PATCH /api/me/timezone` (План 66). Типово (обидва `false`) реальний час нічого не змінюється —
+ * усе лише показується за новим годинником: сесії лишаються на своїх моментах, позначки календаря
+ * перераховуються на ті самі реальні моменти («вт 19:00–23:00 за Києвом» → «вт 18:00–22:00 за
+ * Берліном»).
+ * - `keepSessionsClock` — «Зберегти мій час для сесій»: ігри, які людина веде, переходять у новий
+ *   пояс, сесії — о тій самій годині за годинником (реальний час зсувається, учасникам — сповіщення);
+ * - `keepCalendarClock` — «Зберегти мій час для календаря»: позначки лишаються тим самим часом
+ *   за годинником (їхній реальний час зсувається). Автоматичні позначки ігор — завжди реальний час.
  */
 export const changeTimezoneSchema = z
   .object({
     timezone: ianaTimezone,
-    moveMarks: z.boolean().default(false),
-    sessions: z.enum(TIMEZONE_SESSION_MODES).default('keep'),
+    keepSessionsClock: z.boolean().default(false),
+    keepCalendarClock: z.boolean().default(false),
   })
   .strict();
 export type ChangeTimezoneInput = z.input<typeof changeTimezoneSchema>;

@@ -297,8 +297,8 @@ describe('AccountSettings nickname', () => {
       // Без вибору — нічого не переносимо (План 66).
       expect(req.request.body).toEqual({
         timezone: 'America/New_York',
-        moveMarks: false,
-        sessions: 'keep',
+        keepSessionsClock: false,
+        keepCalendarClock: false,
       });
       req.flush({ ...me, timezone: 'America/New_York' });
       await fixture.whenStable();
@@ -307,39 +307,59 @@ describe('AccountSettings nickname', () => {
       expect(el.textContent).toContain('account.timezone.saved');
     });
 
-    it('another zone: «move calendar marks» and, for a GM, how to move sessions (all off by default) — sent as chosen (План 66)', async () => {
+    it('another zone: «keep my time» for sessions (GM only) and the calendar, both off — a warning before saving when on (План 66)', async () => {
       fixture.detectChanges();
       expect(el.querySelector('.tz-transfer')).toBeNull();
       await typeTz('Europe/Berlin');
       http.expectOne('/api/games/mine').flush([{ id: 1, status: 'recruiting' }] as never);
       await fixture.whenStable();
       fixture.detectChanges();
-      const marks = el.querySelector<HTMLButtonElement>('.move-marks button')!;
-      expect(marks.getAttribute('aria-checked')).toBe('false');
-      const radios = [...el.querySelectorAll<HTMLElement>('mat-radio-button')];
-      expect(radios.map((r) => r.dataset['mode'])).toEqual(['keep', 'wallclock', 'moment']);
-      marks.click();
-      radios[1]!.querySelector<HTMLInputElement>('input')!.click();
+      const sessions = el.querySelector<HTMLButtonElement>('.keep-sessions button')!;
+      const calendar = el.querySelector<HTMLButtonElement>('.keep-calendar button')!;
+      expect(sessions.getAttribute('aria-checked')).toBe('false');
+      expect(calendar.getAttribute('aria-checked')).toBe('false');
+      // Опис — у підказці (i).
+      expect(el.querySelectorAll('.tz-transfer button.info')).toHaveLength(2);
+      sessions.click();
       fixture.detectChanges();
+      const open = vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValueOnce({ afterClosed: () => of(false) } as never)
+        .mockReturnValueOnce({ afterClosed: () => of(true) } as never);
+      // Відмова в попередженні — нічого не надсилається.
       tzForm().dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      http.expectNone('/api/me/timezone');
+      expect(open.mock.calls[0]![1]!.data).toMatchObject({
+        text: 'account.timezone.keep.confirm.sessions',
+        danger: true,
+      });
+      tzForm().dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
       const req = http.expectOne('/api/me/timezone');
       expect(req.request.body).toEqual({
         timezone: 'Europe/Berlin',
-        moveMarks: true,
-        sessions: 'wallclock',
+        keepSessionsClock: true,
+        keepCalendarClock: false,
       });
       req.flush({ ...me, timezone: 'Europe/Berlin' });
       await fixture.whenStable();
     });
 
-    it('not a GM of any game — no session choice, only the marks toggle', async () => {
+    it('not a GM of any game — only the calendar toggle; both off — saved without a warning', async () => {
       fixture.detectChanges();
       await typeTz('Europe/Berlin');
       http.expectOne('/api/games/mine').flush([]);
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(el.querySelector('.move-marks')).not.toBeNull();
-      expect(el.querySelector('mat-radio-button')).toBeNull();
+      expect(el.querySelector('.keep-calendar')).not.toBeNull();
+      expect(el.querySelector('.keep-sessions')).toBeNull();
+      const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+      tzForm().dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      expect(open).not.toHaveBeenCalled();
+      http.expectOne('/api/me/timezone').flush({ ...me, timezone: 'Europe/Berlin' });
+      await fixture.whenStable();
     });
 
     it('an invalid zone is not sent and shows an error', async () => {

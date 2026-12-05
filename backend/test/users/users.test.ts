@@ -295,14 +295,17 @@ describe('PATCH /api/me/birth-date', () => {
 });
 
 describe('PATCH /api/me/timezone', () => {
-  it('validates and updates the account timezone; slots keep their wall-clock times', async () => {
+  it('validates and updates the account timezone; «keep my time for the calendar» keeps wall-clock slots', async () => {
     const u = await createUser(db, { nickname: 'Tz', timezone: 'Europe/Kyiv' });
     const cookie = await login(u.id);
     await db
       .insert(availabilitySlots)
       .values({ userId: u.id, weekday: 1, startMin: 19 * 60, endMin: 23 * 60 });
 
-    const res = await call('patch', '/api/me/timezone', cookie, { timezone: 'America/New_York' });
+    const res = await call('patch', '/api/me/timezone', cookie, {
+      timezone: 'America/New_York',
+      keepCalendarClock: true,
+    });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       id: u.id,
@@ -326,8 +329,8 @@ describe('PATCH /api/me/timezone', () => {
     expect(e!.payload).toEqual({
       from: 'Europe/Kyiv',
       to: 'America/New_York',
-      moveMarks: false,
-      sessions: 'keep',
+      keepSessionsClock: false,
+      keepCalendarClock: true,
     });
   });
 

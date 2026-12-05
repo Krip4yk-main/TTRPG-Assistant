@@ -345,51 +345,72 @@
             hint="account.timezone.search"
             describedBy="timezone-hint"
           />
-          <!-- Вибрано інший пояс: що перенести разом із ним (План 66). Типово — нічого. -->
+          <!-- Вибрано інший пояс (План 66): типово реальний час нічого не змінюється — усе
+               лише показується за новим годинником; перемикачі зберігають ваш час за годинником. -->
           @if (zoneChanged()) {
             <div class="tz-transfer">
-              <mat-slide-toggle
-                class="move-marks"
-                [checked]="moveMarks()"
-                aria-describedby="tz-move-marks-hint"
-                (change)="moveMarks.set($event.checked)"
-                >{{ 'account.timezone.transfer.marks' | translate }}</mat-slide-toggle
-              >
-              <p class="nri-muted hint" id="tz-move-marks-hint">
-                {{ 'account.timezone.transfer.marksHint' | translate }}
-              </p>
               @if (hasGmGames()) {
-                <fieldset class="tz-sessions">
-                  <legend>{{ 'account.timezone.transfer.sessions' | translate }}</legend>
-                  <mat-radio-group
-                    [value]="sessionsMode()"
-                    (change)="sessionsMode.set($event.value)"
-                    [attr.aria-label]="'account.timezone.transfer.sessions' | translate"
+                <div class="tz-option">
+                  <mat-slide-toggle
+                    class="keep-sessions"
+                    [checked]="keepSessions()"
+                    [attr.aria-describedby]="'keep-sessions-hint'"
+                    (change)="keepSessions.set($event.checked)"
+                    >{{ 'account.timezone.keep.sessions' | translate }}</mat-slide-toggle
                   >
-                    @for (mode of sessionModes; track mode) {
-                      <mat-radio-button [value]="mode" [attr.data-mode]="mode">
-                        <span class="mode-label">{{
-                          'account.timezone.transfer.mode.' + mode | translate
-                        }}</span>
-                        <span class="nri-muted mode-hint">{{
-                          'account.timezone.transfer.modeHint.' + mode | translate
-                        }}</span>
-                      </mat-radio-button>
-                    }
-                  </mat-radio-group>
-                </fieldset>
+                  <button
+                    type="button"
+                    class="info"
+                    [matTooltip]="'account.timezone.keep.sessionsHint' | translate"
+                    nriTapTooltip
+                    [attr.aria-label]="'account.timezone.keep.about' | translate"
+                  >
+                    <mat-icon aria-hidden="true">info</mat-icon>
+                  </button>
+                  <span class="nri-visually-hidden" id="keep-sessions-hint">{{
+                    'account.timezone.keep.sessionsHint' | translate
+                  }}</span>
+                </div>
               }
+              <div class="tz-option">
+                <mat-slide-toggle
+                  class="keep-calendar"
+                  [checked]="keepCalendar()"
+                  [attr.aria-describedby]="'keep-calendar-hint'"
+                  (change)="keepCalendar.set($event.checked)"
+                  >{{ 'account.timezone.keep.calendar' | translate }}</mat-slide-toggle
+                >
+                <button
+                  type="button"
+                  class="info"
+                  [matTooltip]="'account.timezone.keep.calendarHint' | translate"
+                  nriTapTooltip
+                  [attr.aria-label]="'account.timezone.keep.about' | translate"
+                >
+                  <mat-icon aria-hidden="true">info</mat-icon>
+                </button>
+                <span class="nri-visually-hidden" id="keep-calendar-hint">{{
+                  'account.timezone.keep.calendarHint' | translate
+                }}</span>
+              </div>
             </div>
           }
-          <button mat-flat-button type="submit" [disabled]="busy()">
-            {{ 'common.save' | translate }}
-          </button>
+          <div class="tz-actions">
+            <button mat-flat-button type="submit" [disabled]="busy()">
+              {{ 'common.save' | translate }}
+            </button>
+            @if (deviceZone(); as device) {
+              <button
+                mat-stroked-button
+                type="button"
+                class="use-device-tz"
+                (click)="useDeviceZone()"
+              >
+                {{ 'account.timezone.useDevice' | translate: { tz: (device | tzLabel) } }}
+              </button>
+            }
+          </div>
         </form>
-        @if (deviceZone(); as device) {
-          <button mat-stroked-button type="button" class="use-device-tz" (click)="useDeviceZone()">
-            {{ 'account.timezone.useDevice' | translate: { tz: (device | tzLabel) } }}
-          </button>
-        }
         <div aria-live="polite">
           @if (timezoneMessage(); as msg) {
             <p class="nri-alert" role="alert">{{ msg.key | translate: msg.params }}</p>
