@@ -124,6 +124,7 @@ describe('GET /api/me', () => {
       staffPending: false,
       legalPending: ['terms', 'privacy'],
       defaultView: 'player',
+      hasRequests: false,
     });
     expect((await request(app).get('/api/me')).status).toBe(401);
   });

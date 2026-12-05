@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { type Observable, tap } from 'rxjs';
 import type {
   AdminPageDto,
   TesterReportCreatedDto,
@@ -8,6 +8,7 @@ import type {
   TesterReportInput,
   TesterReportStatus,
 } from '@nri/shared';
+import { AuthStore } from '../auth/auth.store';
 
 /**
  * Звіти тестувальників (лише dev-сервер; поза ним бекенд відповідає 404): подання — будь-хто,
@@ -16,9 +17,12 @@ import type {
 @Injectable({ providedIn: 'root' })
 export class TesterReportsApi {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthStore);
 
   submit(input: TesterReportInput): Observable<TesterReportCreatedDto> {
-    return this.http.post<TesterReportCreatedDto>('/api/tester-reports', input);
+    return this.http
+      .post<TesterReportCreatedDto>('/api/tester-reports', input)
+      .pipe(tap(() => this.auth.markHasRequests()));
   }
 
   list(
@@ -33,5 +37,10 @@ export class TesterReportsApi {
 
   markProcessed(id: number): Observable<TesterReportDto> {
     return this.http.post<TesterReportDto>(`/api/admin/tester-reports/${id}/processed`, {});
+  }
+
+  /** Відповідь авторові відгуку (План 63); заодно позначає опрацьованим. */
+  reply(id: number, reply: string): Observable<TesterReportDto> {
+    return this.http.post<TesterReportDto>(`/api/admin/tester-reports/${id}/reply`, { reply });
   }
 }

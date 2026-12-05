@@ -66,6 +66,12 @@
       } @else {
         <p class="nri-muted">{{ 'admin.complaints.noMessage' | translate }}</p>
       }
+      @if (c.reply) {
+        <div class="admin-reply">
+          <span class="nri-muted">{{ 'admin.reply.sent' | translate }}</span>
+          <p>{{ c.reply }}</p>
+        </div>
+      }
       @if (c.targetGame?.content; as content) {
         <div class="actions content-actions">
           @for (part of content.present; track part) {
@@ -78,6 +84,13 @@
               {{ 'admin.complaints.content.restore.' + part | translate }}
             </button>
           }
+        </div>
+      } @else {
+        <div class="actions">
+          <button mat-stroked-button type="button" class="reply" (click)="reply(c)">
+            <mat-icon aria-hidden="true">reply</mat-icon>
+            {{ (c.reply ? 'admin.reply.edit' : 'admin.reply.button') | translate }}
+          </button>
         </div>
       }
       @if (c.status === 'new') {

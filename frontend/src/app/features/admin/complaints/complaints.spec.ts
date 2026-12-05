@@ -41,6 +41,8 @@ const complaint = (id: number, targetUser: ComplaintDto['targetUser']): Complain
   resolvedBy: null,
   resolvedAt: null,
   sanctionId: null,
+  reply: null,
+  repliedAt: null,
   createdAt: '2026-11-24T10:00:00.000Z',
 });
 

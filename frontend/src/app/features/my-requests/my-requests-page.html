@@ -1,0 +1,132 @@
+<section class="nri-page my-requests">
+  <h1>{{ 'myRequests.title' | translate }}</h1>
+  <p class="nri-muted intro">{{ 'myRequests.intro' | translate }}</p>
+
+  @if (loadFailed()) {
+    <div class="nri-alert load-error" role="alert">
+      <span>{{ 'myRequests.loadError' | translate }}</span>
+      <button mat-stroked-button type="button" (click)="load()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (data(); as d) {
+    @if (d.appealsCount > 0) {
+      <p class="nri-notice appeals">
+        {{ 'myRequests.appeals' | translate }}
+        <a routerLink="/my-sanctions">{{ 'myRequests.appealsLink' | translate }}</a>
+      </p>
+    }
+    @if (d.complaints.length === 0 && d.testerReports.length === 0) {
+      <div class="nri-card empty">
+        <p>{{ 'myRequests.empty' | translate }}</p>
+      </div>
+    }
+
+    @if (d.complaints.length) {
+      <section class="group" aria-labelledby="my-complaints-title">
+        <h2 id="my-complaints-title">
+          {{ 'myRequests.complaints' | translate }}
+          <span class="count">({{ d.complaints.length }})</span>
+        </h2>
+        <ul class="list">
+          @for (c of d.complaints; track c.id) {
+            <li
+              class="nri-card request"
+              tabindex="-1"
+              [id]="'complaint-' + c.id"
+              [class.focused]="focused() === 'complaint-' + c.id"
+              [attr.data-complaint]="c.id"
+            >
+              <div class="head">
+                <h3>{{ 'moderation.reasons.' + c.reason | translate }}</h3>
+                <span class="status" [attr.data-status]="c.status">{{
+                  'myRequests.complaintStatus.' + c.status | translate
+                }}</span>
+                <span class="nri-muted date">{{ when(c.createdAt) }}</span>
+              </div>
+              <p class="target">
+                @if (c.targetUser; as u) {
+                  {{ 'myRequests.aboutUser' | translate }}
+                  @if (u.nickname) {
+                    <a [routerLink]="['/users', u.publicId]">{{ u.nickname }}</a>
+                  } @else {
+                    <span class="nri-muted">{{ 'user.deleted' | translate }}</span>
+                  }
+                } @else if (c.targetGame; as g) {
+                  {{ 'myRequests.aboutGame' | translate }}
+                  @if (g.title) {
+                    <a [routerLink]="['/games', g.id]">«{{ g.title }}»</a>
+                  } @else {
+                    <span class="nri-muted">{{ 'myRequests.gameGone' | translate }}</span>
+                  }
+                }
+              </p>
+              @if (c.message) {
+                <p class="own">{{ c.message }}</p>
+              }
+              @if (c.reply) {
+                <div class="reply">
+                  <p class="reply-head">
+                    <mat-icon aria-hidden="true">forum</mat-icon>
+                    {{ 'myRequests.reply' | translate }}
+                    @if (c.repliedAt) {
+                      <span class="nri-muted">{{ when(c.repliedAt) }}</span>
+                    }
+                  </p>
+                  <p class="reply-text">{{ c.reply }}</p>
+                </div>
+              } @else if (c.status === 'new') {
+                <p class="nri-muted waiting">{{ 'myRequests.waiting' | translate }}</p>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (d.testerReports.length) {
+      <section class="group" aria-labelledby="my-reports-title">
+        <h2 id="my-reports-title">
+          {{ 'myRequests.reports' | translate }}
+          <span class="count">({{ d.testerReports.length }})</span>
+        </h2>
+        <ul class="list">
+          @for (r of d.testerReports; track r.id) {
+            <li
+              class="nri-card request"
+              tabindex="-1"
+              [id]="'report-' + r.id"
+              [class.focused]="focused() === 'report-' + r.id"
+              [attr.data-report]="r.id"
+            >
+              <div class="head">
+                <h3>{{ 'testerReport.kinds.' + r.kind | translate }}</h3>
+                <span class="status" [attr.data-status]="r.status">{{
+                  'myRequests.reportStatus.' + r.status | translate
+                }}</span>
+                <span class="nri-muted date">{{ when(r.createdAt) }}</span>
+              </div>
+              <p class="own">{{ r.text }}</p>
+              @if (r.reply) {
+                <div class="reply">
+                  <p class="reply-head">
+                    <mat-icon aria-hidden="true">forum</mat-icon>
+                    {{ 'myRequests.reply' | translate }}
+                    @if (r.repliedAt) {
+                      <span class="nri-muted">{{ when(r.repliedAt) }}</span>
+                    }
+                  </p>
+                  <p class="reply-text">{{ r.reply }}</p>
+                </div>
+              } @else if (r.status === 'new') {
+                <p class="nri-muted waiting">{{ 'myRequests.waiting' | translate }}</p>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</section>

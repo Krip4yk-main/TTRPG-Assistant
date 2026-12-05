@@ -196,6 +196,10 @@ export function renderNotification(
     if (kind === 'session.rsvp_declined' && (params.count ?? 0) > 0) {
       key = 'notify.session.rsvp_declined_many';
     }
+    // Скаргу розглянуто з поясненням адміністрації (сам текст — на «Моїх зверненнях»).
+    if (kind === 'complaint.resolved' && params.replied === true) {
+      key = 'notify.complaint.resolved_replied';
+    }
     // Зведення модерації: лише ненульові частини (у старих зведеннях `appeals`, `texts` немає).
     if (kind === 'moderation.digest') {
       const part = [

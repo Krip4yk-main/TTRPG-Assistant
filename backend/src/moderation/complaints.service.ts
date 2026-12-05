@@ -1,6 +1,7 @@
 import { and, count, desc, eq, inArray, lt, not, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import {
+  adminReplySchema,
   complaintActionSchema,
   complaintDismissSchema,
   complaintInputSchema,
@@ -262,6 +263,8 @@ export function toComplaintDto(
     resolvedBy: c.resolvedBy !== null && r.resolver ? r.resolver : null,
     resolvedAt: c.resolvedAt ? c.resolvedAt.toISOString() : null,
     sanctionId: c.sanctionId,
+    reply: c.reply,
+    repliedAt: c.repliedAt ? c.repliedAt.toISOString() : null,
     createdAt: c.createdAt.toISOString(),
   };
 }
@@ -347,7 +350,8 @@ export async function countVisibleComplaints(
  * Скарга під блокуванням; роль діяча — з БД (без права → 403); невидима для ролі чи відсутня →
  * 404; вже розглянута → 409.
  */
-async function lockNew(tx: Tx, viewer: StaffViewer, id: number) {
+/** Скарга, видима персоналу `viewer`, під блокуванням; `requireNew` — ще не розглянута (інакше 409). */
+async function lockNew(tx: Tx, viewer: StaffViewer, id: number, requireNew = true) {
   const [c] = await tx
     .select({
       id: complaints.id,
@@ -378,28 +382,36 @@ async function lockNew(tx: Tx, viewer: StaffViewer, id: number) {
   const role = await actorRole(tx, viewer.userId);
   assertCan(role, 'complaints.review');
   if (!complaintVisibleTo(role, targetRole)) throw new AppError(404, 'NOT_FOUND');
-  if (c.status !== 'new') throw new AppError(409, 'COMPLAINT_RESOLVED');
+  if (requireNew && c.status !== 'new') throw new AppError(409, 'COMPLAINT_RESOLVED');
   return c;
 }
 
-/** «Скаргу розглянуто» скаржнику — без цілі, рішення й санкції (анонімність і стислість). */
+/**
+ * Скаржнику — «скаргу розглянуто» (чи «адміністрація відповіла» на вже розглянуту) без цілі,
+ * рішення й санкції (анонімність і стислість); текст відповіді — на «Моїх зверненнях».
+ */
 async function notifyReporter(
   deps: Pick<AppDeps, 'env'>,
   tx: Tx,
   reporterId: number,
   complaintId: number,
+  kind: 'resolved' | 'replied' = 'resolved',
+  replied = false,
 ): Promise<NotificationRow | null> {
   const [u] = await tx.select({ status: users.status }).from(users).where(eq(users.id, reporterId));
   if (u?.status !== 'active') return null;
   return createNotification(deps, tx, {
     userId: reporterId,
-    type: 'complaint.resolved',
+    type: kind === 'resolved' ? 'complaint.resolved' : 'complaint.replied',
     category: 'moderation',
-    params: {},
+    params: { complaintId, ...(replied ? { replied: true } : {}) },
     entityType: 'complaint',
     entityId: complaintId,
   });
 }
+
+/** Зміни для запису відповіді (порожня — без змін). */
+const replyFields = (reply: string | undefined) => (reply ? { reply, repliedAt: new Date() } : {});
 
 async function complaintDto(db: DbLike, id: number, viewer: StaffViewer): Promise<ComplaintDto> {
   const [r] = await baseQuery(db).where(eq(complaints.id, id));
@@ -414,12 +426,17 @@ export async function dismissComplaint(
   body: unknown,
 ): Promise<ComplaintDto> {
   assertCan(viewer.role, 'complaints.review');
-  const { note } = complaintDismissSchema.parse(body);
+  const { note, reply } = complaintDismissSchema.parse(body);
   const { dto, row } = await deps.db.transaction(async (tx) => {
     const c = await lockNew(tx, viewer, id);
     await tx
       .update(complaints)
-      .set({ status: 'dismissed', resolvedBy: viewer.userId, resolvedAt: new Date() })
+      .set({
+        status: 'dismissed',
+        resolvedBy: viewer.userId,
+        resolvedAt: new Date(),
+        ...replyFields(reply),
+      })
       .where(eq(complaints.id, id));
     await writeLog(tx, {
       actorId: viewer.userId,
@@ -427,8 +444,41 @@ export async function dismissComplaint(
       targetType: 'complaint',
       targetId: id,
       reason: note ?? null,
+      ...(reply ? { meta: { reply } } : {}),
     });
-    const row = await notifyReporter(deps, tx, c.reporterId, id);
+    const row = await notifyReporter(deps, tx, c.reporterId, id, 'resolved', !!reply);
+    return { dto: await complaintDto(tx, id, viewer), row };
+  });
+  if (row) emitNotificationsNew(deps, [row]);
+  return dto;
+}
+
+/**
+ * `POST /api/admin/complaints/:id/reply {reply}` (План 63): відповідь скаржнику на вже розглянуту
+ * скаргу (дописати чи змінити); журнал; скаржнику — `complaint.replied`. Нерозглянута — 409
+ * (відповідь дається разом із рішенням).
+ */
+export async function replyComplaint(
+  deps: AppDeps,
+  viewer: StaffViewer,
+  id: number,
+  body: unknown,
+): Promise<ComplaintDto> {
+  assertCan(viewer.role, 'complaints.review');
+  const { reply } = adminReplySchema.parse(body);
+  const { dto, row } = await deps.db.transaction(async (tx) => {
+    const c = await lockNew(tx, viewer, id, false);
+    if (c.status === 'new') throw new AppError(409, 'COMPLAINT_NOT_RESOLVED');
+    await tx.update(complaints).set(replyFields(reply)).where(eq(complaints.id, id));
+    await writeLog(tx, {
+      actorId: viewer.userId,
+      action: 'complaint.reply',
+      targetType: 'complaint',
+      targetId: id,
+      reason: null,
+      meta: { reply },
+    });
+    const row = await notifyReporter(deps, tx, c.reporterId, id, 'replied');
     return { dto: await complaintDto(tx, id, viewer), row };
   });
   if (row) emitNotificationsNew(deps, [row]);
@@ -459,7 +509,7 @@ export async function actionComplaint(
   body: unknown,
 ): Promise<ComplaintDto> {
   assertCan(viewer.role, 'complaints.review');
-  const { sanction } = complaintActionSchema.parse(body);
+  const { sanction, reply } = complaintActionSchema.parse(body);
   // Бан: ігри для блокування — до транзакції (див. `leave-cascade.ts`); ціль скарги незмінна.
   const candidates = sanction.type === 'global_ban' ? await banCandidates(deps.db, id) : undefined;
   const { dto, row, afterCommit } = await deps.db.transaction(async (tx) => {
@@ -488,6 +538,7 @@ export async function actionComplaint(
         resolvedBy: viewer.userId,
         resolvedAt: new Date(),
         sanctionId: s.id,
+        ...replyFields(reply),
       })
       .where(eq(complaints.id, id));
     await writeLog(tx, {
@@ -496,9 +547,9 @@ export async function actionComplaint(
       targetType: 'complaint',
       targetId: id,
       reason: null,
-      meta: { sanctionId: s.id },
+      meta: { sanctionId: s.id, ...(reply ? { reply } : {}) },
     });
-    const row = await notifyReporter(deps, tx, c.reporterId, id);
+    const row = await notifyReporter(deps, tx, c.reporterId, id, 'resolved', !!reply);
     return { dto: await complaintDto(tx, id, viewer), row, afterCommit };
   });
   // Побічні ефекти санкції (сесії, каскад, пінги) — лише після коміту скарги.

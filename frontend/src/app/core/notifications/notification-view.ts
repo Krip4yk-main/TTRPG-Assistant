@@ -298,6 +298,11 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     if (p.part) view.key = `notifications.${n.type}_${p.part}`;
     if (reason) view.reason = { code: null, text: reason };
     view.icon = n.type === 'game.content_removed' ? 'hide_source' : 'restore_page';
+  } else if (n.type === 'complaint.resolved' && p.replied === true) {
+    // Розглянуто з поясненням адміністрації (текст — на «Моїх зверненнях»).
+    view.key = 'notifications.complaint.resolved_replied';
+  } else if (n.type === 'complaint.replied' || n.type === 'tester.replied') {
+    view.icon = 'forum';
   } else if (n.type === 'tester.report') {
     // Звіт тестувальника (dev-сервер) — веде до «Звітів тестерів» в адмінці.
     view.icon = 'bug_report';

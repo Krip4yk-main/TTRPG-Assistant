@@ -26,6 +26,8 @@ const render = (kind: string, p: NotificationParams = base, b: TelegramButton[] 
 describe('renderNotification', () => {
   const MODERATION = [
     'complaint.resolved',
+    'complaint.replied',
+    'tester.replied',
     'moderation.digest',
     'sanction.imposed',
     'sanction.lifted',
@@ -85,7 +87,7 @@ describe('renderNotification', () => {
     expect(resolved.text.split('\n')).toEqual([
       '🛡️ Вашу скаргу розглянуто. Дякуємо, що допомагаєте зберігати спільноту безпечною!',
       '',
-      'Детальніше: https://nri.example/',
+      'Детальніше: https://nri.example/my-requests',
     ]);
     expect(resolved.keyboard).toBeUndefined();
     const digest = render('moderation.digest', { count: 4 });
@@ -192,6 +194,19 @@ describe('renderNotification', () => {
     expect(render('appeal.decided', {}).text).toContain(
       'Вашу апеляцію на обмеження «обмеження» розглянуто.',
     );
+  });
+
+  it('replies of the administration (План 63): the text is on «Мої звернення», with a link there', () => {
+    const resolved = render('complaint.resolved', { complaintId: 7, replied: true });
+    expect(resolved.text).toContain('написала вам пояснення');
+    expect(resolved.text).toContain(`${SITE}my-requests?complaint=7`);
+    expect(render('complaint.resolved', { complaintId: 7 }).text).not.toContain('пояснення');
+    expect(render('complaint.replied', { complaintId: 7 }).text).toContain(
+      'відповіла на вашу скаргу',
+    );
+    const tester = render('tester.replied', { testerReportId: 3 });
+    expect(tester.text).toContain('відгук про сайт');
+    expect(tester.text).toContain(`${SITE}my-requests?report=3`);
   });
 
   it('every NotificationType has a uk.json template', () => {

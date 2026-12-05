@@ -37,8 +37,10 @@ export interface SanctionDialogData {
   gmOfGame?: string;
   /** Обмежити вибір типів (напр. видаленому акаунту — лише бан). */
   types?: readonly SanctionType[];
-  /** Запит; помилки показуються в діалозі. */
-  submit: (input: SanctionInput) => Observable<unknown>;
+  /** Друге поле «Відповідь автору» скарги (бачить лише скаржник, План 63). */
+  replyField?: boolean;
+  /** Запит (з `replyField` — і відповідь, порожня → `undefined`); помилки показуються в діалозі. */
+  submit: (input: SanctionInput, reply?: string) => Observable<unknown>;
 }
 
 function trimmedRequired(control: AbstractControl<string>): ValidationErrors | null {
@@ -86,7 +88,12 @@ export class SanctionDialog {
       nonNullable: true,
       validators: [trimmedRequired, Validators.maxLength(MODERATION_TEXT_MAX)],
     }),
+    reply: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(MODERATION_TEXT_MAX)],
+    }),
   });
+  protected readonly reply = this.form.controls.reply;
   private readonly reasonValue = toSignal(this.form.controls.reason.valueChanges, {
     initialValue: '',
   });
@@ -110,7 +117,10 @@ export class SanctionDialog {
     this.submitting.set(true);
     try {
       const result = await firstValueFrom(
-        this.data.submit({ type: v.type!, duration: v.duration, reason: v.reason.trim() }),
+        this.data.submit(
+          { type: v.type!, duration: v.duration, reason: v.reason.trim() },
+          v.reply.trim() || undefined,
+        ),
       );
       this.ref.close(result);
     } catch (err) {

@@ -57,6 +57,7 @@ export const ERROR_CODES = [
   'MODERATION_FORBIDDEN',
   'COMPLAINT_NOT_ALLOWED',
   'COMPLAINT_RESOLVED',
+  'COMPLAINT_NOT_RESOLVED',
   'COMPLAINT_DUPLICATE',
   'CONTENT_REMOVED',
   /** У «Спільному часі» вже найбільше відповідей. */

@@ -63,6 +63,11 @@ export interface MeDto {
   legalPending?: AcceptedLegalDoc[];
   /** «Вид за замовчуванням»: з яким видом відкривається нова вкладка. */
   defaultView: ViewMode;
+  /**
+   * Людина хоч раз подавала скаргу чи відгук про сайт — у меню є «Мої звернення» (План 63).
+   * Немає поля — старий бекенд.
+   */
+  hasRequests?: boolean;
 }
 
 /** `PATCH /api/me/default-view` → `MeDto`. */

@@ -31,8 +31,15 @@ export interface TextDialogData {
   noInput?: boolean;
   confirm: string;
   danger?: boolean;
-  /** Запит із текстом (порожній після trim → `undefined`); помилки — у діалозі. */
-  submit: (text: string | undefined) => Observable<unknown>;
+  /** Початковий текст поля (напр. наявна відповідь, яку змінюють). */
+  initial?: string;
+  /** Друге поле «Відповідь автору» (бачить лише автор звернення, План 63). */
+  replyField?: boolean;
+  /**
+   * Запит із текстом і (з `replyField`) відповіддю авторові (порожні після trim → `undefined`);
+   * помилки — у діалозі.
+   */
+  submit: (text: string | undefined, reply?: string) => Observable<unknown>;
 }
 
 function trimmedRequired(control: AbstractControl<string>): ValidationErrors | null {
@@ -63,14 +70,18 @@ export class TextDialog {
   private readonly ref = inject<MatDialogRef<TextDialog, unknown>>(MatDialogRef);
 
   protected readonly max = MODERATION_TEXT_MAX;
-  protected readonly text = new FormControl('', {
+  protected readonly text = new FormControl(this.data.initial ?? '', {
     nonNullable: true,
     validators: [
       ...(this.data.required ? [trimmedRequired] : []),
       Validators.maxLength(MODERATION_TEXT_MAX),
     ],
   });
-  protected readonly form = new FormGroup({ text: this.text });
+  protected readonly reply = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.maxLength(MODERATION_TEXT_MAX)],
+  });
+  protected readonly form = new FormGroup({ text: this.text, reply: this.reply });
   private readonly value = toSignal(this.text.valueChanges, { initialValue: '' });
   protected readonly length = computed(() => this.value().length);
 
@@ -80,14 +91,15 @@ export class TextDialog {
   protected async submit(): Promise<void> {
     if (this.submitting()) return;
     this.error.set(null);
-    if (this.text.invalid) {
-      this.text.markAsTouched();
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
       return;
     }
     const text = this.text.value.trim();
+    const reply = this.reply.value.trim();
     this.submitting.set(true);
     try {
-      this.ref.close(await firstValueFrom(this.data.submit(text || undefined)));
+      this.ref.close(await firstValueFrom(this.data.submit(text || undefined, reply || undefined)));
     } catch (err) {
       const { status, code } = toApiError(err);
       if (status === 409) {

@@ -126,6 +126,8 @@ export const NOTIFICATION_TYPES = [
   'rating.member_left',
   'rating.deadline',
   'complaint.resolved',
+  'complaint.replied',
+  'tester.replied',
   'moderation.digest',
   'sanction.imposed',
   'sanction.lifted',
@@ -180,6 +182,11 @@ export interface NotificationActor {
  * Набір полів залежить від типу; відсутні поля не передаються.
  */
 export interface NotificationParams {
+  /** «Мої звернення» (План 63): скарга чи відгук про сайт, на які відповіли. */
+  complaintId?: number;
+  testerReportId?: number;
+  /** `complaint.resolved`: адміністрація додала відповідь (текст — на «Моїх зверненнях»). */
+  replied?: boolean;
   gameId?: number;
   /** Назва гри на момент створення сповіщення. */
   gameTitle?: string | null;
@@ -432,7 +439,13 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
     if (!p.count && p.appeals) return '/admin/appeals';
     return !p.count && p.texts ? '/admin/texts' : '/admin/complaints';
   }
-  if (type === 'complaint.resolved') return '/';
+  // Розгляд і відповіді на звернення — на «Мої звернення», до самого звернення.
+  if (type === 'complaint.resolved' || type === 'complaint.replied') {
+    return p.complaintId ? `/my-requests?complaint=${p.complaintId}` : '/my-requests';
+  }
+  if (type === 'tester.replied') {
+    return p.testerReportId ? `/my-requests?report=${p.testerReportId}` : '/my-requests';
+  }
   if (type === 'achievement.earned') return '/achievements';
   if (type === 'game.invited') return p.gameId ? `/games/${p.gameId}` : '/looking';
   if (type === 'year.recap') return p.year ? `/chronicle?year=${p.year}` : '/chronicle';

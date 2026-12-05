@@ -294,6 +294,8 @@ describe('GET /api/admin/complaints — staff queue visibility', () => {
       resolvedBy: null,
       resolvedAt: null,
       sanctionId: null,
+      reply: null,
+      repliedAt: null,
       createdAt: expect.any(String),
     });
     expect(game.targetUser).toBeNull();
@@ -383,7 +385,8 @@ describe('POST /api/admin/complaints/:id/dismiss | action', () => {
         userId: reporter.id,
         type: 'complaint.resolved',
         category: 'moderation',
-        payload: {},
+        // Лише id скарги (для посилання на «Мої звернення») — без цілі й рішення.
+        payload: { complaintId: id },
       }),
     ]);
     // Telegram за замовчуванням увімкнено для категорії moderation.
@@ -421,7 +424,9 @@ describe('POST /api/admin/complaints/:id/dismiss | action', () => {
       .select()
       .from(notifications)
       .where(eq(notifications.type, 'complaint.resolved'));
-    expect(notes).toEqual([expect.objectContaining({ userId: reporter.id, payload: {} })]);
+    expect(notes).toEqual([
+      expect.objectContaining({ userId: reporter.id, payload: { complaintId: id } }),
+    ]);
     const again = await action(id, mod.cookie, { sanction });
     expect(again.status).toBe(409);
     expect(await db.select().from(sanctions)).toHaveLength(1);
@@ -523,7 +528,11 @@ describe('POST /api/admin/complaints/:id/dismiss | action', () => {
     // Сповіщення скаржнику — без цілі й санкції.
     const mine = await call('get', '/api/me/notifications', reporter.cookie);
     expect(mine.body.items).toEqual([
-      expect.objectContaining({ type: 'complaint.resolved', params: {}, link: '/' }),
+      expect.objectContaining({
+        type: 'complaint.resolved',
+        params: { complaintId: expect.any(Number) },
+        link: expect.stringMatching(/^\/my-requests\?complaint=\d+$/),
+      }),
     ]);
     expect(JSON.stringify(mine.body)).not.toContain(target.publicId);
   });

@@ -158,6 +158,13 @@
           <mat-icon aria-hidden="true">menu_book</mat-icon>
           <span>{{ 'chronicle.title' | translate }}</span>
         </a>
+        <!-- «Мої звернення» — лише тим, хто щось подавав (План 63). -->
+        @if (me.hasRequests) {
+          <a mat-menu-item routerLink="/my-requests">
+            <mat-icon aria-hidden="true">forum</mat-icon>
+            <span>{{ 'myRequests.title' | translate }}</span>
+          </a>
+        }
         <a mat-menu-item routerLink="/account">
           <mat-icon aria-hidden="true">settings</mat-icon>
           <span>{{ 'shell.account' | translate }}</span>

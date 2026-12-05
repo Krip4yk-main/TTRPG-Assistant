@@ -4,6 +4,7 @@ import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import {
   actionComplaint,
+  replyComplaint,
   dismissComplaint,
   listComplaints,
   submitComplaint,
@@ -38,6 +39,9 @@ export function adminComplaintsRouter(deps: AppDeps): Router {
   });
   router.post('/:id/action', async (req, res) => {
     res.json(await actionComplaint(deps, viewerOf(req), idOf(req), req.body));
+  });
+  router.post('/:id/reply', async (req, res) => {
+    res.json(await replyComplaint(deps, viewerOf(req), idOf(req), req.body));
   });
   return router;
 }

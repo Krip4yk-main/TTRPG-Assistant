@@ -178,6 +178,12 @@ export class AuthStore {
    * не мають лишатися. Інший акаунт замість поточного (вхід чи відновлення без виходу): сокет
    * перепідключається з новою сесією, решта вкладок перевіряє свою.
    */
+  /** Людина щойно подала скаргу чи відгук: у меню з'являються «Мої звернення» (План 63). */
+  markHasRequests(): void {
+    const me = this.state();
+    if (me && !me.hasRequests) this.state.set({ ...me, hasRequests: true });
+  }
+
   setMe(me: MeDto | null): void {
     const previous = this.state();
     const switched = !!me && !!previous && me.publicId !== previous.publicId;

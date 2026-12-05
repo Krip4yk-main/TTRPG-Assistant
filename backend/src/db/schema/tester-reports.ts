@@ -39,6 +39,9 @@ export const testerReports = mysqlTable(
     status: mysqlEnum('status', STATUSES).notNull().default('new'),
     processedBy: id('processed_by').references(() => users.id, { onDelete: 'set null' }),
     processedAt: datetime('processed_at', { fsp: 3 }),
+    /** Відповідь адміністрації авторові (План 63); бачить лише автор на «Моїх зверненнях». */
+    reply: varchar('reply', { length: 2000 }),
+    repliedAt: datetime('replied_at', { fsp: 3 }),
     createdAt: datetime('created_at', { fsp: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP(3)`),

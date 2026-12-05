@@ -1,0 +1,129 @@
+:host {
+  display: block;
+}
+
+.intro {
+  margin: 0 0 var(--nri-space-lg);
+}
+
+.group {
+  margin-bottom: var(--nri-space-xl);
+
+  h2 {
+    margin: 0 0 var(--nri-space-md);
+  }
+
+  .count {
+    color: var(--nri-text-muted);
+    font-family: var(--nri-font-body);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+
+  p {
+    margin: 0;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  // Звернення з посилання сповіщення.
+  &.focused {
+    outline: 2px solid var(--nri-accent);
+    outline-offset: 2px;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--nri-space-xs) var(--nri-space-md);
+
+  h3 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .date {
+    margin-left: auto;
+    font-size: 0.85rem;
+  }
+}
+
+.status {
+  padding: 0 var(--nri-space-sm);
+  border: 1px solid var(--nri-border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+
+.own {
+  padding: var(--nri-space-sm) var(--nri-space-md);
+  border-left: 3px solid var(--nri-border);
+  border-radius: var(--nri-radius-sm);
+  background: var(--nri-surface-sunken);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+// Відповідь адміністрації — виділена.
+.reply {
+  padding: var(--nri-space-sm) var(--nri-space-md);
+  border-left: 3px solid var(--nri-accent);
+  border-radius: var(--nri-radius-sm);
+  background: color-mix(in srgb, var(--nri-accent) 10%, var(--nri-surface));
+}
+
+.reply-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+  font-weight: 600;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+
+  .nri-muted {
+    font-weight: 400;
+    font-size: 0.85rem;
+  }
+}
+
+.reply-text {
+  margin-top: var(--nri-space-xs) !important;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+}
+
+.empty p {
+  margin: 0;
+}

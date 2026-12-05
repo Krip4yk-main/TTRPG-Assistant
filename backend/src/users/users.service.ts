@@ -79,6 +79,7 @@ import {
 import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
 import { applyLimitsConsent, legalState, recordRegistration } from './legal.service.js';
+import { hasRequests } from './my-requests.service.js';
 import { assertUpdated, liveUser } from './live-account.js';
 import { clearGameContacts, gamesWithContacts } from './game-contacts.js';
 import { assertNicknameNotReserved } from './nickname.js';
@@ -156,6 +157,7 @@ export async function getMe(deps: Pick<AppDeps, 'db'>, userId: number): Promise<
     myLimits: u.myLimits,
     ...(await legalState(db, userId, u.role)),
     defaultView: u.defaultView,
+    hasRequests: await hasRequests(db, userId),
   };
 }
 

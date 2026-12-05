@@ -95,7 +95,22 @@ export class AdminComplaints {
       label: 'admin.note',
       required: false,
       confirm: 'admin.complaints.dismiss',
-      submit: (note) => this.api.dismissComplaint(c.id, note),
+      replyField: true,
+      submit: (note, reply) => this.api.dismissComplaint(c.id, note, reply),
+    });
+    await this.settle(saved);
+  }
+
+  /** Відповідь скаржнику на вже розглянуту скаргу: дописати чи змінити (План 63). */
+  protected async reply(c: ComplaintDto): Promise<void> {
+    const saved = await openTextDialog<ComplaintDto>(this.dialog, {
+      title: 'admin.reply.title',
+      text: 'admin.reply.complaintText',
+      label: 'admin.reply.label',
+      required: true,
+      initial: c.reply ?? '',
+      confirm: 'admin.reply.send',
+      submit: (reply) => this.api.replyComplaint(c.id, reply!),
     });
     await this.settle(saved);
   }
@@ -114,7 +129,8 @@ export class AdminComplaints {
       actorRole: this.myRole(),
       gmOfGame: c.targetGame?.title,
       types,
-      submit: (sanction) => this.api.actionComplaint(c.id, sanction),
+      replyField: true,
+      submit: (sanction, reply) => this.api.actionComplaint(c.id, sanction, reply),
     });
     await this.settle(saved);
   }

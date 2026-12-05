@@ -16,6 +16,7 @@ const KNOWN_ACTIONS = new Set([
   'achievement.revoke',
   'achievement.restore',
   'complaint.action',
+  'complaint.reply',
   'appeal.accept',
   'appeal.reject',
   'rating.hide_text',

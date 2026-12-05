@@ -70,8 +70,14 @@
           </div>
         }
       </dl>
-      @if (r.status === 'new') {
-        <div class="actions">
+      @if (r.reply) {
+        <div class="admin-reply">
+          <span class="nri-muted">{{ 'admin.reply.sent' | translate }}</span>
+          <p>{{ r.reply }}</p>
+        </div>
+      }
+      <div class="actions">
+        @if (r.status === 'new') {
           <button
             mat-flat-button
             type="button"
@@ -82,8 +88,15 @@
             <mat-icon aria-hidden="true">done</mat-icon>
             {{ 'admin.testerReports.markProcessed' | translate }}
           </button>
-        </div>
-      }
+        }
+        <!-- Відповідати можна лише людині з акаунтом (гість на dev-сервері — ні). -->
+        @if (r.reporter) {
+          <button mat-stroked-button type="button" class="reply" (click)="reply(r)">
+            <mat-icon aria-hidden="true">reply</mat-icon>
+            {{ (r.reply ? 'admin.reply.edit' : 'admin.reply.button') | translate }}
+          </button>
+        }
+      </div>
     </li>
   }
 </ul>

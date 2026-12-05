@@ -89,11 +89,11 @@ describe('SanctionDialog', () => {
     await typeReason('  Спам заявками  ');
     el.querySelector<HTMLButtonElement>('button.send')!.click();
     await settle();
-    expect(submit).toHaveBeenCalledWith({
-      type: 'application_limit',
-      duration: '30d',
-      reason: 'Спам заявками',
-    });
+    // Без поля «Відповідь автору» — друга частина запиту порожня.
+    expect(submit).toHaveBeenCalledWith(
+      { type: 'application_limit', duration: '30d', reason: 'Спам заявками' },
+      undefined,
+    );
     expect(close).toHaveBeenCalledWith(
       expect.objectContaining({ id: 1, type: 'application_limit' }),
     );
@@ -104,7 +104,7 @@ describe('SanctionDialog', () => {
     await typeReason('Ухилення');
     el.querySelector<HTMLButtonElement>('button.send')!.click();
     await settle();
-    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ type: 'global_ban' }));
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ type: 'global_ban' }), undefined);
   });
 
   it('server errors stay in the dialog', async () => {

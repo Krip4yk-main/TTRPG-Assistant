@@ -192,6 +192,13 @@ export const routes: Routes = [
       import('./features/chronicle/chronicle-page/chronicle-page').then((m) => m.ChroniclePage),
   },
   {
+    path: 'my-requests',
+    canActivate: [activeGuard],
+    title: 'titles.myRequests',
+    loadComponent: () =>
+      import('./features/my-requests/my-requests-page').then((m) => m.MyRequestsPage),
+  },
+  {
     path: 'profile/edit',
     canActivate: [activeGuard],
     title: 'titles.profileEdit',

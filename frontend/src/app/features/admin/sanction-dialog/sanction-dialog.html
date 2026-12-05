@@ -49,6 +49,23 @@
       }
     </mat-form-field>
 
+    @if (data.replyField) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reply-field">
+        <mat-label>{{ 'admin.reply.label' | translate }}</mat-label>
+        <textarea
+          matInput
+          class="reply"
+          rows="3"
+          [formControl]="reply"
+          [attr.maxlength]="max"
+        ></textarea>
+        <mat-hint>{{ 'admin.reply.hint' | translate }}</mat-hint>
+        @if (reply.hasError('maxlength')) {
+          <mat-error>{{ 'moderation.tooLong' | translate: { max: max } }}</mat-error>
+        }
+      </mat-form-field>
+    }
+
     @if (isBan()) {
       <p class="nri-alert ban-note">{{ 'admin.sanction.banNote' | translate }}</p>
     }

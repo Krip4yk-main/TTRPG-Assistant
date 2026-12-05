@@ -83,12 +83,17 @@ export class AdminApi {
     return this.http.post<GameContentDto>(`/api/admin/games/${id}/content/restore`, { part });
   }
 
-  dismissComplaint(id: number, note?: string): Observable<ComplaintDto> {
-    return this.http.post<ComplaintDto>(`/api/admin/complaints/${id}/dismiss`, { note });
+  dismissComplaint(id: number, note?: string, reply?: string): Observable<ComplaintDto> {
+    return this.http.post<ComplaintDto>(`/api/admin/complaints/${id}/dismiss`, { note, reply });
   }
 
-  actionComplaint(id: number, sanction: SanctionInput): Observable<ComplaintDto> {
-    return this.http.post<ComplaintDto>(`/api/admin/complaints/${id}/action`, { sanction });
+  /** Відповідь скаржнику на вже розглянуту скаргу (План 63). */
+  replyComplaint(id: number, reply: string): Observable<ComplaintDto> {
+    return this.http.post<ComplaintDto>(`/api/admin/complaints/${id}/reply`, { reply });
+  }
+
+  actionComplaint(id: number, sanction: SanctionInput, reply?: string): Observable<ComplaintDto> {
+    return this.http.post<ComplaintDto>(`/api/admin/complaints/${id}/action`, { sanction, reply });
   }
 
   users(filters: Partial<AdminUserFilters>, cursor?: number | null): Observable<AdminUsersPageDto> {

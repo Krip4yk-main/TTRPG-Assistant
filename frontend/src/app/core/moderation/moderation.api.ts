@@ -1,12 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { type Observable, tap } from 'rxjs';
 import type {
   ComplaintCreatedDto,
   ComplaintInput,
   MySanctionDto,
   SanctionAppealInput,
 } from '@nri/shared';
+import { AuthStore } from '../auth/auth.store';
 
 /**
  * Модерація з боку користувача: скарга (`POST /api/complaints`; 403 `COMPLAINT_NOT_ALLOWED` —
@@ -16,9 +17,12 @@ import type {
 @Injectable({ providedIn: 'root' })
 export class ModerationApi {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthStore);
 
   complain(input: ComplaintInput): Observable<ComplaintCreatedDto> {
-    return this.http.post<ComplaintCreatedDto>('/api/complaints', input);
+    return this.http
+      .post<ComplaintCreatedDto>('/api/complaints', input)
+      .pipe(tap(() => this.auth.markHasRequests()));
   }
 
   mySanctions(): Observable<MySanctionDto[]> {

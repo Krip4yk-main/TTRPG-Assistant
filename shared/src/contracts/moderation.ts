@@ -197,12 +197,23 @@ export const sanctionAppealInputSchema = z.object({ message: requiredText }).str
 export type SanctionAppealInput = z.input<typeof sanctionAppealInputSchema>;
 
 /** `POST /api/admin/complaints/:id/dismiss`. */
-export const complaintDismissSchema = z.object({ note: optionalText }).strict();
+export const complaintDismissSchema = z
+  .object({ note: optionalText, reply: optionalText })
+  .strict();
 export type ComplaintDismissInput = z.input<typeof complaintDismissSchema>;
 
 /** `POST /api/admin/complaints/:id/action`. */
-export const complaintActionSchema = z.object({ sanction: sanctionInputSchema }).strict();
+export const complaintActionSchema = z
+  .object({ sanction: sanctionInputSchema, reply: optionalText })
+  .strict();
 export type ComplaintActionInput = z.input<typeof complaintActionSchema>;
+
+/**
+ * Відповідь адміністрації авторові звернення (План 63): `POST /api/admin/complaints/:id/reply`,
+ * `POST /api/admin/tester-reports/:id/reply`. Можна дописати чи змінити й після розгляду.
+ */
+export const adminReplySchema = z.object({ reply: requiredText }).strict();
+export type AdminReplyInput = z.input<typeof adminReplySchema>;
 
 /** `POST /api/admin/sanctions/:id/lift`. */
 export const sanctionLiftSchema = z.object({ note: optionalText }).strict();
@@ -252,6 +263,9 @@ export interface ComplaintDto {
   /** ISO 8601 UTC. */
   resolvedAt: string | null;
   sanctionId: number | null;
+  /** Відповідь адміністрації скаржнику (План 63). */
+  reply: string | null;
+  repliedAt: string | null;
   createdAt: string;
 }
 

@@ -29,6 +29,8 @@ describe('notification contracts', () => {
       // Анонімно: подія в журналі не пишеться (хто натиснув, не зберігається).
       'session.x_card',
       'complaint.resolved',
+      'complaint.replied',
+      'tester.replied',
       'moderation.digest',
       'sanction.imposed',
       'sanction.lifted',
@@ -186,7 +188,7 @@ describe('notification contracts', () => {
 });
 
 describe('notificationLink', () => {
-  it('moderation: digest → complaint queue; resolved complaint → home, ignoring params', () => {
+  it('moderation: digest → complaint queue; complaint & report replies → «Мої звернення»', () => {
     expect(notificationLink('moderation.digest', { count: 3 })).toBe('/admin/complaints');
     expect(notificationLink('moderation.digest', { count: 3, appeals: 1 })).toBe(
       '/admin/complaints',
@@ -202,7 +204,14 @@ describe('notificationLink', () => {
       '/admin/appeals',
     );
     expect(notificationLink('moderation.digest', { count: 1, texts: 1 })).toBe('/admin/complaints');
-    expect(notificationLink('complaint.resolved', {})).toBe('/');
+    expect(notificationLink('complaint.resolved', {})).toBe('/my-requests');
+    expect(notificationLink('complaint.resolved', { complaintId: 7 })).toBe(
+      '/my-requests?complaint=7',
+    );
+    expect(notificationLink('complaint.replied', { complaintId: 7 })).toBe(
+      '/my-requests?complaint=7',
+    );
+    expect(notificationLink('tester.replied', { testerReportId: 3 })).toBe('/my-requests?report=3');
     expect(notificationLink('tester.report', {})).toBe('/admin/tester-reports');
     expect(notificationLink('staff.telegram_required', {})).toBe('/account');
     expect(notificationLink('tour.reminder', {})).toBe('/account#tour');
@@ -211,7 +220,7 @@ describe('notificationLink', () => {
     expect(notificationLink('complaint.urgent', { guest: true })).toBe('/admin/reports');
     expect(notificationLink('report.guest', {})).toBe('/admin/reports');
     expect(notificationLink('game.content_removed', { gameId: 5 })).toBe('/games/5');
-    expect(notificationLink('complaint.resolved', { gameId: 5 })).toBe('/');
+    expect(notificationLink('complaint.resolved', { gameId: 5 })).toBe('/my-requests');
     expect(notificationLink('sanction.imposed', { sanctionType: 'warning' })).toBe('/my-sanctions');
     expect(notificationLink('sanction.lifted', { sanctionType: 'global_ban' })).toBe(
       '/my-sanctions',

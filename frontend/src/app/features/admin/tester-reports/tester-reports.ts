@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { TesterReportDto, TesterReportStatus } from '@nri/shared';
@@ -8,6 +9,8 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { TesterReportsApi } from '../../../core/tester-reports/tester-reports.api';
 import { AdminDatePipe } from '../admin-date.pipe';
+import { DialogConflict } from '../dialog-conflict';
+import { openTextDialog } from '../dialogs';
 import { Paged } from '../paged';
 import { AdminPager } from '../pager/pager';
 import { AdminUserRef } from '../user-ref/user-ref';
@@ -35,6 +38,7 @@ type Filter = TesterReportStatus | 'all';
 })
 export class AdminTesterReports {
   private readonly api = inject(TesterReportsApi);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly filters: readonly Filter[] = ['new', 'processed', 'all'];
   protected readonly filter = signal<Filter>('new');
@@ -72,5 +76,24 @@ export class AdminTesterReports {
     } finally {
       this.busy.set(null);
     }
+  }
+
+  /** Відповідь авторові (дописати чи змінити); нового — заодно позначає опрацьованим (План 63). */
+  protected async reply(r: TesterReportDto): Promise<void> {
+    const saved = await openTextDialog<TesterReportDto>(this.dialog, {
+      title: 'admin.reply.title',
+      text: 'admin.reply.testerText',
+      label: 'admin.reply.label',
+      required: true,
+      initial: r.reply ?? '',
+      confirm: 'admin.reply.send',
+      submit: (reply) => this.api.reply(r.id, reply!),
+    });
+    if (!saved || saved instanceof DialogConflict) {
+      if (saved) void this.list.reload();
+      return;
+    }
+    if (this.filter() === 'new') this.list.remove(saved);
+    else this.list.replace(saved);
   }
 }

@@ -90,6 +90,9 @@ export const complaints = mysqlTable(
     sanctionId: id('sanction_id').references((): AnyMySqlColumn => sanctions.id, {
       onDelete: 'set null',
     }),
+    /** Відповідь адміністрації скаржнику (План 63); бачить лише скаржник на «Моїх зверненнях». */
+    reply: varchar('reply', { length: 2000 }),
+    repliedAt: datetime('replied_at', { fsp: 3 }),
     createdAt: createdAt(),
   },
   (t) => [

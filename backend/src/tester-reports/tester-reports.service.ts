@@ -1,14 +1,17 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import {
+  adminReplySchema,
   stripReportUrlSecrets,
   testerReportInputSchema,
+  testerReportProcessSchema,
   testerReportsQuerySchema,
   type AdminPageDto,
   type TesterReportCreatedDto,
   type TesterReportDto,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
+import type { Tx } from '../applications/applications.rules.js';
 import { testerReports, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import {
@@ -108,6 +111,8 @@ function toDto(row: Row): TesterReportDto {
     reporter: r.reporterId !== null && row.reporter ? row.reporter : null,
     processedBy: r.processedBy !== null && row.processor ? row.processor : null,
     processedAt: r.processedAt ? r.processedAt.toISOString() : null,
+    reply: r.reply,
+    repliedAt: r.repliedAt ? r.repliedAt.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
   };
 }
@@ -134,20 +139,70 @@ export async function listTesterReports(
   };
 }
 
+/** Авторові відгуку — «адміністрація відповіла» (текст — на «Моїх зверненнях»); гість чи неактивний — ні. */
+async function notifyAuthor(
+  deps: Pick<AppDeps, 'env'>,
+  tx: Tx,
+  reporterId: number | null,
+  id: number,
+): Promise<NotificationRow | null> {
+  if (reporterId === null) return null;
+  const [u] = await tx.select({ status: users.status }).from(users).where(eq(users.id, reporterId));
+  if (u?.status !== 'active') return null;
+  return createNotification(deps, tx, {
+    userId: reporterId,
+    type: 'tester.replied',
+    category: 'moderation',
+    params: { testerReportId: id },
+    entityType: 'tester_report',
+    entityId: id,
+  });
+}
+
 /**
- * `POST /api/admin/tester-reports/:id/processed` — позначка «Опрацьовано». Уже опрацьований —
- * без змін (хто й коли — перший, хто позначив); немає — 404.
+ * `POST /api/admin/tester-reports/:id/processed {reply?}` — позначка «Опрацьовано» (уже
+ * опрацьований — статус без змін: хто й коли — перший, хто позначив) і, якщо є, відповідь
+ * авторові (План 63) зі сповіщенням `tester.replied`; немає — 404.
  */
 export async function markTesterReportProcessed(
-  deps: Pick<AppDeps, 'db'>,
+  deps: Pick<AppDeps, 'db' | 'env' | 'realtime'>,
   staffId: number,
   id: number,
+  body: unknown = {},
 ): Promise<TesterReportDto> {
-  await deps.db
-    .update(testerReports)
-    .set({ status: 'processed', processedBy: staffId, processedAt: new Date() })
-    .where(and(eq(testerReports.id, id), eq(testerReports.status, 'new')));
-  const [row] = await baseQuery(deps.db).where(eq(testerReports.id, id));
-  if (!row) throw new AppError(404, 'NOT_FOUND');
-  return toDto(row);
+  const { reply } = testerReportProcessSchema.parse(body ?? {});
+  const row = await deps.db.transaction(async (tx) => {
+    await tx
+      .update(testerReports)
+      .set({ status: 'processed', processedBy: staffId, processedAt: new Date() })
+      .where(and(eq(testerReports.id, id), eq(testerReports.status, 'new')));
+    const [r] = await tx
+      .select({ id: testerReports.id, reporterId: testerReports.reporterId })
+      .from(testerReports)
+      .where(eq(testerReports.id, id));
+    if (!r) throw new AppError(404, 'NOT_FOUND');
+    if (!reply) return null;
+    await tx
+      .update(testerReports)
+      .set({ reply, repliedAt: new Date() })
+      .where(eq(testerReports.id, id));
+    return notifyAuthor(deps, tx, r.reporterId, id);
+  });
+  if (row) emitNotificationsNew(deps, [row]);
+  const [dto] = await baseQuery(deps.db).where(eq(testerReports.id, id));
+  return toDto(dto!);
+}
+
+/**
+ * `POST /api/admin/tester-reports/:id/reply {reply}` (План 63) — відповідь авторові (дописати чи
+ * змінити, також після «Опрацьовано»): позначає опрацьованим, якщо ще ні.
+ */
+export async function replyTesterReport(
+  deps: Pick<AppDeps, 'db' | 'env' | 'realtime'>,
+  staffId: number,
+  id: number,
+  body: unknown,
+): Promise<TesterReportDto> {
+  const { reply } = adminReplySchema.parse(body);
+  return markTesterReportProcessed(deps, staffId, id, { reply });
 }

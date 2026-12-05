@@ -47,6 +47,8 @@ const report = (id: number, patch: Partial<TesterReportDto> = {}): TesterReportD
   reporter: null,
   processedBy: null,
   processedAt: null,
+  reply: null,
+  repliedAt: null,
   createdAt: '2026-11-27T10:00:00.000Z',
   ...patch,
 });

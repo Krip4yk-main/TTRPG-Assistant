@@ -11,7 +11,7 @@ describe('TextDialog', () => {
   let fixture: ComponentFixture<TextDialog>;
   let el: HTMLElement;
   let close: ReturnType<typeof vi.fn>;
-  let submit: Mock<(text: string | undefined) => Observable<unknown>>;
+  let submit: Mock<(text: string | undefined, reply?: string) => Observable<unknown>>;
 
   const settle = async () => {
     fixture.detectChanges();
@@ -19,7 +19,7 @@ describe('TextDialog', () => {
     fixture.detectChanges();
   };
 
-  async function create(required: boolean) {
+  async function create(required: boolean, extra: Partial<TextDialogData> = {}) {
     close = vi.fn();
     submit = vi.fn((): Observable<unknown> => of({ ok: true }));
     const data: TextDialogData = {
@@ -28,6 +28,7 @@ describe('TextDialog', () => {
       required,
       confirm: 'c',
       submit,
+      ...extra,
     };
     await TestBed.configureTestingModule({
       imports: [TextDialog],
@@ -50,8 +51,24 @@ describe('TextDialog', () => {
   it('an optional note may be empty', async () => {
     await create(false);
     await confirm();
-    expect(submit).toHaveBeenCalledWith(undefined);
+    expect(submit).toHaveBeenCalledWith(undefined, undefined);
     expect(close).toHaveBeenCalledWith({ ok: true });
+  });
+
+  it('«reply to the author» (План 63): a second field, trimmed; prefilled text for editing', async () => {
+    await create(false, { replyField: true, initial: 'Стара примітка' });
+    const note = el.querySelector<HTMLTextAreaElement>('textarea.text')!;
+    expect(note.value).toBe('Стара примітка');
+    const reply = el.querySelector<HTMLTextAreaElement>('textarea.reply')!;
+    reply.value = '  Перевірили — порушень немає.  ';
+    reply.dispatchEvent(new Event('input'));
+    await confirm();
+    expect(submit).toHaveBeenCalledWith('Стара примітка', 'Перевірили — порушень немає.');
+  });
+
+  it('no reply field unless asked', async () => {
+    await create(false);
+    expect(el.querySelector('textarea.reply')).toBeNull();
   });
 
   it('a required reason blocks the request until given', async () => {

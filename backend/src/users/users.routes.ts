@@ -13,6 +13,7 @@ import {
   updateUiPrefsSchema,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
+import { myRequests } from './my-requests.service.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { clearSessionCookie } from '../auth/session.service.js';
 import { authIdentities } from '../db/schema/index.js';
@@ -60,6 +61,11 @@ export function usersRouter(deps: AppDeps): Router {
       res.json(await getMe(deps, req.user!.userId));
     },
   );
+
+  // «Мої звернення» (План 63): свої скарги й відгуки про сайт з відповідями адміністрації.
+  router.get('/requests', auth, async (req, res) => {
+    res.json(await myRequests(deps, req.user!.userId));
+  });
 
   router.post('/complete-profile', auth, async (req, res) => {
     const input = completeProfileSchema.parse(req.body);

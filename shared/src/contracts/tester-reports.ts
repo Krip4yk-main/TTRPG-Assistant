@@ -125,5 +125,21 @@ export interface TesterReportDto {
   reporter: ModerationUserRefDto | null;
   processedBy: ModerationUserRefDto | null;
   processedAt: string | null;
+  /** Відповідь адміністрації авторові (План 63). */
+  reply: string | null;
+  repliedAt: string | null;
   createdAt: string;
 }
+
+/** `POST /api/admin/tester-reports/:id/processed {reply?}` — «Опрацьовано» з відповіддю чи без. */
+export const testerReportProcessSchema = z
+  .object({
+    reply: z
+      .string()
+      .trim()
+      .max(2000)
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+  })
+  .strict();
+export type TesterReportProcessInput = z.input<typeof testerReportProcessSchema>;

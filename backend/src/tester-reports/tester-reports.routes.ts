@@ -6,6 +6,7 @@ import { requireStaff } from '../moderation/permissions.js';
 import {
   listTesterReports,
   markTesterReportProcessed,
+  replyTesterReport,
   submitTesterReport,
 } from './tester-reports.service.js';
 
@@ -32,7 +33,11 @@ export function adminTesterReportsRouter(deps: AppDeps): Router {
   });
   router.post('/:id/processed', async (req, res) => {
     const id = numericId((req.params as { id?: string }).id);
-    res.json(await markTesterReportProcessed(deps, req.user!.userId, id));
+    res.json(await markTesterReportProcessed(deps, req.user!.userId, id, req.body));
+  });
+  router.post('/:id/reply', async (req, res) => {
+    const id = numericId((req.params as { id?: string }).id);
+    res.json(await replyTesterReport(deps, req.user!.userId, id, req.body));
   });
   return router;
 }
