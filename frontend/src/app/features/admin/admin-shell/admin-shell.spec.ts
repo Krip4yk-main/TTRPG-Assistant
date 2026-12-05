@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
@@ -90,4 +90,22 @@ describe('AdminShell', () => {
       ]);
     },
   );
+
+  it('shows how many new items wait on the queue tabs (only non-zero)', async () => {
+    await tabsFor('moderator');
+    const fixture = TestBed.createComponent(AdminShell);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    for (const req of http.match('/api/admin/counts'))
+      req.flush({ complaints: 5, appeals: 0, texts: 2 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const count = (tab: string) =>
+      el.querySelector(`a[data-tab="${tab}"] .tab-count`)?.textContent?.trim() ?? null;
+    expect(count('complaints')).toBe('5');
+    expect(count('appeals')).toBeNull();
+    expect(count('texts')).toBe('2');
+    expect(count('users')).toBeNull();
+  });
 });

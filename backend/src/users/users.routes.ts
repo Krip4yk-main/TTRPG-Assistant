@@ -44,9 +44,22 @@ export function usersRouter(deps: AppDeps): Router {
   const router = Router();
   const auth = requireAuth(deps);
 
-  router.get('/', auth, async (req, res) => {
-    res.json(await getMe(deps, req.user!.userId));
-  });
+  // Заголовок `X-Nri-Optional-Auth: 1` — перше завантаження сайту: гість отримує 204 без тіла, а не 401 (червона
+  // помилка в консолі кожного відвідувача). Без параметра — як раніше (401 для перевірки сесії).
+  router.get(
+    '/',
+    (req, res, next) => {
+      if (!req.user && req.get('x-nri-optional-auth') === '1') {
+        res.status(204).end();
+        return;
+      }
+      next();
+    },
+    auth,
+    async (req, res) => {
+      res.json(await getMe(deps, req.user!.userId));
+    },
+  );
 
   router.post('/complete-profile', auth, async (req, res) => {
     const input = completeProfileSchema.parse(req.body);

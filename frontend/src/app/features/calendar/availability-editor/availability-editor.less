@@ -28,23 +28,6 @@ h2 {
   font-size: 0.9rem;
 }
 
-.tz {
-  p {
-    margin: 0;
-  }
-}
-
-.tz-line {
-  display: flex;
-  align-items: center;
-  gap: var(--nri-space-xs);
-  font-weight: 600;
-
-  mat-icon {
-    flex: none;
-  }
-}
-
 // Режим «Фарбувати» й шаблони — над сіткою.
 .tools {
   display: flex;
@@ -165,7 +148,7 @@ h2 {
 .cell {
   display: block;
   width: 100%;
-  height: 1.25rem;
+  height: 1rem;
   margin: 0;
   padding: 0;
   border: 0;
@@ -351,7 +334,8 @@ h2 {
 
 @media (pointer: coarse) {
   .cell {
-    height: 2.75rem; // 44 px — мінімальна ціль для дотику
+    // Пальцем фарбують протяжкою, тож клітинка може бути нижчою за 44 px; 30 хв — 32 px.
+    height: 2rem;
   }
 }
 

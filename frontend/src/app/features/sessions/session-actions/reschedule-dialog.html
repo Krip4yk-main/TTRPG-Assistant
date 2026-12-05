@@ -1,9 +1,6 @@
 <h2 mat-dialog-title>{{ 'sessions.reschedule.title' | translate }}</h2>
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <mat-dialog-content class="content">
-    <p class="nri-muted zone-hint">
-      {{ 'sessions.zoneHint' | translate }} <strong>{{ data.timezone }}</strong>
-    </p>
     <div class="row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'sessions.reschedule.date' | translate }}</mat-label>

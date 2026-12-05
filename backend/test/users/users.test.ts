@@ -127,6 +127,12 @@ describe('GET /api/me', () => {
     });
     expect((await request(app).get('/api/me')).status).toBe(401);
   });
+
+  it('X-Nri-Optional-Auth: a guest gets 204 without a body instead of 401', async () => {
+    const res = await request(app).get('/api/me').set('X-Nri-Optional-Auth', '1');
+    expect(res.status).toBe(204);
+    expect(res.text).toBe('');
+  });
 });
 
 describe('complete-profile', () => {

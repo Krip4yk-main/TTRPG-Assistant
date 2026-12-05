@@ -295,6 +295,16 @@ describe('PlayersPage', () => {
     expect(el.querySelectorAll('.player')).toHaveLength(1);
   });
 
+  it('no open game: the server answers 200 without games — the page explains, no error', async () => {
+    const f = create(PlayersPage);
+    await f.whenStable();
+    http.expectOne('/api/catalog').flush(CATALOG);
+    http.expectOne('/api/players').flush({ games: [], gameId: null, players: [], invitesLeft: 0 });
+    await settle(f);
+    expect(el.textContent).toContain('players.noGame');
+    expect(el.querySelectorAll('.player')).toHaveLength(0);
+  });
+
   it.each([
     ['PLAYERS_NO_OPEN_GAME', 'players.noGame'],
     ['INTERNAL', 'players.loadError'],

@@ -141,16 +141,34 @@ h2 {
   }
 }
 
+// Приклад того, що побачать майстер і гравець: пунктирна рамка з ярликом «Приклад» на ній — щоб
+// «Буду / Не зможу» не сприймались як справжні кнопки.
 .sample {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
   align-self: stretch;
-  padding: var(--nri-space-sm) var(--nri-space-md);
-  border: 1px solid var(--nri-border);
+  margin-top: var(--nri-space-xs);
+  padding: var(--nri-space-md) var(--nri-space-md) var(--nri-space-sm);
+  border: 1px dashed var(--nri-text-muted);
   border-radius: var(--nri-radius-md);
   background: var(--nri-surface-sunken);
   font-size: 0.9rem;
+}
+
+.sample-tag {
+  position: absolute;
+  top: 0;
+  left: var(--nri-space-md);
+  padding: 0 var(--nri-space-xs);
+  border-radius: var(--nri-radius-sm);
+  background: var(--nri-surface-raised);
+  color: var(--nri-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  transform: translateY(-50%);
 }
 
 .reminder .answers {
@@ -158,14 +176,16 @@ h2 {
   gap: var(--nri-space-xs);
   margin-top: var(--nri-space-xs);
 
+  // Варіанти відповіді в прикладі — не кнопки: пунктир, без «піднятого» фону.
   span {
     flex: 1;
-    padding: 4px;
-    border: 1px solid var(--nri-border);
+    padding: 2px 4px;
+    border: 1px dashed var(--nri-border);
     border-radius: var(--nri-radius-sm);
-    background: var(--nri-surface-raised);
+    color: var(--nri-text-muted);
     font-weight: 600;
     text-align: center;
+    cursor: default;
   }
 }
 

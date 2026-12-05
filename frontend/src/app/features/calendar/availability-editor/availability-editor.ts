@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -11,6 +12,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -21,7 +23,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AVAILABILITY_WEEKS_AHEAD,
@@ -123,6 +124,19 @@ function inRect(d: Drag, day: number, cell: number): boolean {
   );
 }
 
+/** Година посередині сітки при відкритті: видно і день, і вечір; решта — прокруткою вгору чи вниз. */
+export const SCROLL_CENTER_HOUR = 15;
+
+/** Прокрутити сітку так, щоб рядок години `hour` був посередині видимої області. */
+export function centerOnHour(scroller: HTMLElement, hour: number): void {
+  const rows = scroller.querySelectorAll<HTMLElement>('.row:not(.head)');
+  const row = rows[hour * (60 / CELL_MINUTES)];
+  if (!row) return;
+  const head = scroller.querySelector<HTMLElement>('.row.head')?.offsetHeight ?? 0;
+  const visible = scroller.clientHeight - head;
+  scroller.scrollTop = Math.max(0, row.offsetTop - head - visible / 2);
+}
+
 /**
  * Тижневий календар: сітка 7 × 48 клітинок по 30 хв (вільний, зайнятий час, порожнє —
  * «невідомо») і список зайнятих дат.
@@ -151,7 +165,6 @@ function inRect(d: Drag, day: number, cell: number): boolean {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    RouterLink,
     TranslatePipe,
   ],
   providers: [provideUkDates()],
@@ -319,7 +332,17 @@ export class AvailabilityEditor {
   protected readonly busyHours = computed(() => this.hours('busy'));
   protected readonly dirty = computed(() => this.serialize() !== this.snapshot());
 
+  /** Прокрутна область сітки; нова (перший показ, інший тиждень) — знову по центру на `SCROLL_CENTER_HOUR`. */
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private centered: HTMLElement | null = null;
+
   constructor() {
+    afterRenderEffect(() => {
+      const el = this.scroller()?.nativeElement;
+      if (!el || el === this.centered) return;
+      this.centered = el;
+      centerOnHour(el, SCROLL_CENTER_HOUR);
+    });
     trackUnsaved(() => this.mode() === 'save' && this.state() === 'ready' && this.dirty());
     effect(() => {
       const initial = this.initial();

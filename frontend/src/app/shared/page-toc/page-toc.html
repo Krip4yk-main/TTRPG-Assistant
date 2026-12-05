@@ -1,0 +1,15 @@
+<nav class="toc" [attr.aria-label]="label() | translate">
+  <ul>
+    @for (i of items(); track i.id) {
+      <li>
+        <a
+          [href]="'#' + i.id"
+          [class.active]="active() === i.id"
+          [attr.aria-current]="active() === i.id ? 'location' : null"
+          (click)="go($event, i.id)"
+          >{{ i.label }}</a
+        >
+      </li>
+    }
+  </ul>
+</nav>

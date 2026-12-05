@@ -14,9 +14,11 @@ import { type FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { TranslatePipe } from '@ngx-translate/core';
-import { DEFAULT_TIMEZONE, selectableTimezones } from '@nri/shared';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { DEFAULT_TIMEZONE, selectableTimezones, timezoneLabel } from '@nri/shared';
 import { eagerErrorState } from '../profile-validators';
+import { translatedCity } from '../../timezone-label/timezone-label.pipe';
 
 /** Пояси для вибору: з `Intl`, з правильними назвами (`Europe/Kyiv`) і без заблокованих. */
 function supportedTimezones(): string[] {
@@ -60,10 +62,27 @@ export class TimezoneField {
   /** Обраний пояс на мить відкриття — першим у повному списку. */
   private readonly current = signal('');
   private readonly all = supportedTimezones();
+  private readonly translate = inject(TranslateService);
+  private readonly lang = toSignal(this.translate.onLangChange, { initialValue: null });
+  /** Підписи «Київ (UTC+2)» мовою сайту — перераховуються лише зі зміною мови. */
+  private readonly labels = computed(() => {
+    this.lang();
+    const city = translatedCity(this.translate);
+    return new Map(this.all.map((tz) => [tz, timezoneLabel(tz, city)]));
+  });
+  /** У полі й у списку — підпис; значення форми лишається назвою IANA. */
+  protected readonly display = (tz: string | null): string =>
+    tz ? (this.labels().get(tz) ?? timezoneLabel(tz, translatedCity(this.translate))) : '';
 
+  /** Пошук і за містом українською («київ»), і за назвою IANA («europe/kyiv», «new york»). */
   protected readonly options = computed(() => {
-    const q = this.query().trim().toLowerCase().replace(/\s+/g, '_');
-    if (q) return this.all.filter((tz) => tz.toLowerCase().includes(q));
+    const q = this.query().trim().toLowerCase();
+    if (q) {
+      const iana = q.replace(/\s+/g, '_');
+      return this.all.filter(
+        (tz) => tz.toLowerCase().includes(iana) || this.display(tz).toLowerCase().includes(q),
+      );
+    }
     const current = this.current();
     return this.all.includes(current)
       ? [current, ...this.all.filter((tz) => tz !== current)]

@@ -54,7 +54,9 @@ export async function openGamesOf(deps: Deps, userId: number, now: Date): Promis
 }
 
 /**
- * Список «Шукають гру»: лише майстрові з відкритим набором. Без вибраної гри — перша з його ігор.
+ * Список «Шукають гру»: лише майстрові з відкритим набором (без нього — 200 з порожніми `games`,
+ * сторінка пояснює, коли список відкривається; не 403 — це звичайний стан, а не помилка).
+ * Без вибраної гри — перша з його ігор.
  * Заблоковані (у будь-який бік), забанені, видалені, учасники, заявники й молодші за позначку гри
  * не показуються.
  */
@@ -65,7 +67,7 @@ export async function listPlayers(
   now = new Date(),
 ): Promise<PlayersDto> {
   const own = await openGamesOf(deps, gmId, now);
-  if (own.length === 0) throw new AppError(403, 'PLAYERS_NO_OPEN_GAME');
+  if (own.length === 0) return { games: [], gameId: null, players: [], invitesLeft: 0 };
   const game = wantedGame === null ? own[0]! : own.find((g) => g.id === wantedGame);
   if (!game) throw new AppError(404, 'NOT_FOUND');
   const none = (q: Parameters<typeof notExists>[0]) => notExists(q);

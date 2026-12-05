@@ -10,22 +10,6 @@
   </div>
 } @else {
   <div class="editor" [class.compact]="custom">
-    <div class="tz">
-      <p class="tz-line">
-        <mat-icon aria-hidden="true">schedule</mat-icon>
-        @if (custom) {
-          <span>{{ 'calendar.timezone' | translate: { tz: timezone() } }}</span>
-        } @else {
-          <span>{{ 'calendar.accountTimezone' | translate: { tz: timezone() } }}</span>
-        }
-      </p>
-      @if (!custom) {
-        <p class="nri-muted hint">
-          <a routerLink="/account">{{ 'calendar.accountTimezoneLink' | translate }}</a>
-        </p>
-      }
-    </div>
-
     <section class="week" [attr.aria-labelledby]="uid + '-week'">
       @if (custom) {
         <p class="label" [id]="uid + '-week'">{{ 'calendar.week' | translate }}</p>
@@ -182,7 +166,7 @@
         </p>
       }
 
-      <div class="grid-scroll" [class.painting]="paintMode()">
+      <div #scroller class="grid-scroll" [class.painting]="paintMode()">
         <div
           role="grid"
           class="grid"

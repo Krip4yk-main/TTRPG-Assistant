@@ -70,8 +70,8 @@ export class AuthStore {
 
   /** `GET /api/me` (заодно отримує куку CSRF). */
   load(): Promise<void> {
-    this.loading = firstValueFrom(this.api.me()).then(
-      (me) => this.setMe(me),
+    this.loading = firstValueFrom(this.api.meOrGuest()).then(
+      (me) => this.setMe(me ?? null),
       (err: unknown) => {
         if (isAccountBanned(err)) this.accountBanned(bannedDetailsOf(err));
         else if (err instanceof HttpErrorResponse && err.status === 401) this.setMe(null);

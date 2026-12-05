@@ -2,7 +2,11 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, Validators } from '@angular/forms';
 import { provideTranslateService } from '@ngx-translate/core';
 import { timezoneValidator } from '../profile-validators';
+import { timezoneLabel } from '@nri/shared';
 import { TimezoneField } from './timezone-field';
+
+/** Як поле показує пояс (без перекладів у тесті — місто латиницею). */
+const label = (tz: string) => timezoneLabel(tz);
 
 describe('TimezoneField', () => {
   let fixture: ComponentFixture<TimezoneField>;
@@ -43,9 +47,9 @@ describe('TimezoneField', () => {
   it('the arrow opens all zones even when one is chosen, the chosen one first, and closes them', async () => {
     arrow().click();
     await settle();
-    expect(options()[0]).toBe('Europe/Kyiv');
+    expect(options()[0]).toBe(label('Europe/Kyiv'));
     expect(options().length).toBeGreaterThan(100);
-    expect(options().filter((o) => o === 'Europe/Kyiv')).toHaveLength(1);
+    expect(options().filter((o) => o === label('Europe/Kyiv'))).toHaveLength(1);
     expect(options()).not.toContain('Europe/Moscow');
     arrow().click();
     await settle();
@@ -59,13 +63,13 @@ describe('TimezoneField', () => {
       );
     arrow().click();
     await settle();
-    expect(marked()).toEqual(['Europe/Kyiv']);
+    expect(marked()).toEqual([label('Europe/Kyiv')]);
     arrow().click();
     tz.setValue('Asia/Tokyo');
     await settle();
     arrow().click();
     await settle();
-    expect(marked()).toEqual(['Asia/Tokyo']);
+    expect(marked()).toEqual([label('Asia/Tokyo')]);
     expect(tz.value).toBe('Asia/Tokyo');
   });
 
@@ -80,13 +84,13 @@ describe('TimezoneField', () => {
   it('typing filters; choosing sets the control; the next opening shows all again', async () => {
     input().focus();
     await type('new york');
-    expect(options()).toEqual(['America/New_York']);
+    expect(options()).toEqual([label('America/New_York')]);
     document.querySelector<HTMLElement>('mat-option')!.click();
     await settle();
     expect(tz.value).toBe('America/New_York');
     arrow().click();
     await settle();
-    expect(options()[0]).toBe('America/New_York');
+    expect(options()[0]).toBe(label('America/New_York'));
     expect(options().length).toBeGreaterThan(100);
   });
 

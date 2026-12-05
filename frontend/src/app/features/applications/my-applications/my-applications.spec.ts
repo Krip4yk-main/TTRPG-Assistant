@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import type { GameCardDto, MyApplicationDto } from '@nri/shared';
-import { MyApplications } from './my-applications';
+import { MyApplications, decidedLater, groupOf } from './my-applications';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { SocketService } from '../../../core/realtime/socket.service';
 
@@ -373,5 +373,40 @@ describe('MyApplications', () => {
       null,
       null,
     ]);
+  });
+
+  describe('«Зараз граю» й «Архів»', () => {
+    const approved: MyApplicationDto = { ...base, status: 'approved', membership: 'active' };
+
+    it('approved and still playing — «Зараз граю» (approved)', () => {
+      expect(groupOf(approved)).toBe('approved');
+      expect(groupOf({ ...approved, game: { ...card, status: 'paused' } })).toBe('approved');
+    });
+
+    it('left, kicked, finished or cancelled game — «Архів»', () => {
+      expect(groupOf({ ...approved, membership: 'left' })).toBe('archive');
+      expect(groupOf({ ...approved, membership: 'kicked' })).toBe('archive');
+      expect(groupOf({ ...approved, game: { ...card, status: 'finished' } })).toBe('archive');
+      expect(groupOf({ ...approved, game: { ...card, status: 'cancelled' } })).toBe('archive');
+      expect(groupOf({ ...base, status: 'rejected' })).toBe('rejected');
+    });
+
+    it('the archive group goes last', async () => {
+      await create([
+        { ...approved, id: 5, game: { ...card, id: 11, status: 'finished' } },
+        { ...approved, id: 6, gameId: 12, game: { ...card, id: 12 } },
+        { ...base, id: 7, gameId: 13, status: 'rejected', game: { ...card, id: 13 } },
+      ]);
+      const groups = [...el.querySelectorAll('section[data-status]')].map((x) =>
+        x.getAttribute('data-status'),
+      );
+      expect(groups).toEqual(['approved', 'rejected', 'archive']);
+    });
+  });
+
+  it('«статус змінено» — лише коли рішення пізніше за подання', () => {
+    expect(decidedLater({ ...base, decidedAt: null })).toBe(false);
+    expect(decidedLater({ ...base, decidedAt: '2026-11-20T10:00:30.000Z' })).toBe(false);
+    expect(decidedLater({ ...base, decidedAt: '2026-11-21T08:00:00.000Z' })).toBe(true);
   });
 });

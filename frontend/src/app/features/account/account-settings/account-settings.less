@@ -13,6 +13,57 @@
   }
 }
 
+// Зміст розділів: на комп'ютері — липка колонка ліворуч, на телефоні — стрічка над розділами.
+// Колонка змісту не забирає ширину в самих налаштувань: сторінка ширша на неї.
+@media (min-width: 900px) {
+  .nri-page.account {
+    max-width: calc(var(--nri-content-max-width, 960px) + 240px);
+  }
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--nri-space-lg);
+}
+
+.settings-nav {
+  position: sticky;
+  top: calc(var(--nri-header-height) + var(--nri-space-md));
+  max-height: calc(100dvh - var(--nri-header-height) - 2 * var(--nri-space-md));
+  overflow-y: auto;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-lg);
+  min-width: 0;
+
+  // Розділ під липкою шапкою після переходу зі змісту.
+  ::ng-deep section > h2[id] {
+    scroll-margin-top: calc(var(--nri-header-height) + var(--nri-space-lg));
+  }
+}
+
+@media (max-width: 899.98px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--nri-space-md);
+  }
+
+  .settings-nav {
+    top: var(--nri-header-height);
+    z-index: 2;
+    max-height: none;
+    margin-inline: calc(-1 * var(--nri-space-sm));
+    padding: var(--nri-space-xs) var(--nri-space-sm);
+    background: var(--nri-surface-raised);
+    box-shadow: var(--nri-shadow-md);
+  }
+}
+
 .identities {
   list-style: none;
   margin: 0 0 var(--nri-space-md);

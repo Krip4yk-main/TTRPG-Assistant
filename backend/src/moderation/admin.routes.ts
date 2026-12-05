@@ -2,8 +2,9 @@ import { Router } from 'express';
 import type { AppDeps } from '../app.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
-import { appealMySanction, decideAppeal, listAppeals } from './appeals.service.js';
-import type { StaffViewer } from './complaints.service.js';
+import { appealMySanction, countVisibleAppeals, decideAppeal, listAppeals } from './appeals.service.js';
+import { countVisibleComplaints, type StaffViewer } from './complaints.service.js';
+import { countOpenTextAlerts } from '../text-guard/text-alerts.service.js';
 import { removeGameContent, restoreGameContent } from './game-content.js';
 import { requireStaff } from './permissions.js';
 import { cancelRating, hideRatingText, listRatings } from './ratings-moderation.js';
@@ -34,6 +35,17 @@ export function adminRouter(deps: AppDeps): Router {
   const auth = requireAuth(deps);
   const mod = [auth, requireStaff('moderator')];
   const admin = [auth, requireStaff('admin')];
+
+  /** Лічильники для вкладок адмінки: нові скарги, нерозглянуті апеляції, відкриті тривоги про тексти. */
+  router.get('/counts', ...mod, async (req, res) => {
+    const viewer = viewerOf(req);
+    const [complaints, appeals, texts] = await Promise.all([
+      countVisibleComplaints(deps.db, viewer.role),
+      countVisibleAppeals(deps.db, viewer.role),
+      countOpenTextAlerts(deps.db, viewer),
+    ]);
+    res.json({ complaints, appeals, texts });
+  });
 
   router.get('/appeals', ...mod, async (req, res) => {
     res.json(await listAppeals(deps, viewerOf(req), req.query));

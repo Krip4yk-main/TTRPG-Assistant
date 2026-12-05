@@ -1,0 +1,67 @@
+// Комп'ютер: вертикальний список у бічній колонці (липкий — задає сторінка).
+// Телефон (≤ 899 px): одна стрічка, що гортається вбік.
+:host {
+  display: block;
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  display: block;
+  padding: 6px var(--nri-space-sm);
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--nri-radius-sm) var(--nri-radius-sm) 0;
+  color: var(--nri-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--nri-text);
+    background: var(--nri-surface-sunken);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--nri-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &.active {
+    border-left-color: var(--nri-accent);
+    color: var(--nri-text);
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 899.98px) {
+  ul {
+    flex-direction: row;
+    gap: var(--nri-space-xs);
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  li {
+    flex: none;
+  }
+
+  a {
+    padding: 6px 12px;
+    border: 1px solid var(--nri-border);
+    border-radius: 999px;
+    background: var(--nri-surface);
+    white-space: nowrap;
+
+    &.active {
+      border-color: var(--nri-accent);
+    }
+  }
+}

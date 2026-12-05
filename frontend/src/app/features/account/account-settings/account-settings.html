@@ -9,418 +9,432 @@
     <p class="nri-alert" role="alert">{{ key | translate }}</p>
   }
 
-  <!-- Профіль і календар -->
-  <section class="nri-card" data-tour="account-profile" aria-labelledby="profile-links-title">
-    <h2 id="profile-links-title">{{ 'account.profile.title' | translate }}</h2>
-    <p class="nri-muted">{{ 'account.profile.hint' | translate }}</p>
-    <div class="link-actions">
-      <a mat-flat-button routerLink="/profile/edit">
-        <mat-icon aria-hidden="true">edit</mat-icon>
-        {{ 'account.profile.edit' | translate }}
-      </a>
-      <a mat-stroked-button routerLink="/calendar">
-        <mat-icon aria-hidden="true">calendar_month</mat-icon>
-        {{ 'account.profile.calendar' | translate }}
-      </a>
-      <a mat-stroked-button routerLink="/chronicle">
-        <mat-icon aria-hidden="true">menu_book</mat-icon>
-        {{ 'chronicle.title' | translate }}
-      </a>
-      <a mat-stroked-button routerLink="/looking">
-        <mat-icon aria-hidden="true">waving_hand</mat-icon>
-        {{ 'looking.title' | translate }}
-      </a>
-      <a mat-stroked-button routerLink="/achievements">
-        <mat-icon aria-hidden="true">military_tech</mat-icon>
-        {{ 'achievements.own' | translate }}
-      </a>
-      @if (me(); as user) {
-        <a mat-stroked-button [routerLink]="['/users', user.publicId]">
-          {{ 'account.profile.view' | translate }}
-        </a>
-      }
-    </div>
-  </section>
+  <div class="settings-layout">
+    <nri-page-toc class="settings-nav" [root]="body" label="account.nav" />
+    <div #body class="settings-body">
+      <!-- Профіль і календар -->
+      <section class="nri-card" data-tour="account-profile" aria-labelledby="profile-links-title">
+        <h2 id="profile-links-title">{{ 'account.profile.title' | translate }}</h2>
+        <p class="nri-muted">{{ 'account.profile.hint' | translate }}</p>
+        <div class="link-actions">
+          <a mat-flat-button routerLink="/profile/edit">
+            <mat-icon aria-hidden="true">edit</mat-icon>
+            {{ 'account.profile.edit' | translate }}
+          </a>
+          <a mat-stroked-button routerLink="/calendar">
+            <mat-icon aria-hidden="true">calendar_month</mat-icon>
+            {{ 'account.profile.calendar' | translate }}
+          </a>
+          <a mat-stroked-button routerLink="/chronicle">
+            <mat-icon aria-hidden="true">menu_book</mat-icon>
+            {{ 'chronicle.title' | translate }}
+          </a>
+          <a mat-stroked-button routerLink="/looking">
+            <mat-icon aria-hidden="true">waving_hand</mat-icon>
+            {{ 'looking.title' | translate }}
+          </a>
+          <a mat-stroked-button routerLink="/achievements">
+            <mat-icon aria-hidden="true">military_tech</mat-icon>
+            {{ 'achievements.own' | translate }}
+          </a>
+          @if (me(); as user) {
+            <a mat-stroked-button [routerLink]="['/users', user.publicId]">
+              {{ 'account.profile.view' | translate }}
+            </a>
+          }
+        </div>
+      </section>
 
-  <!-- Попередження про нік і тексти (лише коли є) -->
-  <nri-text-alerts-list />
+      <!-- Попередження про нік і тексти (лише коли є) -->
+      <nri-text-alerts-list />
 
-  <!-- Вигляд: вибір дизайну (коли доступно кілька) і власні налаштування чинного дизайну -->
-  <nri-theme-picker />
+      <!-- Вигляд: вибір дизайну (коли доступно кілька) і власні налаштування чинного дизайну -->
+      <nri-theme-picker />
 
-  <!-- Вид за замовчуванням: з яким видом відкривається нова вкладка -->
-  <section class="nri-card default-view" aria-labelledby="default-view-title">
-    <h2 id="default-view-title">{{ 'account.defaultView.title' | translate }}</h2>
-    <mat-form-field appearance="outline" class="default-view-field">
-      <mat-label>{{ 'account.defaultView.label' | translate }}</mat-label>
-      <mat-select
-        [value]="defaultView()"
-        [disabled]="defaultViewBusy()"
-        aria-describedby="default-view-hint"
-        (selectionChange)="setDefaultView($event.value)"
-      >
-        @for (mode of viewModes; track mode) {
-          <mat-option [value]="mode">{{ 'shell.viewMode.' + mode | translate }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-    <p id="default-view-hint" class="nri-muted hint">
-      {{ 'account.defaultView.hint' | translate }}
-    </p>
-    <div aria-live="polite">
-      @if (defaultViewMessage(); as msg) {
-        <p
-          [class.nri-alert]="msg.kind === 'error'"
-          [class.nri-notice]="msg.kind === 'info'"
-          [attr.role]="msg.kind === 'error' ? 'alert' : null"
-        >
-          {{ msg.key | translate }}
-        </p>
-      }
-    </div>
-  </section>
-
-  <!-- Навчання (лише коли сервер його знає) -->
-  <nri-tour-settings />
-
-  <!-- Календар: автозайнятість від ігор -->
-  <section class="nri-card auto-busy" aria-labelledby="auto-busy-title">
-    <h2 id="auto-busy-title">{{ 'account.calendar.title' | translate }}</h2>
-    @if (autoBusy() !== null) {
-      <mat-slide-toggle
-        [checked]="!!autoBusy()"
-        [disabled]="autoBusyBusy()"
-        aria-describedby="auto-busy-hint"
-        (change)="setAutoBusy($event.checked)"
-        >{{ 'account.calendar.autoBusy' | translate }}</mat-slide-toggle
-      >
-      <p id="auto-busy-hint" class="nri-muted hint">
-        {{ 'account.calendar.autoBusyHint' | translate }}
-      </p>
-    } @else if (!autoBusyMessage()) {
-      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
-    }
-    <div aria-live="polite">
-      @if (autoBusyMessage(); as msg) {
-        <p
-          [class.nri-alert]="msg.kind === 'error'"
-          [class.nri-notice]="msg.kind === 'info'"
-          [attr.role]="msg.kind === 'error' ? 'alert' : null"
-        >
-          {{ msg.key | translate }}
-        </p>
-      }
-    </div>
-  </section>
-
-  <!-- Сповіщення -->
-  <section class="nri-card" aria-labelledby="notifications-title">
-    <h2 id="notifications-title">{{ 'account.notifications.title' | translate }}</h2>
-    <p class="nri-muted">{{ 'account.notifications.hint' | translate }}</p>
-    <div class="link-actions">
-      <a mat-stroked-button routerLink="/settings/notifications">
-        <mat-icon aria-hidden="true">notifications</mat-icon>
-        {{ 'account.notifications.link' | translate }}
-      </a>
-    </div>
-  </section>
-
-  <!-- Заблоковані люди -->
-  <section class="nri-card" aria-labelledby="blocked-title">
-    <h2 id="blocked-title">{{ 'account.blocked.title' | translate }}</h2>
-    <p class="nri-muted">{{ 'account.blocked.hint' | translate }}</p>
-    <div class="link-actions">
-      <a mat-stroked-button routerLink="/blacklist">
-        <mat-icon aria-hidden="true">block</mat-icon>
-        {{ 'account.blocked.link' | translate }}
-      </a>
-    </div>
-  </section>
-
-  <!-- Способи входу -->
-  <section class="nri-card" aria-labelledby="identities-title">
-    <h2 id="identities-title">{{ 'account.identities.title' | translate }}</h2>
-    <ul class="identities">
-      @for (identity of identities(); track identity.provider) {
-        <li>
-          <div class="identity-info">
-            <span class="provider">{{ providerKey(identity.provider) | translate }}</span>
-            @if (identity.displayName) {
-              <span class="nri-muted">{{ identity.displayName }}</span>
+      <!-- Вид за замовчуванням: з яким видом відкривається нова вкладка -->
+      <section class="nri-card default-view" aria-labelledby="default-view-title">
+        <h2 id="default-view-title">{{ 'account.defaultView.title' | translate }}</h2>
+        <mat-form-field appearance="outline" class="default-view-field">
+          <mat-label>{{ 'account.defaultView.label' | translate }}</mat-label>
+          <mat-select
+            [value]="defaultView()"
+            [disabled]="defaultViewBusy()"
+            aria-describedby="default-view-hint"
+            (selectionChange)="setDefaultView($event.value)"
+          >
+            @for (mode of viewModes; track mode) {
+              <mat-option [value]="mode">{{ 'shell.viewMode.' + mode | translate }}</mat-option>
             }
-          </div>
-          <!-- Обгортка: tooltip на вимкненій кнопці не спрацьовує. -->
-          @let blockKey = unlinkBlockKey(identity.provider);
-          <span [matTooltip]="blockKey ? (blockKey | translate) : ''">
-            <button
-              mat-stroked-button
-              type="button"
-              [disabled]="busy() || !!blockKey"
-              (click)="unlink(identity.provider)"
-              [attr.aria-describedby]="
-                blockKey === 'account.identities.staffHint'
-                  ? 'staff-telegram-hint'
-                  : blockKey
-                    ? 'last-identity-hint'
-                    : null
-              "
-              [attr.aria-label]="
-                'account.identities.unlinkAria'
-                  | translate: { provider: (providerKey(identity.provider) | translate) }
-              "
-            >
-              {{ 'account.identities.unlink' | translate }}
-            </button>
-          </span>
-        </li>
-      }
-    </ul>
-    @if (isStaff() && hasTelegram()) {
-      <p id="staff-telegram-hint" class="nri-muted hint">
-        {{ 'account.identities.staffHint' | translate }}
-      </p>
-    }
-    @if (isLastIdentity()) {
-      <p id="last-identity-hint" class="nri-muted hint">
-        {{ 'account.identities.lastHint' | translate }}
-      </p>
-    }
-
-    @if (configFailed()) {
-      <p class="nri-alert" role="alert">{{ 'account.identities.configUnavailable' | translate }}</p>
-      <button
-        mat-stroked-button
-        class="retry-config"
-        type="button"
-        [disabled]="retrying()"
-        (click)="retryConfig()"
-      >
-        {{ 'account.identities.configRetry' | translate }}
-      </button>
-    }
-    <div class="link-actions">
-      @if (canLinkTelegram()) {
-        <button mat-flat-button type="button" [disabled]="busy()" (click)="linkTelegram()">
-          {{ 'account.identities.linkTelegram' | translate }}
-        </button>
-      }
-      @if (canLinkGoogle()) {
-        <a mat-flat-button [href]="googleLinkUrl">{{
-          'account.identities.linkGoogle' | translate
-        }}</a>
-      }
-      @if (canLinkDiscord()) {
-        <a mat-flat-button class="link-discord" [href]="discordLinkUrl">{{
-          'account.identities.linkDiscord' | translate
-        }}</a>
-      }
-    </div>
-
-    <div aria-live="polite">
-      @if (telegramPending()) {
-        <p class="nri-notice">{{ 'account.identities.telegramPending' | translate }}</p>
-      }
-      @if (identityMessage(); as msg) {
-        <p
-          [class.nri-alert]="msg.kind === 'error'"
-          [class.nri-notice]="msg.kind === 'info'"
-          [attr.role]="msg.kind === 'error' ? 'alert' : null"
-        >
-          {{ msg.key | translate: msg.params }}
+          </mat-select>
+        </mat-form-field>
+        <p id="default-view-hint" class="nri-muted hint">
+          {{ 'account.defaultView.hint' | translate }}
         </p>
-      }
-    </div>
-  </section>
+        <div aria-live="polite">
+          @if (defaultViewMessage(); as msg) {
+            <p
+              [class.nri-alert]="msg.kind === 'error'"
+              [class.nri-notice]="msg.kind === 'info'"
+              [attr.role]="msg.kind === 'error' ? 'alert' : null"
+            >
+              {{ msg.key | translate }}
+            </p>
+          }
+        </div>
+      </section>
 
-  <!-- Нік -->
-  <section class="nri-card" aria-labelledby="nickname-title">
-    <h2 id="nickname-title">{{ 'account.nickname.title' | translate }}</h2>
-    <p class="nri-muted">{{ 'account.nickname.hint' | translate }}</p>
-    <form
-      class="nickname birth-date"
-      [formGroup]="nicknameForm"
-      (ngSubmit)="saveNickname()"
-      novalidate
-    >
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'profile.fields.nickname' | translate }}</mat-label>
-        <input
-          matInput
-          name="nickname"
-          formControlName="nickname"
-          [errorStateMatcher]="errorState"
-          autocomplete="nickname"
-          maxlength="32"
-          required
-        />
-        <mat-hint>{{ 'profile.hints.nickname' | translate }}</mat-hint>
-        @if (nickname.hasError('taken')) {
-          <mat-error>{{ 'profile.errors.NICKNAME_TAKEN' | translate }}</mat-error>
-        } @else if (nickname.hasError('notAllowed')) {
-          <mat-error>{{ 'errors.NICKNAME_NOT_ALLOWED' | translate }}</mat-error>
-        } @else if (nickname.hasError('required')) {
-          <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
-        } @else if (nickname.hasError('nicknameFormat')) {
-          <mat-error>{{ 'profile.errors.NICKNAME_FORMAT' | translate }}</mat-error>
+      <!-- Навчання (лише коли сервер його знає) -->
+      <nri-tour-settings />
+
+      <!-- Календар: автозайнятість від ігор -->
+      <section class="nri-card auto-busy" aria-labelledby="auto-busy-title">
+        <h2 id="auto-busy-title">{{ 'account.calendar.title' | translate }}</h2>
+        @if (autoBusy() !== null) {
+          <mat-slide-toggle
+            [checked]="!!autoBusy()"
+            [disabled]="autoBusyBusy()"
+            aria-describedby="auto-busy-hint"
+            (change)="setAutoBusy($event.checked)"
+            >{{ 'account.calendar.autoBusy' | translate }}</mat-slide-toggle
+          >
+          <p id="auto-busy-hint" class="nri-muted hint">
+            {{ 'account.calendar.autoBusyHint' | translate }}
+          </p>
+        } @else if (!autoBusyMessage()) {
+          <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
         }
-      </mat-form-field>
-      <button mat-flat-button type="submit" [disabled]="busy()">
-        {{ 'common.save' | translate }}
-      </button>
-    </form>
-    <div aria-live="polite">
-      @if (nicknameError(); as key) {
-        <p class="nri-alert" role="alert">{{ key | translate }}</p>
-      }
-      @if (nicknameSaved()) {
-        <p class="nri-notice">{{ 'account.nickname.saved' | translate }}</p>
-      }
-    </div>
-  </section>
+        <div aria-live="polite">
+          @if (autoBusyMessage(); as msg) {
+            <p
+              [class.nri-alert]="msg.kind === 'error'"
+              [class.nri-notice]="msg.kind === 'info'"
+              [attr.role]="msg.kind === 'error' ? 'alert' : null"
+            >
+              {{ msg.key | translate }}
+            </p>
+          }
+        </div>
+      </section>
 
-  <!-- Дата народження -->
-  <section class="nri-card" aria-labelledby="birth-date-title">
-    <h2 id="birth-date-title">{{ 'account.birthDate.title' | translate }}</h2>
-    <p class="nri-muted">{{ 'account.birthDate.hint' | translate }}</p>
-    <form class="birth-date" [formGroup]="birthDateForm" (ngSubmit)="saveBirthDate()" novalidate>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'profile.fields.birthDate' | translate }}</mat-label>
-        <input
-          matInput
-          [matDatepicker]="picker"
-          [max]="maxBirthDate"
-          formControlName="birthDate"
-          [errorStateMatcher]="errorState"
-          autocomplete="bday"
-          required
-        />
-        <mat-datepicker-toggle matIconSuffix [for]="picker" />
-        <mat-datepicker #picker startView="multi-year" />
-        @if (birthDate.hasError('ageTooLow')) {
-          <mat-error>{{ 'profile.errors.AGE_TOO_LOW' | translate: { age: minAge } }}</mat-error>
-        } @else if (birthDate.hasError('matDatepickerParse')) {
-          <mat-error>{{ 'profile.errors.INVALID_DATE' | translate }}</mat-error>
-        } @else if (birthDate.hasError('futureDate') || birthDate.hasError('matDatepickerMax')) {
-          <mat-error>{{ 'profile.errors.FUTURE_DATE' | translate }}</mat-error>
-        } @else if (birthDate.hasError('required')) {
-          <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
+      <!-- Сповіщення -->
+      <section class="nri-card" aria-labelledby="notifications-title">
+        <h2 id="notifications-title">{{ 'account.notifications.title' | translate }}</h2>
+        <p class="nri-muted">{{ 'account.notifications.hint' | translate }}</p>
+        <div class="link-actions">
+          <a mat-stroked-button routerLink="/settings/notifications">
+            <mat-icon aria-hidden="true">notifications</mat-icon>
+            {{ 'account.notifications.link' | translate }}
+          </a>
+        </div>
+      </section>
+
+      <!-- Заблоковані люди -->
+      <section class="nri-card" aria-labelledby="blocked-title">
+        <h2 id="blocked-title">{{ 'account.blocked.title' | translate }}</h2>
+        <p class="nri-muted">{{ 'account.blocked.hint' | translate }}</p>
+        <div class="link-actions">
+          <a mat-stroked-button routerLink="/blacklist">
+            <mat-icon aria-hidden="true">block</mat-icon>
+            {{ 'account.blocked.link' | translate }}
+          </a>
+        </div>
+      </section>
+
+      <!-- Способи входу -->
+      <section class="nri-card" aria-labelledby="identities-title">
+        <h2 id="identities-title">{{ 'account.identities.title' | translate }}</h2>
+        <ul class="identities">
+          @for (identity of identities(); track identity.provider) {
+            <li>
+              <div class="identity-info">
+                <span class="provider">{{ providerKey(identity.provider) | translate }}</span>
+                @if (identity.displayName) {
+                  <span class="nri-muted">{{ identity.displayName }}</span>
+                }
+              </div>
+              <!-- Обгортка: tooltip на вимкненій кнопці не спрацьовує. -->
+              @let blockKey = unlinkBlockKey(identity.provider);
+              <span [matTooltip]="blockKey ? (blockKey | translate) : ''">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="busy() || !!blockKey"
+                  (click)="unlink(identity.provider)"
+                  [attr.aria-describedby]="
+                    blockKey === 'account.identities.staffHint'
+                      ? 'staff-telegram-hint'
+                      : blockKey
+                        ? 'last-identity-hint'
+                        : null
+                  "
+                  [attr.aria-label]="
+                    'account.identities.unlinkAria'
+                      | translate: { provider: (providerKey(identity.provider) | translate) }
+                  "
+                >
+                  {{ 'account.identities.unlink' | translate }}
+                </button>
+              </span>
+            </li>
+          }
+        </ul>
+        @if (isStaff() && hasTelegram()) {
+          <p id="staff-telegram-hint" class="nri-muted hint">
+            {{ 'account.identities.staffHint' | translate }}
+          </p>
         }
-      </mat-form-field>
-      <button mat-flat-button type="submit" [disabled]="busy()">
-        {{ 'common.save' | translate }}
-      </button>
-    </form>
-    <div aria-live="polite">
-      @if (birthDateMessage(); as msg) {
-        <p class="nri-alert" role="alert">{{ msg.key | translate: msg.params }}</p>
-      }
-      @if (birthDateSaved()) {
-        <p class="nri-notice">{{ 'account.birthDate.saved' | translate }}</p>
-      }
-    </div>
-  </section>
+        @if (isLastIdentity()) {
+          <p id="last-identity-hint" class="nri-muted hint">
+            {{ 'account.identities.lastHint' | translate }}
+          </p>
+        }
 
-  <!-- Часовий пояс -->
-  <section class="nri-card" aria-labelledby="timezone-title">
-    <h2 id="timezone-title">{{ 'account.timezone.title' | translate }}</h2>
-    <p class="nri-muted" id="timezone-hint">{{ 'account.timezone.hint' | translate }}</p>
-    <form class="timezone" [formGroup]="timezoneForm" (ngSubmit)="saveTimezone()" novalidate>
-      <nri-timezone-field
-        [control]="timezone"
-        label="account.timezone.label"
-        hint="account.timezone.search"
-        describedBy="timezone-hint"
-      />
-      <button mat-flat-button type="submit" [disabled]="busy()">
-        {{ 'common.save' | translate }}
-      </button>
-    </form>
-    @if (deviceZone(); as device) {
-      <button mat-stroked-button type="button" class="use-device-tz" (click)="useDeviceZone()">
-        {{ 'account.timezone.useDevice' | translate: { tz: device } }}
-      </button>
-    }
-    <div aria-live="polite">
-      @if (timezoneMessage(); as msg) {
-        <p class="nri-alert" role="alert">{{ msg.key | translate: msg.params }}</p>
-      }
-      @if (timezoneSaved()) {
-        <p class="nri-notice">{{ 'account.timezone.saved' | translate }}</p>
-      }
-    </div>
-  </section>
+        @if (configFailed()) {
+          <p class="nri-alert" role="alert">
+            {{ 'account.identities.configUnavailable' | translate }}
+          </p>
+          <button
+            mat-stroked-button
+            class="retry-config"
+            type="button"
+            [disabled]="retrying()"
+            (click)="retryConfig()"
+          >
+            {{ 'account.identities.configRetry' | translate }}
+          </button>
+        }
+        <div class="link-actions">
+          @if (canLinkTelegram()) {
+            <button mat-flat-button type="button" [disabled]="busy()" (click)="linkTelegram()">
+              {{ 'account.identities.linkTelegram' | translate }}
+            </button>
+          }
+          @if (canLinkGoogle()) {
+            <a mat-flat-button [href]="googleLinkUrl">{{
+              'account.identities.linkGoogle' | translate
+            }}</a>
+          }
+          @if (canLinkDiscord()) {
+            <a mat-flat-button class="link-discord" [href]="discordLinkUrl">{{
+              'account.identities.linkDiscord' | translate
+            }}</a>
+          }
+        </div>
 
-  <!-- Умови й конфіденційність -->
-  <section class="nri-card" aria-labelledby="legal-title">
-    <h2 id="legal-title">{{ 'account.legal.title' | translate }}</h2>
-    <p class="nri-muted">{{ 'account.legal.hint' | translate }}</p>
-    <p class="legal-links">
-      <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
-      <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>
-    </p>
-    <h3>{{ 'account.export.title' | translate }}</h3>
-    <p class="nri-muted">{{ 'account.export.hint' | translate }}</p>
-    <button
-      mat-stroked-button
-      type="button"
-      class="export-data"
-      [disabled]="exporting()"
-      (click)="exportData()"
-    >
-      {{ 'account.export.button' | translate }}
-    </button>
-    <div aria-live="polite">
-      @if (exportError(); as key) {
-        <p class="nri-alert" role="alert">{{ key | translate }}</p>
-      }
-    </div>
-  </section>
+        <div aria-live="polite">
+          @if (telegramPending()) {
+            <p class="nri-notice">{{ 'account.identities.telegramPending' | translate }}</p>
+          }
+          @if (identityMessage(); as msg) {
+            <p
+              [class.nri-alert]="msg.kind === 'error'"
+              [class.nri-notice]="msg.kind === 'info'"
+              [attr.role]="msg.kind === 'error' ? 'alert' : null"
+            >
+              {{ msg.key | translate: msg.params }}
+            </p>
+          }
+        </div>
+      </section>
 
-  <!-- Небезпечна зона -->
-  <section class="nri-card danger-zone" aria-labelledby="danger-title">
-    <h2 id="danger-title">{{ 'account.danger.title' | translate }}</h2>
-    <div class="danger-actions">
-      <button mat-stroked-button type="button" [disabled]="busy()" (click)="logoutAll()">
-        {{ 'account.danger.logoutAll' | translate }}
-      </button>
+      <!-- Нік -->
+      <section class="nri-card" aria-labelledby="nickname-title">
+        <h2 id="nickname-title">{{ 'account.nickname.title' | translate }}</h2>
+        <p class="nri-muted">{{ 'account.nickname.hint' | translate }}</p>
+        <form
+          class="nickname birth-date"
+          [formGroup]="nicknameForm"
+          (ngSubmit)="saveNickname()"
+          novalidate
+        >
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'profile.fields.nickname' | translate }}</mat-label>
+            <input
+              matInput
+              name="nickname"
+              formControlName="nickname"
+              [errorStateMatcher]="errorState"
+              autocomplete="nickname"
+              maxlength="32"
+              required
+            />
+            <mat-hint>{{ 'profile.hints.nickname' | translate }}</mat-hint>
+            @if (nickname.hasError('taken')) {
+              <mat-error>{{ 'profile.errors.NICKNAME_TAKEN' | translate }}</mat-error>
+            } @else if (nickname.hasError('notAllowed')) {
+              <mat-error>{{ 'errors.NICKNAME_NOT_ALLOWED' | translate }}</mat-error>
+            } @else if (nickname.hasError('required')) {
+              <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
+            } @else if (nickname.hasError('nicknameFormat')) {
+              <mat-error>{{ 'profile.errors.NICKNAME_FORMAT' | translate }}</mat-error>
+            }
+          </mat-form-field>
+          <button mat-flat-button type="submit" [disabled]="busy()">
+            {{ 'common.save' | translate }}
+          </button>
+        </form>
+        <div aria-live="polite">
+          @if (nicknameError(); as key) {
+            <p class="nri-alert" role="alert">{{ key | translate }}</p>
+          }
+          @if (nicknameSaved()) {
+            <p class="nri-notice">{{ 'account.nickname.saved' | translate }}</p>
+          }
+        </div>
+      </section>
+
+      <!-- Дата народження -->
+      <section class="nri-card" aria-labelledby="birth-date-title">
+        <h2 id="birth-date-title">{{ 'account.birthDate.title' | translate }}</h2>
+        <p class="nri-muted">{{ 'account.birthDate.hint' | translate }}</p>
+        <form
+          class="birth-date"
+          [formGroup]="birthDateForm"
+          (ngSubmit)="saveBirthDate()"
+          novalidate
+        >
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'profile.fields.birthDate' | translate }}</mat-label>
+            <input
+              matInput
+              [matDatepicker]="picker"
+              [max]="maxBirthDate"
+              formControlName="birthDate"
+              [errorStateMatcher]="errorState"
+              autocomplete="bday"
+              required
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="picker" />
+            <mat-datepicker #picker startView="multi-year" />
+            @if (birthDate.hasError('ageTooLow')) {
+              <mat-error>{{ 'profile.errors.AGE_TOO_LOW' | translate: { age: minAge } }}</mat-error>
+            } @else if (birthDate.hasError('matDatepickerParse')) {
+              <mat-error>{{ 'profile.errors.INVALID_DATE' | translate }}</mat-error>
+            } @else if (
+              birthDate.hasError('futureDate') || birthDate.hasError('matDatepickerMax')
+            ) {
+              <mat-error>{{ 'profile.errors.FUTURE_DATE' | translate }}</mat-error>
+            } @else if (birthDate.hasError('required')) {
+              <mat-error>{{ 'profile.errors.REQUIRED' | translate }}</mat-error>
+            }
+          </mat-form-field>
+          <button mat-flat-button type="submit" [disabled]="busy()">
+            {{ 'common.save' | translate }}
+          </button>
+        </form>
+        <div aria-live="polite">
+          @if (birthDateMessage(); as msg) {
+            <p class="nri-alert" role="alert">{{ msg.key | translate: msg.params }}</p>
+          }
+          @if (birthDateSaved()) {
+            <p class="nri-notice">{{ 'account.birthDate.saved' | translate }}</p>
+          }
+        </div>
+      </section>
+
+      <!-- Часовий пояс -->
+      <section class="nri-card" aria-labelledby="timezone-title">
+        <h2 id="timezone-title">{{ 'account.timezone.title' | translate }}</h2>
+        <p class="nri-muted" id="timezone-hint">{{ 'account.timezone.hint' | translate }}</p>
+        <form class="timezone" [formGroup]="timezoneForm" (ngSubmit)="saveTimezone()" novalidate>
+          <nri-timezone-field
+            [control]="timezone"
+            label="account.timezone.label"
+            hint="account.timezone.search"
+            describedBy="timezone-hint"
+          />
+          <button mat-flat-button type="submit" [disabled]="busy()">
+            {{ 'common.save' | translate }}
+          </button>
+        </form>
+        @if (deviceZone(); as device) {
+          <button mat-stroked-button type="button" class="use-device-tz" (click)="useDeviceZone()">
+            {{ 'account.timezone.useDevice' | translate: { tz: (device | tzLabel) } }}
+          </button>
+        }
+        <div aria-live="polite">
+          @if (timezoneMessage(); as msg) {
+            <p class="nri-alert" role="alert">{{ msg.key | translate: msg.params }}</p>
+          }
+          @if (timezoneSaved()) {
+            <p class="nri-notice">{{ 'account.timezone.saved' | translate }}</p>
+          }
+        </div>
+      </section>
+
+      <!-- Умови й конфіденційність -->
+      <section class="nri-card" aria-labelledby="legal-title">
+        <h2 id="legal-title">{{ 'account.legal.title' | translate }}</h2>
+        <p class="nri-muted">{{ 'account.legal.hint' | translate }}</p>
+        <p class="legal-links">
+          <a routerLink="/terms">{{ 'legal.terms' | translate }}</a>
+          <a routerLink="/privacy">{{ 'legal.privacy' | translate }}</a>
+        </p>
+        <h3>{{ 'account.export.title' | translate }}</h3>
+        <p class="nri-muted">{{ 'account.export.hint' | translate }}</p>
+        <button
+          mat-stroked-button
+          type="button"
+          class="export-data"
+          [disabled]="exporting()"
+          (click)="exportData()"
+        >
+          {{ 'account.export.button' | translate }}
+        </button>
+        <div aria-live="polite">
+          @if (exportError(); as key) {
+            <p class="nri-alert" role="alert">{{ key | translate }}</p>
+          }
+        </div>
+      </section>
+
+      <!-- Небезпечна зона -->
+      <section class="nri-card danger-zone" aria-labelledby="danger-title">
+        <h2 id="danger-title">{{ 'account.danger.title' | translate }}</h2>
+        <div class="danger-actions">
+          <button mat-stroked-button type="button" [disabled]="busy()" (click)="logoutAll()">
+            {{ 'account.danger.logoutAll' | translate }}
+          </button>
+        </div>
+        @if (isOwner()) {
+          <p id="owner-remove-hint" class="nri-notice owner-hint">
+            {{ 'account.danger.ownerHint' | translate }}
+          </p>
+        }
+        <div class="danger-item">
+          <h3>{{ 'account.delete.title' | translate }}</h3>
+          <p class="nri-muted">{{ 'account.delete.hint' | translate }}</p>
+          <button
+            mat-button
+            class="nri-danger delete-account"
+            type="button"
+            [disabled]="busy() || isOwner()"
+            [attr.aria-describedby]="isOwner() ? 'owner-remove-hint' : null"
+            (click)="deleteAccount()"
+          >
+            {{ 'account.delete.button' | translate }}
+          </button>
+        </div>
+        <div class="danger-item">
+          <h3>{{ 'account.erase.title' | translate }}</h3>
+          <p class="nri-muted">{{ 'account.erase.hint' | translate }}</p>
+          <button
+            mat-button
+            class="nri-danger erase-account"
+            type="button"
+            [disabled]="busy() || isOwner()"
+            [attr.aria-describedby]="isOwner() ? 'owner-remove-hint' : null"
+            (click)="eraseAccount()"
+          >
+            {{ 'account.erase.button' | translate }}
+          </button>
+        </div>
+        <div aria-live="polite">
+          @if (dangerMessage(); as msg) {
+            <p class="nri-alert" role="alert">{{ msg.key | translate: msg.params }}</p>
+          }
+        </div>
+      </section>
     </div>
-    @if (isOwner()) {
-      <p id="owner-remove-hint" class="nri-notice owner-hint">
-        {{ 'account.danger.ownerHint' | translate }}
-      </p>
-    }
-    <div class="danger-item">
-      <h3>{{ 'account.delete.title' | translate }}</h3>
-      <p class="nri-muted">{{ 'account.delete.hint' | translate }}</p>
-      <button
-        mat-button
-        class="nri-danger delete-account"
-        type="button"
-        [disabled]="busy() || isOwner()"
-        [attr.aria-describedby]="isOwner() ? 'owner-remove-hint' : null"
-        (click)="deleteAccount()"
-      >
-        {{ 'account.delete.button' | translate }}
-      </button>
-    </div>
-    <div class="danger-item">
-      <h3>{{ 'account.erase.title' | translate }}</h3>
-      <p class="nri-muted">{{ 'account.erase.hint' | translate }}</p>
-      <button
-        mat-button
-        class="nri-danger erase-account"
-        type="button"
-        [disabled]="busy() || isOwner()"
-        [attr.aria-describedby]="isOwner() ? 'owner-remove-hint' : null"
-        (click)="eraseAccount()"
-      >
-        {{ 'account.erase.button' | translate }}
-      </button>
-    </div>
-    <div aria-live="polite">
-      @if (dangerMessage(); as msg) {
-        <p class="nri-alert" role="alert">{{ msg.key | translate: msg.params }}</p>
-      }
-    </div>
-  </section>
+  </div>
 </section>

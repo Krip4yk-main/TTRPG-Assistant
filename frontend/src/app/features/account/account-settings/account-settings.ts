@@ -61,6 +61,8 @@ import { UserName } from '../../../shared/user-name/user-name';
 import { confirmDeleteAccount, confirmEraseAccount } from '../account-dialogs';
 import { ThemePicker } from '../theme-picker/theme-picker';
 import { TourSettings } from '../../tour/tour-settings/tour-settings';
+import { TimezoneLabelPipe } from '../../../shared/timezone-label/timezone-label.pipe';
+import { PageToc } from '../../../shared/page-toc/page-toc';
 
 /** Коди, для яких є специфічні для профілю тексти (`profile.errors.*`). */
 const PROFILE_ERROR_CODES = new Set<ErrorCode>([
@@ -79,6 +81,8 @@ interface Message {
 @Component({
   selector: 'nri-account-settings',
   imports: [
+    TimezoneLabelPipe,
+    PageToc,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

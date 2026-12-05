@@ -4,9 +4,6 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <mat-dialog-content class="content">
     <p>{{ (convert ? 'sessions.rule.convertIntro' : 'sessions.rule.intro') | translate }}</p>
-    <p class="nri-muted zone-hint">
-      {{ 'sessions.zoneHint' | translate }} <strong>{{ data.game.timezone }}</strong>
-    </p>
     <div class="row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'games.form.startDate' | translate }}</mat-label>

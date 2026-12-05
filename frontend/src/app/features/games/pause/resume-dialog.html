@@ -7,9 +7,6 @@
         {{ 'games.pause.belowMin' | translate: { count: members, min: data.game.minPlayers } }}
       </p>
     }
-    <p class="nri-muted zone-hint">
-      {{ 'sessions.zoneHint' | translate }} <strong>{{ data.game.timezone }}</strong>
-    </p>
     @if (ruleDays.length) {
       <p class="nri-muted rule-days" id="resume-rule-days">
         {{ 'games.pause.ruleDays' | translate }}

@@ -25,9 +25,14 @@
   >
     <span class="arrow"></span>
   </button>
-  <mat-autocomplete #auto="matAutocomplete" (opened)="opened()" (closed)="query.set('')">
+  <mat-autocomplete
+    #auto="matAutocomplete"
+    [displayWith]="display"
+    (opened)="opened()"
+    (closed)="query.set('')"
+  >
     @for (tz of options(); track tz) {
-      <mat-option [value]="tz">{{ tz }}</mat-option>
+      <mat-option [value]="tz">{{ display(tz) }}</mat-option>
     }
   </mat-autocomplete>
   <mat-hint>{{ hint() | translate }}</mat-hint>

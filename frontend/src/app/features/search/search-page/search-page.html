@@ -30,29 +30,42 @@
           />
         }
       </nri-search-filters>
+      <div class="scroll-cue" aria-hidden="true"><mat-icon>expand_more</mat-icon></div>
     </aside>
 
     <div class="results">
       <div class="results-header">
         <h2 class="nri-visually-hidden">{{ 'search.results' | translate }}</h2>
-        <div class="saved-actions">
+        <div class="saved-actions" [class.guest]="!signedIn()">
           @if (signedIn()) {
             <button
               mat-stroked-button
               type="button"
               class="save-filter"
+              [attr.title]="'search.saved.saveButton' | translate"
               (click)="openSaved('save')"
             >
               <mat-icon aria-hidden="true">bookmark_add</mat-icon>
-              {{ 'search.saved.saveButton' | translate }}
+              <span class="label">{{ 'search.saved.saveButton' | translate }}</span>
             </button>
-            <button mat-button type="button" class="saved-filters" (click)="openSaved('list')">
+            <button
+              mat-button
+              type="button"
+              class="saved-filters"
+              [attr.title]="'search.saved.title' | translate"
+              (click)="openSaved('list')"
+            >
               <mat-icon aria-hidden="true">bookmarks</mat-icon>
-              {{ 'search.saved.title' | translate }}
+              <span class="label">{{ 'search.saved.title' | translate }}</span>
             </button>
-            <a mat-button class="looking-link" routerLink="/looking">
+            <a
+              mat-button
+              class="looking-link"
+              routerLink="/looking"
+              [attr.title]="'looking.title' | translate"
+            >
               <mat-icon aria-hidden="true">waving_hand</mat-icon>
-              {{ 'looking.title' | translate }}
+              <span class="label">{{ 'looking.title' | translate }}</span>
             </a>
           } @else {
             <a mat-button class="save-login" routerLink="/login" [queryParams]="loginParams()">
@@ -65,11 +78,12 @@
           mat-button
           type="button"
           class="refresh"
+          [attr.title]="'search.refresh' | translate"
           [attr.aria-busy]="busy() || null"
           (click)="refresh()"
         >
           <mat-icon aria-hidden="true" [class.spin]="spinning()">refresh</mat-icon>
-          {{ 'search.refresh' | translate }}
+          <span class="label">{{ 'search.refresh' | translate }}</span>
         </button>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
           <mat-label>{{ 'search.sort.label' | translate }}</mat-label>

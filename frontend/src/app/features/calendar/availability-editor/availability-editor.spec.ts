@@ -7,7 +7,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { MatDialog } from '@angular/material/dialog';
 import { Subject, of } from 'rxjs';
 import type { AvailabilityDto, GameBusyDto, ImportBusyDto, MeDto } from '@nri/shared';
-import { AvailabilityEditor } from './availability-editor';
+import { AvailabilityEditor, SCROLL_CENTER_HOUR, centerOnHour } from './availability-editor';
 import {
   cellsToSlots,
   gameBusyCells,
@@ -360,7 +360,7 @@ describe('AvailabilityEditor', () => {
     expect(button('apply')).toBeTruthy();
   });
 
-  it('save mode shows the account time zone with a link to account settings, no device-zone switch', async () => {
+  it('save mode does not mention the time zone (it lives in account settings only)', async () => {
     vi.spyOn(browserZone, 'get').mockReturnValue('Asia/Tokyo');
     TestBed.configureTestingModule({
       providers: [
@@ -390,9 +390,9 @@ describe('AvailabilityEditor', () => {
     await settle();
     flushGameBusy();
     await settle();
-    const tz = el().querySelector<HTMLElement>('.tz')!;
-    expect(tz.textContent).toContain('calendar.accountTimezone');
-    expect(tz.querySelector('a[href="/account"]')).not.toBeNull();
+    // Пояс показано лише в налаштуваннях акаунта — у календарі жодних згадок.
+    expect(el().querySelector('.tz')).toBeNull();
+    expect(el().textContent).not.toContain('America/New_York');
     expect(el().querySelector('.use-browser-tz')).toBeNull();
     expect(el().textContent).not.toContain('calendar.useBrowserTz');
     expect(el().textContent).not.toContain('calendar.timezoneHint');
@@ -1010,5 +1010,20 @@ describe('AvailabilityEditor', () => {
       expect(button('clear').disabled).toBe(true);
       expect(announce).toHaveBeenCalledWith('calendar.cleared', 'polite');
     });
+  });
+});
+
+describe('centerOnHour', () => {
+  it('scrolls so that the hour row is in the middle of the visible area (under the sticky head)', () => {
+    const scroller = document.createElement('div');
+    scroller.innerHTML = '<div class="row head"></div>' + '<div class="row"></div>'.repeat(48);
+    const rows = scroller.querySelectorAll<HTMLElement>('.row:not(.head)');
+    rows.forEach((r, i) => Object.defineProperty(r, 'offsetTop', { value: 30 + i * 16 }));
+    Object.defineProperty(scroller.querySelector('.head')!, 'offsetHeight', { value: 30 });
+    Object.defineProperty(scroller, 'clientHeight', { value: 430 });
+    centerOnHour(scroller, SCROLL_CENTER_HOUR);
+    // 15:00 — рядок 30: offsetTop 510; видно 400 px під шапкою → 510 − 30 − 200.
+    expect(SCROLL_CENTER_HOUR).toBe(15);
+    expect(scroller.scrollTop).toBe(280);
   });
 });

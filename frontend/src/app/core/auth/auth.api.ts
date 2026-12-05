@@ -30,6 +30,11 @@ export class AuthApi {
     return this.http.get<MeDto>('/api/me');
   }
 
+  /** Перше завантаження: гість — `null` (204), без помилки 401 у консолі. */
+  meOrGuest(): Observable<MeDto | null> {
+    return this.http.get<MeDto | null>('/api/me', { headers: { 'X-Nri-Optional-Auth': '1' } });
+  }
+
   /** `returnTo` бекенд запам'ятає лише для відновлення видаленого акаунта. */
   telegramLogin(data: TelegramAuthData, returnTo?: string): Observable<{ user: MeDto }> {
     return this.http.post<{ user: MeDto }>(withReturnTo('/api/auth/telegram', returnTo), data);

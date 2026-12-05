@@ -57,9 +57,38 @@ interface Message {
   key: string;
 }
 
+/** Група сторінки: статус заявки або `archive` — прийняті, що вже в минулому. */
+export type GroupKey = ApplicationStatus | 'archive';
+
 interface Group {
-  status: ApplicationStatus;
+  status: GroupKey;
   items: MyApplicationDto[];
+}
+
+/** Порядок груп: архів прийнятих — останнім. */
+const GROUP_ORDER: readonly GroupKey[] = [...APPLICATION_STATUSES, 'archive'];
+
+/**
+ * Прийнята заявка вже в минулому: гра завершена чи скасована, або людина більше не в ній
+ * (вийшла, виключили, заблокували) — у «Архів», а не в «Зараз граю».
+ */
+export function isArchived(a: MyApplicationDto): boolean {
+  if (a.status !== 'approved') return false;
+  if (a.membership && a.membership !== 'active') return true;
+  // Прихована гра (вік) статусу не має — лишається в «Зараз граю».
+  const status = 'status' in a.game ? a.game.status : null;
+  return status === 'finished' || status === 'cancelled';
+}
+
+/** Група заявки на сторінці. */
+export function groupOf(a: MyApplicationDto): GroupKey {
+  return isArchived(a) ? 'archive' : a.status;
+}
+
+/** «Статус змінено …» — лише коли рішення ухвалили пізніше за подання (а не тієї ж хвилини). */
+export function decidedLater(a: MyApplicationDto): boolean {
+  if (!a.decidedAt) return false;
+  return Date.parse(a.decidedAt) - Date.parse(a.createdAt) >= 60_000;
 }
 
 /**
@@ -85,7 +114,7 @@ export class MyApplications {
   protected readonly loadFailed = signal(false);
   protected readonly busyId = signal<number | null>(null);
   /** Скільки заявок показано в кожній групі (решта — за «Показати ще»). */
-  private readonly limits = signal<Partial<Record<ApplicationStatus, number>>>({});
+  private readonly limits = signal<Partial<Record<GroupKey, number>>>({});
   protected readonly message = signal<Message | null>(null);
   protected readonly seen = inject(ViewsService).tracker('application');
   protected readonly flash = new Highlighter<number>();
@@ -99,13 +128,15 @@ export class MyApplications {
   protected readonly hasUpdates = computed(() => this.watch.pending().size > 0);
   protected readonly refreshing = signal(false);
 
-  /** Непорожні групи в порядку `APPLICATION_STATUSES`; у групі — новіші першими. */
+  protected readonly decidedLater = decidedLater;
+
+  /** Непорожні групи в порядку `GROUP_ORDER`; у групі — новіші першими. */
   protected readonly groups = computed<Group[]>(() => {
     const list = this.items() ?? [];
-    return APPLICATION_STATUSES.map((status) => ({
+    return GROUP_ORDER.map((status) => ({
       status,
       items: list
-        .filter((a) => a.status === status)
+        .filter((a) => groupOf(a) === status)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     })).filter((g) => g.items.length > 0);
   });
@@ -117,7 +148,7 @@ export class MyApplications {
     return group.items.filter((a, i) => i < n || flashed.has(a.id));
   }
 
-  protected showMore(status: ApplicationStatus): void {
+  protected showMore(status: GroupKey): void {
     this.limits.update((l) => ({
       ...l,
       [status]: (l[status] ?? APPLICATIONS_PAGE) + APPLICATIONS_PAGE,
@@ -125,7 +156,7 @@ export class MyApplications {
   }
 
   /** Швидкий перехід до групи: прокрутка й фокус на її заголовок. */
-  protected jump(status: ApplicationStatus): void {
+  protected jump(status: GroupKey): void {
     const h = this.host.nativeElement.querySelector<HTMLElement>(`#group-${status}`);
     h?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     h?.focus({ preventScroll: true });

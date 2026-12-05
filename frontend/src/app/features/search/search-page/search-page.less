@@ -19,6 +19,35 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: var(--nri-space-xs);
+
+  // Нижче ще фільтри: внизу панелі — кружечок зі стрілкою (не перехоплює натискань).
+  .scroll-cue {
+    position: sticky;
+    bottom: var(--nri-space-xs);
+    display: none;
+    justify-content: center;
+    height: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  &.nri-more-below .scroll-cue {
+    display: flex;
+  }
+
+  .scroll-cue mat-icon {
+    width: 28px;
+    height: 28px;
+    margin-top: -32px;
+    border: 1px solid var(--nri-border);
+    border-radius: 50%;
+    background: var(--nri-surface-raised);
+    box-shadow: var(--nri-shadow-md);
+    color: var(--nri-text);
+    font-size: 22px;
+    line-height: 28px;
+    text-align: center;
+  }
 }
 
 .results-header {
@@ -112,9 +141,53 @@
   }
 }
 
+// Телефон: керування — у два рядки (сортування на всю ширину, під ним кнопки-значки), щоб ігри
+// починались одразу, а не через шість рядків. Підписи кнопок — для читачів екрана й у підказці (title).
+// Гостю посилання «Увійдіть, щоб зберегти фільтр» лишається текстом (поруч — «Оновити»).
 @media (max-width: 599.98px) {
+  .results-header {
+    flex-wrap: wrap;
+    gap: var(--nri-space-xs);
+  }
+
   .sort {
-    width: 100%;
+    order: 1;
+    flex: 1 1 100%;
+    width: auto;
+    min-width: 0;
+  }
+
+  .refresh {
+    order: 3;
+    margin-left: auto;
+  }
+
+  .saved-actions {
+    order: 2;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .saved-actions:not(.guest),
+  .refresh {
+    .mat-mdc-button-base {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 10px;
+    }
+
+    .label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    mat-icon {
+      margin: 0;
+    }
   }
 }
 

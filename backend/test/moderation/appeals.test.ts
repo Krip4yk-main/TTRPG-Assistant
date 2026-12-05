@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.js';
 import {
+  complaints,
   moderationLog,
   notifications,
   sanctionAppeals,
@@ -252,5 +253,27 @@ describe('admin appeals', () => {
       code: 'FORBIDDEN',
     });
     expect(await db.select().from(sanctions)).toEqual([]);
+  });
+});
+
+describe('GET /api/admin/counts', () => {
+  it('staff gets new complaints, open appeals and text alerts; a regular user — 403', async () => {
+    const mod = await user('Mod', 'moderator');
+    const u = await user('U');
+    const rep = await user('Rep');
+    expect((await call('get', '/api/admin/counts', mod.cookie)).body).toEqual({
+      complaints: 0,
+      appeals: 0,
+      texts: 0,
+    });
+    await db
+      .insert(complaints)
+      .values({ reporterId: rep.id, targetGameId: null, targetUserId: u.id, reason: 'other' });
+    const s = await imposeSanction(deps, mod.id, u.id, warn);
+    await appealMine(u.cookie, s.id);
+    const res = await call('get', '/api/admin/counts', mod.cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ complaints: 1, appeals: 1, texts: 0 });
+    expect((await call('get', '/api/admin/counts', u.cookie)).status).toBe(403);
   });
 });

@@ -19,8 +19,13 @@
           #rla="routerLinkActive"
           [active]="rla.isActive"
           [attr.data-tab]="t.path"
-          >{{ t.label | translate }}</a
-        >
+          >{{ t.label | translate }}
+          @if (countOf(t); as n) {
+            <span class="tab-count" [attr.aria-label]="'admin.tabs.newCount' | translate: { n }">{{
+              n
+            }}</span>
+          }
+        </a>
       }
     </nav>
     <mat-tab-nav-panel #panel class="panel">

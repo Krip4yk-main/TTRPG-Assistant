@@ -88,9 +88,10 @@ describe('the list', () => {
     const other = await userWithAge(30, 'Інший');
     const p = await userWithAge(25, 'Гравець');
     await look(p);
-    expect((await list(gm)).body.error.code).toBe('PLAYERS_NO_OPEN_GAME');
+    const noGame = { games: [], gameId: null, players: [], invitesLeft: 0 };
+    expect((await list(gm)).body).toEqual(noGame);
     await createGame(gm.cookie, {}, false);
-    expect((await list(gm)).status).toBe(403);
+    expect((await list(gm)).body).toEqual(noGame);
     const id = await createGame(gm.cookie, {}, true);
     const foreign = await createGame(other.cookie, {}, true);
     expect((await list(gm)).body).toMatchObject({ gameId: id, invitesLeft: INVITES_PER_DAY });

@@ -1,3 +1,4 @@
+import { timezoneLabel } from '@nri/shared';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -284,7 +285,7 @@ describe('AccountSettings nickname', () => {
 
     it('prefills the account zone; saving PATCHes /api/me/timezone and refreshes AuthStore.me()', async () => {
       fixture.detectChanges();
-      expect(tzInput().value).toBe('Europe/Kyiv');
+      expect(tzInput().value).toBe(timezoneLabel('Europe/Kyiv'));
       // Пояснення: слоти календаря лишаються тим самим «настінним» часом.
       expect(el.textContent).toContain('account.timezone.hint');
       await typeTz('America/New_York');
@@ -340,7 +341,7 @@ describe('AccountSettings nickname', () => {
       useDevice.click();
       fixture.detectChanges();
       await fixture.whenStable();
-      expect(tzInput().value).toBe('Asia/Tokyo');
+      expect(tzInput().value).toBe(timezoneLabel('Asia/Tokyo'));
       http.expectNone('/api/me/timezone');
     });
 

@@ -60,9 +60,6 @@
       @if (options().length < max) {
         <fieldset class="add">
           <legend>{{ 'scheduling.create.add' | translate }}</legend>
-          <p class="nri-muted zone-hint">
-            {{ 'sessions.zoneHint' | translate }} <strong>{{ data.timezone }}</strong>
-          </p>
           <div class="add-row">
             @if (pollKind() === 'regular') {
               <div class="input">

@@ -99,6 +99,12 @@ export class PlayersPage {
         ),
       );
       if (seq !== this.seq) return;
+      // Немає гри, що набирає, — звичайний стан (сервер відповідає 200 без ігор).
+      if (data.games.length === 0) {
+        this.data.set(null);
+        this.state.set('noGame');
+        return;
+      }
       this.data.set(data);
       this.state.set('ready');
     } catch (err) {

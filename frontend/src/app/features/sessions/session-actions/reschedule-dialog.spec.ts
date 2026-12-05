@@ -80,7 +80,8 @@ describe('RescheduleDialog', () => {
       2027, 3, 8,
     ]);
     expect(v.time).toBe('19:00');
-    expect(el.textContent).toContain('America/New_York');
+    // Пояс показано лише в налаштуваннях акаунта.
+    expect(el.textContent).not.toContain('America/New_York');
   });
 
   it('converts the local game time to UTC (whole minute) and sends it', async () => {

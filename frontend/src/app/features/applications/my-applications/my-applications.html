@@ -89,8 +89,11 @@
                   </p>
                   <p class="nri-muted meta">
                     {{ 'games.applications.my.submitted' | translate: { date: when(a.createdAt) } }}
-                    @if (a.decidedAt; as d) {
-                      · {{ 'games.applications.my.decided' | translate: { date: when(d) } }}
+                    @if (decidedLater(a)) {
+                      ·
+                      {{
+                        'games.applications.my.decided' | translate: { date: when(a.decidedAt!) }
+                      }}
                     }
                   </p>
 

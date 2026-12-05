@@ -359,7 +359,6 @@
           [date]="value().startDate"
           [timezone]="timezone()"
           [required]="startTimeRequired()"
-          [hint]="'games.form.timezoneHint' | translate: { tz: timezone() }"
           [timeError]="errorKey('startTime') ?? errorKey('startWindowMinutes')"
         />
 

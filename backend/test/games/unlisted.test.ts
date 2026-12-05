@@ -131,7 +131,7 @@ describe('приховати із загального пошуку', () => {
     expect(await complain()).toBe(true);
     await hide(gm, id);
     const list = await call('get', '/api/players', gm.cookie);
-    expect(list.body.error.code).toBe('PLAYERS_NO_OPEN_GAME');
+    expect(list.body.games).toEqual([]);
     const invited = await call('post', `/api/players/${player.publicId}/invite`, gm.cookie, {
       gameId: id,
     });
