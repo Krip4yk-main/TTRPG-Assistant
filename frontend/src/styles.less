@@ -93,6 +93,18 @@ a,
   outline-offset: 2px;
 }
 
+// Перемикач після кліку мишею чи дотику лишається у фокусі, і Material тримав на ньому стан фокусу
+// (ореол навколо кружечка, інші кольори) — виглядав «наведеним». Для миші й дотику стан фокусу —
+// як звичайний; з клавіатури — кільце вище (`:focus-visible`).
+.mat-mdc-slide-toggle:not(.cdk-keyboard-focused) {
+  --mat-slide-toggle-selected-focus-state-layer-opacity: 0;
+  --mat-slide-toggle-unselected-focus-state-layer-opacity: 0;
+  --mat-slide-toggle-selected-focus-handle-color: var(--mat-slide-toggle-selected-handle-color);
+  --mat-slide-toggle-unselected-focus-handle-color: var(--mat-slide-toggle-unselected-handle-color);
+  --mat-slide-toggle-selected-focus-track-color: var(--mat-slide-toggle-selected-track-color);
+  --mat-slide-toggle-unselected-focus-track-color: var(--mat-slide-toggle-unselected-track-color);
+}
+
 // У групі перемикачів (`overflow: hidden`, заокруглення) зовнішнє кільце обрізалося б, тож
 // кільце — всередині сегмента, кольором його ж тексту: контраст із заливкою вибраного й
 // невибраного сегмента гарантує сам дизайн (кольорове кільце зливалося з залитим сегментом).
