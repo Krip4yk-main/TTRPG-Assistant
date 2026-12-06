@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import type { TimePollDto } from '@nri/shared';
 import { TimePollPage } from './time-poll-page';
@@ -23,7 +23,7 @@ const poll = (answers: TimePollDto['answers'] = []): TimePollDto => ({
 describe('TimePollPage', () => {
   afterEach(() => localStorage.clear());
 
-  async function open(p: TimePollDto) {
+  async function open(p: TimePollDto, created?: string) {
     await TestBed.configureTestingModule({
       imports: [TimePollPage],
       providers: [
@@ -35,6 +35,7 @@ describe('TimePollPage', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(TimePollPage);
     fixture.componentRef.setInput('token', TOKEN);
+    if (created) fixture.componentRef.setInput('created', created);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(`/api/time-polls/${TOKEN}`).flush(p);
@@ -95,6 +96,28 @@ describe('TimePollPage', () => {
     fixture.detectChanges();
     http.expectNone((r) => r.method !== 'GET');
     expect(el.querySelector('[role=alert]')!.textContent).toContain('timePoll.nameRequired');
+  });
+
+  it('«Готово, ви автор» — лише в браузері автора; ?created=1 прибирається з адреси', async () => {
+    writeTimePollKeys(TOKEN, { adminKey: 'k'.repeat(32) });
+    const author = await open(poll(), '1');
+    expect(author.el.textContent).toContain('timePoll.createdNote');
+    TestBed.resetTestingModule();
+    localStorage.clear();
+    // Те саме посилання з адресного рядка — у друга, без ключа автора.
+    const friend = await open(poll(), '1');
+    expect(friend.el.textContent).not.toContain('timePoll.createdNote');
+  });
+
+  it('прибирає ?created=1 з адреси, не перезавантажуючи сторінку', async () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+    await open(poll(), '1');
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { created: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    navigate.mockRestore();
   });
 
   it('довге опитування гортається по тижнях; клітинки другого тижня мають свої номери', async () => {

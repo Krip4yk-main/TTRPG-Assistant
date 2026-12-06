@@ -72,6 +72,12 @@ export class TimePollPage {
   readonly token = input.required<string>();
   /** `?created=1` — щойно створено: показати, що робити з посиланням. */
   readonly created = input<string>();
+  /**
+   * Підказку «Готово! … запам'ятав вас як автора» бачить лише автор (ключ у цьому браузері), а
+   * `?created=1` одразу прибирається з адреси: посилання з адресного рядка, надіслане групі, інакше
+   * показувало б ту саму підказку кожному, хто його відкрив.
+   */
+  protected readonly justCreated = signal(false);
 
   protected readonly poll = signal<TimePollDto | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -164,6 +170,17 @@ export class TimePollPage {
     effect(() => {
       const token = this.token();
       untracked(() => void this.load(token));
+    });
+    effect(() => {
+      if (!this.created()) return;
+      untracked(() => {
+        this.justCreated.set(true);
+        void this.router.navigate([], {
+          queryParams: { created: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
     });
   }
 

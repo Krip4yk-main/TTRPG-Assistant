@@ -11,7 +11,7 @@
     <div class="nri-card head">
       <p class="nri-muted eyebrow">{{ 'timePoll.title' | translate }}</p>
       <h1>{{ p.title }}</h1>
-      @if (created()) {
+      @if (justCreated() && isAdmin()) {
         <p class="nri-notice" role="status">{{ 'timePoll.createdNote' | translate }}</p>
       }
       <div class="share">
