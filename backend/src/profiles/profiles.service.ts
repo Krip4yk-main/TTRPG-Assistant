@@ -42,6 +42,7 @@ const EMPTY: ProfileRow = {
   favoriteSystemIds: [],
   preferredFormats: [],
   experience: null,
+  welcomesNewcomers: false,
   privacy: {},
 };
 
@@ -61,6 +62,7 @@ function toDto(row: ProfileRow): ProfileDto {
     favoriteSystemIds: row.favoriteSystemIds,
     preferredFormats: row.preferredFormats,
     experience: row.experience,
+    welcomesNewcomers: row.welcomesNewcomers,
     privacy: resolvePrivacy(row.privacy),
   };
 }
@@ -108,6 +110,7 @@ export async function updateProfile(
       favoriteSystemIds: patch.favoriteSystemIds ?? current.favoriteSystemIds,
       preferredFormats: patch.preferredFormats ?? current.preferredFormats,
       experience: patch.experience !== undefined ? patch.experience : current.experience,
+      welcomesNewcomers: patch.welcomesNewcomers ?? current.welcomesNewcomers,
       privacy,
     };
     // Текст, який бачать інші: схований опис перевіряється, коли його відкривають.
@@ -166,6 +169,7 @@ export async function getPublicProfile(
   if (visible.favoriteSystems) dto.favoriteSystemIds = row.favoriteSystemIds;
   if (visible.preferredFormats) dto.preferredFormats = row.preferredFormats;
   if (visible.experience && row.experience !== null) dto.experience = row.experience;
+  if (row.welcomesNewcomers) dto.welcomesNewcomers = true;
   // Сховані ігри бачать лише власник профілю й персонал; решті вони не потрапляють навіть у вибірку.
   const showHidden = await canSeeHiddenGames(deps, u.id, viewer);
   const { asGm, asPlayer } = await listProfileGames(deps, u.id, viewer, showHidden);

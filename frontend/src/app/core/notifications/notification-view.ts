@@ -31,6 +31,7 @@ export const ANONYMOUS_VARIANTS: readonly NotificationType[] = [
   'application.pending_reminder',
   'member.left',
   'session.rsvp_declined',
+  'game.new_member_briefing',
 ];
 
 /** Жанри з власною подякою після завершення гри (`notifications.thanks.<slug>`). */
@@ -347,6 +348,7 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
 
   // «Наступної сесії ще немає» (План 68) — значок календаря без вільного дня.
   if (n.type === 'game.no_next_session') view.icon = 'event_busy';
+  if (n.type === 'game.new_member_briefing') view.icon = 'waving_hand';
 
   // Довга пауза: майстру — швидкі дії на сторінці гри.
   if (n.type === 'game.long_pause' && n.link.startsWith('/games/')) {

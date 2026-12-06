@@ -93,5 +93,7 @@
   "0091_notifications_site_hidden.sql": "9e8cf55ee52c29f92842c080e7d74ee0b3065f1df1b2d746a2004938e11b45d8",
   "0092_game_kind_module.sql": "8dc2a10232fb7eb1695d913c90edbfa469a3b736641bf04cacca3ca0dccd117f",
   "0093_game_estimate_styles.sql": "e5de804476da84b3766cb8c3edcb5c0931dd49b19491229affe1de6cdc851290",
-  "0094_game_no_next_reminded.sql": "f7f3b6a31239dd23698c36986ae533767048804e2e9b4d60f83d275c86e897de"
+  "0094_game_no_next_reminded.sql": "f7f3b6a31239dd23698c36986ae533767048804e2e9b4d60f83d275c86e897de",
+  "0095_welcomes_newcomers.sql": "a0186964b244394978bcdb1187962893b4b6187e4b2c12d89124ec2fabd9765e",
+  "0096_member_briefing.sql": "1242aed5644d549049aa1dc8fcce59a60a86c992465e60ecea8146201777ebda"
 }

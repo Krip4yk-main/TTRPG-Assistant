@@ -109,12 +109,36 @@ export async function listMembers(
       nickname: users.nickname,
       avatarUrl: users.avatarUrl,
       joinedAt: gameMembers.joinedAt,
+      briefingDue: gameMembers.briefingDue,
     })
     .from(gameMembers)
     .innerJoin(users, eq(users.id, gameMembers.userId))
     .where(and(eq(gameMembers.gameId, gameId), isNull(gameMembers.leftAt)))
     .orderBy(asc(gameMembers.joinedAt), asc(gameMembers.id));
-  return rows.map((r) => ({ ...r, joinedAt: r.joinedAt.toISOString() }));
+  const gm = g.gmUserId === userId;
+  return rows.map(({ briefingDue, ...r }) => ({
+    ...r,
+    joinedAt: r.joinedAt.toISOString(),
+    ...(gm && briefingDue ? { briefingDue: true as const } : {}),
+  }));
+}
+
+/** Майстер розповів новому гравцеві, що було раніше: підказку прибрано (повтор — те саме). */
+export async function markBriefed(
+  deps: AppDeps,
+  gmUserId: number,
+  gameId: number,
+  publicId: string,
+): Promise<void> {
+  const g = await findGame(deps, gameId);
+  assertGm(g, gmUserId);
+  const u = await userByPublicId(deps, publicId);
+  await deps.db
+    .update(gameMembers)
+    .set({ briefingDue: false })
+    .where(
+      and(eq(gameMembers.gameId, gameId), eq(gameMembers.userId, u.id), isNull(gameMembers.leftAt)),
+    );
 }
 
 /**

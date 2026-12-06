@@ -30,6 +30,7 @@ import { ProfileAchievements } from '../../achievements/profile-achievements/pro
 import { GameCard } from '../../search/game-card/game-card';
 import { RatingSummary } from '../../ratings/rating-summary/rating-summary';
 import { BlockedBadge } from '../../../shared/blocked-badge/blocked-badge';
+import { NewcomersBadge } from '../../../shared/newcomers-badge/newcomers-badge';
 import {
   ConfirmDialog,
   type ConfirmDialogData,
@@ -54,6 +55,7 @@ import {
     GameCard,
     RatingSummary,
     BlockedBadge,
+    NewcomersBadge,
     ProfileAchievements,
     PageDesignNote,
   ],

@@ -60,6 +60,21 @@ describe('TimePollPage', () => {
     expect(el.querySelector('ol.best li')!.textContent).toContain('Марта, Ігор');
   });
 
+  it('«Збережіть групу» (План 69): гостю — вхід із поверненням до гри на найкращий час', async () => {
+    const { el } = await open(poll([{ id: 1, name: 'Марта', cells: [2] }]));
+    const cta = el.querySelector<HTMLAnchorElement>('.save-group a.to-game')!;
+    expect(el.querySelector('.save-group')!.textContent).toContain('timePoll.saveGroup.title');
+    expect(cta.textContent).toContain('timePoll.saveGroup.login');
+    const href = new URL(cta.href);
+    expect(href.pathname).toBe('/login');
+    expect(href.searchParams.get('returnTo')).toBe('/games/new?start=2026-12-06T18%3A00');
+  });
+
+  it('без відповідей — без заклику створити гру', async () => {
+    const { el } = await open(poll());
+    expect(el.querySelector('.save-group')).toBeNull();
+  });
+
   it('своя відповідь: позначити, назватися, зберегти; ключ лишається в браузері', async () => {
     const { el, http, cells, fixture } = await open(poll());
     cells()[1]!.click();

@@ -29,6 +29,8 @@ export interface ProfileDto {
   favoriteSystemIds: number[];
   preferredFormats: PreferredFormat[];
   experience: ExperienceLevel | null;
+  /** Майстер «Радий новачкам» (План 69): позначка в профілі, на сторінці гри й фільтр пошуку. */
+  welcomesNewcomers: boolean;
   /** `true` = поле видиме іншим. */
   privacy: ProfilePrivacy;
 }
@@ -47,6 +49,7 @@ export const profileInputSchema = z
       .max(2)
       .transform((f) => [...new Set(f)]),
     experience: z.enum(EXPERIENCE_LEVELS).nullable(),
+    welcomesNewcomers: z.boolean(),
     privacy: z
       .object(
         Object.fromEntries(PROFILE_PRIVACY_KEYS.map((k) => [k, z.boolean().optional()])) as Record<
@@ -88,6 +91,8 @@ export interface PublicProfileDto {
   favoriteSystemIds?: number[];
   preferredFormats?: PreferredFormat[];
   experience?: ExperienceLevel;
+  /** Майстер радий новачкам (завжди публічно); інакше поля немає. */
+  welcomesNewcomers?: true;
   /**
    * Опубліковані ігри у статусах recruiting|started|finished|cancelled (без чернеток;
    * скасована неопублікована гра не показується). Гра 16+/18+/21+,

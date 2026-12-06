@@ -86,6 +86,7 @@ const GROUP_RESET: Record<FilterGroup, Partial<SearchFilterState>> = {
     ageRatings: [],
     hasFreeSlots: false,
     hasSafetyTools: false,
+    newcomers: false,
   },
   warnings: { excludeWarningIds: [] },
 };
@@ -191,6 +192,7 @@ export class SearchFilters {
       f.language,
       f.hasFreeSlots,
       f.hasSafetyTools,
+      f.newcomers,
       f.excludeWarningIds.length,
       f.gmPublicIds.length || f.excludeGmPublicIds.length,
     ].filter(Boolean).length;

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   datetime,
   json,
   mysqlEnum,
@@ -33,6 +34,8 @@ export const userProfiles = mysqlTable('user_profiles', {
     'intermediate',
     'veteran',
   ]).$type<ExperienceLevel>(),
+  /** «Радий новачкам» (План 69). */
+  welcomesNewcomers: boolean('welcomes_newcomers').notNull().default(false),
   privacy: json('privacy')
     .$type<Partial<Record<ProfilePrivacyKey, boolean>>>()
     .notNull()

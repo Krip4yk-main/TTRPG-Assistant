@@ -666,6 +666,20 @@
       "when": 1796559880665,
       "tag": "0094_game_no_next_reminded",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "5",
+      "when": 1796565361821,
+      "tag": "0095_welcomes_newcomers",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "5",
+      "when": 1796565549157,
+      "tag": "0096_member_briefing",
+      "breakpoints": true
     }
   ]
 }

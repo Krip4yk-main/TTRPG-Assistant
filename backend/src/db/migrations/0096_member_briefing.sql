@@ -1,0 +1,1 @@
+ALTER TABLE `game_members` ADD `briefing_due` boolean DEFAULT false NOT NULL;

@@ -84,7 +84,7 @@ describe('MembersPanel', () => {
     fixture.componentInstance.changed.subscribe(() => changed());
     el = fixture.nativeElement as HTMLElement;
     await settle();
-    http.expectOne('/api/games/3/members').flush(members);
+    http.expectOne('/api/games/3/members').flush(roster);
     if (isGm && left) leftRequest().flush(left);
     else if (isGm) {
       leftRequest().flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
@@ -94,7 +94,10 @@ describe('MembersPanel', () => {
     await settle();
   }
 
+  let roster: MemberDto[] = members;
+
   afterEach(() => {
+    roster = members;
     // Список заблокованих після дій — у своїх тестах.
     http.match('/api/games/3/bans').forEach((r) => r.flush([]));
     http.verify();
@@ -112,6 +115,40 @@ describe('MembersPanel', () => {
       .click();
     await settle();
   };
+
+  describe('a new player mid-game (План 69)', () => {
+    const hint = () => el.querySelector<HTMLElement>('[data-briefing="bbbbbbbbbb"]');
+
+    it('the GM sees the hint; «Готово» posts and removes it; a failure keeps it', async () => {
+      roster = members.map((m) =>
+        m.publicId === 'bbbbbbbbbb' ? { ...m, briefingDue: true as const } : m,
+      );
+      await create(true);
+      expect(hint()!.textContent).toContain('members.briefing.text');
+      expect(el.querySelectorAll('[data-briefing]')).toHaveLength(1);
+      hint()!.querySelector<HTMLButtonElement>('button.briefed')!.click();
+      await settle();
+      const fail = http.expectOne('/api/games/3/members/bbbbbbbbbb/briefed');
+      fail.flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
+      await settle();
+      expect(hint()).not.toBeNull();
+      expect(el.querySelector('[role="alert"]')).not.toBeNull();
+      hint()!.querySelector<HTMLButtonElement>('button.briefed')!.click();
+      await settle();
+      const req = http.expectOne('/api/games/3/members/bbbbbbbbbb/briefed');
+      expect(req.request.method).toBe('POST');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      expect(hint()).toBeNull();
+      expect(row('bbbbbbbbbb')).not.toBeNull();
+    });
+
+    it('a player never sees it', async () => {
+      roster = members.map((m) => ({ ...m, briefingDue: true as const }));
+      await create(false);
+      expect(el.querySelector('[data-briefing]')).toBeNull();
+    });
+  });
 
   it('lists members with profile links; a player sees no management menu', async () => {
     await create(false);

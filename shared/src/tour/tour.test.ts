@@ -214,7 +214,7 @@ describe('start and steps', () => {
 
   it('another role may be chosen back on the welcome; seen steps stay', () => {
     const s = run(newTour(), start('player'), 'search', 'gameCard', start('both'));
-    expect(s).toMatchObject({ role: 'both', step: 'myGames', seen: { search: 1, gameCard: 1 } });
+    expect(s).toMatchObject({ role: 'both', step: 'myGames', seen: { search: 2, gameCard: 1 } });
     expect(nextTourSteps(s)).toEqual(['welcome', ...PLAYER, ...GM, ...COMMON]);
   });
 
@@ -233,7 +233,7 @@ describe('start and steps', () => {
 describe('see', () => {
   it('records the version and moves forward only', () => {
     const s = run(newTour(), start('player'), 'search', 'gameCard', 'myGames');
-    expect(s).toMatchObject({ step: 'myGames', seen: { search: 1, gameCard: 1, myGames: 1 } });
+    expect(s).toMatchObject({ step: 'myGames', seen: { search: 2, gameCard: 1, myGames: 1 } });
     expect(run(s, 'search')).toMatchObject({ step: 'myGames', seen: s.seen, status: 'active' });
   });
 
@@ -261,7 +261,7 @@ describe('see', () => {
 
   it('a late see after the end is still recorded, the status is not', () => {
     const s = run(newTour(), start('player'), 'search', type('decline'), 'gameCard');
-    expect(s).toMatchObject({ status: 'declined', seen: { search: 1, gameCard: 1 } });
+    expect(s).toMatchObject({ status: 'declined', seen: { search: 2, gameCard: 1 } });
     expect(run(s, 'gameCard')).toBe(s);
   });
 
@@ -380,7 +380,7 @@ describe('what is new', () => {
     const shown = applyTour(s, type('startNew'), NOW, bumped('search'))!;
     expect(shown).toMatchObject({ status: 'active', run: ['search'], step: 'search' });
     const seen = applyTour(shown, see('search'), NOW, bumped('search'))!;
-    expect(seen.seen.search).toBe(2);
+    expect(seen.seen.search).toBe(3);
     expect(hasNewTour(seen, bumped('search'))).toBe(false);
   });
 

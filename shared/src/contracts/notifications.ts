@@ -70,7 +70,8 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * `game.paused` (учасникам: `pauseReason`, `note`), `game.resumed` (учасникам: `startsAt` першої
  * сесії, `recruit` — оголошено донабір), `game.long_pause` (не з подій, майстру: кампейн на паузі
  * понад 90 днів), `game.no_next_session` (не з подій, майстру, `schedule`: у модуля чи кампанії
- * немає жодної майбутньої сесії, План 68). Зміна умов (План 33, не з подій): `game.terms_changed` — учасникам і авторам
+ * немає жодної майбутньої сесії, План 68), `game.new_member_briefing` (не з подій, майстру,
+ * `members`: прийнято гравця в модуль чи кампанію, де вже була проведена сесія, — `actor`, План 69). Зміна умов (План 33, не з подій): `game.terms_changed` — учасникам і авторам
  * заявок на розгляді (`applicant`), через 10 хв тиші після правок майстра (`changedFields` — лише
  * назви полів, без значень). Голосування за час (категорія `schedule`): `poll.created` (учасникам: `pollId`,
  * `pollKind`, `pollOptions`, дедлайн `closesAt`; у Telegram — кнопки відповіді), `poll.closed`
@@ -142,6 +143,7 @@ export const NOTIFICATION_TYPES = [
   'game.resumed',
   'game.long_pause',
   'game.no_next_session',
+  'game.new_member_briefing',
   'game.terms_changed',
   'rating.session_open',
   'rating.final_open',

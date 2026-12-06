@@ -102,6 +102,7 @@ export class ProfileEdit {
     }),
     preferredFormats: new FormControl<PreferredFormat[]>([], { nonNullable: true }),
     experience: new FormControl<ExperienceLevel | null>(null),
+    welcomesNewcomers: new FormControl(false, { nonNullable: true }),
     privacy: new FormGroup(
       Object.fromEntries(
         PROFILE_PRIVACY_KEYS.map((k) => [k, new FormControl(true, { nonNullable: true })]),
@@ -149,6 +150,7 @@ export class ProfileEdit {
       favoriteSystemIds: p.favoriteSystemIds,
       preferredFormats: p.preferredFormats,
       experience: p.experience,
+      welcomesNewcomers: p.welcomesNewcomers ?? false,
       privacy: p.privacy,
     });
   }
@@ -185,6 +187,7 @@ export class ProfileEdit {
           favoriteSystemIds: v.favoriteSystemIds,
           preferredFormats: v.preferredFormats,
           experience: v.experience,
+          welcomesNewcomers: v.welcomesNewcomers,
           privacy: v.privacy,
         }),
       );

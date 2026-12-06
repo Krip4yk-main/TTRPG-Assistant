@@ -39,6 +39,11 @@ export interface MemberDto {
   nickname: string | null;
   avatarUrl: string | null;
   joinedAt: string;
+  /**
+   * Лише майстру: новий гравець посеред гри — підказка «Розкажіть, що було раніше» до «Готово»
+   * (План 69); інакше поля немає.
+   */
+  briefingDue?: true;
 }
 
 /** Скільки останніх пояснень віддає `GET /api/games/:id/members/left`. */

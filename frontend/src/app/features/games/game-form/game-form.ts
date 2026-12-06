@@ -111,6 +111,7 @@ import { SelectSearch } from '../../../shared/forms/select-search/select-search'
 import { SystemSearchPipe } from '../../../shared/forms/select-search/system-search.pipe';
 import { CityOptions } from '../../../shared/forms/city-options/city-options';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { SessionZero } from '../../../shared/session-zero/session-zero';
 
 type SystemChoice = number | 'other' | null;
 
@@ -298,6 +299,7 @@ function dateFromStored(x: unknown): Date | null | undefined {
     CityOptions,
     MatAutocompleteModule,
     SelectSearch,
+    SessionZero,
     SystemSearchPipe,
     ReactiveFormsModule,
     RouterLink,

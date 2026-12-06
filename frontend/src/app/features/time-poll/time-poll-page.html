@@ -155,24 +155,30 @@
                 — {{ 'timePoll.canCount' | translate: { n: b.names.length, total: people() } }}:
                 {{ b.names.join(', ') }}</span
               >
-              @if (signedIn() && $first) {
-                <a
-                  mat-button
-                  class="to-game"
-                  routerLink="/games/new"
-                  [queryParams]="{ start: b.start }"
-                  >{{ 'timePoll.toGame' | translate }}</a
-                >
-              }
             </li>
           }
         </ol>
-        @if (!signedIn()) {
-          <p class="nri-muted small">
-            {{ 'timePoll.loginHint' | translate }}
-            <a routerLink="/login">{{ 'shell.login' | translate }}</a>
+        <!-- План 69: група вже зібралась — одразу гра на найкращий час (гостю — після входу). -->
+        @let top = best()[0]!;
+        <div class="save-group">
+          <p>
+            <strong>{{ 'timePoll.saveGroup.title' | translate }}</strong>
+            {{ 'timePoll.saveGroup.text' | translate: { when: top.label } }}
           </p>
-        }
+          @if (signedIn()) {
+            <a
+              mat-flat-button
+              class="to-game"
+              routerLink="/games/new"
+              [queryParams]="{ start: top.start }"
+              >{{ 'timePoll.saveGroup.create' | translate }}</a
+            >
+          } @else {
+            <a mat-flat-button class="to-game" routerLink="/login" [queryParams]="loginToGame()">{{
+              'timePoll.saveGroup.login' | translate
+            }}</a>
+          }
+        </div>
       } @else {
         <p class="nri-muted">{{ 'timePoll.empty' | translate }}</p>
       }

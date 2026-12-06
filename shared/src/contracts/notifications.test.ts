@@ -42,6 +42,7 @@ describe('notification contracts', () => {
       'game.closed_by_admin',
       'game.long_pause',
       'game.no_next_session',
+      'game.new_member_briefing',
       'game.terms_changed',
       'session.rsvp_declined',
       'calendar.empty',

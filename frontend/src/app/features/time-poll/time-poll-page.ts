@@ -24,6 +24,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import { AuthStore } from '../../core/auth/auth.store';
+import { returnToParams } from '../../core/auth/return-to';
 import {
   TimePollsApi,
   addDays,
@@ -155,6 +156,11 @@ export class TimePollPage {
     }));
   });
   protected readonly maxCount = computed(() => Math.max(1, this.people()));
+  /** Гість: вхід із поверненням одразу до створення гри на найкращий час. */
+  protected readonly loginToGame = computed(() => {
+    const top = this.best()[0];
+    return returnToParams(top ? `/games/new?start=${encodeURIComponent(top.start)}` : '/games/new');
+  });
   protected readonly best = computed(() => {
     const p = this.poll();
     if (!p) return [];

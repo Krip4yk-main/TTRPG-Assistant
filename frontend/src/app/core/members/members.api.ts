@@ -28,6 +28,11 @@ export class MembersApi {
     return this.http.post<void>(`/api/games/${gameId}/leave`, input);
   }
 
+  /** Майстер розповів новому гравцеві, що було раніше: підказку прибрано (План 69). */
+  briefed(gameId: number, publicId: string): Observable<void> {
+    return this.http.post<void>(`/api/games/${gameId}/members/${publicId}/briefed`, {});
+  }
+
   /** Виключити учасника (може подати заявку знову). */
   kick(gameId: number, publicId: string): Observable<void> {
     return this.http.post<void>(`/api/games/${gameId}/members/${publicId}/kick`, {});

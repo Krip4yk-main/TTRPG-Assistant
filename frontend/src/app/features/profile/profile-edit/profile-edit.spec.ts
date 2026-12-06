@@ -54,6 +54,7 @@ const profile: ProfileDto = {
   favoriteSystemIds: [1],
   preferredFormats: ['online'],
   experience: 'veteran',
+  welcomesNewcomers: false,
   privacy: {
     bio: false,
     city: true,

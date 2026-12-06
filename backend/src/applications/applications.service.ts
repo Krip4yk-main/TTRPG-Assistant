@@ -26,13 +26,18 @@ import {
   gameBans,
   gameContentWarnings,
   gameMembers,
+  gameSessions,
   games,
   gmBlacklist,
   notifications,
   users,
 } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
-import { emitNotificationsNew } from '../notifications/notifications.service.js';
+import {
+  createOptionalNotification,
+  emitNotificationsNew,
+  type NotificationRow,
+} from '../notifications/notifications.service.js';
 import { loadGames, toCardDto, viewerById } from '../games/games.service.js';
 import { isHiddenFromNonGm, toCardView, viewerAge } from '../games/games.visibility.js';
 import { acceptInvite } from '../player-requests/invites.service.js';
@@ -165,6 +170,15 @@ async function lockGame(tx: Tx, gameId: number): Promise<GameRow> {
   const [g] = await tx.select().from(games).where(eq(games.id, gameId)).for('share');
   if (!g || isHiddenFromNonGm(g)) throw new AppError(404, 'NOT_FOUND');
   return g;
+}
+
+async function hasDoneSession(tx: Tx, gameId: number): Promise<boolean> {
+  const [s] = await tx
+    .select({ id: gameSessions.id })
+    .from(gameSessions)
+    .where(and(eq(gameSessions.gameId, gameId), eq(gameSessions.status, 'done')))
+    .limit(1);
+  return Boolean(s);
 }
 
 async function isBannedInGame(tx: Tx, gameId: number, userId: number): Promise<boolean> {
@@ -484,6 +498,7 @@ export async function approveApplication(
   const { db } = deps;
   const app = await loadForGm(deps, gmUserId, id);
   const now = new Date();
+  let briefing: NotificationRow | null = null;
   try {
     await db.transaction(async (tx) => {
       const g = await lockGame(tx, app.gameId);
@@ -511,10 +526,31 @@ export async function approveApplication(
       if (!meetsAgeRating(viewerAge(applicant, now), g.ageRating)) {
         throw new AppError(403, 'AGE_RESTRICTED_APPLY');
       }
+      // Новий гравець посеред модуля чи кампанії (вже була проведена сесія) — майстру підказка
+      // «Розкажіть, що було раніше» (План 69).
+      const briefingDue = g.kind !== 'oneshot' && (await hasDoneSession(tx, g.id));
       // Активне членство вже є → ER_DUP_ENTRY на `game_members_active_uq` → 409 нижче.
-      await tx
-        .insert(gameMembers)
-        .values({ gameId: app.gameId, userId: app.userId, applicationId: id, joinedAt: now });
+      await tx.insert(gameMembers).values({
+        gameId: app.gameId,
+        userId: app.userId,
+        applicationId: id,
+        joinedAt: now,
+        briefingDue,
+      });
+      if (briefingDue) {
+        briefing = await createOptionalNotification(deps, tx, {
+          userId: gmUserId,
+          type: 'game.new_member_briefing',
+          category: 'members',
+          params: {
+            gameId: g.id,
+            gameTitle: g.title,
+            actor: { publicId: u.publicId, nickname: u.nickname },
+          },
+          entityType: 'game',
+          entityId: g.id,
+        });
+      }
       await tx
         .update(gameApplications)
         .set({ status: 'approved', decidedAt: now, decidedBy: gmUserId })
@@ -531,6 +567,7 @@ export async function approveApplication(
     entityId: id,
     payload: { gameId: app.gameId, applicantId: app.userId },
   });
+  if (briefing) emitNotificationsNew(deps, [briefing]);
   await afterChange(deps, gmUserId, id, app.gameId, app.userId);
   memberJoined(deps, app.gameId, app.userId);
   await syncChannelPost(deps, app.gameId);

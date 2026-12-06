@@ -1057,6 +1057,33 @@ describe('GameDetails', () => {
       expect(el().querySelector('.no-next')).toBeNull();
     });
 
+    it('План 69: «Сесія нуль» — GM of a recruiting module; not for a oneshot or a player', async () => {
+      const own = {
+        ...game,
+        kind: 'module',
+        status: 'recruiting',
+        gm: { ...game.gm, publicId: me.publicId },
+      } as const;
+      await open(me, (r) => r.flush(own));
+      http.expectOne('/api/games/7/members').flush([]);
+      http.expectOne('/api/games/7/sessions').flush([]);
+      flushNotesAndCalendar(true);
+      await settle();
+      const zero = el().querySelector<HTMLElement>('nri-session-zero')!;
+      expect(zero.querySelector('details')!.open).toBe(false);
+      expect(zero.querySelectorAll('li')).toHaveLength(6);
+    });
+
+    it('План 69: «Радий новачкам» next to the GM and the first-game link on a beginner game', async () => {
+      await open(me, (r) =>
+        r.flush({ ...game, experience: 'beginner', gmWelcomesNewcomers: true }),
+      );
+      await settle();
+      expect(el().querySelector('p.gm nri-newcomers-badge')).not.toBeNull();
+      expect(el().querySelector('a.first-game-link')!.getAttribute('href')).toBe('/first-game');
+      expect(el().querySelector('nri-session-zero')).toBeNull();
+    });
+
     it('GM of a module: «make campaign» asks to confirm, POSTs the kind and reloads', async () => {
       const own = { ...game, kind: 'module', gm: { ...game.gm, publicId: me.publicId } } as const;
       await open(me, (r) => r.flush(own));

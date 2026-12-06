@@ -316,6 +316,11 @@ export const gameMembers = mysqlTable(
     leftReason: mysqlEnum('left_reason', MEMBER_LEFT_REASONS),
     leaveNoteGm: text('leave_note_gm'),
     leaveNoteAdmin: text('leave_note_admin'),
+    /**
+     * Новий гравець у розпочатій кампанії чи модулі (вже була проведена сесія): майстру підказка
+     * «Розкажіть, що було раніше» до «Готово» (План 69).
+     */
+    briefingDue: boolean('briefing_due').notNull().default(false),
     active: tinyint('active').generatedAlwaysAs(sql`IF(left_at IS NULL, 1, NULL)`, {
       mode: 'stored',
     }),

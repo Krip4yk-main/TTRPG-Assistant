@@ -26,6 +26,30 @@
       </button>
     </div>
   } @else if (members(); as list) {
+    @for (m of briefings(); track m.publicId) {
+      <div class="nri-notice briefing" [attr.data-briefing]="m.publicId">
+        <mat-icon aria-hidden="true">waving_hand</mat-icon>
+        <p>
+          {{
+            'members.briefing.text'
+              | translate: { name: m.nickname ?? ('user.deleted' | translate) }
+          }}
+        </p>
+        <button
+          mat-stroked-button
+          type="button"
+          class="briefed"
+          [disabled]="busy()"
+          [attr.aria-label]="
+            'members.briefing.doneAria'
+              | translate: { name: m.nickname ?? ('user.deleted' | translate) }
+          "
+          (click)="briefed(m)"
+        >
+          {{ 'members.briefing.done' | translate }}
+        </button>
+      </div>
+    }
     @if (list.length === 0) {
       <p class="nri-muted">{{ 'members.empty' | translate }}</p>
     } @else {

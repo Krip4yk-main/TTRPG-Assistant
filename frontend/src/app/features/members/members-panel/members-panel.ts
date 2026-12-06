@@ -154,6 +154,35 @@ export class MembersPanel {
     this.focus(this.bans()?.length ? 'details.bans summary' : '#members-title');
   }
 
+  /** Нові гравці посеред гри, яким майстер ще не розповів, що було раніше (План 69). */
+  protected readonly briefings = computed(() =>
+    this.isGm() ? (this.members() ?? []).filter((m) => m.briefingDue) : [],
+  );
+
+  /** «Готово»: підказку про нового гравця прибрано; збій — підказка лишається. */
+  protected async briefed(m: MemberDto): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.message.set(null);
+    try {
+      await firstValueFrom(this.api.briefed(this.gameId(), m.publicId));
+      this.members.update((list) =>
+        (list ?? []).map((x) => {
+          if (x.publicId !== m.publicId) return x;
+          const rest = { ...x };
+          delete rest.briefingDue;
+          return rest;
+        }),
+      );
+      this.focus('#members-title');
+    } catch (err) {
+      const { code } = toApiError(err);
+      if (code !== 'UNAUTHENTICATED') this.message.set({ kind: 'error', key: `errors.${code}` });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   /** Дія з учасником — лише після підтвердження. */
   protected async run(m: MemberDto, action: MemberAction): Promise<void> {
     if (this.busy()) return;

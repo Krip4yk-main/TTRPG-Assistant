@@ -1,0 +1,40 @@
+<section class="nri-page first-game">
+  <h1>{{ 'firstGame.title' | translate }}</h1>
+  <p class="lead">{{ 'firstGame.lead' | translate }}</p>
+
+  @for (s of sections; track s.key) {
+    <section class="nri-card part" [attr.data-part]="s.key" [attr.aria-labelledby]="'fg-' + s.key">
+      <h2 [id]="'fg-' + s.key">
+        <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
+        {{ 'firstGame.' + s.key + '.title' | translate }}
+      </h2>
+      <p>{{ 'firstGame.' + s.key + '.text' | translate }}</p>
+      @if (s.key === 'bring') {
+        <ul>
+          <li>{{ 'firstGame.bring.online' | translate }}</li>
+          <li>{{ 'firstGame.bring.offline' | translate }}</li>
+          <li>{{ 'firstGame.bring.character' | translate }}</li>
+        </ul>
+      }
+      @if (s.key === 'stop') {
+        <ul>
+          <li>{{ 'firstGame.stop.xCard' | translate }}</li>
+          <li>{{ 'firstGame.stop.lines' | translate }}</li>
+          <li>{{ 'firstGame.stop.leave' | translate }}</li>
+        </ul>
+      }
+    </section>
+  }
+
+  <div class="nri-card next">
+    <h2>{{ 'firstGame.next.title' | translate }}</h2>
+    <p>{{ 'firstGame.next.text' | translate }}</p>
+    <div class="actions">
+      <a mat-flat-button routerLink="/games" [queryParams]="{ newcomers: 1 }">
+        <mat-icon aria-hidden="true">eco</mat-icon>
+        {{ 'firstGame.next.find' | translate }}
+      </a>
+      <a mat-stroked-button routerLink="/systems">{{ 'firstGame.next.systems' | translate }}</a>
+    </div>
+  </div>
+</section>

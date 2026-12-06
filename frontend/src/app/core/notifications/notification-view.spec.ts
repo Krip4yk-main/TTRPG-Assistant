@@ -61,6 +61,18 @@ describe('notificationView', () => {
     expect(v.icon).toBe('event_busy');
   });
 
+  it('game.new_member_briefing (План 69): the new player by name; without one — the anonymous text', () => {
+    const v = notificationView(
+      dto('game.new_member_briefing', { actor: { publicId: 'aaaaaaaaaa', nickname: 'Sam' } }),
+      'UTC',
+    );
+    expect(v.key).toBe('notifications.game.new_member_briefing');
+    expect(lookup(v.key)).toContain('{{actor}}');
+    expect(v.icon).toBe('waving_hand');
+    const anon = notificationView(dto('game.new_member_briefing', { actor: null }), 'UTC');
+    expect(anon.key).toBe('notifications.game.new_member_briefing_anonymous');
+  });
+
   it('every NOTIFICATION_TYPE has a translation (and every account_deleted variant)', () => {
     const missing: string[] = [];
     for (const type of NOTIFICATION_TYPES) {

@@ -35,7 +35,11 @@ export const TOUR_STEP_VIEWS: Readonly<Record<TourStepKey, TourStepView>> = {
     route: '/',
     view: 'player',
     anchors: [{ name: 'search-filters' }],
-    names: { saveFilter: 'search.saved.saveButton' },
+    names: {
+      saveFilter: 'search.saved.saveButton',
+      newcomers: 'search.filters.newcomers',
+      firstGame: 'newcomers.firstGameShort',
+    },
   },
   gameCard: {
     route: '/',

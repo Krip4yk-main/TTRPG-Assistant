@@ -118,6 +118,9 @@
               }
               {{ ' '
               }}<nri-gm-rating [value]="g.gmRating" [regulars]="g.gmRegulars" [showEmpty]="true" />
+              @if (g.gmWelcomesNewcomers) {
+                {{ ' ' }}<nri-newcomers-badge />
+              }
             </p>
           </header>
 
@@ -380,6 +383,10 @@
             </section>
           }
 
+          @if (sessionZero()) {
+            <nri-session-zero class="nri-card session-zero" />
+          }
+
           @if (isGm()) {
             <nri-channel-post
               [game]="g"
@@ -490,7 +497,17 @@
             </div>
             <div>
               <dt>{{ 'games.form.experience' | translate }}</dt>
-              <dd>{{ 'games.experience.' + g.experience | translate }}</dd>
+              <dd>
+                {{ 'games.experience.' + g.experience | translate }}
+                @if (
+                  g.experience !== 'experienced' &&
+                  (g.experience === 'beginner' || g.gmWelcomesNewcomers)
+                ) {
+                  <a class="first-game-link" routerLink="/first-game">{{
+                    'newcomers.howFirstGame' | translate
+                  }}</a>
+                }
+              </dd>
             </div>
             @if (g.playStyles?.length) {
               <div class="play-styles">

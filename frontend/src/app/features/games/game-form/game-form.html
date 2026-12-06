@@ -397,6 +397,9 @@
             </mat-form-field>
           </div>
 
+          <!-- «Сесія нуль» (План 69): про що домовитись до першої сесії; лише підказка. -->
+          <nri-session-zero class="field" />
+
           @if (value().recurrence === 'weekly' || value().recurrence === 'biweekly') {
             <div class="field" role="group" aria-labelledby="weekdays-label">
               <span id="weekdays-label" class="group-label">{{

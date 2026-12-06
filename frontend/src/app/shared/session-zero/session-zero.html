@@ -1,0 +1,12 @@
+<details class="session-zero">
+  <summary>
+    <mat-icon aria-hidden="true">checklist</mat-icon>
+    {{ 'sessionZero.title' | translate }}
+  </summary>
+  <p class="nri-muted lead">{{ 'sessionZero.lead' | translate }}</p>
+  <ul>
+    @for (i of items; track i) {
+      <li [attr.data-item]="i">{{ 'sessionZero.items.' + i | translate }}</li>
+    }
+  </ul>
+</details>

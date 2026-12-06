@@ -15,7 +15,7 @@ export type TourRoleChoice = (typeof TOUR_ROLE_CHOICES)[number];
  */
 export const TOUR_STEPS = [
   { key: 'welcome', role: 'common', version: 1 },
-  { key: 'search', role: 'player', version: 1 },
+  { key: 'search', role: 'player', version: 2 },
   { key: 'gameCard', role: 'player', version: 1 },
   { key: 'myGames', role: 'player', version: 1 },
   { key: 'calendar', role: 'player', version: 3 },

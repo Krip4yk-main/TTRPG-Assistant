@@ -165,6 +165,7 @@ describe('profiles', () => {
       favoriteSystemIds: [],
       preferredFormats: [],
       experience: null,
+      welcomesNewcomers: false,
       privacy: {
         bio: true,
         city: true,

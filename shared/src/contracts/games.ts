@@ -607,6 +607,8 @@ export interface GameDto extends Omit<GameInput, 'systemId'> {
   seen?: SeenState;
   /** Лише майстру (як і `showInChannel`): допис у Telegram-каналі; `null` — немає. */
   channelPost?: GameChannelPostDto | null;
+  /** Лише у `GET /api/games/:id`: майстер «Радий новачкам» (План 69); інакше поля немає. */
+  gmWelcomesNewcomers?: true;
 }
 
 /** Поля гри лише для майстра. */
@@ -686,6 +688,8 @@ const calendarSchema = z
  * - гра з віковою позначкою, якої глядач не проходить, з будь-яким детальним фільтром
  *   (усе, крім `ageRatings`/`sort`/`cursor`/`limit`) не видається взагалі;
  * - `hasSafetyTools` — лише ігри з хоча б одним інструментом безпеки, межею чи завісою;
+ * - `newcomers` — «Для новачків» (План 69): ігри з досвідом «для новачків» або (досвід «будь-який»)
+ *   майстра з позначкою «Радий новачкам»;
  * - `sessionsEstimates` — модулі й кампанії з однією з цих орієнтовних тривалостей; `playStyles` —
  *   ігри, що мають хоча б один із цих стилів (План 68);
  * - `gmPublicIds` — лише ігри цих майстрів (до `SEARCH_GMS_MAX`); невідомий, видалений, забанений чи
@@ -731,6 +735,8 @@ export const searchFiltersSchema = z
     excludeWarningIds: idList.optional(),
     /** Лише ігри з хоча б одним інструментом безпеки, межею чи завісою. */
     hasSafetyTools: z.boolean().optional(),
+    /** «Для новачків»: досвід «для новачків» або майстер «Радий новачкам» (не «для досвідчених»). */
+    newcomers: z.boolean().optional(),
     /** Лише ігри цих майстрів. */
     gmPublicIds: gmIdList.optional(),
     /** Без ігор цих майстрів (без блокування). */

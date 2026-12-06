@@ -482,6 +482,12 @@
       (change)="patch({ hasSafetyTools: $event.checked })"
       >{{ 'search.filters.safetyTools' | translate }}</mat-checkbox
     >
+    <mat-checkbox
+      name="newcomers"
+      [checked]="f.newcomers"
+      (change)="patch({ newcomers: $event.checked })"
+      >{{ 'search.filters.newcomers' | translate }}</mat-checkbox
+    >
   </fieldset>
 
   <!-- Попередження -->

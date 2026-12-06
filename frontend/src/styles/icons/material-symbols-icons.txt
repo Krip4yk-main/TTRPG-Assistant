@@ -10,7 +10,9 @@ arrow_forward
 arrow_upward
 assignment
 auto_awesome
+auto_stories
 autorenew
+backpack
 badge
 block
 bookmark_add
@@ -26,6 +28,7 @@ casino
 category
 check
 check_circle
+checklist
 chevron_left
 chevron_right
 chips
@@ -48,6 +51,7 @@ done
 done_all
 download
 draft
+eco
 edit
 edit_calendar
 edit_note
@@ -60,6 +64,7 @@ event_available
 event_busy
 event_note
 event_repeat
+expand
 expand_less
 expand_more
 face
@@ -152,6 +157,7 @@ publish
 push_pin
 radio
 rate_review
+record_voice_over
 refresh
 remove
 replay
@@ -181,6 +187,7 @@ source
 star
 stars
 start
+stop
 stop_circle
 storage
 sync
@@ -197,6 +204,7 @@ tour
 travel_explore
 tune
 unpublished
+upcoming
 update
 visibility
 visibility_off

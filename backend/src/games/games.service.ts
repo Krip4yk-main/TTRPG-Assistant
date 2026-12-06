@@ -61,6 +61,7 @@ import {
   gameSystems,
   genres,
   publishedRatings,
+  userProfiles,
   users,
 } from '../db/schema/index.js';
 import { publishedOverall, round1 } from '../ratings/ratings.aggregate.js';
@@ -1361,17 +1362,24 @@ export async function getGameView(deps: AppDeps, viewer: Viewer, id: number): Pr
   if (!l) throw new AppError(404, 'NOT_FOUND');
   const now = new Date();
   const dto = toGameDto(l, await catalogRefsOf(deps.db, id), now);
-  const base = toGameView(dto, l.row.gmUserId, viewer, false, now);
-  if (!base) throw new AppError(404, 'NOT_FOUND');
+  const shown = toGameView(dto, l.row.gmUserId, viewer, false, now);
+  if (!shown) throw new AppError(404, 'NOT_FOUND');
+  if (isRestrictedGame(shown)) return shown;
+  const welcome = (await gmWelcomesNewcomers(deps, l.row.gmUserId))
+    ? { gmWelcomesNewcomers: true as const }
+    : {};
+  const base = { ...shown, ...welcome };
   // Стосунок (4 запити) — лише для автентифікованого глядача з повним видом.
-  if (!viewer || isRestrictedGame(base)) return base;
+  if (!viewer) return base;
   const [rel, blocks, seen] = await Promise.all([
     viewerRelation(deps, l.row, viewer.userId),
     blockMarks(deps, l.row, viewer.userId),
     seenFor(deps, viewer.userId, 'game', [l.row]),
   ]);
   const view =
-    rel.relation === 'member' ? (toGameView(dto, l.row.gmUserId, viewer, true, now) ?? base) : base;
+    rel.relation === 'member'
+      ? { ...(toGameView(dto, l.row.gmUserId, viewer, true, now) ?? shown), ...welcome }
+      : base;
   // Відкриття деталей — перегляд саме завантаженої версії (зміна після завантаження
   // лишиться «оновленням»); `seen` у відповіді — стан ДО цього запиту.
   try {
@@ -1387,6 +1395,15 @@ export async function getGameView(deps: AppDeps, viewer: Viewer, id: number): Pr
     ...blocks,
     seen: seen.get(id) ?? 'new',
   };
+}
+
+/** Позначка майстра «Радий новачкам» (План 69). */
+async function gmWelcomesNewcomers(deps: AppDeps, gmUserId: number): Promise<boolean> {
+  const [p] = await deps.db
+    .select({ on: userProfiles.welcomesNewcomers })
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, gmUserId));
+  return p?.on === true;
 }
 
 /** Стосунок автентифікованого глядача до гри (див. `GameViewerDto`). */

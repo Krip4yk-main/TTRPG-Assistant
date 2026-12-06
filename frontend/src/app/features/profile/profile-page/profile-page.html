@@ -52,6 +52,12 @@
                   <nri-blocked-badge />
                 }
               </h1>
+              @if (p.welcomesNewcomers) {
+                <p class="newcomers-line">
+                  <nri-newcomers-badge />
+                  <a routerLink="/first-game">{{ 'newcomers.howFirstGame' | translate }}</a>
+                </p>
+              }
               @if (isMe()) {
                 <div class="own-actions">
                   <a mat-flat-button routerLink="/profile/edit">

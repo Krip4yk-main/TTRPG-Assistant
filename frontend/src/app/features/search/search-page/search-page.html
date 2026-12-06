@@ -73,6 +73,16 @@
               {{ 'search.saved.login' | translate }}
             </a>
           }
+          <!-- План 69: «Перша гра?» — сторінка для новачків із переходом до ігор «Для новачків». -->
+          <a
+            mat-button
+            class="first-game-link"
+            routerLink="/first-game"
+            [attr.title]="'newcomers.firstGameShort' | translate"
+          >
+            <mat-icon aria-hidden="true">eco</mat-icon>
+            <span class="label">{{ 'newcomers.firstGameShort' | translate }}</span>
+          </a>
         </div>
         <button
           mat-button

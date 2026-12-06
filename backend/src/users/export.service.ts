@@ -121,6 +121,7 @@ export async function exportMyData(
         favoriteSystemIds: userProfiles.favoriteSystemIds,
         preferredFormats: userProfiles.preferredFormats,
         experience: userProfiles.experience,
+        welcomesNewcomers: userProfiles.welcomesNewcomers,
         privacy: userProfiles.privacy,
       })
       .from(userProfiles)

@@ -49,6 +49,7 @@ import {
   gameContentWarnings,
   gameMembers,
   gameSafetyTopics,
+  userProfiles,
   games,
   gmBlacklist,
   publishedRatings,
@@ -352,6 +353,28 @@ function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
       ),
     );
   }
+  // «Для новачків»: гра для новачків або майстер «Радий новачкам» на грі для будь-кого.
+  if (f.newcomers) {
+    c.push(
+      or(
+        eq(games.experience, 'beginner'),
+        and(
+          eq(games.experience, 'any'),
+          exists(
+            deps.db
+              .select({ one: sql`1` })
+              .from(userProfiles)
+              .where(
+                and(
+                  eq(userProfiles.userId, games.gmUserId),
+                  eq(userProfiles.welcomesNewcomers, true),
+                ),
+              ),
+          ),
+        ),
+      ),
+    );
+  }
   if (f.gmPublicIds?.length) {
     c.push(inArray(users.publicId, f.gmPublicIds), selectableGm);
   }
@@ -505,6 +528,7 @@ function hasDetailFilters(f: SearchFilters): boolean {
     f.hasFreeSlots ||
     f.excludeWarningIds?.length ||
     f.hasSafetyTools ||
+    f.newcomers ||
     f.gmPublicIds?.length ||
     f.excludeGmPublicIds?.length ||
     f.calendar.mode !== 'off',

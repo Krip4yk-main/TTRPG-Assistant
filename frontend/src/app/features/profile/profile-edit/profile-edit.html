@@ -145,6 +145,14 @@
           />
         </div>
 
+        <!-- «Радий новачкам» (План 69) -->
+        <div class="field newcomers">
+          <mat-checkbox name="welcomesNewcomers" formControlName="welcomesNewcomers">{{
+            'profileEdit.welcomesNewcomers' | translate
+          }}</mat-checkbox>
+          <p class="nri-muted hint">{{ 'profileEdit.welcomesNewcomersHint' | translate }}</p>
+        </div>
+
         <div class="actions">
           <button mat-flat-button type="submit" [disabled]="saving()">
             {{ (saving() ? 'common.saving' : 'common.save') | translate }}

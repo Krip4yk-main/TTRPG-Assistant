@@ -60,6 +60,8 @@ export interface SearchFilterState {
   hasFreeSlots: boolean;
   /** Лише ігри, де майстер зазначив інструменти безпеки, межі чи завіси. */
   hasSafetyTools: boolean;
+  /** «Для новачків» (План 69). */
+  newcomers: boolean;
   excludeWarningIds: number[];
   /** Лише ігри цих майстрів (`publicId`). */
   gmPublicIds: string[];
@@ -86,6 +88,7 @@ export const EMPTY_FILTERS: SearchFilterState = {
   playStyles: [],
   hasFreeSlots: false,
   hasSafetyTools: false,
+  newcomers: false,
   excludeWarningIds: [],
   gmPublicIds: [],
   includePartial: false,
@@ -115,6 +118,7 @@ const P = {
   styles: 'styles',
   free: 'free',
   safety: 'safety',
+  newcomers: 'newcomers',
   noWarnings: 'noWarn',
   gms: 'gms',
   noGms: 'noGms',
@@ -204,6 +208,7 @@ export function parseSearchParams(params: ParamMap): SearchFilterState {
     playStyles: enumList(PLAY_STYLES, params.get(P.styles)),
     hasFreeSlots: params.get(P.free) === '1',
     hasSafetyTools: params.get(P.safety) === '1',
+    newcomers: params.get(P.newcomers) === '1',
     excludeWarningIds: idList(params.get(P.noWarnings)),
     gmPublicIds: gmList(params.get(P.gms)),
     excludeGmPublicIds: gmList(params.get(P.noGms)),
@@ -239,6 +244,7 @@ export function toSearchParams(f: SearchFilterState): Params {
     [P.styles]: list(f.playStyles),
     [P.free]: f.hasFreeSlots ? '1' : null,
     [P.safety]: f.hasSafetyTools ? '1' : null,
+    [P.newcomers]: f.newcomers ? '1' : null,
     [P.noWarnings]: list(f.excludeWarningIds),
     [P.gms]: list(f.gmPublicIds),
     [P.noGms]: list(f.excludeGmPublicIds),
@@ -332,6 +338,7 @@ export function toSearchRequest(
   if (f.playStyles.length) req.playStyles = f.playStyles;
   if (f.hasFreeSlots) req.hasFreeSlots = true;
   if (f.hasSafetyTools) req.hasSafetyTools = true;
+  if (f.newcomers) req.newcomers = true;
   if (f.excludeWarningIds.length) req.excludeWarningIds = f.excludeWarningIds;
   if (f.gmPublicIds.length) req.gmPublicIds = f.gmPublicIds;
   if (f.excludeGmPublicIds.length) req.excludeGmPublicIds = f.excludeGmPublicIds;
@@ -382,6 +389,7 @@ export function fromSearchRequest(
       playStyles: req.playStyles ?? [],
       hasFreeSlots: req.hasFreeSlots ?? false,
       hasSafetyTools: req.hasSafetyTools ?? false,
+      newcomers: req.newcomers ?? false,
       excludeWarningIds: req.excludeWarningIds ?? [],
       gmPublicIds: req.gmPublicIds ?? [],
       excludeGmPublicIds: req.excludeGmPublicIds ?? [],

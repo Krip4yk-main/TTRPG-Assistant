@@ -66,6 +66,19 @@ describe('search-query', () => {
       expect(f.city).toBeUndefined();
     });
 
+    it('newcomers=1 — «Для новачків» (План 69): read, sent and written back', () => {
+      expect(parse({}).newcomers).toBe(false);
+      const f = parse({ newcomers: '1' });
+      expect(f.newcomers).toBe(true);
+      expect(toSearchParams(f)['newcomers']).toBe('1');
+      expect(toSearchParams(EMPTY_FILTERS)['newcomers']).toBeNull();
+      expect(toSearchRequest(f, { mode: 'off' }, 'UTC').newcomers).toBe(true);
+      expect(toSearchRequest(EMPTY_FILTERS, { mode: 'off' }, 'UTC')).not.toHaveProperty(
+        'newcomers',
+      );
+      expect(hasActiveFilters(f)).toBe(true);
+    });
+
     it('safety=1 enables the «GM uses safety tools» filter; it is sent and written back', () => {
       expect(parse({}).hasSafetyTools).toBe(false);
       expect(parse({ safety: 'yes' }).hasSafetyTools).toBe(false);

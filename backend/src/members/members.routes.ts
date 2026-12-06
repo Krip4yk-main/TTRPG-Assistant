@@ -9,6 +9,7 @@ import {
   listGameBans,
   listLeftMembers,
   listMembers,
+  markBriefed,
   unbanMember,
 } from './members.service.js';
 
@@ -26,6 +27,10 @@ export function gameMembersRouter(deps: AppDeps): Router {
   });
   router.post('/leave', auth, requireActive, async (req, res) => {
     await leaveGame(deps, req.user!.userId, id(req), req.body);
+    res.status(204).end();
+  });
+  router.post('/members/:publicId/briefed', auth, requireActive, async (req, res) => {
+    await markBriefed(deps, req.user!.userId, id(req), String(req.params.publicId));
     res.status(204).end();
   });
   router.post('/members/:publicId/kick', auth, requireActive, async (req, res) => {

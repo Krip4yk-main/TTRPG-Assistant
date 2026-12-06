@@ -92,6 +92,8 @@ import { UpdateBanner } from '../../../shared/update-banner/update-banner';
 import { GameShare, type GameShareResult } from '../game-share/game-share';
 import { GmRating } from '../../ratings/gm-rating/gm-rating';
 import { BlockedBadge } from '../../../shared/blocked-badge/blocked-badge';
+import { NewcomersBadge } from '../../../shared/newcomers-badge/newcomers-badge';
+import { SessionZero } from '../../../shared/session-zero/session-zero';
 import {
   ComplaintDialog,
   type ComplaintDialogData,
@@ -147,6 +149,8 @@ type FullGame = PublicGameDto &
     GmRating,
     BlockMark,
     BlockedBadge,
+    NewcomersBadge,
+    SessionZero,
     PausePanel,
     ChannelPostPanel,
     PollsPanel,
@@ -326,6 +330,15 @@ export class GameDetails {
   protected readonly noNextSession = computed(() => {
     const g = this.game();
     return !!g && this.isGm() && g.kind !== 'oneshot' && this.manageable() && !g.nextSessionAt;
+  });
+
+  /**
+   * «Сесія нуль» (План 69): майстру модуля чи кампанії, що ще набирає гравців (до першої сесії), —
+   * згорнутий чекліст очікувань.
+   */
+  protected readonly sessionZero = computed(() => {
+    const g = this.game();
+    return !!g && this.isGm() && g.kind !== 'oneshot' && g.status === 'recruiting';
   });
 
   /** «Підібрати час» з плашки: той самий діалог, що й у панелі голосувань (вона вантажиться ліниво). */
