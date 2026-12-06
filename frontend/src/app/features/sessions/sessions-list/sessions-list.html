@@ -24,23 +24,23 @@
     @if (list.length === 0 && !moreEarlier()) {
       <p class="nri-muted">{{ 'sessions.empty' | translate }}</p>
     }
-    @if (upcoming().length) {
+    @if (shownUpcoming().length) {
       <h3>{{ 'sessions.upcoming' | translate }}</h3>
-      <ul class="sessions upcoming">
-        @for (s of upcoming(); track s.id) {
+      <ul class="sessions upcoming" id="sessions-upcoming">
+        @for (s of shownUpcoming(); track s.id) {
           <ng-container *ngTemplateOutlet="row; context: { $implicit: s }" />
         }
       </ul>
     }
-    @if (past().length) {
+    @if (shownPast().length) {
       <h3>{{ 'sessions.past' | translate }}</h3>
-      <ul class="sessions past">
-        @for (s of past(); track s.id) {
+      <ul class="sessions past" id="sessions-past">
+        @for (s of shownPast(); track s.id) {
           <ng-container *ngTemplateOutlet="row; context: { $implicit: s }" />
         }
       </ul>
     }
-    @if (moreEarlier()) {
+    @if (moreEarlier() && !collapsed()) {
       <div class="earlier">
         @if (earlierFailed()) {
           <p class="nri-alert" role="alert">{{ 'sessions.earlierError' | translate }}</p>
@@ -54,6 +54,22 @@
           (click)="showEarlier()"
         >
           {{ (earlierBusy() ? 'common.loading' : 'sessions.showEarlier') | translate }}
+        </button>
+      </div>
+    }
+    @if (collapsible()) {
+      @let label = expandLabel();
+      <div class="expand">
+        <button
+          mat-button
+          type="button"
+          class="show-all"
+          aria-controls="sessions-upcoming sessions-past"
+          [attr.aria-expanded]="!collapsed()"
+          (click)="toggleExpanded()"
+        >
+          <mat-icon aria-hidden="true">{{ collapsed() ? 'expand_more' : 'expand_less' }}</mat-icon>
+          {{ (collapsed() ? label.key : 'sessions.collapse') | translate: label.params }}
         </button>
       </div>
     }

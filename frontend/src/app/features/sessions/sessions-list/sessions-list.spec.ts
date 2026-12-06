@@ -138,9 +138,84 @@ describe('SessionsList', () => {
     await settle();
     http.expectOne('/api/games/3/sessions').flush(list, { headers });
     await settle();
+    // Більшість тестів — про рядки сесій: розгортаємо повний список (згортання — окремо нижче).
+    if (autoExpand) {
+      el.querySelector<HTMLButtonElement>('.show-all[aria-expanded="false"]')?.click();
+      await settle();
+    }
   }
 
+  let autoExpand = true;
+  beforeEach(() => (autoExpand = true));
   afterEach(() => http.verify());
+
+  describe('collapsed list (only the nearest session by default)', () => {
+    const at = (id: number, startsAt: string, patch: Partial<SessionDto> = {}): SessionDto => ({
+      ...base,
+      id,
+      startsAt,
+      ...patch,
+    });
+    const ids = () =>
+      [...el.querySelectorAll<HTMLElement>('[data-session-id]')].map((r) =>
+        Number(r.dataset['sessionId']),
+      );
+    const toggle = () => el.querySelector<HTMLButtonElement>('.show-all');
+    const past1 = at(11, '2026-10-01T17:00:00.000Z', { status: 'done', doneAt: null });
+    const past2 = at(12, '2026-10-08T17:00:00.000Z', { status: 'done', doneAt: null });
+    const next = at(21, '2027-03-02T17:00:00.000Z');
+    const later = at(22, '2027-03-09T17:00:00.000Z');
+    const latest = at(23, '2027-03-16T17:00:00.000Z');
+
+    beforeEach(() => (autoExpand = false));
+
+    it('shows the nearest session; «All sessions» reveals the rest and collapses back', async () => {
+      await create(false, true, [past1, past2, next, later, latest]);
+      expect(ids()).toEqual([21]);
+      expect(toggle()!.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle()!.textContent).toContain('sessions.showAll.both');
+      toggle()!.click();
+      await settle();
+      expect(ids()).toEqual([21, 22, 23, 12, 11]);
+      expect(toggle()!.getAttribute('aria-expanded')).toBe('true');
+      expect(toggle()!.textContent).toContain('sessions.collapse');
+      toggle()!.click();
+      await settle();
+      expect(ids()).toEqual([21]);
+    });
+
+    it('cancelled sessions before the nearest one stay; a running or unfinished one too', async () => {
+      const cancelledSoon = at(20, '2027-02-23T17:00:00.000Z', { status: 'cancelled' });
+      await create(true, true, [past1, started, cancelledSoon, next, later]);
+      expect(ids()).toEqual([20, 21, 2]);
+      expect(toggle()!.textContent).toContain('sessions.showAll.both');
+      // Гравцеві давно не завершена сесія ні до чого — лише найближча.
+      TestBed.resetTestingModule();
+      await create(false, true, [past1, started, cancelledSoon, next, later]);
+      expect(ids()).toEqual([20, 21]);
+    });
+
+    it('a session in progress stays visible to a member', async () => {
+      const now = at(30, new Date(Date.now() - 30 * 60_000).toISOString());
+      await create(false, true, [past1, now, next, later]);
+      expect(ids()).toEqual([21, 30]);
+    });
+
+    it('nothing ahead — the latest past session; nothing hidden — no button', async () => {
+      await create(false, true, [past1, past2]);
+      expect(ids()).toEqual([12]);
+      expect(toggle()!.textContent).toContain('sessions.showAll.past');
+      TestBed.resetTestingModule();
+      await create(false, true, [next]);
+      expect(ids()).toEqual([21]);
+      expect(toggle()).toBeNull();
+    });
+
+    it('only future sessions hidden — the label counts just them', async () => {
+      await create(false, true, [next, later]);
+      expect(toggle()!.textContent).toContain('sessions.showAll.upcoming');
+    });
+  });
 
   describe('rate link', () => {
     const day = 24 * 60 * 60 * 1000;
@@ -555,6 +630,10 @@ describe('SessionsList', () => {
       http.expectOne('/api/games/4/sessions').flush([done], { headers });
       await settle();
       expect(past()).toEqual([1]);
+      // Інша гра — знову згорнутий список: «Показати раніші» лише після «Усі сесії».
+      expect(button()).toBeNull();
+      el.querySelector<HTMLButtonElement>('.show-all')!.click();
+      await settle();
       expect(button()).not.toBeNull();
     });
   });

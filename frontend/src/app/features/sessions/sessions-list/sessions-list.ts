@@ -220,10 +220,77 @@ export class SessionsList {
     (this.sessions() ?? []).filter((s) => Date.parse(s.startsAt) <= this.now()).reverse(),
   );
 
+  /**
+   * Згорнутий список (за замовчуванням, вибір не запамʼятовується): найближча сесія (з
+   * майбутніми скасованими перед нею), минулі, що ще йдуть чи чекають дії майстра,
+   * і ті, з якими глядач щойно щось зробив; без майбутніх і незавершених — остання минула.
+   */
+  protected readonly expanded = signal(false);
+  /** Сесії, над якими глядач діяв у згорнутому списку, — лишаються видимими. */
+  private readonly kept = signal<ReadonlySet<number>>(new Set());
+  private readonly brief = computed(() => {
+    const up = this.upcoming();
+    const past = this.past();
+    const kept = this.kept();
+    const nearest = up.findIndex((s) => s.status !== 'cancelled');
+    const shownUp = new Set(
+      up.filter((s, i) => (nearest >= 0 && i <= nearest) || kept.has(s.id)).map((s) => s.id),
+    );
+    const open = past.filter((s) => this.needsEye(s));
+    const shownPast = new Set([...open, ...past.filter((s) => kept.has(s.id))].map((s) => s.id));
+    if (!shownUp.size && !open.length && past[0]) {
+      shownPast.add(past[0].id);
+    }
+    return {
+      upcoming: up.filter((s) => shownUp.has(s.id)),
+      past: past.filter((s) => shownPast.has(s.id)),
+      hiddenUp: up.length - shownUp.size,
+      hiddenPast: past.length - shownPast.size,
+    };
+  });
+  /** Є що згортати: приховані завантажені сесії або ще не завантажені раніші. */
+  protected readonly collapsible = computed(() => {
+    const b = this.brief();
+    return b.hiddenUp + b.hiddenPast > 0 || this.moreEarlier();
+  });
+  protected readonly collapsed = computed(() => !this.expanded() && this.collapsible());
+  protected readonly shownUpcoming = computed(() =>
+    this.collapsed() ? this.brief().upcoming : this.upcoming(),
+  );
+  protected readonly shownPast = computed(() =>
+    this.collapsed() ? this.brief().past : this.past(),
+  );
+  /** Підпис кнопки «Усі сесії» з кількістю прихованих. */
+  protected readonly expandLabel = computed(() => {
+    const { hiddenUp: up, hiddenPast: past } = this.brief();
+    const key = up && past ? 'both' : up ? 'upcoming' : past ? 'past' : 'earlier';
+    return { key: `sessions.showAll.${key}`, params: { up, past } };
+  });
+
+  /**
+   * Минула сесія, яку не ховаємо: ще йде (до кінця тривалості) або майстру треба щось
+   * зробити (завершити, уточнити час).
+   */
+  private needsEye(s: SessionDto): boolean {
+    if (s.status !== 'scheduled') return false;
+    const end = Date.parse(s.startsAt) + s.durationMinutes * 60_000;
+    return this.now() <= end || this.actions(s).length > 0;
+  }
+
+  protected toggleExpanded(): void {
+    this.expanded.update((v) => !v);
+  }
+
+  private keep(id: number): void {
+    this.kept.update((k) => new Set(k).add(id));
+  }
+
   constructor() {
     effect(() => {
       const id = this.gameId();
       untracked(() => {
+        this.expanded.set(false);
+        this.kept.set(new Set());
         this.listed.set(null);
         this.earlier.set(NO_EARLIER);
         this.earlierFailed.set(false);
@@ -353,6 +420,7 @@ export class SessionsList {
       // Надсилання незворотне (учасники одразу отримують сповіщення) — спершу підтвердження.
       if (action === 'send' && !(await this.confirmSend())) return;
       this.message.set(null);
+      this.keep(s.id);
       const dto =
         action === 'edit'
           ? await firstValueFrom(
@@ -588,6 +656,7 @@ export class SessionsList {
     }
     this.busy.set(true);
     this.message.set(null);
+    this.keep(s.id);
     try {
       let done: string = action === 'alternatives' ? 'reschedule' : action;
       let result =
