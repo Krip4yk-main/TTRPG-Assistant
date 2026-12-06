@@ -18,6 +18,7 @@
     "lint": "eslint . && npm run lint:styles",
     "lint:styles": "stylelint \"frontend/src/**/*.less\"",
     "format": "prettier --write .",
+    "icons": "node scripts/icons.mjs",
     "test": "node scripts/run-workspaces.mjs test && npm run test:scripts",
     "test:scripts": "node --test scripts/*.test.mjs",
     "typecheck": "node scripts/run-workspaces.mjs typecheck"
