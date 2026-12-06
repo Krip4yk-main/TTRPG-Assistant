@@ -19,6 +19,8 @@ export class AchievementCard {
   readonly earned = input<AchievementDto | null>(null);
   /** Скільки вже є (для ще не здобутої). */
   readonly have = input(0);
+  /** Рівень заголовка картки для читачів екрана: 2 — коли картки йдуть одразу під h1 сторінки. */
+  readonly level = input<2 | 3>(3);
 
   protected readonly text = computed(() => achievementText(this.key() ?? ''));
   protected readonly target = computed(() => achievementDef(this.key() ?? '')?.target ?? 1);

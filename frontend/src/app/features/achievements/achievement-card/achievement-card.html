@@ -1,10 +1,10 @@
 <nri-achievement-mark [key]="key()" [locked]="!earned()" />
 <div class="body">
   @if (key()) {
-    <h3 class="name">{{ text().nameKey | translate: text().params }}</h3>
+    <h3 class="name" [attr.aria-level]="level() === 3 ? null : level()">{{ text().nameKey | translate: text().params }}</h3>
     <p class="hint">{{ text().hintKey | translate: text().params }}</p>
   } @else {
-    <h3 class="name">{{ 'achievements.hiddenName' | translate }}</h3>
+    <h3 class="name" [attr.aria-level]="level() === 3 ? null : level()">{{ 'achievements.hiddenName' | translate }}</h3>
     <p class="hint">{{ 'achievements.hiddenHint' | translate }}</p>
   }
   @if (earned()) {

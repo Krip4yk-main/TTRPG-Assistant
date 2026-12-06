@@ -20,7 +20,7 @@
         <ul class="cards">
           @for (a of items(); track a.key) {
             <li class="nri-card" [attr.data-achievement]="a.key">
-              <nri-achievement-card [key]="a.key" [earned]="a" />
+              <nri-achievement-card [key]="a.key" [earned]="a" [level]="2" />
             </li>
           }
         </ul>
