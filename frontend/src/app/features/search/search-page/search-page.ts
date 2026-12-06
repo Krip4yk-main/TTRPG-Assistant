@@ -200,6 +200,11 @@ export class SearchPage {
   >('loading');
   /** Сервер старої версії ще не знає фільтра за майстрами. */
   protected readonly gmsUnsupported = signal(false);
+  /**
+   * Пошук не вдався, бо немає зв'язку (статус 0: офлайн, обрив); інакше відповів сервер —
+   * тоді «Перевірте з'єднання» вводило б в оману.
+   */
+  protected readonly offline = signal(false);
   /** Скільки вибраних майстрів прибрано з фільтра; `all` — більше нікого не вибрано. */
   protected readonly gmsGone = signal<{ count: number; all: boolean } | null>(null);
   /** Автодовантаження порожніх сторінок вичерпано — чекаємо на «Показати ще». */
@@ -469,6 +474,7 @@ export class SearchPage {
         if (cursor && isInvalidCursor(err)) this.restart(base, true);
         else {
           this.gmsUnsupported.set(isUnknownField(toApiError(err), 'gmPublicIds'));
+          this.offline.set(err instanceof HttpErrorResponse && err.status === 0);
           // Нові фільтри не вдались — старі результати вже не відповідають запиту.
           if (!cursor) this.items.set([]);
           this.status.set(cursor ? 'errorMore' : 'error');

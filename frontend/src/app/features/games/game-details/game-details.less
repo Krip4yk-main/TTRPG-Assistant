@@ -86,8 +86,11 @@ h1 {
 }
 
 .relation {
+  box-sizing: border-box;
   align-self: center;
   align-items: center;
+  // Висота — як і без обрізання рядка нижче (Firefox його не знає й лишає як було).
+  min-height: 34px;
   gap: var(--nri-space-xs);
   padding: var(--nri-space-xs) var(--nri-space-md);
   border-color: var(--nri-accent);
@@ -99,6 +102,12 @@ h1 {
     width: 18px;
     height: 18px;
     font-size: 18px;
+  }
+
+  // Шрифти дизайнів по-різному сидять у рядку (Fixel — помітно вище): центруємо від верху
+  // великої літери до базової лінії, а не весь рядок.
+  .label {
+    text-box: trim-both cap alphabetic;
   }
 }
 
@@ -165,6 +174,27 @@ h1 {
     margin: 0 0 var(--nri-space-sm);
     font-size: 1.35rem;
   }
+}
+
+// Учасникові «Про гру» згорнуто (вміст — ті самі блоки, що й для гостя).
+.about {
+  > summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--nri-primary-text);
+  }
+
+  > section {
+    margin-top: var(--nri-space-lg);
+  }
+}
+
+// «Вийти з гри» — останнім на сторінці, окремо від щоденних дій.
+.leave-zone {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--nri-space-md);
+  border-top: 1px solid var(--nri-border);
 }
 
 .text {

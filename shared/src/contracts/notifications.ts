@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { GameTermField, PauseReason } from './games.js';
+import type { GameKind, GameTermField, PauseReason } from './games.js';
 import type { PollCloseReason, PollKind } from './polls.js';
 import type { ComplaintReason, GameContentPart, SanctionType } from './moderation.js';
 import type { DiceSuspicionReason } from '../dice-rules.js';
@@ -289,6 +289,8 @@ export interface NotificationParams {
   achievements?: string[];
   /** Коли деактивований акаунт буде стерто (`account.erase_soon`, ISO UTC). */
   eraseAt?: string;
+  /** Новий тип гри (`game.converted_to_campaign`): без поля — кампанія. */
+  gameKind?: GameKind;
   /** Частина гри, яку прибрано чи повернуто (`game.content_*`). */
   part?: GameContentPart;
   /** Причина термінової скарги (`complaint.urgent`). */

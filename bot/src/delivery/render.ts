@@ -166,6 +166,9 @@ export function renderNotification(
     if ((kind === 'game.content_removed' || kind === 'game.content_restored') && params.part) {
       key = `notify.${kind}_${params.part}`;
     }
+    if (kind === 'game.converted_to_campaign' && params.gameKind === 'module') {
+      key = 'notify.game.converted_to_campaign_module';
+    }
     if (kind === 'sanction.imposed' && !params.endsAt) key = 'notify.sanction.imposed_permanent';
     // Бан давній, нове лише попередження про стирання даних.
     if (kind === 'sanction.imposed' && params.reminder) key = 'notify.sanction.imposed_reminder';

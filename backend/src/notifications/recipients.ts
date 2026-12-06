@@ -413,6 +413,10 @@ function paramsFor(
       params.recruit = p.recruit === true;
       break;
     }
+    case 'game.converted_to_campaign':
+      // Ваншот міг стати модулем; без поля — кампанія (і давні події без `toKind`).
+      if (str(p.toKind) === 'module') params.gameKind = 'module';
+      break;
     case 'poll.created':
     case 'poll.closed': {
       // Знімок голосування з події: вид, дедлайн, варіанти (для Telegram-кнопок), підсумок.

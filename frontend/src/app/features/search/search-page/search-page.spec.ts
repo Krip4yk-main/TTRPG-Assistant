@@ -640,11 +640,24 @@ describe('SearchPage', () => {
     await setup(null);
     expectSearch().flush(null, { status: 0, statusText: 'Network error' });
     await settle();
+    expect(el().querySelector('.search-error')!.textContent).toContain('search.errorOffline');
     const retry = el().querySelector<HTMLButtonElement>('.search-error button')!;
     expect(retry).not.toBeNull();
     retry.click();
     await settle();
     await flush(expectSearch(), { items: [card(1)], nextCursor: null });
     expect(ids()).toEqual([1]);
+  });
+
+  it('a server error (500) does not tell to check the connection', async () => {
+    await setup(null);
+    expectSearch().flush(
+      { error: { code: 'INTERNAL' } },
+      { status: 500, statusText: 'Internal Server Error' },
+    );
+    await settle();
+    const text = el().querySelector('.search-error')!.textContent!;
+    expect(text).toContain('search.error');
+    expect(text).not.toContain('search.errorOffline');
   });
 });

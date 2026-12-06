@@ -298,6 +298,9 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     if (p.part) view.key = `notifications.${n.type}_${p.part}`;
     if (reason) view.reason = { code: null, text: reason };
     view.icon = n.type === 'game.content_removed' ? 'hide_source' : 'restore_page';
+  } else if (n.type === 'game.converted_to_campaign' && p.gameKind === 'module') {
+    // Ваншот став модулем, а не кампанією.
+    view.key = 'notifications.game.converted_to_campaign_module';
   } else if (n.type === 'session.first_rsvp' && p.noTime === true) {
     // Прийняли, але часу першої сесії ще немає — «нагадайте майстру».
     view.key = 'notifications.session.first_rsvp_notime';

@@ -13,7 +13,7 @@ import { SocketService } from '../../../core/realtime/socket.service';
 export const NAVIGATION_REFRESH_MS = 60_000;
 
 /**
- * Посилання «Оцінити» в шапці з кількістю відкритих цілей; видно лише, коли є кого оцінити.
+ * Посилання «Оцінити» в шапці з кількістю ігор, де є кого оцінити; видно лише тоді.
  * Список перечитується після переходу між сторінками (не частіше ніж раз на
  * хвилину), нового сповіщення (запрошення оцінити приходять сповіщеннями) і перепідключення.
  */
@@ -26,7 +26,8 @@ export const NAVIGATION_REFRESH_MS = 60_000;
 })
 export class RateLink {
   private readonly store = inject(PendingRatingsStore);
-  protected readonly count = this.store.openCount;
+  /** Ігри, а не люди: на сторінці «Оцінити» одна картка — одна гра. */
+  protected readonly count = this.store.openGames;
 
   constructor() {
     // Переходи — не частіше ніж раз на хвилину; сповіщення й перепідключення — завжди.

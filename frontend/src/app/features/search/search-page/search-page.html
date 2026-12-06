@@ -146,7 +146,7 @@
               {{ 'search.gmsDrop' | translate }}
             </button>
           } @else {
-            <span>{{ 'search.error' | translate }}</span>
+            <span>{{ (offline() ? 'search.errorOffline' : 'search.error') | translate }}</span>
             <button mat-stroked-button type="button" (click)="retry()">
               {{ 'common.retry' | translate }}
             </button>
@@ -168,7 +168,7 @@
 
       @if (status() === 'errorMore') {
         <div class="nri-alert search-error" role="alert">
-          <span>{{ 'search.errorMore' | translate }}</span>
+          <span>{{ (offline() ? 'search.errorOffline' : 'search.errorMore') | translate }}</span>
           <button mat-stroked-button type="button" (click)="retry()">
             {{ 'common.retry' | translate }}
           </button>

@@ -24,12 +24,15 @@ export class PendingRatingsStore {
   /** `null` — ще не завантажено. */
   readonly sets = this._sets.asReadonly();
   readonly error = this._error.asReadonly();
-  /** Кількість відкритих цілей у всіх наборах. */
-  readonly openCount = computed(() =>
-    (this._sets() ?? []).reduce(
-      (sum, s) => sum + s.targets.filter((t) => t.state === 'open').length,
-      0,
-    ),
+
+  /** Скільки різних ігор має відкриті цілі — число на значку «Оцінити» (картки сторінки — за іграми). */
+  readonly openGames = computed(
+    () =>
+      new Set(
+        (this._sets() ?? [])
+          .filter((s) => s.targets.some((t) => t.state === 'open'))
+          .map((s) => s.gameId),
+      ).size,
   );
 
   private readonly userId = computed(() => (this.auth.isActive() ? this.auth.me()!.id : null));

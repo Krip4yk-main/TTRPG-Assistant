@@ -6,6 +6,7 @@ import { AppError } from '../http/errors.js';
 import { searchGames } from './games.search.js';
 import { searchGms } from './games.search-gms.js';
 import {
+  changeGameKind,
   changeScheduleRule,
   cloneGame,
   createGame,
@@ -59,6 +60,9 @@ export function gamesRouter(deps: AppDeps): Router {
   router.post('/:id/convert-to-campaign', auth, requireActive, async (req, res) => {
     const id = gameId(req.params.id);
     res.json(await changeScheduleRule(deps, req.user!.userId, id, req.body, 'convert'));
+  });
+  router.post('/:id/kind', auth, requireActive, async (req, res) => {
+    res.json(await changeGameKind(deps, req.user!.userId, gameId(req.params.id), req.body));
   });
   for (const action of GAME_ACTIONS) {
     router.post(`/:id/${action}`, auth, requireActive, async (req, res) => {

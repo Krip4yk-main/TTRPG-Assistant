@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -130,6 +131,7 @@ type FullGame = PublicGameDto &
 @Component({
   selector: 'nri-game-details',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -395,6 +397,18 @@ export class GameDetails {
     const g = this.game();
     return g ? toSafetyView(g, this.catalog.catalog()?.contentWarnings ?? []) : null;
   });
+  /** Є що показати в «Про гру» (опис, вимоги, попередження, безпека). */
+  protected readonly hasAbout = computed(() => {
+    const g = this.game();
+    if (!g) return false;
+    return !!(
+      g.description ||
+      g.requirements ||
+      this.warningSlugs().length ||
+      g.customWarnings.length ||
+      this.safety()
+    );
+  });
   /** Найближча сесія має приблизний час (вікно цієї сесії з сервера). */
   protected readonly nextSessionApprox = computed(() => {
     const g = this.game();
@@ -654,14 +668,53 @@ export class GameDetails {
           maxWidth: 'calc(100vw - 32px)',
         },
       );
-      if (!(await firstValueFrom(ref.afterClosed()))) return;
+      const dto = await firstValueFrom(ref.afterClosed());
+      if (!dto) return;
       this.quiet();
       await this.load(g.id, true);
       await this.sessionsList()?.reload();
       this.notice.set({
         kind: 'info',
-        key: mode === 'convert' ? 'games.details.converted' : 'games.details.scheduleChanged',
+        key:
+          mode !== 'convert'
+            ? 'games.details.scheduleChanged'
+            : dto.kind === 'module'
+              ? 'games.details.convertedModule'
+              : 'games.details.converted',
       });
+      this.focusNotice();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /**
+   * «Зробити кампанією» (лише опублікований модуль): підтвердження, бо назад «модуль» не
+   * повернути; розклад і учасники не змінюються.
+   */
+  protected async makeCampaign(): Promise<void> {
+    const g = this.game();
+    if (!g || g.kind !== 'module' || this.busy() || !this.isGm()) return;
+    const ref = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+      data: {
+        title: 'games.details.makeCampaignTitle',
+        text: 'games.details.makeCampaignText',
+        params: { title: g.title },
+        confirm: 'games.details.makeCampaign',
+      },
+    });
+    if (!(await firstValueFrom(ref.afterClosed()))) return;
+    this.busy.set(true);
+    this.notice.set(null);
+    try {
+      await firstValueFrom(this.api.makeCampaign(g.id));
+      this.quiet();
+      await this.load(g.id, true);
+      this.notice.set({ kind: 'info', key: 'games.details.madeCampaign' });
+      this.focusNotice();
+    } catch (err) {
+      const { code } = toApiError(err);
+      if (code !== 'UNAUTHENTICATED') this.notice.set({ kind: 'error', key: `errors.${code}` });
       this.focusNotice();
     } finally {
       this.busy.set(false);

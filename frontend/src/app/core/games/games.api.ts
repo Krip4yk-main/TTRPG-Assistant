@@ -58,9 +58,14 @@ export class GamesApi {
     return this.http.put<GameDto>(`/api/games/${id}/schedule`, input);
   }
 
-  /** Ваншот → кампанія з новим правилом регулярності. */
+  /** Ваншот → кампанія чи модуль (`input.kind`) з новим правилом регулярності. */
   convertToCampaign(id: number, input: ScheduleRuleInput): Observable<GameDto> {
     return this.http.post<GameDto>(`/api/games/${id}/convert-to-campaign`, input);
+  }
+
+  /** Опублікований модуль → кампанія (розклад і учасники ті самі). */
+  makeCampaign(id: number): Observable<GameDto> {
+    return this.http.post<GameDto>(`/api/games/${id}/kind`, { kind: 'campaign' });
   }
 
   /** Копія гри майстра: нова чернетка (без учасників, сесій і паузи). */

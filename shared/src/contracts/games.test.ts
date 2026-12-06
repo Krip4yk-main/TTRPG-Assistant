@@ -6,6 +6,7 @@ import {
   GAME_PRIVATE_FIELDS,
   GAME_STATUSES,
   gameInputSchema,
+  gameKindChangeSchema,
   gamePatchSchema,
   isOpenByDate,
   isSeriesKind,
@@ -164,6 +165,19 @@ describe('approximate start window', () => {
       false,
     );
   });
+  it('schedule rule: optional target kind for convert (campaign or module only)', () => {
+    const rule = { startsAt: ok.startsAt, recurrence: 'weekly', weekdays: [0] };
+    expect(scheduleRuleInputSchema.parse(rule).kind).toBeUndefined();
+    expect(scheduleRuleInputSchema.parse({ ...rule, kind: 'module' }).kind).toBe('module');
+    expect(scheduleRuleInputSchema.parse({ ...rule, kind: 'campaign' }).kind).toBe('campaign');
+    expect(scheduleRuleInputSchema.safeParse({ ...rule, kind: 'oneshot' }).success).toBe(false);
+  });
+  it('kind change: only to campaign', () => {
+    expect(gameKindChangeSchema.safeParse({ kind: 'campaign' }).success).toBe(true);
+    expect(gameKindChangeSchema.safeParse({ kind: 'module' }).success).toBe(false);
+    expect(gameKindChangeSchema.safeParse({ kind: 'oneshot' }).success).toBe(false);
+    expect(gameKindChangeSchema.safeParse({}).success).toBe(false);
+  });
   it('windowEnd adds the window in UTC ms (DST does not shift it)', () => {
     // Київ, 28.03.2027 03:00 → 04:00: 02:00 EET + 3 год = 06:00 EEST.
     const start = new Date('2027-03-28T00:00:00.000Z');
@@ -201,7 +215,7 @@ describe('scheduleRuleInputSchema', () => {
   });
   it('rejects unknown keys, odd durations and non-whole minutes', () => {
     const base = { startsAt: '2027-01-07T17:00:00Z', recurrence: 'weekly', weekdays: [3] };
-    expect(scheduleRuleInputSchema.safeParse({ ...base, kind: 'campaign' }).success).toBe(false);
+    expect(scheduleRuleInputSchema.safeParse({ ...base, title: 'x' }).success).toBe(false);
     expect(scheduleRuleInputSchema.safeParse({ ...base, durationMinutes: 45 }).success).toBe(false);
     expect(
       scheduleRuleInputSchema.safeParse({ ...base, startsAt: '2027-01-07T17:00:10Z' }).success,

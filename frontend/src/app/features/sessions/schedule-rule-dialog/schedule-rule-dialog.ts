@@ -15,6 +15,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
@@ -24,6 +25,7 @@ import {
   type GameDto,
   type Recurrence,
   type ScheduleRuleInput,
+  type SeriesKind,
 } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
@@ -52,7 +54,7 @@ export interface ScheduleRuleDialogData {
     | 'recurrence'
     | 'weekdays'
   >;
-  /** `schedule` — нове правило кампанії; `convert` — ваншот → кампанія. */
+  /** `schedule` — нове правило кампанії чи модуля; `convert` — ваншот → кампанія чи модуль. */
   mode: 'schedule' | 'convert';
   /**
    * Підставити варіант із підбору спільного часу: перша сесія (ISO UTC, у майбутньому) і
@@ -81,6 +83,7 @@ const isWeekly = (r: Recurrence) => r === 'weekly' || r === 'biweekly';
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
+    MatRadioModule,
     MatSelectModule,
     TranslatePipe,
     StartTimeField,
@@ -126,6 +129,8 @@ export class ScheduleRuleDialog {
     durationMinutes: new FormControl(this.data.game.durationMinutes, { nonNullable: true }),
     startWindowMinutes: new FormControl<number | null>(this.data.game.startWindowMinutes),
     recurrence: new FormControl<Recurrence>(this.startRecurrence, { nonNullable: true }),
+    /** Лише в перетворенні: чим стане ваншот. */
+    kind: new FormControl<SeriesKind>('campaign', { nonNullable: true }),
     weekdays: new FormControl<number[]>(
       isWeekly(this.startRecurrence)
         ? this.prefill
@@ -202,6 +207,7 @@ export class ScheduleRuleDialog {
       startWindowMinutes: v.startWindowMinutes,
       recurrence: v.recurrence,
       weekdays: weekly ? [...v.weekdays].sort((a, b) => a - b) : [],
+      ...(this.convert ? { kind: v.kind } : {}),
     };
     this.submitting.set(true);
     try {

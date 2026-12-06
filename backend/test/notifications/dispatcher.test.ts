@@ -337,6 +337,37 @@ describe('recipients: games', () => {
       }),
     );
     expect(await notifiedOf('game.converted_to_campaign')).toEqual(ids(p));
+    const [n] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.type, 'game.converted_to_campaign'));
+    expect(n!.payload).not.toHaveProperty('gameKind');
+  });
+
+  it('converted to a module → members get gameKind: module', async () => {
+    const gm = await userWithAge(30);
+    const gameId = await createGame(
+      gm.cookie,
+      { kind: 'oneshot', recurrence: 'none', weekdays: [], startsAt: kyivAt(3).startsAt },
+      true,
+    );
+    const p = await userWithAge(25);
+    await join(gm, gameId, p);
+    const next = kyivAt(5);
+    await ok(
+      call('post', `/api/games/${gameId}/convert-to-campaign`, gm.cookie, {
+        startsAt: next.startsAt,
+        recurrence: 'weekly',
+        weekdays: [next.weekday],
+        kind: 'module',
+      }),
+    );
+    expect(await notifiedOf('game.converted_to_campaign')).toEqual(ids(p));
+    const [n] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.type, 'game.converted_to_campaign'));
+    expect(n!.payload).toMatchObject({ gameKind: 'module' });
   });
 
   it('cancelled by the GM → members; by account deletion → members with anonymous actor', async () => {

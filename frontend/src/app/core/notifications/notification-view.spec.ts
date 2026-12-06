@@ -45,6 +45,15 @@ describe('notificationView', () => {
     expect(v.icon).toBe('casino');
   });
 
+  it('game.converted_to_campaign: module variant only with gameKind: module', () => {
+    expect(notificationView(dto('game.converted_to_campaign'), 'UTC').key).toBe(
+      'notifications.game.converted_to_campaign',
+    );
+    const m = notificationView(dto('game.converted_to_campaign', { gameKind: 'module' }), 'UTC');
+    expect(m.key).toBe('notifications.game.converted_to_campaign_module');
+    expect(lookup(m.key)).toContain('модулем');
+  });
+
   it('every NOTIFICATION_TYPE has a translation (and every account_deleted variant)', () => {
     const missing: string[] = [];
     for (const type of NOTIFICATION_TYPES) {

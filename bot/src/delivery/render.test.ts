@@ -49,6 +49,15 @@ describe('renderNotification', () => {
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 
+  it('game.converted_to_campaign: campaign by default, module with gameKind', () => {
+    const first = (p: NotificationParams) =>
+      render('game.converted_to_campaign', p).text.split('\n')[0];
+    expect(first(base)).toBe('📖 Гра «Прокляття Страда» стала кампанією — пригоди тривають!');
+    expect(first({ ...base, gameKind: 'module' })).toBe(
+      '📖 Гра «Прокляття Страда» стала модулем — пригоди тривають!',
+    );
+  });
+
   it('achievement.earned: one and several, with the count and a link', () => {
     const one = render('achievement.earned', { achievements: ['first_session'] });
     expect(one.text).toContain('нова ачівка');

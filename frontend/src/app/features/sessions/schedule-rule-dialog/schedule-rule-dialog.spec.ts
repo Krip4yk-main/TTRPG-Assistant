@@ -165,10 +165,33 @@ describe('ScheduleRuleDialog', () => {
       startWindowMinutes: null,
       recurrence: 'weekly',
       weekdays: [1],
+      kind: 'campaign',
     });
     req.flush({ ...game, kind: 'campaign' });
     await settle();
     expect(close).toHaveBeenCalled();
+  });
+
+  it('convert: the GM picks «module»; the kind goes in the body', async () => {
+    await create({
+      game: { ...game, kind: 'oneshot', recurrence: 'none', weekdays: [] },
+      mode: 'convert',
+    });
+    const radios = el.querySelectorAll<HTMLInputElement>('mat-radio-group.kind input[type=radio]');
+    expect(radios).toHaveLength(2);
+    radios[1]!.click();
+    await settle();
+    await submit();
+    const req = http.expectOne('/api/games/7/convert-to-campaign');
+    expect(req.request.body).toMatchObject({ kind: 'module', recurrence: 'weekly' });
+    req.flush({ ...game, kind: 'module' });
+    await settle();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('schedule change: no kind choice and no kind in the body', async () => {
+    await create({ game, mode: 'schedule' });
+    expect(el.querySelector('mat-radio-group.kind')).toBeNull();
   });
 
   it('approximate time: «from» on a 30-min grid and «to» send a start window', async () => {

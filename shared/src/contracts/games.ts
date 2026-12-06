@@ -20,6 +20,7 @@ export type GameKind = (typeof GAME_KINDS)[number];
 
 /** Види ігор із кількома сесіями (розклад, пауза, донабір): кампанія й модуль. */
 export const SERIES_KINDS = ['campaign', 'module'] as const satisfies readonly GameKind[];
+export type SeriesKind = (typeof SERIES_KINDS)[number];
 
 export function isSeriesKind(kind: GameKind | null | undefined): boolean {
   return kind === 'campaign' || kind === 'module';
@@ -351,9 +352,21 @@ export const scheduleRuleInputSchema = z
     startWindowMinutes: startWindowMinutesSchema.optional(),
     recurrence: shape.recurrence,
     weekdays: shape.weekdays.default([]),
+    /**
+     * Лише для `convert-to-campaign`: на що перетворити ваншот (без поля — кампанія).
+     * У `PUT /schedule` поле заборонене.
+     */
+    kind: z.enum(SERIES_KINDS).optional(),
   })
   .strict();
 export type ScheduleRuleInput = z.input<typeof scheduleRuleInputSchema>;
+
+/**
+ * Тіло `POST /api/games/:id/kind`: опублікований модуль стає кампанією (зворотно — лише в
+ * чернетці, через звичайне редагування).
+ */
+export const gameKindChangeSchema = z.object({ kind: z.literal('campaign') }).strict();
+export type GameKindChange = z.input<typeof gameKindChangeSchema>;
 
 /**
  * Часткове оновлення (`PATCH`): перевіряє лише форму переданих полів. Бекенд зливає

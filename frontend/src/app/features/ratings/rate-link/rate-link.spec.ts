@@ -95,12 +95,18 @@ describe('RateLink', () => {
     expect(el.querySelector('a')).toBeNull();
   });
 
-  it('shows "Rate" with the number of open targets, linking to /ratings', async () => {
-    pending().flush([set(['open', 'rated']), set(['open', 'open'])]);
+  it('shows "Rate" with the number of games (not people) to rate, linking to /ratings', async () => {
+    // Гра 7: дві групи з трьома відкритими людьми; гра 8 — одна відкрита; гра 9 — уже оцінена.
+    pending().flush([
+      set(['open', 'rated']),
+      set(['open', 'open']),
+      { ...set(['open']), gameId: 8 },
+      { ...set(['rated']), gameId: 9 },
+    ]);
     await settle();
     const a = el.querySelector<HTMLAnchorElement>('a.rate-link')!;
     expect(a.getAttribute('href')).toBe('/ratings');
-    expect(a.querySelector('.count')!.textContent).toContain('3');
+    expect(a.querySelector('.count')!.textContent!.trim()).toBe('2');
     expect(a.getAttribute('aria-label')).toBe('ratings.link.aria');
   });
 

@@ -209,6 +209,18 @@
                   </button>
                 }
               }
+              @if (g.kind === 'module' && membersManageable()) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="make-campaign"
+                  [disabled]="busy()"
+                  (click)="makeCampaign()"
+                >
+                  <mat-icon aria-hidden="true">autorenew</mat-icon>
+                  {{ 'games.details.makeCampaign' | translate }}
+                </button>
+              }
               @if (canPause()) {
                 <button
                   mat-stroked-button
@@ -236,12 +248,12 @@
             } @else if (relation() === 'member') {
               <span class="badge relation" data-relation="member">
                 <mat-icon aria-hidden="true">how_to_reg</mat-icon>
-                {{ 'games.details.member' | translate }}
+                <span class="label">{{ 'games.details.member' | translate }}</span>
               </span>
             } @else if (relation() === 'pending') {
               <span class="badge relation" data-relation="pending">
                 <mat-icon aria-hidden="true">hourglass_top</mat-icon>
-                {{ 'games.details.pending' | translate }}
+                <span class="label">{{ 'games.details.pending' | translate }}</span>
               </span>
             } @else if (paused() || held()) {
               <!-- На паузі й після ваншота заявки не приймаються — кнопки немає, лише пояснення. -->
@@ -264,19 +276,7 @@
             @if (canShare()) {
               <nri-game-share [game]="g" [accepting]="accepting()" (result)="shared($event)" />
             }
-            <!-- Небезпечні дії — після другорядних (action-rank.ts). -->
-            @if (canLeave()) {
-              <button
-                mat-button
-                type="button"
-                class="leave nri-danger"
-                [disabled]="busy()"
-                (click)="leave()"
-              >
-                <mat-icon aria-hidden="true">logout</mat-icon>
-                {{ 'games.details.leave' | translate }}
-              </button>
-            }
+            <!-- Небезпечні дії — після другорядних (action-rank.ts); «Вийти з гри» — унизу сторінки. -->
             @if (canWithdraw()) {
               <button
                 mat-button
@@ -462,6 +462,67 @@
             </div>
           </dl>
 
+          <ng-template #about>
+            @if (g.description) {
+              <section class="block">
+                <h2>{{ 'games.form.description' | translate }}</h2>
+                <p class="text">{{ g.description }}</p>
+              </section>
+            }
+
+            @if (g.requirements) {
+              <section class="block">
+                <h2>{{ 'games.form.requirements' | translate }}</h2>
+                <p class="text">{{ g.requirements }}</p>
+              </section>
+            }
+
+            @if (warningSlugs().length || g.customWarnings.length) {
+              <section class="block">
+                <h2>{{ 'games.form.sections.warnings' | translate }}</h2>
+                <ul class="chips">
+                  @for (slug of warningSlugs(); track slug) {
+                    <li><nri-warning-chip [slug]="slug" /></li>
+                  }
+                  @for (w of g.customWarnings; track $index) {
+                    <li><nri-warning-chip [custom]="w" /></li>
+                  }
+                </ul>
+              </section>
+            }
+
+            @if (safety(); as safety) {
+              <section class="block safety" aria-labelledby="safety-title">
+                <h2 id="safety-title">{{ 'games.safety.title' | translate }}</h2>
+                <nri-safety-summary [safety]="safety" />
+              </section>
+            }
+          </ng-template>
+          <!-- Учасникові опис уже знайомий: згорнуто, щоб сесії були ближче; решті — розгорнуто. -->
+          @if (showMembers() && hasAbout()) {
+            <details class="block about">
+              <summary>{{ 'games.details.about' | translate }}</summary>
+              <ng-container [ngTemplateOutlet]="about" />
+            </details>
+          } @else {
+            <ng-container [ngTemplateOutlet]="about" />
+          }
+
+          @if (g.channelLinks?.length) {
+            <section class="block">
+              <h2>{{ 'games.form.sections.channels' | translate }}</h2>
+              <ul class="links">
+                @for (link of g.channelLinks; track $index) {
+                  <li>
+                    <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{
+                      link.label
+                    }}</a>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+
           @if (showMembers()) {
             <nri-calendar-pin class="calendar-pin" [gameId]="g.id" />
             <nri-sessions-list
@@ -536,54 +597,19 @@
             }
           }
 
-          @if (g.description) {
-            <section class="block">
-              <h2>{{ 'games.form.description' | translate }}</h2>
-              <p class="text">{{ g.description }}</p>
-            </section>
-          }
-
-          @if (g.requirements) {
-            <section class="block">
-              <h2>{{ 'games.form.requirements' | translate }}</h2>
-              <p class="text">{{ g.requirements }}</p>
-            </section>
-          }
-
-          @if (warningSlugs().length || g.customWarnings.length) {
-            <section class="block">
-              <h2>{{ 'games.form.sections.warnings' | translate }}</h2>
-              <ul class="chips">
-                @for (slug of warningSlugs(); track slug) {
-                  <li><nri-warning-chip [slug]="slug" /></li>
-                }
-                @for (w of g.customWarnings; track $index) {
-                  <li><nri-warning-chip [custom]="w" /></li>
-                }
-              </ul>
-            </section>
-          }
-
-          @if (safety(); as safety) {
-            <section class="block safety" aria-labelledby="safety-title">
-              <h2 id="safety-title">{{ 'games.safety.title' | translate }}</h2>
-              <nri-safety-summary [safety]="safety" />
-            </section>
-          }
-
-          @if (g.channelLinks?.length) {
-            <section class="block">
-              <h2>{{ 'games.form.sections.channels' | translate }}</h2>
-              <ul class="links">
-                @for (link of g.channelLinks; track $index) {
-                  <li>
-                    <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{
-                      link.label
-                    }}</a>
-                  </li>
-                }
-              </ul>
-            </section>
+          @if (canLeave()) {
+            <div class="leave-zone">
+              <button
+                mat-button
+                type="button"
+                class="leave nri-danger"
+                [disabled]="busy()"
+                (click)="leave()"
+              >
+                <mat-icon aria-hidden="true">logout</mat-icon>
+                {{ 'games.details.leave' | translate }}
+              </button>
+            </div>
           }
         </article>
       }

@@ -641,7 +641,8 @@ describe('GameDetails', () => {
 
     it.each([
       ['pending', ['share', 'withdraw', 'complain']],
-      ['member', ['share', 'leave', 'complain']],
+      // «Вийти з гри» — унизу сторінки, не серед дій під назвою.
+      ['member', ['share', 'complain']],
     ] as const)('%s: secondary, then dangerous, «complain» last', async (relation, expected) => {
       await open(me, (r) => r.flush({ ...game, viewer: { relation, applicationId: 5 } }));
       const known = ['share', 'withdraw', 'leave', 'complain'];
@@ -866,6 +867,32 @@ describe('GameDetails', () => {
       expect(block.textContent).not.toContain('Старе');
     });
 
+    it('member layout: «about» collapsed right after the facts; «leave» is the last thing on the page', async () => {
+      await open(me, (r) => r.flush(asMember));
+      await flushMemberExtras();
+      const about = el().querySelector<HTMLDetailsElement>('details.about')!;
+      expect(about.open).toBe(false);
+      expect(about.textContent).toContain('Детективна кампанія');
+      const article = el().querySelector('article.game')!;
+      const dl = article.querySelector('dl')!;
+      const sessions = article.querySelector('nri-sessions-list')!;
+      const follows = (a: Node, b: Node) =>
+        !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(follows(dl, about)).toBe(true);
+      expect(follows(about, sessions)).toBe(true);
+      const leave = article.querySelector('.leave-zone button.leave')!;
+      expect(article.lastElementChild!.contains(leave)).toBe(true);
+      // Під назвою, біля «Поділитися», — уже немає.
+      expect(el().querySelector('.actions button.leave, .head button.leave')).toBeNull();
+    });
+
+    it('a guest sees the description expanded, without the «about» toggle', async () => {
+      await open(me, (r) => r.flush(game));
+      await settle();
+      expect(el().querySelector('details.about')).toBeNull();
+      expect(el().querySelector('article.game')!.textContent).toContain('Детективна кампанія');
+    });
+
     it('leave opens the dialog; after leaving the game reloads with a notice', async () => {
       await open(me, (r) => r.flush(asMember));
       await flushMemberExtras();
@@ -988,6 +1015,39 @@ describe('GameDetails', () => {
       await settle();
       expect(el().querySelector('.notice-area')!.textContent).toContain('games.details.converted');
       expect(el().querySelector('button.change-schedule')).not.toBeNull();
+      // Кампанія — без «Зробити кампанією».
+      expect(el().querySelector('button.make-campaign')).toBeNull();
+    });
+
+    it('GM of a module: «make campaign» asks to confirm, POSTs the kind and reloads', async () => {
+      const own = { ...game, kind: 'module', gm: { ...game.gm, publicId: me.publicId } } as const;
+      await open(me, (r) => r.flush(own));
+      http.expectOne('/api/games/7/members').flush([]);
+      http.expectOne('/api/games/7/sessions').flush([]);
+      flushNotesAndCalendar(true);
+      await settle();
+      expect(el().querySelector('button.convert')).toBeNull();
+      nextDialog(true);
+      el().querySelector<HTMLButtonElement>('button.make-campaign')!.click();
+      await settle();
+      expect(dialogOpen).toHaveBeenCalledWith(
+        ConfirmDialog,
+        expect.objectContaining({
+          data: expect.objectContaining({ confirm: 'games.details.makeCampaign' }),
+        }),
+      );
+      const req = http.expectOne('/api/games/7/kind');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ kind: 'campaign' });
+      req.flush({ ...own, kind: 'campaign' });
+      await settle();
+      expectGame().flush({ ...own, kind: 'campaign' });
+      await settle();
+      await settle();
+      expect(el().querySelector('.notice-area')!.textContent).toContain(
+        'games.details.madeCampaign',
+      );
+      expect(el().querySelector('button.make-campaign')).toBeNull();
     });
   });
 

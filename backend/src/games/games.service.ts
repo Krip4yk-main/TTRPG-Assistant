@@ -25,6 +25,8 @@ import {
   type GameDto,
   type GameInput,
   gameInputSchema,
+  gameKindChangeSchema,
+  type GameKind,
   gamePatchSchema,
   type GameStatus,
   type GameTransitionDto,
@@ -839,20 +841,21 @@ async function logRuleChanged(
   from: Rule,
   to: Rule,
   type: 'game.rule_changed' | 'game.converted_to_campaign' = 'game.rule_changed',
+  kinds?: { fromKind: GameKind; toKind: GameKind },
 ): Promise<void> {
   await logEvent(deps.db, {
     type,
     userId,
     entityType: 'game',
     entityId: gameId,
-    payload: { from: pickRule(from), to: pickRule(to) },
+    payload: { from: pickRule(from), to: pickRule(to), ...kinds },
   });
 }
 
 /**
- * Нове правило розкладу для майбутніх сесій (`PUT /api/games/:id/schedule`, лише кампанія)
- * або «перетворити на кампанію» (`POST /api/games/:id/convert-to-campaign`, лише ваншот;
- * єдиний шлях змінити заблоковане `kind`). Гра — `recruiting|started`; перша сесія нового
+ * Нове правило розкладу для майбутніх сесій (`PUT /api/games/:id/schedule`, кампанія чи модуль)
+ * або «перетворити на кампанію чи модуль» (`POST /api/games/:id/convert-to-campaign`, лише
+ * ваншот; `kind` у тілі — на що, без нього кампанія). Гра — `recruiting|started`; перша сесія нового
  * правила — у майбутньому. Майбутні неперенесені сесії правила замінюються новими;
  * перенесені, скасовані й завершені лишаються.
  */
@@ -879,6 +882,11 @@ export async function changeScheduleRule(
   if (mode === 'convert' && input.recurrence === 'none') {
     throw new AppError(400, 'VALIDATION', { reason: 'RECURRENCE_REQUIRED' });
   }
+  // Тип змінює лише перетворення ваншота; у «Змінити розклад» поле — помилка клієнта.
+  if (mode === 'schedule' && input.kind !== undefined) {
+    throw new AppError(400, 'VALIDATION', { field: 'kind' });
+  }
+  const targetKind: GameKind = mode === 'convert' ? (input.kind ?? 'campaign') : seen.kind;
   await ruleHooks.beforeWrite?.(id);
   const now = new Date();
   const { current, next, ruleCancelled } = await db.transaction(async (tx) => {
@@ -890,7 +898,7 @@ export async function changeScheduleRule(
     const current = toInput(row, await catalogRefsOf(tx, id));
     const next = gameInputSchema(row.timezone).parse({
       ...current,
-      kind: 'campaign',
+      kind: mode === 'convert' ? targetKind : row.kind,
       startsAt: input.startsAt,
       durationMinutes: input.durationMinutes ?? current.durationMinutes,
       startWindowMinutes:
@@ -913,11 +921,56 @@ export async function changeScheduleRule(
     current,
     next,
     mode === 'convert' ? 'game.converted_to_campaign' : 'game.rule_changed',
+    mode === 'convert' ? { fromKind: 'oneshot', toKind: targetKind } : undefined,
   );
   await logSessionsCancelled(db, userId, ruleCancelled, RULE_CHANGED_REASON);
   await markOwnChange(deps, userId, 'game', [id]);
   await markGameSessionsViewed(deps, userId, id);
   sessionsChanged(deps, id);
+  await syncChannelPost(deps, id);
+  return gmView(deps, id);
+}
+
+/**
+ * «Зробити кампанією» (`POST /api/games/:id/kind`, тіло `{ kind: 'campaign' }`): опублікований
+ * модуль (`recruiting|started|paused`) стає кампанією. Модуль і кампанія поводяться однаково,
+ * тож розклад, сесії, учасники й заявки не змінюються — лише назва типу. Зворотний перехід і
+ * будь-які інші — лише в чернетці (звичайне редагування). Учасники отримують сповіщення
+ * `game.converted_to_campaign`.
+ */
+export async function changeGameKind(
+  deps: AppDeps,
+  userId: number,
+  id: number,
+  body: unknown,
+): Promise<GameDto> {
+  const { db } = deps;
+  const input = gameKindChangeSchema.parse(body ?? {});
+  const { row } = await loadOwned(deps, userId, id);
+  const allowed = (r: Pick<GameRow, 'status' | 'kind'>) =>
+    r.kind === 'module' &&
+    (r.status === 'recruiting' || r.status === 'started' || r.status === 'paused');
+  if (!allowed(row)) throw new AppError(409, 'GAME_INVALID_TRANSITION');
+  // Умова за поточним типом і статусом — захист від гонки (повторне натискання → 409).
+  const [res] = await db
+    .update(games)
+    .set({ kind: input.kind })
+    .where(
+      and(
+        eq(games.id, id),
+        eq(games.kind, 'module'),
+        inArray(games.status, ['recruiting', 'started', 'paused']),
+      ),
+    );
+  if (res.affectedRows === 0) throw new AppError(409, 'GAME_INVALID_TRANSITION');
+  await logEvent(db, {
+    type: 'game.converted_to_campaign',
+    userId,
+    entityType: 'game',
+    entityId: id,
+    payload: { fromKind: 'module', toKind: input.kind },
+  });
+  await markOwnChange(deps, userId, 'game', [id]);
   await syncChannelPost(deps, id);
   return gmView(deps, id);
 }

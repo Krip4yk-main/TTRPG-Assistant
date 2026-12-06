@@ -4,6 +4,27 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <mat-dialog-content class="content">
     <p>{{ (convert ? 'sessions.rule.convertIntro' : 'sessions.rule.intro') | translate }}</p>
+    @if (convert) {
+      <div class="field" role="group" aria-labelledby="rule-kind-label">
+        <span id="rule-kind-label" class="group-label">{{
+          'sessions.rule.convertKind' | translate
+        }}</span>
+        <mat-radio-group
+          class="kind"
+          formControlName="kind"
+          aria-labelledby="rule-kind-label"
+          aria-describedby="rule-kind-hint"
+        >
+          <mat-radio-button value="campaign">{{
+            'games.kind.campaign' | translate
+          }}</mat-radio-button>
+          <mat-radio-button value="module">{{ 'games.kind.module' | translate }}</mat-radio-button>
+        </mat-radio-group>
+        <p id="rule-kind-hint" class="nri-muted hint">
+          {{ 'sessions.rule.convertKindHint' | translate }}
+        </p>
+      </div>
+    }
     <div class="row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'games.form.startDate' | translate }}</mat-label>

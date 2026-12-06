@@ -687,6 +687,98 @@ describe('oneshot', () => {
   });
 });
 
+describe('game kind changes after publish (oneshot → module/campaign, module → campaign)', () => {
+  it('convert to module: oneshot becomes a module with the new rule; the event names the kinds', async () => {
+    const { gm, gameId } = await oneshot();
+    const next = kyivAt(3);
+    const body = { recurrence: 'weekly', weekdays: [next.weekday], startsAt: next.startsAt };
+    const res = await call('post', `/api/games/${gameId}/convert-to-campaign`, gm.cookie, {
+      ...body,
+      kind: 'module',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ kind: 'module', recurrence: 'weekly' });
+    expect(await rows(gameId)).toHaveLength(4);
+    const ev = (await eventsOf('game.converted_to_campaign')).filter((e) => e.entityId === gameId);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]!.payload).toMatchObject({ fromKind: 'oneshot', toKind: 'module' });
+    // Уже модуль — повторне перетворення ваншота неможливе.
+    const again = await call('post', `/api/games/${gameId}/convert-to-campaign`, gm.cookie, body);
+    expect(again.status).toBe(409);
+  });
+
+  it('schedule change refuses a kind in the body', async () => {
+    const { gm, gameId, first } = await weekly();
+    const res = await call('put', `/api/games/${gameId}/schedule`, gm.cookie, {
+      recurrence: 'weekly',
+      weekdays: [first.weekday],
+      startsAt: first.startsAt,
+      kind: 'module',
+    });
+    expect(res.status).toBe(400);
+    const [g] = await db.select().from(games).where(eq(games.id, gameId));
+    expect(g!.kind).toBe('campaign');
+  });
+
+  it('module → campaign keeps sessions and members; only the GM; other kinds → 409', async () => {
+    const { gm, gameId } = await weekly({ kind: 'module' });
+    const p = await userWithAge(25);
+    await join(gm, gameId, p);
+    const before = await rows(gameId);
+    expect(
+      (await call('post', `/api/games/${gameId}/kind`, p.cookie, { kind: 'campaign' })).status,
+    ).toBe(403);
+    expect(
+      (await call('post', `/api/games/${gameId}/kind`, gm.cookie, { kind: 'module' })).status,
+    ).toBe(400);
+    const res = await call('post', `/api/games/${gameId}/kind`, gm.cookie, { kind: 'campaign' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ kind: 'campaign' });
+    expect((await rows(gameId)).map((r) => [r.id, r.status, r.startsAt.getTime()])).toEqual(
+      before.map((r) => [r.id, r.status, r.startsAt.getTime()]),
+    );
+    const ev = (await eventsOf('game.converted_to_campaign')).filter((e) => e.entityId === gameId);
+    expect(ev[0]!.payload).toMatchObject({ fromKind: 'module', toKind: 'campaign' });
+    // Уже кампанія → 409; ваншот → 409 (для нього — convert-to-campaign).
+    expect(
+      (await call('post', `/api/games/${gameId}/kind`, gm.cookie, { kind: 'campaign' })).status,
+    ).toBe(409);
+    const one = await oneshot();
+    expect(
+      (await call('post', `/api/games/${one.gameId}/kind`, one.gm.cookie, { kind: 'campaign' }))
+        .status,
+    ).toBe(409);
+  });
+
+  it('module → campaign works while paused, not in draft or after finish', async () => {
+    const { gm, gameId } = await weekly({ kind: 'module' });
+    await call('post', `/api/games/${gameId}/start`, gm.cookie);
+    const paused = await call('post', `/api/games/${gameId}/pause`, gm.cookie, {
+      reason: 'vacation',
+    });
+    expect(paused.status).toBe(200);
+    const res = await call('post', `/api/games/${gameId}/kind`, gm.cookie, { kind: 'campaign' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ kind: 'campaign', status: 'paused' });
+
+    const draft = await createGame(gm.cookie, {
+      kind: 'module',
+      startsAt: kyivAt(4).startsAt,
+      weekdays: [kyivAt(4).weekday],
+    });
+    expect(
+      (await call('post', `/api/games/${draft}/kind`, gm.cookie, { kind: 'campaign' })).status,
+    ).toBe(409);
+    const done = await weekly({ kind: 'module' });
+    await call('post', `/api/games/${done.gameId}/start`, done.gm.cookie);
+    await call('post', `/api/games/${done.gameId}/finish`, done.gm.cookie);
+    expect(
+      (await call('post', `/api/games/${done.gameId}/kind`, done.gm.cookie, { kind: 'campaign' }))
+        .status,
+    ).toBe(409);
+  });
+});
+
 describe('oneshot: rescheduling its session moves the game date (CODE-01/02)', () => {
   afterEach(() => {
     vi.useRealTimers();
