@@ -116,6 +116,36 @@ describe('MembersPanel', () => {
     await settle();
   };
 
+  describe('co-GM (План 70)', () => {
+    it('the GM assigns from the menu without a dialog; the badge moves; unset the same way', async () => {
+      await create(true);
+      await action('bbbbbbbbbb', 'coGm');
+      expect(dialogOpen).not.toHaveBeenCalled();
+      const req = http.expectOne('/api/games/3/members/bbbbbbbbbb/co-gm');
+      expect(req.request.body).toEqual({ on: true });
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      expect(row('bbbbbbbbbb')!.querySelector('.co-gm-badge')).not.toBeNull();
+      expect(el.querySelectorAll('.co-gm-badge')).toHaveLength(1);
+      expect(el.textContent).toContain('members.coGm.doneSet');
+      await action('bbbbbbbbbb', 'coGm');
+      const off = http.expectOne('/api/games/3/members/bbbbbbbbbb/co-gm');
+      expect(off.request.body).toEqual({ on: false });
+      off.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      expect(el.querySelector('.co-gm-badge')).toBeNull();
+    });
+
+    it('a player sees the badge but no menu', async () => {
+      roster = members.map((m) =>
+        m.publicId === 'aaaaaaaaaa' ? { ...m, coGm: true as const } : m,
+      );
+      await create(false);
+      expect(row('aaaaaaaaaa')!.querySelector('.co-gm-badge')).not.toBeNull();
+      expect(el.querySelector('button.member-menu')).toBeNull();
+    });
+  });
+
   describe('a new player mid-game (План 69)', () => {
     const hint = () => el.querySelector<HTMLElement>('[data-briefing="bbbbbbbbbb"]');
 

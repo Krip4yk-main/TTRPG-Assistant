@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import {
+  coGmInputSchema,
   leaveGameInputSchema,
   LEFT_MEMBERS_LIMIT,
   type BlacklistEntryDto,
@@ -28,6 +29,10 @@ import { isHiddenFromNonGm } from '../games/games.visibility.js';
 import { assertLiveUser } from '../users/live-account.js';
 import { AppError } from '../http/errors.js';
 import { applicationsChanged, membersChanged } from '../realtime/game-rooms.js';
+import {
+  createOptionalNotification,
+  emitNotificationsNew,
+} from '../notifications/notifications.service.js';
 import { syncChannelPost } from '../telegram-channel/channel.service.js';
 
 type GameRow = typeof games.$inferSelect;
@@ -110,17 +115,72 @@ export async function listMembers(
       avatarUrl: users.avatarUrl,
       joinedAt: gameMembers.joinedAt,
       briefingDue: gameMembers.briefingDue,
+      role: gameMembers.role,
     })
     .from(gameMembers)
     .innerJoin(users, eq(users.id, gameMembers.userId))
     .where(and(eq(gameMembers.gameId, gameId), isNull(gameMembers.leftAt)))
     .orderBy(asc(gameMembers.joinedAt), asc(gameMembers.id));
   const gm = g.gmUserId === userId;
-  return rows.map(({ briefingDue, ...r }) => ({
+  return rows.map(({ briefingDue, role, ...r }) => ({
     ...r,
     joinedAt: r.joinedAt.toISOString(),
+    ...(role === 'co_gm' ? { coGm: true as const } : {}),
     ...(gm && briefingDue ? { briefingDue: true as const } : {}),
   }));
+}
+
+/**
+ * Співмайстер (План 70): майстер позначає одного активного учасника (`on`) — попередній
+ * співмайстер стає звичайним гравцем; `off` знімає роль. Гра має набирати, йти чи бути на паузі.
+ * Новому співмайстрові — сповіщення `member.co_gm` (категорія `members`).
+ */
+export async function setCoGm(
+  deps: AppDeps,
+  gmUserId: number,
+  gameId: number,
+  publicId: string,
+  body: unknown,
+): Promise<void> {
+  const { on } = coGmInputSchema.parse(body);
+  const g = await findGame(deps, gameId);
+  assertGm(g, gmUserId);
+  if (!isRunning(g)) throw new AppError(409, 'GAME_INVALID_TRANSITION');
+  const u = await userByPublicId(deps, publicId);
+  const created = await deps.db.transaction(async (tx) => {
+    const game = await lockGameX(tx, gameId);
+    const m = await activeMembership(tx, gameId, u.id);
+    if (!m) throw new AppError(404, 'NOT_A_MEMBER');
+    if ((m.role === 'co_gm') === on) return null;
+    if (on) {
+      await tx
+        .update(gameMembers)
+        .set({ role: 'player' })
+        .where(and(eq(gameMembers.gameId, gameId), eq(gameMembers.role, 'co_gm')));
+    }
+    await tx
+      .update(gameMembers)
+      .set({ role: on ? 'co_gm' : 'player' })
+      .where(eq(gameMembers.id, m.id));
+    await logEvent(tx, {
+      type: on ? 'member.co_gm_set' : 'member.co_gm_unset',
+      userId: gmUserId,
+      entityType: 'game',
+      entityId: gameId,
+      payload: { memberId: u.id },
+    });
+    if (!on || u.status !== 'active' || u.isBanned) return null;
+    return createOptionalNotification(deps, tx, {
+      userId: u.id,
+      type: 'member.co_gm',
+      category: 'members',
+      params: { gameId, gameTitle: game.title },
+      entityType: 'game',
+      entityId: gameId,
+    });
+  });
+  if (created) emitNotificationsNew(deps, [created]);
+  membersChanged(deps, gameId);
 }
 
 /** Майстер розповів новому гравцеві, що було раніше: підказку прибрано (повтор — те саме). */

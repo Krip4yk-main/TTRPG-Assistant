@@ -25,8 +25,8 @@ import {
   games,
   users,
 } from '../db/schema/index.js';
-import { isHiddenFromNonGm } from '../games/games.visibility.js';
 import { importedBusyForUsers } from './ical/calendar-import.service.js';
+import { assertCanSchedule } from '../members/co-gm.js';
 import { AppError } from '../http/errors.js';
 
 type GameRow = typeof games.$inferSelect;
@@ -241,14 +241,14 @@ export async function computeCommonTimes(
   };
 }
 
-/** Гра, якою керує `userId`: невідома/прихована → 404, чужа → 403 `FORBIDDEN`. */
+/**
+ * Гра, розкладом якої керує `userId` (майстер чи співмайстер, План 70): невідома/прихована →
+ * 404, чужа → 403 `FORBIDDEN`.
+ */
 export async function loadGmGame(deps: AppDeps, userId: number, gameId: number): Promise<GameRow> {
   const [g] = await deps.db.select().from(games).where(eq(games.id, gameId));
   if (!g) throw new AppError(404, 'NOT_FOUND');
-  if (g.gmUserId !== userId) {
-    if (isHiddenFromNonGm(g)) throw new AppError(404, 'NOT_FOUND');
-    throw new AppError(403, 'FORBIDDEN');
-  }
+  await assertCanSchedule(deps.db, g, userId);
   return g;
 }
 

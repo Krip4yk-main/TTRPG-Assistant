@@ -273,6 +273,8 @@ export class GameDetails {
   private constraintsFor: number | null = null;
 
   /** Майстер може виключати й банити, поки гра набирає чи триває. */
+  /** Глядач — співмайстер (План 70): керує розкладом (сесії, голосування). */
+  protected readonly coGm = computed(() => !!this.game()?.viewer?.coGm);
   protected readonly manageable = computed(() => {
     const s = this.game()?.status;
     return s === 'recruiting' || s === 'started';

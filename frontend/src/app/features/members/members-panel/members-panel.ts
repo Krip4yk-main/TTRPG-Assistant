@@ -183,6 +183,40 @@ export class MembersPanel {
     }
   }
 
+  /**
+   * Співмайстер (План 70): призначити (попередній стає гравцем) чи зняти роль — без підтвердження,
+   * дія легко скасовується тим самим пунктом меню.
+   */
+  protected async toggleCoGm(m: MemberDto): Promise<void> {
+    if (this.busy()) return;
+    const on = !m.coGm;
+    const name = m.nickname ?? this.translate.instant('user.deleted');
+    this.busy.set(true);
+    this.message.set(null);
+    try {
+      await firstValueFrom(this.api.setCoGm(this.gameId(), m.publicId, on));
+      this.members.update((list) =>
+        (list ?? []).map((x) => {
+          const rest = { ...x };
+          delete rest.coGm;
+          return (x.publicId === m.publicId ? on : false) ? { ...rest, coGm: true as const } : rest;
+        }),
+      );
+      this.message.set({
+        kind: 'info',
+        key: on ? 'members.coGm.doneSet' : 'members.coGm.doneUnset',
+        name,
+      });
+    } catch (err) {
+      const { code } = toApiError(err);
+      if (code === 'UNAUTHENTICATED') return;
+      this.message.set({ kind: 'error', key: `errors.${code}` });
+      void this.load(this.gameId(), true);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   /** Дія з учасником — лише після підтвердження. */
   protected async run(m: MemberDto, action: MemberAction): Promise<void> {
     if (this.busy()) return;

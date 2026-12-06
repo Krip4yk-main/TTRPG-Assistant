@@ -12,7 +12,7 @@ import {
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import { games, gameSessions } from '../db/schema/index.js';
-import { isHiddenFromNonGm } from '../games/games.visibility.js';
+import { assertCanSchedule } from '../members/co-gm.js';
 import { AppError } from '../http/errors.js';
 import { schedulingPeople } from '../scheduling/common-times.service.js';
 
@@ -67,10 +67,7 @@ export async function getSessionWindowSlots(
     .innerJoin(games, eq(games.id, gameSessions.gameId))
     .where(eq(gameSessions.id, sessionId));
   if (!r) throw new AppError(404, 'NOT_FOUND');
-  if (r.game.gmUserId !== userId) {
-    if (isHiddenFromNonGm(r.game)) throw new AppError(404, 'NOT_FOUND');
-    throw new AppError(403, 'FORBIDDEN');
-  }
+  await assertCanSchedule(deps.db, r.game, userId);
   const { session, game } = r;
   if (session.status !== 'scheduled') throw new AppError(409, 'SESSION_INVALID_STATE');
 

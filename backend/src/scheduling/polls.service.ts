@@ -47,6 +47,7 @@ import { emitGameChanged } from '../realtime/game-rooms.js';
 import { materializeSessions } from '../sessions/materialize.js';
 import { createManualSession, rescheduleSession } from '../sessions/sessions.service.js';
 import { loadGmGame } from './common-times.service.js';
+import { isCoGm } from '../members/co-gm.js';
 
 type GameRow = typeof games.$inferSelect;
 type PollRow = typeof polls.$inferSelect;
@@ -140,6 +141,7 @@ async function toDtos(
   const nick = new Map(people.map((p) => [p.id, p.nickname]));
   const active = new Set(memberIds);
   const isGm = game.gmUserId === viewerId;
+  const canManage = isGm || (await isCoGm(deps.db, game.id, viewerId));
   return rows.map((p) => {
     const opts = options.filter((o) => o.pollId === p.id);
     // Рахуються лише відповіді активних учасників (колишні не впливають на підсумок).
@@ -185,6 +187,7 @@ async function toDtos(
       appliedOptionId: p.appliedOptionId ?? null,
       appliedSessionId: p.appliedSessionId ?? null,
       isGm,
+      canManage,
       canVote: !isGm && active.has(viewerId) && p.status === 'open' && p.closesAt > now,
     };
   });

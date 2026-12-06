@@ -97,7 +97,12 @@ export class PollCard {
   /** Можна застосувати: майстер, голосування закрите й ще не застосоване, гру не закрито. */
   protected readonly canApply = computed(() => {
     const p = this.poll();
-    return p.isGm && p.status === 'closed' && !p.appliedAt && p.closeReason !== 'game_closed';
+    return (
+      (p.canManage ?? p.isGm) &&
+      p.status === 'closed' &&
+      !p.appliedAt &&
+      p.closeReason !== 'game_closed'
+    );
   });
   protected readonly titleKey = computed(() => {
     const p = this.poll();
@@ -159,7 +164,7 @@ export class PollCard {
   /** «Завершити зараз» (майстер) — після підтвердження. */
   protected async close(): Promise<void> {
     const p = this.poll();
-    if (this.busy() || !p.isGm || p.status !== 'open') return;
+    if (this.busy() || !(p.canManage ?? p.isGm) || p.status !== 'open') return;
     const ref = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
       data: {
         title: 'scheduling.poll.closeConfirm.title',

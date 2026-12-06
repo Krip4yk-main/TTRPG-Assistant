@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { GameDto } from './games.js';
 
-export const MEMBER_ROLES = ['player'] as const;
+/** `co_gm` — співмайстер (План 70): один на гру, права лише на розклад. */
+export const MEMBER_ROLES = ['player', 'co_gm'] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 /**
@@ -39,6 +40,8 @@ export interface MemberDto {
   nickname: string | null;
   avatarUrl: string | null;
   joinedAt: string;
+  /** Співмайстер гри (План 70; видно всім, хто бачить склад); інакше поля немає. */
+  coGm?: true;
   /**
    * Лише майстру: новий гравець посеред гри — підказка «Розкажіть, що було раніше» до «Готово»
    * (План 69); інакше поля немає.
@@ -86,3 +89,7 @@ export type StartWarning = (typeof START_WARNINGS)[number];
 
 /** Відповідь `POST /api/games/:id/{publish,start,finish,cancel}`: гра майстра + попередження. */
 export type GameTransitionDto = GameDto & { warning?: StartWarning };
+
+/** Тіло `POST /api/games/:id/members/:publicId/co-gm` (План 70): призначити чи зняти співмайстра. */
+export const coGmInputSchema = z.object({ on: z.boolean() }).strict();
+export type CoGmInput = z.input<typeof coGmInputSchema>;

@@ -42,6 +42,7 @@ import {
 import { logEvent } from '../events/events.service.js';
 import { keepUpdatedAt } from '../games/dead-games/rules.js';
 import { isHiddenFromNonGm } from '../games/games.visibility.js';
+import { assertCanSchedule, canSchedule } from '../members/co-gm.js';
 import { AppError } from '../http/errors.js';
 import {
   createNotification,
@@ -255,13 +256,25 @@ export async function listEarlierSessions(
 // ---------- дії майстра над сесією ----------
 
 /** Сесія й гра без блокувань — для перевірки доступу до транзакції. */
-async function loadForGm(deps: AppDeps, userId: number, sessionId: number): Promise<GameRow> {
+async function loadForGm(
+  deps: AppDeps,
+  userId: number,
+  sessionId: number,
+  coGm = false,
+): Promise<GameRow> {
   const [r] = await deps.db
-    .select({ game: games })
+    .select({ game: games, startsAt: gameSessions.startsAt })
     .from(gameSessions)
     .innerJoin(games, eq(games.id, gameSessions.gameId))
     .where(eq(gameSessions.id, sessionId));
   if (!r) throw new AppError(404, 'NOT_FOUND');
+  // Перенесення й скасування — ще й співмайстру (План 70), але лише сесій, що ще не почались:
+  // ті, що чекають завершення, — справа майстра.
+  if (coGm && r.game.gmUserId !== userId) {
+    await assertCanSchedule(deps.db, r.game, userId);
+    if (r.startsAt <= new Date()) throw new AppError(403, 'FORBIDDEN');
+    return r.game;
+  }
   if (r.game.gmUserId !== userId) {
     if (isHiddenFromNonGm(r.game)) throw new AppError(404, 'NOT_FOUND');
     throw new AppError(403, 'FORBIDDEN');
@@ -369,7 +382,7 @@ export async function rescheduleSession(
   body: unknown,
 ): Promise<SessionDto> {
   const input = rescheduleSessionInputSchema.parse(body);
-  const g = await loadForGm(deps, userId, sessionId);
+  const g = await loadForGm(deps, userId, sessionId, true);
   const now = new Date();
   const startsAt = new Date(input.startsAt);
   const { from, pastPin } = await deps.db.transaction(async (tx) => {
@@ -484,7 +497,7 @@ export async function createManualSession(
   const sessionId = await deps.db.transaction(async (tx) => {
     const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for('share');
     if (!game) throw new AppError(404, 'NOT_FOUND');
-    if (game.gmUserId !== userId) throw new AppError(403, 'FORBIDDEN');
+    if (!(await canSchedule(tx, game, userId))) throw new AppError(403, 'FORBIDDEN');
     if (!isRunning(game)) throw new AppError(409, 'GAME_INVALID_TRANSITION');
     const [res] = await tx
       .insert(gameSessions)
@@ -518,7 +531,7 @@ export async function cancelSession(
   body: unknown,
 ): Promise<SessionDto> {
   const input = cancelSessionInputSchema.parse(body);
-  const g = await loadForGm(deps, userId, sessionId);
+  const g = await loadForGm(deps, userId, sessionId, true);
   await deps.db.transaction(async (tx) => {
     if (g.kind === 'oneshot') {
       // Гра → сесія. `kind` змінюється лише з ваншота на кампейн: якщо під блокуванням гра

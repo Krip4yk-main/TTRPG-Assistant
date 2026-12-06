@@ -1413,7 +1413,7 @@ async function viewerRelation(deps: AppDeps, g: GameRow, userId: number): Promis
   const { db } = deps;
   const [memberships, [app], [ban], [black]] = await Promise.all([
     db
-      .select({ id: gameMembers.id, leftAt: gameMembers.leftAt })
+      .select({ id: gameMembers.id, leftAt: gameMembers.leftAt, role: gameMembers.role })
       .from(gameMembers)
       .where(and(eq(gameMembers.gameId, g.id), eq(gameMembers.userId, userId))),
     db
@@ -1435,7 +1435,11 @@ async function viewerRelation(deps: AppDeps, g: GameRow, userId: number): Promis
       .from(gmBlacklist)
       .where(and(eq(gmBlacklist.gmUserId, g.gmUserId), eq(gmBlacklist.userId, userId))),
   ]);
-  if (memberships.some((r) => r.leftAt === null)) return none('member');
+  const active = memberships.find((r) => r.leftAt === null);
+  if (active) {
+    // Співмайстер (План 70) — учасник із правом на розклад.
+    return active.role === 'co_gm' ? { ...none('member'), coGm: true } : none('member');
+  }
   // Колишній учасник (вийшов, виключений, забанений) — може мати «вихідні» оцінки.
   const former = memberships.length > 0 ? { wasMember: true as const } : {};
   if (app) return { relation: 'pending', applicationId: app.id, ...former };

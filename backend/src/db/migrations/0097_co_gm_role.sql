@@ -1,0 +1,1 @@
+ALTER TABLE `game_members` MODIFY COLUMN `role` enum('player','co_gm') NOT NULL DEFAULT 'player';

@@ -66,6 +66,9 @@
               } @else {
                 {{ 'user.deleted' | translate }}
               }
+              @if (m.coGm) {
+                <span class="co-gm-badge">{{ 'members.coGm.badge' | translate }}</span>
+              }
               <span class="nri-muted joined">{{
                 'members.joined' | translate: { date: when(m.joinedAt) }
               }}</span>
@@ -85,6 +88,16 @@
                 <mat-icon aria-hidden="true">more_vert</mat-icon>
               </button>
               <mat-menu #menu="matMenu">
+                @if (manageable()) {
+                  <button mat-menu-item type="button" data-action="coGm" (click)="toggleCoGm(m)">
+                    <mat-icon aria-hidden="true">{{
+                      m.coGm ? 'person_off' : 'handshake'
+                    }}</mat-icon>
+                    <span>{{
+                      (m.coGm ? 'members.coGm.unset' : 'members.coGm.set') | translate
+                    }}</span>
+                  </button>
+                }
                 @for (action of actions(); track action) {
                   <button
                     mat-menu-item

@@ -682,6 +682,19 @@ describe('SessionsList', () => {
     expect(buttons(4)).toEqual([]);
   });
 
+  it('co-GM (План 70): reschedule and cancel, never finish; still answers RSVP', async () => {
+    await create(false);
+    fixture.componentRef.setInput('coGm', true);
+    await settle();
+    expect(buttons(3)).toEqual(['alternatives', 'reschedule', 'cancel']);
+    // Сесія, що вже почалась, — справа майстра.
+    expect(buttons(2)).toEqual([]);
+    expect(row(3)!.querySelector('.rsvp')).not.toBeNull();
+    fixture.componentRef.setInput('oneshot', true);
+    await settle();
+    expect(buttons(3)).toEqual(['alternatives', 'reschedule']);
+  });
+
   it('a finished or cancelled game offers no session actions', async () => {
     await create(true, false);
     expect(el.querySelector('button[data-action]')).toBeNull();

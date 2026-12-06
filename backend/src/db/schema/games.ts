@@ -279,7 +279,7 @@ export const gameSafetyTopics = mysqlTable(
   (t) => [primaryKey({ columns: [t.gameId, t.warningId] })],
 );
 
-const MEMBER_ROLES = ['player'] as const satisfies MemberRole[];
+const MEMBER_ROLES = ['player', 'co_gm'] as const satisfies MemberRole[];
 const MEMBER_LEFT_REASONS = [
   'left',
   'kicked',

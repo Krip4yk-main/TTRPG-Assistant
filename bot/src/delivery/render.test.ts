@@ -395,7 +395,7 @@ describe('renderNotification', () => {
     expect(moved).toContain('тепер пт, 27 листопада, початок між 19:00 і 21:00');
     // Уточнення: з вікна на точний час — окремий текст.
     const pinned = render('session.rescheduled', { ...base, fromWindowMinutes: 90 }).text;
-    expect(pinned).toContain('Майстер уточнив час сесії гри «Прокляття Страда»');
+    expect(pinned).toContain('Уточнено час сесії гри «Прокляття Страда»');
     expect(pinned).toContain('пт, 27 листопада о 19:00');
     expect(pinned).toContain('було чт, 26 листопада, початок між 18:30 і 20:00');
     // Нагадування майстру уточнити час.

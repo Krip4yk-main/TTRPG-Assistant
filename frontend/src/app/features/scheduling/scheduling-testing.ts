@@ -204,5 +204,6 @@ export function poll(patch: Partial<PollDto> = {}): PollDto {
     isGm: false,
     canVote: true,
     ...patch,
+    canManage: patch.canManage ?? patch.isGm ?? false,
   };
 }

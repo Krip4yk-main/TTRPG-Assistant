@@ -595,6 +595,7 @@
               [gameId]="g.id"
               [timezone]="g.timezone"
               [isGm]="isGm()"
+              [coGm]="coGm()"
               [manageable]="manageable()"
               [paused]="paused()"
               [rateable]="g.kind !== 'oneshot'"
@@ -608,7 +609,7 @@
                 #polls
                 class="polls"
                 [game]="g"
-                [isGm]="isGm()"
+                [isGm]="isGm() || coGm()"
                 [pollId]="poll()"
                 [sessionId]="session()"
                 (changed)="scheduleChanged()"

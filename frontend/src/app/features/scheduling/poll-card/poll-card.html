@@ -137,7 +137,7 @@
     }
   </ol>
 
-  @if (p.isGm) {
+  @if (p.canManage ?? p.isGm) {
     <div class="gm-actions">
       @if (open()) {
         <button

@@ -95,5 +95,6 @@
   "0093_game_estimate_styles.sql": "e5de804476da84b3766cb8c3edcb5c0931dd49b19491229affe1de6cdc851290",
   "0094_game_no_next_reminded.sql": "f7f3b6a31239dd23698c36986ae533767048804e2e9b4d60f83d275c86e897de",
   "0095_welcomes_newcomers.sql": "a0186964b244394978bcdb1187962893b4b6187e4b2c12d89124ec2fabd9765e",
-  "0096_member_briefing.sql": "1242aed5644d549049aa1dc8fcce59a60a86c992465e60ecea8146201777ebda"
+  "0096_member_briefing.sql": "1242aed5644d549049aa1dc8fcce59a60a86c992465e60ecea8146201777ebda",
+  "0097_co_gm_role.sql": "bd423ed2a3658bb21bbf4b72fc5687a905dedb5f3305b7ae3161adde3a2a3df6"
 }

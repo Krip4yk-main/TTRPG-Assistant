@@ -83,6 +83,7 @@ group
 group_add
 group_work
 groups
+handshake
 help
 hide_source
 highlight

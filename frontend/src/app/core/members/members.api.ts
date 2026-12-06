@@ -28,6 +28,11 @@ export class MembersApi {
     return this.http.post<void>(`/api/games/${gameId}/leave`, input);
   }
 
+  /** Призначити (`on`) чи зняти співмайстра (План 70). */
+  setCoGm(gameId: number, publicId: string, on: boolean): Observable<void> {
+    return this.http.post<void>(`/api/games/${gameId}/members/${publicId}/co-gm`, { on });
+  }
+
   /** Майстер розповів новому гравцеві, що було раніше: підказку прибрано (План 69). */
   briefed(gameId: number, publicId: string): Observable<void> {
     return this.http.post<void>(`/api/games/${gameId}/members/${publicId}/briefed`, {});

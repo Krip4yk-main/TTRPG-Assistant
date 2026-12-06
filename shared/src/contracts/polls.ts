@@ -206,6 +206,8 @@ export interface PollDto {
   appliedSessionId: number | null;
   /** Глядач — майстер гри. */
   isGm: boolean;
+  /** Глядач керує голосуванням (майстер чи співмайстер, План 70): закрити, застосувати. */
+  canManage: boolean;
   /** Глядач може голосувати (активний учасник, голосування відкрите). */
   canVote: boolean;
 }

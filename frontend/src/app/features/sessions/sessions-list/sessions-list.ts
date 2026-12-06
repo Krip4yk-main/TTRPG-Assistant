@@ -145,6 +145,8 @@ export class SessionsList {
   /** IANA-пояс гри. */
   readonly timezone = input.required<string>();
   readonly isGm = input(false);
+  /** Співмайстер (План 70): переносить і скасовує сесії, уточнює час — без завершення й підсумків. */
+  readonly coGm = input(false);
   /** Гра `recruiting`/`started`: сесіями можна керувати. */
   readonly manageable = input(false);
   /** Кампейн на паузі: лише «Завершити» (і «Уточнити час») для сесій, що вже почались. */
@@ -592,10 +594,13 @@ export class SessionsList {
         { id: 'cancelGame', rank: 'danger' },
       ]);
     }
-    if (!this.isGm() || s.status !== 'scheduled') return [];
+    const coGm = !this.isGm() && this.coGm();
+    if ((!this.isGm() && !coGm) || s.status !== 'scheduled') return [];
     const onPause = this.startedOnPause(s);
     if (!onPause && !this.manageable()) return [];
     const started = Date.parse(s.startsAt) <= this.now();
+    // Сесії, що вже почались (чекають завершення), — справа майстра.
+    if (coGm && started) return [];
     // «Інший час» — підбір альтернатив у ±3 доби (лише для майбутньої сесії).
     const list: SessionAction[] = onPause
       ? ['finish']
@@ -603,8 +608,10 @@ export class SessionsList {
         ? ['reschedule', 'cancel', 'finish']
         : ['alternatives', 'reschedule', 'cancel'];
     const withPin = s.startWindowMinutes !== null ? ['pin' as const, ...list] : list;
-    // Ваншот: замість скасування сесії — скасування всієї гри.
-    const ids = withPin.map((id) => (id === 'cancel' && this.oneshot() ? 'cancelGame' : id));
+    // Ваншот: замість скасування сесії — скасування всієї гри (лише майстер, як і завершення).
+    const ids = withPin
+      .map((id) => (id === 'cancel' && this.oneshot() ? 'cancelGame' : id))
+      .filter((id) => !coGm || (id !== 'finish' && id !== 'cancelGame'));
     const primary = ids.includes('pin') ? 'pin' : ids.includes('finish') ? 'finish' : null;
     return byRank(
       ids.map((id) => ({
