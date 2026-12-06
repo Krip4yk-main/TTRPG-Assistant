@@ -103,6 +103,8 @@ function game(overrides: Partial<GameDto> = {}): GameDto {
     ageRating: 'none',
     experience: 'any',
     language: 'uk',
+    sessionsEstimate: null,
+    playStyles: [],
     requirements: null,
     coverUrl: null,
     channelLinks: [],
@@ -235,6 +237,63 @@ describe('GameForm', () => {
     const group = q<HTMLElement>('mat-button-toggle-group[formcontrolname="weekdays"]');
     expect(group.classList).toContain('nri-weekday-toggles');
     expect(group.querySelectorAll('mat-button-toggle')).toHaveLength(7);
+  });
+
+  it('План 68: play styles — at most three, the rest disabled; the estimate goes with the body', async () => {
+    await setup();
+    await fillValid();
+    const chips = () => [
+      ...el.querySelectorAll<HTMLElement>('mat-chip-listbox.play-styles mat-chip-option'),
+    ];
+    expect(chips()).toHaveLength(6);
+    for (const i of [0, 1, 5]) {
+      chips()[i]!.querySelector<HTMLElement>('[role="option"]')!.click();
+      await settle();
+    }
+    const disabled = chips().map((c) => c.classList.contains('mat-mdc-chip-disabled'));
+    expect(disabled).toEqual([false, false, true, true, true, false]);
+    // Нова гра — ваншот: поле тривалості з'являється для кампанії.
+    expect(el.querySelector('mat-select.sessions-estimate')).toBeNull();
+    q<HTMLInputElement>('mat-radio-button[value="campaign"] input').click();
+    await settle();
+    await choose('sessionsEstimate', 'games.sessionsEstimate.medium');
+    await submit();
+    const req = http.expectOne('/api/games');
+    expect(req.request.body).toMatchObject({
+      playStyles: ['roleplay', 'combat', 'humor'],
+      sessionsEstimate: 'medium',
+    });
+    req.flush(game({ id: 9 }));
+    await settle();
+  });
+
+  it('План 68: a oneshot hides the estimate and never sends it', async () => {
+    await setup(5, game({ id: 5, sessionsEstimate: 'long' }));
+    expect(el.querySelector('mat-select.sessions-estimate')).not.toBeNull();
+    q<HTMLInputElement>('mat-radio-button[value="oneshot"] input').click();
+    await settle();
+    expect(el.querySelector('mat-select.sessions-estimate')).toBeNull();
+  });
+
+  it('План 68: a valid draft shows what is worth adding; it never blocks publishing', async () => {
+    await setup();
+    expect(el.querySelector('.quality-tips')).toBeNull();
+    await fillValid();
+    const tips = () =>
+      [...el.querySelectorAll('.quality-tips li')].map((li) => li.textContent!.trim());
+    expect(tips()).toEqual([
+      'games.form.quality.description',
+      'games.form.quality.styles',
+      'games.form.quality.requirements',
+      'games.form.quality.safety',
+      'games.form.quality.cover',
+    ]);
+    expect(publishButton().disabled).toBe(false);
+    q<HTMLInputElement>('mat-radio-button[value="campaign"] input').click();
+    await settle();
+    expect(tips()).toContain('games.form.quality.estimate');
+    await type('textarea[formcontrolname="description"]', 'Опис '.repeat(30));
+    expect(tips()).not.toContain('games.form.quality.description');
   });
 
   it('choosing cyberpunk-red sets the default genre cyberpunk', async () => {

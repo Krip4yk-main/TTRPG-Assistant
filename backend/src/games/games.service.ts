@@ -401,6 +401,8 @@ export function toInput(row: GameRow, refs: CatalogRefs): GameInput {
     ageRating: row.ageRating,
     experience: row.experience,
     language: row.language,
+    sessionsEstimate: row.sessionsEstimate,
+    playStyles: row.playStyles,
     requirements: row.requirements,
     coverUrl: row.coverUrl,
     channelLinks: row.channelLinks,
@@ -477,6 +479,8 @@ export function toCardDto(l: Loaded, now: Date = new Date()): GameCardDto {
     ageRating: r.ageRating,
     kind: r.kind,
     language: r.language,
+    sessionsEstimate: r.sessionsEstimate,
+    playStyles: r.playStyles,
     status: r.status,
     ...gmRatingOf(l),
   };

@@ -380,6 +380,23 @@
             </mat-form-field>
           </div>
 
+          <div class="field">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'games.form.sessionsEstimate' | translate }}</mat-label>
+              <mat-select class="sessions-estimate" formControlName="sessionsEstimate">
+                <mat-option [value]="null">{{
+                  'games.form.sessionsEstimateNone' | translate
+                }}</mat-option>
+                @for (e of sessionsEstimates; track e) {
+                  <mat-option [value]="e">{{
+                    'games.sessionsEstimate.' + e | translate
+                  }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>{{ 'games.form.sessionsEstimateHint' | translate }}</mat-hint>
+            </mat-form-field>
+          </div>
+
           @if (value().recurrence === 'weekly' || value().recurrence === 'biweekly') {
             <div class="field" role="group" aria-labelledby="weekdays-label">
               <span id="weekdays-label" class="group-label">{{
@@ -490,6 +507,31 @@
               </mat-select>
             </mat-form-field>
           </div>
+        </div>
+
+        <div class="field" role="group" aria-labelledby="play-styles-label">
+          <span id="play-styles-label" class="group-label">{{
+            'games.form.playStyles' | translate
+          }}</span>
+          <mat-chip-listbox
+            multiple
+            class="play-styles"
+            formControlName="playStyles"
+            aria-labelledby="play-styles-label"
+            aria-describedby="play-styles-hint"
+          >
+            @for (st of playStyleOptions; track st) {
+              <mat-chip-option [value]="st" [disabled]="styleLocked(st)">{{
+                'games.playStyle.' + st | translate
+              }}</mat-chip-option>
+            }
+          </mat-chip-listbox>
+          <p id="play-styles-hint" class="nri-muted hint">
+            {{ 'games.form.playStylesHint' | translate: { max: playStylesMax } }}
+          </p>
+          @if (apiError('playStyles'); as key) {
+            <p class="field-error" role="alert">{{ key | translate }}</p>
+          }
         </div>
 
         <div class="field">
@@ -815,6 +857,19 @@
               {{ 'games.form.publishHint' | translate }}
             }
           </p>
+        }
+        <!-- План 68: що зробить оголошення зрозумілішим — не блокує публікацію. -->
+        @if (isDraft() && valid() && qualityTips().length > 0) {
+          <div class="quality-tips" role="note" aria-labelledby="quality-tips-title">
+            <p id="quality-tips-title" class="quality-tips-title">
+              {{ 'games.form.quality.title' | translate }}
+            </p>
+            <ul>
+              @for (tip of qualityTips(); track tip) {
+                <li>{{ 'games.form.quality.' + tip | translate }}</li>
+              }
+            </ul>
+          </div>
         }
       }
     </form>

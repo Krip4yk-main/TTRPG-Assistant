@@ -162,6 +162,50 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'search.filters.length' | translate }}</mat-label>
+      <mat-select
+        name="sessionsEstimates"
+        multiple
+        [value]="f.sessionsEstimates"
+        (selectionChange)="patch({ sessionsEstimates: $event.value })"
+      >
+        @for (e of estimates; track e) {
+          <mat-option [value]="e">{{ 'games.sessionsEstimate.' + e | translate }}</mat-option>
+        }
+      </mat-select>
+      @if (f.sessionsEstimates.length) {
+        <nri-field-clear
+          matSuffix
+          [field]="'search.filters.length' | translate"
+          (cleared)="patch({ sessionsEstimates: [] })"
+        />
+      } @else {
+        <mat-hint>{{ 'search.filters.lengthHint' | translate }}</mat-hint>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'search.filters.playStyles' | translate }}</mat-label>
+      <mat-select
+        name="playStyles"
+        multiple
+        [value]="f.playStyles"
+        (selectionChange)="patch({ playStyles: $event.value })"
+      >
+        @for (st of playStyles; track st) {
+          <mat-option [value]="st">{{ 'games.playStyle.' + st | translate }}</mat-option>
+        }
+      </mat-select>
+      @if (f.playStyles.length) {
+        <nri-field-clear
+          matSuffix
+          [field]="'search.filters.playStyles' | translate"
+          (cleared)="patch({ playStyles: [] })"
+        />
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'search.filters.experience' | translate }}</mat-label>
       <mat-select
         name="experience"

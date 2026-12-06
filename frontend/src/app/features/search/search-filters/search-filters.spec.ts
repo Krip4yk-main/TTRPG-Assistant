@@ -70,6 +70,8 @@ describe('SearchFilters — reset all, groups and fields', () => {
       genreIds: [],
       excludeGenreIds: [],
       kind: undefined,
+      sessionsEstimates: [],
+      playStyles: [],
       experience: undefined,
       language: undefined,
     });

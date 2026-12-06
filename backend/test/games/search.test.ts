@@ -190,6 +190,28 @@ describe('POST /api/games/search — filters', () => {
     expect((await search({ hasSafetyTools: 'yes' })).status).toBe(400);
   });
 
+  it('План 68: sessionsEstimates keeps series with that length; playStyles — any overlap; cards carry both', async () => {
+    const plain = await insertGame();
+    const short = await insertGame({ sessionsEstimate: 'short', playStyles: ['roleplay'] });
+    const long = await insertGame({ sessionsEstimate: 'long', playStyles: ['combat', 'humor'] });
+    const styled = await insertGame({ playStyles: ['mystery'] });
+    expect(ids(await search({ sessionsEstimates: ['short'] }))).toEqual([short]);
+    expect(ids(await search({ sessionsEstimates: ['short', 'long'] })).sort()).toEqual(
+      [short, long].sort(),
+    );
+    expect(ids(await search({ playStyles: ['humor', 'mystery'] })).sort()).toEqual(
+      [long, styled].sort(),
+    );
+    expect(ids(await search({ playStyles: ['sandbox'] }))).toEqual([]);
+    expect(ids(await search({})).sort()).toEqual([plain, short, long, styled].sort());
+    const res = await search({ sessionsEstimates: ['long'] });
+    expect(res.body.items[0]).toMatchObject({
+      sessionsEstimate: 'long',
+      playStyles: ['combat', 'humor'],
+    });
+    expect((await search({ playStyles: ['dancing'] })).status).toBe(400);
+  });
+
   it('full games: hidden unless show_when_full; hasFreeSlots hides all full games', async () => {
     const p1 = await createUser(db);
     const p2 = await createUser(db);

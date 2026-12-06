@@ -30,6 +30,8 @@ const card: GameCardDto = {
   ageRating: 'none',
   kind: 'campaign',
   language: 'uk',
+  sessionsEstimate: null,
+  playStyles: [],
   status: 'recruiting',
   gmRating: null,
 };

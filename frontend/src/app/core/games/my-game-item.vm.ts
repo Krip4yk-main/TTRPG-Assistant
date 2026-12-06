@@ -3,7 +3,7 @@ import { formatWindow, viewerTimeZone } from '../i18n/dates';
 import type { SeenBadge } from '../views/views.service';
 import type { ViewMode } from '../view-mode/view-mode.store';
 import { byRank, type ActionRank } from '../../shared/action-rank';
-import { NO_START_DATE_KEY, type LinePart } from './game-card.vm';
+import { kindKeyOf, NO_START_DATE_KEY, type LinePart } from './game-card.vm';
 import { toSeatsVm, type SeatsVm } from './seats.vm';
 
 /** Дії-переходи, доступні в кожному статусі (редагування — окремо). */
@@ -184,7 +184,7 @@ export function toMyGameItemVm(
 
   const systemName = game.system?.name ?? game.systemOther ?? '';
   const formatKey = `games.format.${game.format}`;
-  const kindKey = `games.kind.${game.kind}`;
+  const kindKey = kindKeyOf(game);
 
   return {
     id: game.id,

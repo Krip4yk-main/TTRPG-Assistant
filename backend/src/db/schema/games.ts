@@ -27,8 +27,10 @@ import type {
   MemberLeftReason,
   MemberRole,
   PauseReason,
+  PlayStyle,
   Recurrence,
   SafetyTool,
+  SessionsEstimate,
   ThemeId,
   Weekday,
 } from '@nri/shared';
@@ -43,6 +45,12 @@ const RECURRENCES = ['none', 'weekly', 'biweekly', 'monthly'] as const satisfies
 const AGE_RATINGS = ['none', '16+', '18+', '21+'] as const satisfies AgeRating[];
 const GAME_EXPERIENCE = ['any', 'beginner', 'experienced'] as const satisfies GameExperience[];
 const GAME_LANGUAGES = ['uk', 'en'] as const satisfies GameLanguage[];
+const SESSIONS_ESTIMATES = [
+  'short',
+  'medium',
+  'long',
+  'open',
+] as const satisfies SessionsEstimate[];
 const GAME_STATUSES = [
   'draft',
   'recruiting',
@@ -96,6 +104,13 @@ export const games = mysqlTable(
     ageRating: mysqlEnum('age_rating', AGE_RATINGS).notNull().default('none'),
     experience: mysqlEnum('experience', GAME_EXPERIENCE).notNull().default('any'),
     language: mysqlEnum('language', GAME_LANGUAGES).notNull().default('uk'),
+    /** Орієнтовна кількість сесій (План 68, лише модуль і кампанія); `NULL` — не вказано. */
+    sessionsEstimate: mysqlEnum('sessions_estimate', SESSIONS_ESTIMATES),
+    /** Стиль гри (План 68): до 3 позначок у порядку `PLAY_STYLES`. */
+    playStyles: json('play_styles')
+      .$type<PlayStyle[]>()
+      .notNull()
+      .default(sql`(json_array())`),
     requirements: text('requirements'),
     coverUrl: varchar('cover_url', { length: 512 }),
     channelLinks: json('channel_links')
@@ -149,6 +164,11 @@ export const games = mysqlTable(
      * не частіше ніж раз на 30 днів. Раніше за `paused_at` — з попередньої паузи, не рахується.
      */
     longPauseRemindedAt: datetime('long_pause_reminded_at'),
+    /**
+     * Останнє нагадування «Наступної сесії ще немає» (`game.no_next_session`, План 68): не частіше
+     * ніж раз на `NO_NEXT_SESSION_REPEAT_DAYS`.
+     */
+    noNextRemindedAt: datetime('no_next_reminded_at'),
     // «Мертві» ігри (План 7, `games/dead-games`): стан перераховує щоденний детектор.
     /** Позначено «мертвою» (> 90 днів без проведеної сесії): прихована з пошуку й sitemap. */
     deadAt: datetime('dead_at'),

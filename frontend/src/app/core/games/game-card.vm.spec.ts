@@ -28,6 +28,8 @@ const game: SearchGameCardDto = {
   ageRating: '18+',
   kind: 'campaign',
   language: 'uk',
+  sessionsEstimate: null,
+  playStyles: [],
   status: 'recruiting',
   gmRating: null,
   fit: 'partial',
@@ -91,6 +93,22 @@ describe('toGameCardVm', () => {
       { key: 'games.language.uk' },
     ]);
     expect(full({ ...game, city: null }).whereLine).toHaveLength(2);
+  });
+
+  it('kind with the sessions estimate (План 68); a oneshot ignores a stray estimate', () => {
+    expect(full({ ...game, sessionsEstimate: 'short' }).kindKey).toBe(
+      'games.kindEstimate.campaign.short',
+    );
+    expect(full({ ...game, kind: 'module', sessionsEstimate: 'open' }).systemLine[1]).toEqual({
+      key: 'games.kindEstimate.module.open',
+    });
+    expect(full({ ...game, kind: 'oneshot', sessionsEstimate: 'short' }).kindKey).toBe(
+      'games.kind.oneshot',
+    );
+    // Давня відповідь без поля — просто тип.
+    const old: Record<string, unknown> = { ...game };
+    delete old['sessionsEstimate'];
+    expect(full(old).kindKey).toBe('games.kind.campaign');
   });
 
   it('badges: fit, age (not «none»), status (not while recruiting)', () => {

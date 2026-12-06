@@ -22,6 +22,11 @@ import {
   runLongPauseReminders,
 } from '../games/dead-games/long-pause.js';
 import {
+  NEXT_SESSION_NUDGE_EVERY_MS,
+  NEXT_SESSION_NUDGE_JOB,
+  runNextSessionNudges,
+} from '../games/next-session-nudge.js';
+import {
   runTermChangeNotices,
   TERM_CHANGES_EVERY_MS,
   TERM_CHANGES_JOB,
@@ -145,6 +150,12 @@ export function registerJobs(): void {
     await runLongPauseReminders(deps, job.runAt);
   });
   registerRecurring(LONG_PAUSE_JOB, { dailyAtUtc: LONG_PAUSE_AT_UTC });
+
+  // «Наступної сесії ще немає» (План 68): щогодини, майстру — не частіше ніж раз на 7 днів.
+  registerHandler(NEXT_SESSION_NUDGE_JOB, async (deps, _payload, job) => {
+    await runNextSessionNudges(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
+  });
+  registerRecurring(NEXT_SESSION_NUDGE_JOB, { everyMs: NEXT_SESSION_NUDGE_EVERY_MS });
 
   // Зміна умов гри: одне сповіщення учасникам після 10 хв тиші; ідемпотентно (рядок видаляється).
   registerHandler(TERM_CHANGES_JOB, async (deps, _payload, job) => {

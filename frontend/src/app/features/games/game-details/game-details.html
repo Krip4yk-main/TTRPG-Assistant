@@ -349,6 +349,36 @@
               (action)="runPauseAction($event)"
             />
           }
+          @if (noNextSession()) {
+            <section class="nri-notice no-next" aria-labelledby="no-next-title">
+              <h2 id="no-next-title" class="no-next-title">
+                {{ 'games.details.noNext.title' | translate }}
+              </h2>
+              <p>{{ 'games.details.noNext.text' | translate }}</p>
+              <div class="no-next-actions">
+                <button
+                  mat-flat-button
+                  type="button"
+                  class="pick-time"
+                  [disabled]="busy()"
+                  (click)="pickTime()"
+                >
+                  <mat-icon aria-hidden="true">event_available</mat-icon>
+                  {{ 'games.details.noNext.pickTime' | translate }}
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="no-next-schedule"
+                  [disabled]="busy()"
+                  (click)="changeRule('schedule')"
+                >
+                  <mat-icon aria-hidden="true">event_repeat</mat-icon>
+                  {{ 'games.details.changeSchedule' | translate }}
+                </button>
+              </div>
+            </section>
+          }
 
           @if (isGm()) {
             <nri-channel-post
@@ -375,6 +405,12 @@
               <dt>{{ 'games.details.duration' | translate }}</dt>
               <dd>{{ 'games.form.hours' | translate: { h: durationHours() } }}</dd>
             </div>
+            @if (g.kind !== 'oneshot' && g.sessionsEstimate) {
+              <div class="sessions-estimate">
+                <dt>{{ 'games.form.sessionsEstimate' | translate }}</dt>
+                <dd>{{ 'games.sessionsEstimate.' + g.sessionsEstimate | translate }}</dd>
+              </div>
+            }
             @if (g.kind !== 'oneshot') {
               <div>
                 <dt>{{ 'games.form.recurrence' | translate }}</dt>
@@ -456,6 +492,18 @@
               <dt>{{ 'games.form.experience' | translate }}</dt>
               <dd>{{ 'games.experience.' + g.experience | translate }}</dd>
             </div>
+            @if (g.playStyles?.length) {
+              <div class="play-styles">
+                <dt>{{ 'games.form.playStyles' | translate }}</dt>
+                <dd>
+                  <ul class="inline-list">
+                    @for (st of g.playStyles; track st) {
+                      <li>{{ 'games.playStyle.' + st | translate }}</li>
+                    }
+                  </ul>
+                </dd>
+              </div>
+            }
             <div>
               <dt>{{ 'games.form.language' | translate }}</dt>
               <dd>{{ 'games.language.' + g.language | translate }}</dd>

@@ -86,6 +86,8 @@ const game: PublicGameDto = {
   ageRating: 'none',
   experience: 'beginner',
   language: 'uk',
+  sessionsEstimate: null,
+  playStyles: [],
   requirements: null,
   coverUrl: 'https://example.com/cover.png',
   applicationQuestions: [],
@@ -1017,6 +1019,42 @@ describe('GameDetails', () => {
       expect(el().querySelector('button.change-schedule')).not.toBeNull();
       // Кампанія — без «Зробити кампанією».
       expect(el().querySelector('button.make-campaign')).toBeNull();
+    });
+
+    it('План 68: GM of a running module without a next session sees «no next session» with actions', async () => {
+      const own = {
+        ...game,
+        kind: 'module',
+        status: 'started',
+        nextSessionAt: null,
+        gm: { ...game.gm, publicId: me.publicId },
+      } as const;
+      await open(me, (r) => r.flush(own));
+      http.expectOne('/api/games/7/members').flush([]);
+      http.expectOne('/api/games/7/sessions').flush([]);
+      flushNotesAndCalendar(true);
+      await settle();
+      const box = el().querySelector<HTMLElement>('.no-next')!;
+      expect(box.textContent).toContain('games.details.noNext.title');
+      expect(box.querySelector('button.pick-time')).not.toBeNull();
+      nextDialog(undefined);
+      box.querySelector<HTMLButtonElement>('button.no-next-schedule')!.click();
+      await settle();
+      expect(dialogOpen).toHaveBeenCalledWith(
+        ScheduleRuleDialog,
+        expect.objectContaining({ data: expect.objectContaining({ mode: 'schedule' }) }),
+      );
+    });
+
+    it('План 68: no banner with a session ahead, for a oneshot or for a player', async () => {
+      const own = { ...game, kind: 'module', gm: { ...game.gm, publicId: me.publicId } } as const;
+      await open(me, (r) => r.flush(own));
+      http.expectOne('/api/games/7/members').flush([]);
+      http.expectOne('/api/games/7/sessions').flush([]);
+      flushNotesAndCalendar(true);
+      await settle();
+      expect(own.nextSessionAt).not.toBeNull();
+      expect(el().querySelector('.no-next')).toBeNull();
     });
 
     it('GM of a module: «make campaign» asks to confirm, POSTs the kind and reloads', async () => {

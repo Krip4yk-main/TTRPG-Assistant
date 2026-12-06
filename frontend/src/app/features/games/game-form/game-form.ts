@@ -24,6 +24,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
@@ -39,12 +40,17 @@ import {
   type AgeRating,
   type ChannelLink,
   GAME_EXPERIENCE,
+  PLAY_STYLES,
+  PLAY_STYLES_MAX,
+  SESSIONS_ESTIMATES,
   GAME_LANGUAGES,
   GAME_LOCKED_AFTER_PUBLISH,
   GAME_TEXT_FIELDS,
   IMAGE_URL_INVALID_REASONS,
   type GameDto,
   type GameExperience,
+  type PlayStyle,
+  type SessionsEstimate,
   type GameFormat,
   type GameInput,
   type GameKind,
@@ -213,11 +219,13 @@ const CONTROL_SECTION: Record<string, Section> = {
   durationMinutes: 'schedule',
   recurrence: 'schedule',
   weekdays: 'schedule',
+  sessionsEstimate: 'schedule',
   minPlayers: 'players',
   maxPlayers: 'players',
   priceUah: 'players',
   ageRating: 'players',
   experience: 'players',
+  playStyles: 'players',
   requirements: 'players',
   showWhenFull: 'players',
   unlisted: 'players',
@@ -244,6 +252,16 @@ const isString = (x: unknown): x is string => typeof x === 'string';
 const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const isStringArray = (x: unknown): x is string[] => Array.isArray(x) && x.every(isString);
 const isNumberArray = (x: unknown): x is number[] => Array.isArray(x) && x.every(isNumber);
+/** Опис коротший — підказка «розкажіть, про що гра». */
+const QUALITY_DESCRIPTION_MIN = 120;
+type QualityTip = 'description' | 'estimate' | 'styles' | 'requirements' | 'safety' | 'cover';
+
+const isEstimate = (x: unknown): x is SessionsEstimate | null =>
+  x === null || SESSIONS_ESTIMATES.some((e) => e === x);
+const isPlayStyles = (x: unknown): x is PlayStyle[] =>
+  Array.isArray(x) &&
+  x.length <= PLAY_STYLES_MAX &&
+  x.every((s) => PLAY_STYLES.some((p) => p === s));
 const isSafetyTools = (x: unknown): x is SafetyTool[] =>
   Array.isArray(x) && x.every((t) => (SAFETY_TOOLS as readonly unknown[]).includes(t));
 const isSafetyList = (x: unknown): x is SafetyList => {
@@ -285,6 +303,7 @@ function dateFromStored(x: unknown): Date | null | undefined {
     RouterLink,
     MatButtonModule,
     MatButtonToggleModule,
+    MatChipsModule,
     MatCheckboxModule,
     MatDatepickerModule,
     MatFormFieldModule,
@@ -326,6 +345,9 @@ export class GameForm {
   protected readonly durations = DURATIONS;
   protected readonly weekdays = WEEKDAYS;
   protected readonly recurrences = RECURRENCES;
+  protected readonly sessionsEstimates = SESSIONS_ESTIMATES;
+  protected readonly playStyleOptions = PLAY_STYLES;
+  protected readonly playStylesMax = PLAY_STYLES_MAX;
   protected readonly ageRatings = AGE_RATINGS;
   protected readonly experiences = GAME_EXPERIENCE;
   protected readonly languages = GAME_LANGUAGES;
@@ -375,6 +397,23 @@ export class GameForm {
 
   protected readonly status = computed<GameStatus>(() => this.game()?.status ?? 'draft');
   protected readonly isDraft = computed(() => this.status() === 'draft');
+  /**
+   * Підказки перед публікацією (План 68): чого бракує, щоб гравці швидше зрозуміли гру. Лише
+   * порада — публікацію не блокує. Порядок — від найважливішого.
+   */
+  protected readonly qualityTips = computed<QualityTip[]>(() => {
+    const v = this.value();
+    const tips: QualityTip[] = [];
+    if (v.description.trim().length < QUALITY_DESCRIPTION_MIN) tips.push('description');
+    if (v.kind !== 'oneshot' && v.sessionsEstimate === null) tips.push('estimate');
+    if (v.playStyles.length === 0) tips.push('styles');
+    if (!v.requirements.trim()) tips.push('requirements');
+    if (v.safetyTools.length === 0 && !v.lines.warningIds.length && !v.lines.custom.length) {
+      tips.push('safety');
+    }
+    if (!v.coverUrl.trim()) tips.push('cover');
+    return tips;
+  });
   /** Дату старту можна лишити порожньою лише в чернетці; час обов'язковий, коли дату задано. */
   protected readonly startDateRequired = computed(() => !this.isDraft());
   protected readonly startTimeRequired = computed(
@@ -423,11 +462,15 @@ export class GameForm {
     durationMinutes: new FormControl(180, { nonNullable: true }),
     recurrence: new FormControl<Recurrence>('none', { nonNullable: true }),
     weekdays: new FormControl<number[]>([], { nonNullable: true }),
+    /** Орієнтовна кількість сесій (лише модуль і кампанія); `null` — не вказано. */
+    sessionsEstimate: new FormControl<SessionsEstimate | null>(null),
     minPlayers: new FormControl<number | null>(3),
     maxPlayers: new FormControl<number | null>(5),
     priceUah: new FormControl<number | null>(null),
     ageRating: new FormControl<AgeRating>('none', { nonNullable: true }),
     experience: new FormControl<GameExperience>('any', { nonNullable: true }),
+    /** Стиль гри — до `PLAY_STYLES_MAX` позначок. */
+    playStyles: new FormControl<PlayStyle[]>([], { nonNullable: true }),
     language: new FormControl<GameLanguage>('uk', { nonNullable: true }),
     requirements: new FormControl('', { nonNullable: true }),
     coverUrl: new FormControl('', { nonNullable: true }),
@@ -459,6 +502,11 @@ export class GameForm {
   };
   /** Знімок значень для умовних блоків шаблону. */
   protected readonly value = signal(this.form.getRawValue());
+  /** Вибрано вже `PLAY_STYLES_MAX` стилів — решту не вибрати (зняти вибрані можна). */
+  protected styleLocked(style: PlayStyle): boolean {
+    const chosen = this.value().playStyles;
+    return chosen.length >= PLAY_STYLES_MAX && !chosen.includes(style);
+  }
 
   /** Початкові значення — для скидання форми при зміні `id`. */
   private readonly defaults = this.form.getRawValue();
@@ -964,11 +1012,13 @@ export class GameForm {
       durationMinutes: v.durationMinutes,
       recurrence,
       weekdays: weekly ? v.weekdays : [],
+      sessionsEstimate: v.kind !== 'oneshot' ? v.sessionsEstimate : null,
       minPlayers: v.minPlayers,
       maxPlayers: v.maxPlayers,
       priceUah: v.priceUah,
       ageRating: v.ageRating,
       experience: v.experience,
+      playStyles: v.playStyles,
       language: v.language,
       requirements: v.requirements,
       coverUrl: v.coverUrl.trim() || null,
@@ -1056,11 +1106,13 @@ export class GameForm {
       durationMinutes: g.durationMinutes,
       recurrence: g.recurrence,
       weekdays: [...g.weekdays],
+      sessionsEstimate: g.sessionsEstimate ?? null,
       minPlayers: g.minPlayers,
       maxPlayers: g.maxPlayers,
       priceUah: g.priceUah,
       ageRating: g.ageRating,
       experience: g.experience,
+      playStyles: [...(g.playStyles ?? [])],
       language: g.language,
       requirements: g.requirements ?? '',
       coverUrl: g.coverUrl ?? '',
@@ -1200,6 +1252,8 @@ export class GameForm {
     // Чернетки, збережені до Плану 34, цього ключа не мають — лишається типове значення.
     set(c.showInChannel, values['showInChannel'], (x) => typeof x === 'boolean');
     set(c.safetyTools, values['safetyTools'], isSafetyTools);
+    set(c.sessionsEstimate, values['sessionsEstimate'], isEstimate);
+    set(c.playStyles, values['playStyles'], isPlayStyles);
     set(c.lines, values['lines'], isSafetyList);
     set(c.veils, values['veils'], isSafetyList);
     const date = dateFromStored(values['startDate']);

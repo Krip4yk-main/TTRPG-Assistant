@@ -319,6 +319,25 @@ export class GameDetails {
     }
   }
 
+  /**
+   * Плашка «Наступної сесії ще немає» (План 68): майстру модуля чи кампанії, що набирає чи йде, без
+   * жодної майбутньої сесії.
+   */
+  protected readonly noNextSession = computed(() => {
+    const g = this.game();
+    return !!g && this.isGm() && g.kind !== 'oneshot' && this.manageable() && !g.nextSessionAt;
+  });
+
+  /** «Підібрати час» з плашки: той самий діалог, що й у панелі голосувань (вона вантажиться ліниво). */
+  protected async pickTime(): Promise<void> {
+    const panel = this.pollsPanel();
+    if (panel) {
+      await panel.findTimes();
+      return;
+    }
+    this.host.nativeElement.querySelector('.polls')?.scrollIntoView({ block: 'start' });
+  }
+
   /** «Поставити на паузу» — лише майстру кампейну, що набирає чи триває. */
   protected readonly canPause = computed(
     () => this.isGm() && this.game()?.kind !== 'oneshot' && this.manageable(),

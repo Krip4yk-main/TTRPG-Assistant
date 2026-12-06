@@ -294,6 +294,11 @@ function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
   if (f.format) c.push(eq(games.format, f.format));
   if (f.kind) c.push(eq(games.kind, f.kind));
   if (f.language) c.push(eq(games.language, f.language));
+  // План 68: тривалість — лише модулі й кампанії з указаною; стиль — хоча б один зі збігом.
+  if (f.sessionsEstimates?.length) c.push(inArray(games.sessionsEstimate, f.sessionsEstimates));
+  if (f.playStyles?.length) {
+    c.push(sql`json_overlaps(${games.playStyles}, ${JSON.stringify(f.playStyles)})`);
+  }
   if (f.city) c.push(sql`lower(${games.city}) = lower(${f.city})`);
   if (f.platform) {
     c.push(
@@ -495,6 +500,8 @@ function hasDetailFilters(f: SearchFilters): boolean {
     (f.experience && f.experience !== 'any') ||
     f.platform ||
     f.language ||
+    f.sessionsEstimates?.length ||
+    f.playStyles?.length ||
     f.hasFreeSlots ||
     f.excludeWarningIds?.length ||
     f.hasSafetyTools ||

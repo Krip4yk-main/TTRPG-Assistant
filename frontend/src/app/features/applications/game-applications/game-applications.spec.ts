@@ -37,6 +37,8 @@ const game: GameDto = {
   ageRating: 'none',
   experience: 'beginner',
   language: 'uk',
+  sessionsEstimate: null,
+  playStyles: [],
   requirements: null,
   coverUrl: null,
   applicationQuestions: ['Досвід?', 'Персонаж?'],

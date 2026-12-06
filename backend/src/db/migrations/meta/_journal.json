@@ -652,6 +652,20 @@
       "when": 1796543851737,
       "tag": "0092_game_kind_module",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "5",
+      "when": 1796559254405,
+      "tag": "0093_game_estimate_styles",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "5",
+      "when": 1796559880665,
+      "tag": "0094_game_no_next_reminded",
+      "breakpoints": true
     }
   ]
 }

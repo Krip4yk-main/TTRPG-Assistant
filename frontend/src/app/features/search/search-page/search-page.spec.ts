@@ -94,6 +94,8 @@ function card(id: number): SearchGameCardDto {
     ageRating: 'none',
     kind: 'oneshot',
     language: 'uk',
+    sessionsEstimate: null,
+    playStyles: [],
     status: 'recruiting',
     gmRating: null,
   };

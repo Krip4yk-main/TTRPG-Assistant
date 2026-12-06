@@ -151,6 +151,48 @@ describe('games lifecycle', () => {
   });
 });
 
+describe('sessions estimate and play styles (План 68)', () => {
+  it('saved on create, returned, changed by PATCH even after publishing; oneshot refuses an estimate', async () => {
+    const gm = await userWithAge(30);
+    const created = await call('post', '/api/games', gm.cookie, {
+      ...(await validGame()),
+      sessionsEstimate: 'medium',
+      playStyles: ['humor', 'roleplay'],
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      sessionsEstimate: 'medium',
+      playStyles: ['roleplay', 'humor'],
+    });
+    const id = created.body.id as number;
+    expect((await call('post', `/api/games/${id}/publish`, gm.cookie)).status).toBe(200);
+    const patched = await call('patch', `/api/games/${id}`, gm.cookie, {
+      sessionsEstimate: null,
+      playStyles: ['combat'],
+    });
+    expect(patched.status).toBe(200);
+    expect(patched.body).toMatchObject({ sessionsEstimate: null, playStyles: ['combat'] });
+    const [row] = await db.select().from(games).where(eq(games.id, id));
+    expect(row!.playStyles).toEqual(['combat']);
+    expect(
+      (
+        await call('patch', `/api/games/${id}`, gm.cookie, {
+          playStyles: ['roleplay', 'combat', 'mystery', 'humor'],
+        })
+      ).status,
+    ).toBe(400);
+
+    const one = await call('post', '/api/games', gm.cookie, {
+      ...(await validGame()),
+      kind: 'oneshot',
+      recurrence: 'none',
+      weekdays: [],
+      sessionsEstimate: 'short',
+    });
+    expect(one.status).toBe(400);
+  });
+});
+
 describe('games edit locks', () => {
   it('PATCH systemId in recruiting → 409 GAME_FIELD_LOCKED {field:systemId}', async () => {
     const gm = await userWithAge(30);

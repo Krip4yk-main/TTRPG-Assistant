@@ -49,6 +49,8 @@ export type PollsPanelGame = ScheduleRuleDialogData['game'] & Pick<GameDto, 'sta
 /** Що панель уміє для сторінки гри (без посилання на клас — панель вантажиться відкладено). */
 export interface PollsPanelHandle {
   reload(highlight?: boolean): Promise<boolean>;
+  /** «Підібрати час» (майстер) — і з плашки «Наступної сесії ще немає» на сторінці гри. */
+  findTimes(): Promise<void>;
 }
 
 interface Notice {
@@ -209,7 +211,7 @@ export class PollsPanel implements PollsPanelHandle {
   }
 
   /** «Підібрати час» (майстер). */
-  protected async findTimes(): Promise<void> {
+  async findTimes(): Promise<void> {
     const g = this.game();
     if (this.busy() || !this.canFind()) return;
     this.busy.set(true);

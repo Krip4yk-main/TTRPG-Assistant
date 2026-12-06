@@ -41,6 +41,29 @@ export type GameExperience = (typeof GAME_EXPERIENCE)[number];
 export const GAME_LANGUAGES = ['uk', 'en'] as const;
 export type GameLanguage = (typeof GAME_LANGUAGES)[number];
 
+/**
+ * Орієнтовна тривалість модуля чи кампанії (План 68): 3–5, 6–10, понад 10 сесій, без меж. Лише для
+ * `isSeriesKind(kind)`; `null` — майстер не вказав (у ваншота — завжди `null`).
+ */
+export const SESSIONS_ESTIMATES = ['short', 'medium', 'long', 'open'] as const;
+export type SessionsEstimate = (typeof SESSIONS_ESTIMATES)[number];
+
+/**
+ * Стиль гри (План 68) — до `PLAY_STYLES_MAX` позначок: рольова гра й діалоги, бої й тактика,
+ * дослідження світу, загадки й розслідування, пісочниця (свобода вибору), легкий настрій і гумор.
+ * Порядок — канонічний (так зберігаються й показуються).
+ */
+export const PLAY_STYLES = [
+  'roleplay',
+  'combat',
+  'exploration',
+  'mystery',
+  'sandbox',
+  'humor',
+] as const;
+export type PlayStyle = (typeof PLAY_STYLES)[number];
+export const PLAY_STYLES_MAX = 3;
+
 /** `paused` — кампанія чи модуль на паузі (лише `isSeriesKind(kind)`, ставить і знімає лише майстер). */
 export const GAME_STATUSES = [
   'draft',
@@ -217,6 +240,14 @@ const shape = {
   ageRating: z.enum(AGE_RATINGS),
   experience: z.enum(GAME_EXPERIENCE),
   language: z.enum(GAME_LANGUAGES),
+  /** Орієнтовна кількість сесій (лише модуль і кампанія); `null` — не вказано. */
+  sessionsEstimate: z.enum(SESSIONS_ESTIMATES).nullable(),
+  /** Стиль гри: до `PLAY_STYLES_MAX` позначок, без повторів, у порядку `PLAY_STYLES`. */
+  playStyles: z
+    .array(z.enum(PLAY_STYLES))
+    .max(PLAY_STYLES.length * 2)
+    .transform((xs) => PLAY_STYLES.filter((s) => xs.includes(s)))
+    .refine((xs) => xs.length <= PLAY_STYLES_MAX, `At most ${PLAY_STYLES_MAX} play styles`),
   requirements: optText(2000),
   coverUrl: httpsUrl.nullable(),
   channelLinks: z
@@ -262,6 +293,8 @@ const GAME_DEFAULTS = {
   ageRating: 'none',
   experience: 'any',
   language: 'uk',
+  sessionsEstimate: null,
+  playStyles: [],
   requirements: null,
   coverUrl: null,
   channelLinks: [],
@@ -330,6 +363,9 @@ export function gameInputSchema(timezone: string) {
         issue('weekdays', 'Weekdays apply only to weekly/biweekly');
       }
       if (g.minPlayers > g.maxPlayers) issue('minPlayers', 'minPlayers must be ≤ maxPlayers');
+      if (g.kind === 'oneshot' && g.sessionsEstimate !== null) {
+        issue('sessionsEstimate', 'Sessions estimate applies only to a campaign or a module');
+      }
       const overlap = safetyOverlap(g.lines, g.veils);
       if (overlap.warningIds.length || overlap.custom.length) {
         issue('veils', 'A topic cannot be both a line and a veil');
@@ -441,6 +477,10 @@ export interface GameCardDto {
   ageRating: AgeRating;
   kind: GameKind;
   language: GameLanguage;
+  /** Орієнтовна кількість сесій (модуль, кампанія); `null` — не вказано. */
+  sessionsEstimate: SessionsEstimate | null;
+  /** Стиль гри (до `PLAY_STYLES_MAX`). */
+  playStyles: PlayStyle[];
   status: GameStatus;
   /**
    * Опублікований загальний рейтинг майстра (1 знак після коми); `null` — ще немає
@@ -646,6 +686,8 @@ const calendarSchema = z
  * - гра з віковою позначкою, якої глядач не проходить, з будь-яким детальним фільтром
  *   (усе, крім `ageRatings`/`sort`/`cursor`/`limit`) не видається взагалі;
  * - `hasSafetyTools` — лише ігри з хоча б одним інструментом безпеки, межею чи завісою;
+ * - `sessionsEstimates` — модулі й кампанії з однією з цих орієнтовних тривалостей; `playStyles` —
+ *   ігри, що мають хоча б один із цих стилів (План 68);
  * - `gmPublicIds` — лише ігри цих майстрів (до `SEARCH_GMS_MAX`); невідомий, видалений, забанений чи
  *   заблокований глядачем майстер просто не дає збігів;
  * - виключення (`exclude*`, План 59): `excludeSystemIds`, `excludeGenreIds`, `excludeGmPublicIds` —
@@ -677,6 +719,14 @@ export const searchFiltersSchema = z
     /** `platform` — «крім цієї» (ігри без платформи теж підходять). */
     excludePlatform: z.boolean().optional(),
     language: z.enum(GAME_LANGUAGES).optional(),
+    /** Лише модулі й кампанії з однією з цих тривалостей (ваншоти не потрапляють). */
+    sessionsEstimates: z
+      .array(z.enum(SESSIONS_ESTIMATES))
+      .min(1)
+      .max(SESSIONS_ESTIMATES.length)
+      .optional(),
+    /** Ігри, що мають хоча б один із цих стилів. */
+    playStyles: z.array(z.enum(PLAY_STYLES)).min(1).max(PLAY_STYLES.length).optional(),
     hasFreeSlots: z.boolean().optional(),
     excludeWarningIds: idList.optional(),
     /** Лише ігри з хоча б одним інструментом безпеки, межею чи завісою. */

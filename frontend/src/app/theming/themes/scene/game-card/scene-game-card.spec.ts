@@ -37,6 +37,8 @@ const game: SearchGameCardDto = {
   ageRating: '18+',
   kind: 'campaign',
   language: 'uk',
+  sessionsEstimate: null,
+  playStyles: [],
   status: 'recruiting',
   gmRating: null,
   fit: 'partial',

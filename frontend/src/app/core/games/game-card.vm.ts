@@ -103,6 +103,16 @@ export interface GameCardVmOptions {
   viewMode?: ViewMode;
 }
 
+/**
+ * Тип гри для рядків картки; з орієнтовною кількістю сесій (План 68) — «Кампанія на 3–5 сесій».
+ * Для давніх відповідей без поля — просто тип.
+ */
+export function kindKeyOf(game: Pick<SearchGameCardDto, 'kind' | 'sessionsEstimate'>): string {
+  return game.kind !== 'oneshot' && game.sessionsEstimate
+    ? `games.kindEstimate.${game.kind}.${game.sessionsEstimate}`
+    : `games.kind.${game.kind}`;
+}
+
 function ageBadge(age: AgeRating): BadgeVm {
   return { kind: 'age', value: age, labelKey: `games.ageRating.${age}`, icon: null };
 }
@@ -171,7 +181,7 @@ export function toGameCardVm(
 
   const systemName = game.system?.name ?? game.systemOther ?? '';
   const genre = genreKey(game.genreId);
-  const kindKey = `games.kind.${game.kind}`;
+  const kindKey = kindKeyOf(game);
   const formatKey = `games.format.${game.format}`;
   const languageKey = `games.language.${game.language}`;
 

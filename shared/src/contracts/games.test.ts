@@ -10,6 +10,7 @@ import {
   gamePatchSchema,
   isOpenByDate,
   isSeriesKind,
+  PLAY_STYLES_MAX,
   oneshotEnd,
   oneshotPhase,
   pauseInputSchema,
@@ -183,6 +184,39 @@ describe('approximate start window', () => {
     const start = new Date('2027-03-28T00:00:00.000Z');
     expect(windowEnd(start, 180).toISOString()).toBe('2027-03-28T03:00:00.000Z');
     expect(windowEnd(start, null)).toEqual(start);
+  });
+});
+
+describe('sessions estimate and play styles (План 68)', () => {
+  const parse = (patch: object) => gameInputSchema(TZ).safeParse({ ...ok, ...patch });
+  it('defaults: no estimate, no styles', () => {
+    const g = gameInputSchema(TZ).parse(ok);
+    expect(g.sessionsEstimate).toBeNull();
+    expect(g.playStyles).toEqual([]);
+  });
+  it('estimate only for a campaign or a module', () => {
+    expect(parse({ sessionsEstimate: 'short' }).success).toBe(true);
+    expect(parse({ kind: 'module', sessionsEstimate: 'medium' }).success).toBe(true);
+    const one = parse({
+      kind: 'oneshot',
+      recurrence: 'none',
+      weekdays: [],
+      sessionsEstimate: 'short',
+    });
+    expect(one.success).toBe(false);
+    expect(one.error!.issues[0]!.path).toEqual(['sessionsEstimate']);
+    expect(parse({ sessionsEstimate: 'forever' }).success).toBe(false);
+  });
+  it(`styles: canonical order, no duplicates, at most ${PLAY_STYLES_MAX}`, () => {
+    const g = parse({ playStyles: ['humor', 'roleplay', 'humor'] });
+    expect(g.success && g.data.playStyles).toEqual(['roleplay', 'humor']);
+    expect(parse({ playStyles: ['roleplay', 'combat', 'mystery', 'humor'] }).success).toBe(false);
+    expect(parse({ playStyles: ['dancing'] }).success).toBe(false);
+  });
+  it('search filters accept estimates and styles', () => {
+    const f = searchFiltersSchema.parse({ sessionsEstimates: ['short'], playStyles: ['combat'] });
+    expect(f).toMatchObject({ sessionsEstimates: ['short'], playStyles: ['combat'] });
+    expect(searchFiltersSchema.safeParse({ playStyles: [] }).success).toBe(false);
   });
 });
 

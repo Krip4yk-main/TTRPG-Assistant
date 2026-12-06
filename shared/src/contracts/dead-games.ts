@@ -26,6 +26,16 @@ export const LONG_PAUSE_REMIND_DAYS = 90;
 /** Повтор нагадування про довгу паузу — не частіше ніж раз на стільки днів. */
 export const LONG_PAUSE_REPEAT_DAYS = 30;
 
+/**
+ * «Наступної сесії ще немає» (План 68): модуль чи кампанія, що набирає чи йде, без жодної майбутньої
+ * сесії — нагадування майстру через стільки годин після початку останньої сесії…
+ */
+export const NO_NEXT_SESSION_AFTER_HOURS = 12;
+/** …і повтор, поки сесії так і немає, — не частіше ніж раз на стільки днів. */
+export const NO_NEXT_SESSION_REPEAT_DAYS = 7;
+export const NO_NEXT_SESSION_AFTER_MS = NO_NEXT_SESSION_AFTER_HOURS * 3_600_000;
+export const NO_NEXT_SESSION_REPEAT_MS = NO_NEXT_SESSION_REPEAT_DAYS * DAY_MS;
+
 export const STALE_REMIND_MS = STALE_REMIND_DAYS * DAY_MS;
 export const LONG_PAUSE_REMIND_MS = LONG_PAUSE_REMIND_DAYS * DAY_MS;
 export const LONG_PAUSE_REPEAT_MS = LONG_PAUSE_REPEAT_DAYS * DAY_MS;

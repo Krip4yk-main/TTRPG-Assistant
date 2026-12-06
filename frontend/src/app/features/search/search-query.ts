@@ -6,10 +6,12 @@ import {
   GAME_KINDS,
   GAME_LANGUAGES,
   MAX_DATE_WINDOW_DAYS,
+  PLAY_STYLES,
   PRICE_MODES,
   SEARCH_GMS_MAX,
   SEARCH_OTHER_SYSTEM,
   SEARCH_SORTS,
+  SESSIONS_ESTIMATES,
   toZoned,
   zonedToUtc,
   type AgeRating,
@@ -18,9 +20,11 @@ import {
   type GameFormat,
   type GameKind,
   type GameLanguage,
+  type PlayStyle,
   type SearchFiltersInput,
   type SearchOtherSystem,
   type SearchSort,
+  type SessionsEstimate,
 } from '@nri/shared';
 
 export type PriceMode = (typeof PRICE_MODES)[number];
@@ -49,6 +53,10 @@ export interface SearchFilterState {
   /** `platform` — «крім цієї». */
   excludePlatform: boolean;
   language?: GameLanguage;
+  /** Лише модулі й кампанії з цими орієнтовними тривалостями (План 68). */
+  sessionsEstimates: SessionsEstimate[];
+  /** Ігри хоча б з одним із цих стилів (План 68). */
+  playStyles: PlayStyle[];
   hasFreeSlots: boolean;
   /** Лише ігри, де майстер зазначив інструменти безпеки, межі чи завіси. */
   hasSafetyTools: boolean;
@@ -74,6 +82,8 @@ export const EMPTY_FILTERS: SearchFilterState = {
   excludeGmPublicIds: [],
   priceMode: 'any',
   ageRatings: [],
+  sessionsEstimates: [],
+  playStyles: [],
   hasFreeSlots: false,
   hasSafetyTools: false,
   excludeWarningIds: [],
@@ -101,6 +111,8 @@ const P = {
   platform: 'platform',
   noPlatform: 'noPlatform',
   language: 'lang',
+  length: 'length',
+  styles: 'styles',
   free: 'free',
   safety: 'safety',
   noWarnings: 'noWarn',
@@ -116,6 +128,12 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function oneOf<T extends string>(values: readonly T[], v: string | null): T | undefined {
   return v !== null && (values as readonly string[]).includes(v) ? (v as T) : undefined;
+}
+
+/** Список значень зі списку дозволених (`a,b`), без повторів, у порядку `values`. */
+function enumList<T extends string>(values: readonly T[], v: string | null): T[] {
+  const got = new Set((v ?? '').split(','));
+  return values.filter((x) => got.has(x));
 }
 
 function idList(v: string | null): number[] {
@@ -182,6 +200,8 @@ export function parseSearchParams(params: ParamMap): SearchFilterState {
     platform: text(params.get(P.platform), 60),
     excludePlatform: params.get(P.noPlatform) === '1',
     language: oneOf(GAME_LANGUAGES, params.get(P.language)),
+    sessionsEstimates: enumList(SESSIONS_ESTIMATES, params.get(P.length)),
+    playStyles: enumList(PLAY_STYLES, params.get(P.styles)),
     hasFreeSlots: params.get(P.free) === '1',
     hasSafetyTools: params.get(P.safety) === '1',
     excludeWarningIds: idList(params.get(P.noWarnings)),
@@ -215,6 +235,8 @@ export function toSearchParams(f: SearchFilterState): Params {
     [P.platform]: f.platform ?? null,
     [P.noPlatform]: f.platform && f.excludePlatform ? '1' : null,
     [P.language]: f.language ?? null,
+    [P.length]: list(f.sessionsEstimates),
+    [P.styles]: list(f.playStyles),
     [P.free]: f.hasFreeSlots ? '1' : null,
     [P.safety]: f.hasSafetyTools ? '1' : null,
     [P.noWarnings]: list(f.excludeWarningIds),
@@ -306,6 +328,8 @@ export function toSearchRequest(
   if (f.platform) req.platform = f.platform;
   if (f.platform && f.excludePlatform) req.excludePlatform = true;
   if (f.language) req.language = f.language;
+  if (f.sessionsEstimates.length) req.sessionsEstimates = f.sessionsEstimates;
+  if (f.playStyles.length) req.playStyles = f.playStyles;
   if (f.hasFreeSlots) req.hasFreeSlots = true;
   if (f.hasSafetyTools) req.hasSafetyTools = true;
   if (f.excludeWarningIds.length) req.excludeWarningIds = f.excludeWarningIds;
@@ -354,6 +378,8 @@ export function fromSearchRequest(
       platform: req.platform,
       excludePlatform: Boolean(req.platform && req.excludePlatform),
       language: req.language,
+      sessionsEstimates: req.sessionsEstimates ?? [],
+      playStyles: req.playStyles ?? [],
       hasFreeSlots: req.hasFreeSlots ?? false,
       hasSafetyTools: req.hasSafetyTools ?? false,
       excludeWarningIds: req.excludeWarningIds ?? [],

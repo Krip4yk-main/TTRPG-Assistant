@@ -40,6 +40,8 @@ function card(id: number, over: Partial<GameCardDto> = {}): GameCardDto {
     ageRating: 'none',
     kind: 'campaign',
     language: 'uk',
+    sessionsEstimate: null,
+    playStyles: [],
     status: 'started',
     gmRating: null,
     ...over,

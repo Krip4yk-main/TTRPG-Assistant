@@ -22,7 +22,9 @@ import {
   GAME_FORMATS,
   GAME_KINDS,
   GAME_LANGUAGES,
+  PLAY_STYLES,
   PRICE_MODES,
+  SESSIONS_ESTIMATES,
   type AgeRating,
   type SearchFiltersInput,
 } from '@nri/shared';
@@ -70,6 +72,8 @@ const GROUP_RESET: Record<FilterGroup, Partial<SearchFilterState>> = {
     genreIds: [],
     excludeGenreIds: [],
     kind: undefined,
+    sessionsEstimates: [],
+    playStyles: [],
     experience: undefined,
     language: undefined,
   },
@@ -140,6 +144,8 @@ export class SearchFilters {
   protected readonly kinds = GAME_KINDS;
   protected readonly experiences = GAME_EXPERIENCE.filter((e) => e !== 'any');
   protected readonly languages = GAME_LANGUAGES;
+  protected readonly estimates = SESSIONS_ESTIMATES;
+  protected readonly playStyles = PLAY_STYLES;
   protected readonly priceModes = PRICE_MODES;
   protected readonly ageRatings = AGE_RATINGS;
   protected readonly maxRangeDays = MAX_RANGE_DAYS;
@@ -175,6 +181,8 @@ export class SearchFilters {
       f.format,
       f.city,
       f.kind,
+      f.sessionsEstimates.length,
+      f.playStyles.length,
       f.dateFrom || f.dateTo,
       f.priceMode !== 'any',
       f.ageRatings.length,

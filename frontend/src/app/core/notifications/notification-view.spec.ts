@@ -54,6 +54,13 @@ describe('notificationView', () => {
     expect(lookup(m.key)).toContain('модулем');
   });
 
+  it('game.no_next_session (План 68): own text and a calendar icon', () => {
+    const v = notificationView(dto('game.no_next_session'), 'UTC');
+    expect(v.key).toBe('notifications.game.no_next_session');
+    expect(lookup(v.key)).toContain('{{game}}');
+    expect(v.icon).toBe('event_busy');
+  });
+
   it('every NOTIFICATION_TYPE has a translation (and every account_deleted variant)', () => {
     const missing: string[] = [];
     for (const type of NOTIFICATION_TYPES) {

@@ -1,0 +1,1 @@
+ALTER TABLE `games` ADD `no_next_reminded_at` datetime;

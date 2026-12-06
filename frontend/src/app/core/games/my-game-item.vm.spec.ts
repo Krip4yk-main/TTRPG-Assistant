@@ -23,6 +23,8 @@ function card(id: number, status: MyGameCardDto['status']): MyGameCardDto {
     ageRating: 'none',
     kind: 'oneshot',
     language: 'uk',
+    sessionsEstimate: null,
+    playStyles: [],
     status,
     gmRating: null,
     minPlayers: 2,

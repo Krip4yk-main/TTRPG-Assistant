@@ -80,6 +80,25 @@ describe('search-query', () => {
       expect(hasActiveFilters(f)).toBe(true);
     });
 
+    it('length and styles (План 68): known values only, canonical order, sent and round-tripped', () => {
+      const f = parse({ length: 'long,bogus,short', styles: 'humor,roleplay,humor,x' });
+      expect(f.sessionsEstimates).toEqual(['short', 'long']);
+      expect(f.playStyles).toEqual(['roleplay', 'humor']);
+      expect(toSearchParams(f)['length']).toBe('short,long');
+      expect(toSearchParams(f)['styles']).toBe('roleplay,humor');
+      const req = toSearchRequest(f, { mode: 'off' }, 'UTC');
+      expect(req.sessionsEstimates).toEqual(['short', 'long']);
+      expect(req.playStyles).toEqual(['roleplay', 'humor']);
+      expect(fromSearchRequest(req, 'UTC').filters).toMatchObject({
+        sessionsEstimates: ['short', 'long'],
+        playStyles: ['roleplay', 'humor'],
+      });
+      const empty = toSearchRequest(EMPTY_FILTERS, { mode: 'off' }, 'UTC');
+      expect(empty).not.toHaveProperty('sessionsEstimates');
+      expect(empty).not.toHaveProperty('playStyles');
+      expect(hasActiveFilters(f)).toBe(true);
+    });
+
     it('treats an empty or non-integer priceMax as not set', () => {
       expect(parse({ priceMax: '' }).priceMax).toBeUndefined();
       expect(parse({ priceMax: '12.5' }).priceMax).toBeUndefined();

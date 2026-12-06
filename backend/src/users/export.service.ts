@@ -225,6 +225,8 @@ export async function exportMyData(
         ageRating: games.ageRating,
         experience: games.experience,
         language: games.language,
+        sessionsEstimate: games.sessionsEstimate,
+        playStyles: games.playStyles,
         requirements: games.requirements,
         coverUrl: games.coverUrl,
         channelLinks: games.channelLinks,
