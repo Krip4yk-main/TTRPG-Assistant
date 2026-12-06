@@ -185,7 +185,7 @@
                 </a>
               }
               @if (manageable()) {
-                @if (g.kind === 'campaign') {
+                @if (g.kind !== 'oneshot') {
                   <button
                     mat-stroked-button
                     type="button"
@@ -375,7 +375,7 @@
               <dt>{{ 'games.details.duration' | translate }}</dt>
               <dd>{{ 'games.form.hours' | translate: { h: durationHours() } }}</dd>
             </div>
-            @if (g.kind === 'campaign') {
+            @if (g.kind !== 'oneshot') {
               <div>
                 <dt>{{ 'games.form.recurrence' | translate }}</dt>
                 <dd>{{ 'games.recurrence.' + g.recurrence | translate }}</dd>
@@ -471,7 +471,7 @@
               [isGm]="isGm()"
               [manageable]="manageable()"
               [paused]="paused()"
-              [rateable]="g.kind === 'campaign'"
+              [rateable]="g.kind !== 'oneshot'"
               [oneshot]="g.kind === 'oneshot'"
               (cancelGame)="cancelGame()"
               (changed)="membersChanged()"

@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { savedFiltersSchema } from './saved-searches.js';
 import {
   GAME_ACTIONS,
+  GAME_KINDS,
   GAME_PRIVATE_FIELDS,
   GAME_STATUSES,
   gameInputSchema,
   gamePatchSchema,
   isOpenByDate,
+  isSeriesKind,
   oneshotEnd,
   oneshotPhase,
   pauseInputSchema,
@@ -66,6 +68,15 @@ describe('gameInputSchema', () => {
   it('oneshot allows only recurrence none', () => {
     expect(parse({ kind: 'oneshot' }).success).toBe(false);
     expect(parse({ kind: 'oneshot', recurrence: 'none', weekdays: [] }).success).toBe(true);
+  });
+  it('module is a short campaign: any recurrence, a series kind', () => {
+    expect(parse({ kind: 'module' }).success).toBe(true);
+    expect(parse({ kind: 'module', recurrence: 'none', weekdays: [] }).success).toBe(true);
+    expect(GAME_KINDS).toEqual(['oneshot', 'campaign', 'module']);
+    expect(isSeriesKind('module')).toBe(true);
+    expect(isSeriesKind('campaign')).toBe(true);
+    expect(isSeriesKind('oneshot')).toBe(false);
+    expect(isSeriesKind(null)).toBe(false);
   });
   it('offline requires city', () => {
     expect(parse({ format: 'offline' }).success).toBe(false);

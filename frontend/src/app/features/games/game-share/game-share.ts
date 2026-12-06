@@ -63,7 +63,7 @@ export class GameShare {
     const g = this.game();
     const t = (key: string, params?: object) => this.translate.instant(key, params) as string;
     const parts = [g.system?.name ?? g.systemOther ?? ''];
-    if (g.kind === 'campaign') parts.push(t('games.share.campaign'));
+    if (g.kind !== 'oneshot') parts.push(t(`games.share.${g.kind}`));
     else if (g.nextSessionAt) {
       parts.push(
         formatWindow(g.nextSessionAt, g.nextSessionWindowMinutes, g.timezone, { showZone: true }),

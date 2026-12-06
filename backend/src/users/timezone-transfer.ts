@@ -1,13 +1,14 @@
 import { and, eq, gt, gte, inArray, ne, or } from 'drizzle-orm';
 import {
+  isSeriesKind,
   localDate,
   shiftDays,
   shiftDelta,
   shiftWeekSlots,
   timezoneOffsetMinutes,
   toZoned,
-  zonedToUtc,
   type Weekday,
+  zonedToUtc,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -173,7 +174,7 @@ async function moveGameWallClock(
     // Ваншот, що вже минув чи завершений, правилом не перебудовуємо.
     let cancelled: Awaited<ReturnType<typeof replaceRuleSessions>> = [];
     let ruleChanged = false;
-    if (row.kind === 'campaign' || startsAt > now) {
+    if (isSeriesKind(row.kind) || startsAt > now) {
       try {
         cancelled = await replaceRuleSessions(tx, { ...row, timezone: toTz, startsAt }, now);
         ruleChanged = true;

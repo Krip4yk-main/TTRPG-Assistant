@@ -86,7 +86,7 @@ export class PollCreateDialog {
   protected readonly max = POLL_MAX_OPTIONS;
   protected readonly deadlines = DEADLINES;
   protected readonly weekdays = WEEKDAYS;
-  protected readonly campaign = this.data.kind === 'campaign';
+  protected readonly campaign = this.data.kind !== 'oneshot';
   protected readonly zoneDiffers = differentZones(this.data.timezone, this.data.viewerTimezone);
   /** Вид змінюється лише без варіантів з підбору (ваншот — завжди разові). */
   protected readonly kindLocked = !!this.data.prefill || !this.campaign;

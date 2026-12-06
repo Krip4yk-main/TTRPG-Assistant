@@ -275,6 +275,9 @@
             <mat-radio-button value="campaign">{{
               'games.kind.campaign' | translate
             }}</mat-radio-button>
+            <mat-radio-button value="module">{{
+              'games.kind.module' | translate
+            }}</mat-radio-button>
           </mat-radio-group>
           @if (locked()) {
             <p class="nri-muted hint">{{ 'games.form.lockedHint' | translate }}</p>
@@ -289,7 +292,7 @@
             {{
               (status() === 'paused'
                 ? 'games.form.scheduleLocked.paused'
-                : game()?.kind === 'campaign'
+                : game()?.kind !== 'oneshot'
                   ? 'games.form.scheduleLocked.campaign'
                   : 'games.form.scheduleLocked.oneshot'
               ) | translate
@@ -362,7 +365,7 @@
           [timeError]="errorKey('startTime') ?? errorKey('startWindowMinutes')"
         />
 
-        @if (value().kind === 'campaign') {
+        @if (value().kind !== 'oneshot') {
           <div class="field">
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'games.form.recurrence' | translate }}</mat-label>

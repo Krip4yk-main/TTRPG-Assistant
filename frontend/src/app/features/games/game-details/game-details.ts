@@ -319,7 +319,7 @@ export class GameDetails {
 
   /** «Поставити на паузу» — лише майстру кампейну, що набирає чи триває. */
   protected readonly canPause = computed(
-    () => this.isGm() && this.game()?.kind === 'campaign' && this.manageable(),
+    () => this.isGm() && this.game()?.kind !== 'oneshot' && this.manageable(),
   );
   /** Панель «Кампейн на паузі»: з якого моменту (у поясі глядача, без назви поясу) і причина. */
   protected readonly pauseInfo = computed(() => {

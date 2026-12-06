@@ -63,6 +63,13 @@ describe('toMyGameItemVm', () => {
     expect(actions(campaign(1, 'recruiting'))).toEqual(['start', 'edit', 'pause', 'cancel']);
     expect(actions(campaign(2, 'started'))).toEqual(['edit', 'pause', 'finish', 'cancel']);
     expect(actions(campaign(3, 'draft'))).toEqual(['publish', 'edit', 'cancel']);
+    // Модуль — коротка кампанія: ті самі дії.
+    expect(actions({ ...card(6, 'started'), kind: 'module' })).toEqual([
+      'edit',
+      'pause',
+      'finish',
+      'cancel',
+    ]);
     // Ваншот на паузу не ставиться.
     expect(actions(card(4, 'started'))).not.toContain('pause');
     const paused = vm(campaign(5, 'paused'));

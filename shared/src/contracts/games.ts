@@ -11,8 +11,19 @@ import { emptySafetyList, safetyListSchema, safetyOverlap, safetyToolsSchema } f
 export const GAME_FORMATS = ['online', 'offline'] as const;
 export type GameFormat = (typeof GAME_FORMATS)[number];
 
-export const GAME_KINDS = ['oneshot', 'campaign'] as const;
+/**
+ * `module` — коротка кампанія на кілька сесій: поводиться точно як `campaign`, інша лише назва.
+ * Тому в логіці перевіряйте `isSeriesKind(kind)` (кампанія або модуль), а не `kind === 'campaign'`.
+ */
+export const GAME_KINDS = ['oneshot', 'campaign', 'module'] as const;
 export type GameKind = (typeof GAME_KINDS)[number];
+
+/** Види ігор із кількома сесіями (розклад, пауза, донабір): кампанія й модуль. */
+export const SERIES_KINDS = ['campaign', 'module'] as const satisfies readonly GameKind[];
+
+export function isSeriesKind(kind: GameKind | null | undefined): boolean {
+  return kind === 'campaign' || kind === 'module';
+}
 
 export const RECURRENCES = [
   'none',
@@ -29,7 +40,7 @@ export type GameExperience = (typeof GAME_EXPERIENCE)[number];
 export const GAME_LANGUAGES = ['uk', 'en'] as const;
 export type GameLanguage = (typeof GAME_LANGUAGES)[number];
 
-/** `paused` — кампейн на паузі (лише `kind='campaign'`, ставить і знімає лише майстер). */
+/** `paused` — кампанія чи модуль на паузі (лише `isSeriesKind(kind)`, ставить і знімає лише майстер). */
 export const GAME_STATUSES = [
   'draft',
   'recruiting',

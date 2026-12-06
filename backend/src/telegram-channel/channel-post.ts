@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import { checkPublicText } from '@nri/shared/text-guard';
 import {
+  type ChannelLinkedText,
   DEFAULT_TIMEZONE,
+  type GameDto,
+  type GameKind,
+  type GameViewDto,
   isOpenByDate,
   isRestrictedGame,
   normalizeTimezone,
-  type ChannelLinkedText,
-  type GameDto,
-  type GameViewDto,
   type PublicGameDto,
 } from '@nri/shared';
 import { hasContacts } from './contacts.js';
@@ -120,13 +121,16 @@ function whenLine(g: PublicGameDto): string | null {
     if (g.startsAt === null) return null;
     const days = g.weekdays.map((d) => WEEKDAYS[d]).join(', ');
     const time = timePart(new Date(g.startsAt), g.startWindowMinutes, zone);
-    return `Кампанія: ${RECURRENCE[g.recurrence]}${days ? `, ${days}` : ''}, ${time}`;
+    return `${SERIES_LABEL[g.kind] ?? 'Кампанія'}: ${RECURRENCE[g.recurrence]}${days ? `, ${days}` : ''}, ${time}`;
   }
   if (g.nextSessionAt === null) return null;
   const at = new Date(g.nextSessionAt);
-  const label = g.kind === 'campaign' ? 'Кампанія' : 'Коли';
+  const label = SERIES_LABEL[g.kind] ?? 'Коли';
   return `${label}: ${dateIn(at, zone)}, ${timePart(at, g.nextSessionWindowMinutes, zone)}`;
 }
+
+/** Підпис розкладу в пості: ваншот — «Коли», кампанія й модуль — своєю назвою. */
+const SERIES_LABEL: Partial<Record<GameKind, string>> = { campaign: 'Кампанія', module: 'Модуль' };
 
 /** Перший рядок гри, до якої вже не набирають. */
 function closedLine(g: PublicGameDto, accepting: boolean): string | null {

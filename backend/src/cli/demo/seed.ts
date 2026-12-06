@@ -24,6 +24,7 @@ import {
   type RatingRole,
   type Recurrence,
   type Weekday,
+  isSeriesKind,
 } from '@nri/shared';
 import type { Db } from '../../db/client.js';
 import type { Tx } from '../../applications/applications.rules.js';
@@ -953,10 +954,10 @@ class Seeder {
         } else {
           overlapSlot.set(p.overlapWith!, { startsAt: g.startsAt, duration: g.durationMinutes });
         }
-      } else if (g.kind === 'campaign' && (g.status === 'started' || g.status === 'recruiting')) {
+      } else if (isSeriesKind(g.kind) && (g.status === 'started' || g.status === 'recruiting')) {
         this.avoidOverlap(g, running.get(g.gm.id) ?? []);
       }
-      if (g.kind === 'campaign' && (g.status === 'started' || g.status === 'recruiting')) {
+      if (isSeriesKind(g.kind) && (g.status === 'started' || g.status === 'recruiting')) {
         running.set(g.gm.id, [...(running.get(g.gm.id) ?? []), g]);
       }
       this.validate(g);
@@ -1226,7 +1227,7 @@ class Seeder {
         if (special === 'dead') {
           P = back(r.float(125, 170));
           S = this.startTime(P + r.int(3, 10) * DAY, tz);
-        } else if (kind === 'campaign' && r.chance(0.2)) {
+        } else if (isSeriesKind(kind) && r.chance(0.2)) {
           S = this.startTime(back(r.int(7, 40)), tz);
           P = S.getTime() - r.float(3, 14) * DAY;
         } else {
@@ -1260,7 +1261,7 @@ class Seeder {
             : Math.max(P + HOUR, S.getTime() - r.float(0, 2) * DAY);
         break;
       case 'finished':
-        if (kind === 'campaign') {
+        if (isSeriesKind(kind)) {
           S = this.startTime(back(r.int(70, 180)), tz);
         } else {
           S = this.startTime(r.chance(0.4) ? back(r.int(2, 25)) : back(r.int(26, 170)), tz);
@@ -1270,7 +1271,7 @@ class Seeder {
         startedAt = Math.max(P + HOUR, S.getTime() - r.float(0.2, 3) * DAY);
         break;
       case 'cancelled':
-        if (kind === 'campaign' && r.chance(0.45)) {
+        if (isSeriesKind(kind) && r.chance(0.45)) {
           S = this.startTime(back(r.int(40, 150)), tz);
           P = S.getTime() - r.float(5, 15) * DAY;
           startedAt = S.getTime() - r.float(0.2, 1.5) * DAY;
@@ -1307,7 +1308,7 @@ class Seeder {
 
     // Завершена кампанія: k зіграних слотів, завершення — після останнього.
     if (status === 'finished') {
-      if (kind === 'campaign') {
+      if (isSeriesKind(kind)) {
         const slots = expandOccurrences(
           { startsAt: S.toISOString(), durationMinutes, recurrence, weekdays, timezone: tz },
           new Date(S.getTime() - MIN),
@@ -1415,7 +1416,7 @@ class Seeder {
     const parts: string[] = [];
     if (size !== 'terse' && r.chance(0.4)) parts.push(r.pick(T.OPENERS));
     parts.push(hook);
-    const detailPool = kind === 'campaign' ? T.DETAILS_CAMPAIGN : T.DETAILS_ONESHOT;
+    const detailPool = isSeriesKind(kind) ? T.DETAILS_CAMPAIGN : T.DETAILS_ONESHOT;
     const logistics = format === 'online' ? T.DETAILS_ONLINE : T.DETAILS_OFFLINE;
     if (size === 'terse') {
       if (r.chance(0.5)) parts.push(r.pick(logistics));
@@ -1476,7 +1477,7 @@ class Seeder {
       const ruleStart = slot.start;
       let startsAt = ruleStart;
       let rescheduled = false;
-      if (r.chance(0.05) && g.kind === 'campaign') {
+      if (r.chance(0.05) && isSeriesKind(g.kind)) {
         startsAt = new Date(ruleStart.getTime() + r.pick([DAY, -HOUR, 30 * MIN, 2 * HOUR]));
         rescheduled = true;
       }
@@ -1544,7 +1545,7 @@ class Seeder {
       });
     });
     // Іноді майстер додає позапланову сесію (без правила) у майбутньому.
-    if (!ended && g.kind === 'campaign' && g.special === null && r.chance(0.1)) {
+    if (!ended && isSeriesKind(g.kind) && g.special === null && r.chance(0.1)) {
       const s = this.startTime(now + r.int(3, 20) * DAY, g.timezone);
       g.sessions.push({
         id: 0,
@@ -1668,7 +1669,7 @@ class Seeder {
     const joinEnd = Math.min(
       now - HOUR,
       g.endAt.getTime() - HOUR,
-      S > now ? now - HOUR : S + (g.kind === 'campaign' ? 30 * DAY : -HOUR),
+      S > now ? now - HOUR : S + (isSeriesKind(g.kind) ? 30 * DAY : -HOUR),
     );
     const joinStart = P + HOUR;
     const chosen = this.pickUsers(
@@ -1679,7 +1680,7 @@ class Seeder {
     );
     for (const u of chosen) {
       const lo = Math.max(joinStart, u.createdAt.getTime() + HOUR);
-      const late = g.kind === 'campaign' && S < now && r.chance(0.2);
+      const late = isSeriesKind(g.kind) && S < now && r.chance(0.2);
       const hi = late ? joinEnd : Math.min(joinEnd, S - HOUR);
       if (hi <= lo) continue;
       const joinedAt = r.float(lo, hi);
@@ -1704,7 +1705,7 @@ class Seeder {
       };
       // Хтось виходить або його виключають посеред кампанії.
       const lifeEnd = Math.min(now - HOUR, g.endAt.getTime() - HOUR);
-      if (g.kind === 'campaign' && g.startedAt && r.chance(0.15) && lifeEnd - joinedAt > 10 * DAY) {
+      if (isSeriesKind(g.kind) && g.startedAt && r.chance(0.15) && lifeEnd - joinedAt > 10 * DAY) {
         member.leftAt = at(r.float(joinedAt + 7 * DAY, lifeEnd));
         member.leftReason = r.weighted([
           ['left', 65],
@@ -2025,7 +2026,7 @@ class Seeder {
     const rows: (typeof notes.$inferInsert)[] = [];
     for (const g of this.plans) {
       const done = g.sessions.filter((s) => s.status === 'done');
-      if (g.kind !== 'campaign' || done.length === 0) continue;
+      if (!isSeriesKind(g.kind) || done.length === 0) continue;
       const lastDone = done[done.length - 1]!.doneAt!;
       const when = () => at(r.float(done[0]!.doneAt!.getTime(), lastDone.getTime() + 1));
       if (!g.isOwnerGame && r.chance(0.45)) {
@@ -2134,7 +2135,7 @@ class Seeder {
   private review(role: RatingRole, overall: number, g: DGame): string {
     const r = this.rng;
     const gm = role === 'gm';
-    const campaign = g.kind === 'campaign';
+    const campaign = isSeriesKind(g.kind);
     // Довгі відгуки про «кілька місяців» і «першу сесію» — лише для кампаній.
     if (overall >= 4 && gm && r.chance(0.08)) {
       return r.pick(
@@ -2238,7 +2239,7 @@ class Seeder {
       const pres = this.presence(g);
       if (pres.size === 0) continue;
       const gmId = g.gm.id;
-      if (g.kind === 'campaign') {
+      if (isSeriesKind(g.kind)) {
         for (const s of g.sessions) {
           const set = pres.get(s.id);
           if (!set) continue;
@@ -2858,7 +2859,7 @@ class Seeder {
         }
         // Запрошення оцінити свіжу сесію кампанії (вікно ще відкрите).
         if (
-          g.kind === 'campaign' &&
+          isSeriesKind(g.kind) &&
           s.status === 'done' &&
           now - s.doneAt!.getTime() < SESSION_RATING_WINDOW_DAYS * DAY &&
           s.present.length

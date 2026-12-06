@@ -90,5 +90,6 @@
   "0088_catalog_ukrainian_systems.sql": "1d0b4a47378d48e83766c4be3e05a97b7244ad190ad6e5bdf823d23d199df1b1",
   "0089_player_request_excludes.sql": "f1b6b30d01acc764b9ff070247c36f7f586384ecfa7e8799497cd23185a2fcdb",
   "0090_admin_replies.sql": "97e1fc5ae32cd9fc70dd0d66c061f21ead2f943ef96f820f1cf0c9d61edf20eb",
-  "0091_notifications_site_hidden.sql": "9e8cf55ee52c29f92842c080e7d74ee0b3065f1df1b2d746a2004938e11b45d8"
+  "0091_notifications_site_hidden.sql": "9e8cf55ee52c29f92842c080e7d74ee0b3065f1df1b2d746a2004938e11b45d8",
+  "0092_game_kind_module.sql": "8dc2a10232fb7eb1695d913c90edbfa469a3b736641bf04cacca3ca0dccd117f"
 }

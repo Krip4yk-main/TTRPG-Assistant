@@ -1,11 +1,12 @@
 import { and, eq, exists, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import {
   FINAL_RATING_WINDOW_DAYS,
-  SESSION_RATING_WINDOW_DAYS,
+  isSeriesKind,
   type RatingRole,
   type RatingTargetDto,
-  type RatingTargetState,
   type RatingTargetsDto,
+  type RatingTargetState,
+  SESSION_RATING_WINDOW_DAYS,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Db } from '../db/client.js';
@@ -208,7 +209,7 @@ const leavePair = (f: GameFacts, a: number, b: number, now: Date): boolean => {
 function candidateSets(f: GameFacts, raterId: number, now: Date): CandidateSet[] {
   const { game } = f;
   const sets: CandidateSet[] = [];
-  if (game.kind === 'campaign') {
+  if (isSeriesKind(game.kind)) {
     for (const [sessionId, set] of f.present) {
       if (!set.has(raterId)) continue;
       sets.push({

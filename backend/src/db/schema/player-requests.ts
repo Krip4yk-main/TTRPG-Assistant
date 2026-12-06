@@ -40,7 +40,7 @@ export const playerRequests = mysqlTable(
     /** NULL — будь-який. */
     format: mysqlEnum('format', ['online', 'offline']),
     city: varchar('city', { length: 80 }),
-    kind: mysqlEnum('kind', ['oneshot', 'campaign']),
+    kind: mysqlEnum('kind', ['oneshot', 'campaign', 'module']),
     language: mysqlEnum('language', ['uk', 'en']),
     freeOnly: boolean('free_only').notNull().default(false),
     about: varchar('about', { length: 500 }).notNull().default(''),

@@ -289,7 +289,7 @@ export class PollsPanel implements PollsPanelHandle {
   /** «Застосувати як розклад»: наявний діалог розкладу з днем і часом варіанта. */
   private async changeSchedule(startsAt: string, weekday: number): Promise<void> {
     const g = this.game();
-    if (g.kind !== 'campaign' || (g.status !== 'recruiting' && g.status !== 'started')) return;
+    if (g.kind === 'oneshot' || (g.status !== 'recruiting' && g.status !== 'started')) return;
     const ref = this.dialog.open<ScheduleRuleDialog, ScheduleRuleDialogData, GameDto>(
       ScheduleRuleDialog,
       {

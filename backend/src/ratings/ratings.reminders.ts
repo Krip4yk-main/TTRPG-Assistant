@@ -1,5 +1,5 @@
 import { and, eq, exists, gt, inArray, lte, or, type SQL } from 'drizzle-orm';
-import { FINAL_RATING_WINDOW_DAYS, SESSION_RATING_WINDOW_DAYS } from '@nri/shared';
+import { FINAL_RATING_WINDOW_DAYS, SERIES_KINDS, SESSION_RATING_WINDOW_DAYS } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import { isDuplicateKey, isTransientDbError } from '../db/errors.js';
@@ -46,7 +46,7 @@ function closingGames(q: Q, runAt: Date): SQL | undefined {
       ),
     );
   return or(
-    and(eq(games.kind, 'campaign'), exists(sessionClosing)),
+    and(inArray(games.kind, [...SERIES_KINDS]), exists(sessionClosing)),
     and(eq(games.status, 'finished'), gt(games.finishedAt, f.from), lte(games.finishedAt, f.to)),
     and(eq(games.status, 'cancelled'), gt(games.cancelledAt, f.from), lte(games.cancelledAt, f.to)),
   );

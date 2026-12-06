@@ -157,6 +157,17 @@ describe('pause', () => {
     }
   });
 
+  it('a module (short campaign) pauses and resumes exactly like a campaign', async () => {
+    const gm = await userWithAge(30);
+    const id = await createGame(gm.cookie, { kind: 'module', startsAt: mondayKyiv() }, true);
+    const p = await pause(id, gm.cookie);
+    expect(p.status).toBe(200);
+    expect(p.body.status).toBe('paused');
+    const r = await resume(id, gm.cookie, { startsAt: mondayKyiv(2), recruit: false });
+    expect(r.status).toBe(200);
+    expect(r.body.status).toBe('started');
+  });
+
   it('only the GM: member, admin and owner (not GM of this game) → 403', async () => {
     const { gm, member, id } = await runningCampaign();
     expect((await pause(id, member.cookie)).status).toBe(403);

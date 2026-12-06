@@ -103,7 +103,7 @@ export class PollCard {
     const p = this.poll();
     if (p.kind === 'regular') return 'scheduling.poll.title.regular';
     if (p.sessionId !== null) return 'scheduling.poll.title.reschedule';
-    return this.gameKind() === 'campaign'
+    return this.gameKind() !== 'oneshot'
       ? 'scheduling.poll.title.newSession'
       : 'scheduling.poll.title.oneshot';
   });

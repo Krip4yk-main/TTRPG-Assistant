@@ -38,7 +38,7 @@ import { users } from './users.js';
 // drizzle-kit не вміє вантажити ESM-пакет @nri/shared, тож значення enum-ів — тут,
 // а збіг із контрактом перевіряє `satisfies`.
 const GAME_FORMATS = ['online', 'offline'] as const satisfies GameFormat[];
-const GAME_KINDS = ['oneshot', 'campaign'] as const satisfies GameKind[];
+const GAME_KINDS = ['oneshot', 'campaign', 'module'] as const satisfies GameKind[];
 const RECURRENCES = ['none', 'weekly', 'biweekly', 'monthly'] as const satisfies Recurrence[];
 const AGE_RATINGS = ['none', '16+', '18+', '21+'] as const satisfies AgeRating[];
 const GAME_EXPERIENCE = ['any', 'beginner', 'experienced'] as const satisfies GameExperience[];

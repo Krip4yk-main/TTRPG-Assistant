@@ -136,7 +136,7 @@ export function toMyGameItemVm(
   const stale = game.staleness !== 'ok';
   const transitions: MyGameActionId[] = [...ACTIONS[game.status]];
   if (game.status === 'paused') transitions.splice(1, 0, 'recruit');
-  if (game.kind === 'campaign' && PAUSABLE.has(game.status)) {
+  if (game.kind !== 'oneshot' && PAUSABLE.has(game.status)) {
     transitions.splice(transitions.indexOf('cancel'), 0, 'pause');
   }
   // Головна дія картки: «Все ок» на позначеній грі (картка питає саме про це), інакше перехід

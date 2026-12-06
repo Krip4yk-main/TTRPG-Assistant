@@ -13,18 +13,19 @@ import {
   sql,
 } from 'drizzle-orm';
 import {
+  isSeriesKind,
   nextWeeklyStart,
-  pollApplySchema,
-  pollCreateSchema,
-  pollVotesSchema,
-  pollWinner,
   POLL_MAX_DEADLINE_DAYS,
   POLL_MAX_OPEN_PER_GAME,
   type PollApplyResultDto,
+  pollApplySchema,
   type PollCloseReason,
+  pollCreateSchema,
   type PollDto,
   type PollOptionDto,
+  pollVotesSchema,
   type PollVoteValue,
+  pollWinner,
   type Weekday,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
@@ -214,7 +215,7 @@ export async function createPoll(
   if (!POLL_GAME_STATUSES.includes(game.status)) {
     throw new AppError(409, 'GAME_INVALID_TRANSITION');
   }
-  if (input.kind === 'regular' && game.kind !== 'campaign') {
+  if (input.kind === 'regular' && !isSeriesKind(game.kind)) {
     throw new AppError(409, 'GAME_INVALID_TRANSITION');
   }
   const closesAt = new Date(input.closesAt);

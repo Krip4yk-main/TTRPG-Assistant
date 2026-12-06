@@ -946,7 +946,7 @@ export class GameForm {
   private payload(): Record<string, unknown> {
     const v = this.form.getRawValue();
     const offline = v.format === 'offline';
-    const recurrence = v.kind === 'campaign' ? v.recurrence : 'none';
+    const recurrence = v.kind !== 'oneshot' ? v.recurrence : 'none';
     const weekly = recurrence === 'weekly' || recurrence === 'biweekly';
     return {
       title: v.title,

@@ -17,28 +17,30 @@ import {
 import { ZodError } from 'zod';
 import {
   CAMPAIGN_PAUSED_REASON,
+  type EventType,
   expandOccurrences,
   GAME_LOCKED_AFTER_PUBLISH,
-  gameInputSchema,
-  THEME_IDS,
-  gamePatchSchema,
-  isRestrictedGame,
-  meetsAgeRating,
-  pauseInputSchema,
-  resumeInputSchema,
-  scheduleRuleInputSchema,
-  toZoned,
   type GameAction,
   type GameCardDto,
-  type MyGameCardDto,
   type GameDto,
   type GameInput,
+  gameInputSchema,
+  gamePatchSchema,
   type GameStatus,
-  type EventType,
   type GameTransitionDto,
   type GameViewDto,
   type GameViewerDto,
+  isRestrictedGame,
+  isSeriesKind,
+  meetsAgeRating,
+  type MyGameCardDto,
+  pauseInputSchema,
   type RestrictedGameDto,
+  resumeInputSchema,
+  scheduleRuleInputSchema,
+  SERIES_KINDS,
+  THEME_IDS,
+  toZoned,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Db } from '../db/client.js';
@@ -869,7 +871,7 @@ export async function changeScheduleRule(
     if (row.status !== 'recruiting' && row.status !== 'started') {
       throw new AppError(409, 'GAME_INVALID_TRANSITION');
     }
-    if (row.kind !== (mode === 'convert' ? 'oneshot' : 'campaign')) {
+    if (mode === 'convert' ? row.kind !== 'oneshot' : !isSeriesKind(row.kind)) {
       throw new AppError(409, 'GAME_INVALID_TRANSITION');
     }
   };
@@ -1049,7 +1051,7 @@ async function pauseGame(
   if (row.status !== 'recruiting' && row.status !== 'started') {
     throw new AppError(409, 'GAME_INVALID_TRANSITION');
   }
-  if (row.kind !== 'campaign') throw new AppError(409, 'GAME_INVALID_TRANSITION');
+  if (!isSeriesKind(row.kind)) throw new AppError(409, 'GAME_INVALID_TRANSITION');
   const now = new Date();
   const cancelledSessions = await db.transaction(async (tx) => {
     // Умова за поточним статусом захищає від гонки двох переходів (повторна пауза → 409).
@@ -1063,7 +1065,9 @@ async function pauseGame(
         deadAt: null,
         suspiciousAt: null,
       })
-      .where(and(eq(games.id, id), eq(games.status, row.status), eq(games.kind, 'campaign')));
+      .where(
+        and(eq(games.id, id), eq(games.status, row.status), inArray(games.kind, [...SERIES_KINDS])),
+      );
     if (res.affectedRows === 0) throw new AppError(409, 'GAME_INVALID_TRANSITION');
     return cancelFutureSessions(tx, [id], now, CAMPAIGN_PAUSED_REASON);
   });

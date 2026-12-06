@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, lte, min, sql } from 'drizzle-orm';
-import { isTourPassed, parseTour } from '@nri/shared';
+import { isSeriesKind, isTourPassed, parseTour } from '@nri/shared';
 import type { Db } from '../db/client.js';
 import {
   authIdentities,
@@ -299,9 +299,9 @@ export async function loadFacts(
         gmId: g.gmId,
         system: g.systemId !== null ? `#${g.systemId}` : (g.systemOther ?? '').trim().toLowerCase(),
         format: g.format,
-        isCampaign: g.kind === 'campaign',
+        isCampaign: isSeriesKind(g.kind),
         campaignEndedAt:
-          g.kind === 'campaign' && g.status === 'finished' && stayed ? g.finishedAt : null,
+          isSeriesKind(g.kind) && g.status === 'finished' && stayed ? g.finishedAt : null,
         players: s.players,
         allPresent: s.allPresent,
         hasSummary: s.hasSummary,

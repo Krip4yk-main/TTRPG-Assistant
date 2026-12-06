@@ -1,16 +1,17 @@
 import { and, asc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
 import {
-  commonTimesQuerySchema,
-  commonTimesWindow,
-  COMMON_TIMES_DEFAULT_WEEKS,
-  findCommonTimes,
-  subtractSlots,
   type AvailabilityDayDto,
   type AvailabilityDto,
   type BusyInterval,
+  COMMON_TIMES_DEFAULT_WEEKS,
   type CommonTimesDto,
   type CommonTimesParticipantDto,
   type CommonTimesPerson,
+  commonTimesQuerySchema,
+  commonTimesWindow,
+  findCommonTimes,
+  isSeriesKind,
+  subtractSlots,
   type Weekday,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
@@ -225,7 +226,7 @@ export async function computeCommonTimes(
     from: window.from,
     to: window.to,
     people,
-    regular: game.kind === 'campaign',
+    regular: isSeriesKind(game.kind),
     top: opts.top,
     excludeOneOff: opts.excludeOneOff,
   });

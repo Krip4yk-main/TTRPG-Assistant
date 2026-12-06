@@ -104,6 +104,25 @@ describe('channelPost — текст', () => {
     expect(a.hash).toBe(b.hash);
   });
 
+  it('модуль підписаний своєю назвою — і за правилом, і разовою сесією', () => {
+    const module: Partial<PublicGameDto> = {
+      kind: 'module',
+      recurrence: 'weekly',
+      weekdays: [0],
+      startsAt: '2026-06-01T16:00:00.000Z',
+    };
+    expect(lines(module)[3]).toBe('Модуль: щотижня, понеділок, о 19:00 (Europe/Kyiv)');
+    const at = '2026-12-07T16:00:00.000Z';
+    const once = {
+      ...module,
+      recurrence: 'none' as const,
+      weekdays: [],
+      startsAt: at,
+      nextSessionAt: at,
+    };
+    expect(lines(once)[3]).toMatch(/^Модуль: /);
+  });
+
   it('безкоштовна онлайн-гра з власною системою', () => {
     expect(
       lines({ priceUah: null, format: 'online', city: null, system: null, systemOther: 'Своя' }),

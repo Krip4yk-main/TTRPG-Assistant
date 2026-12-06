@@ -79,7 +79,7 @@ export class CommonTimesDialog {
 
   protected readonly min = POLL_MIN_OPTIONS;
   protected readonly max = POLL_MAX_OPTIONS;
-  protected readonly campaign = this.data.kind === 'campaign';
+  protected readonly campaign = this.data.kind !== 'oneshot';
   private readonly tz = this.data.viewerTimezone;
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');

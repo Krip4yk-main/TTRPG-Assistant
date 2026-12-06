@@ -12,7 +12,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import type { AnyMySqlColumn } from 'drizzle-orm/mysql-core';
-import { CALENDAR_REMINDER_DELAY_MS } from '@nri/shared';
+import { CALENDAR_REMINDER_DELAY_MS, SERIES_KINDS } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
@@ -109,7 +109,7 @@ export async function runCalendarReminders(
         and(
           isNull(gameMembers.leftAt),
           lte(gameMembers.joinedAt, cutoff),
-          eq(games.kind, 'campaign'),
+          inArray(games.kind, [...SERIES_KINDS]),
           inArray(games.status, ['recruiting', 'started', 'paused']),
           ne(games.gmUserId, gameMembers.userId),
           eq(users.status, 'active'),
