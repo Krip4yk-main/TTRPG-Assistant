@@ -3,6 +3,12 @@
   <div class="nri-card">
     <p>{{ 'about.description' | translate }}</p>
     <p class="nri-muted">{{ 'about.status' | translate }}</p>
+    @if (supportUrl) {
+      <p class="support">
+        {{ 'about.support' | translate }}
+        <a routerLink="/support">{{ 'about.supportLink' | translate }}</a>
+      </p>
+    }
     @if (channelUrl(); as url) {
       <p>
         {{ 'about.channel' | translate }}

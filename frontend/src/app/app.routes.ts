@@ -223,6 +223,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/about/about').then((m) => m.About),
   },
   {
+    path: 'support',
+    title: 'titles.support',
+    loadComponent: () => import('./features/support/support').then((m) => m.Support),
+  },
+  {
     path: 'first-game',
     title: 'titles.firstGame',
     loadComponent: () => import('./features/first-game/first-game').then((m) => m.FirstGame),

@@ -11,6 +11,7 @@ import { TourOffer } from '../../../features/tour/tour-offer/tour-offer';
 import { AppVersion } from '../../../shared/app-version/app-version';
 import { ReportMenu } from '../../../shared/tester-report/report-menu';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
+import { SUPPORT_PAGE_URL } from '../../../core/support/support';
 import { TesterReport } from '../../../shared/tester-report/tester-report';
 import { BrandMark } from '../../../shared/brand-mark/brand-mark';
 import type { ShellSlot } from '../../slots';
@@ -46,4 +47,6 @@ export class FallbackShell implements ShellSlot {
   protected readonly report = inject(ReportMenu);
   /** Посилання на Telegram-канал нових ігор; немає — посилання в підвалі немає. */
   protected readonly channelUrl = inject(PublicConfigStore).gamesChannelUrl;
+  /** «Підтримати» у підвалі — лише коли задано сторінку «Бази» (План 71). */
+  protected readonly supportUrl = inject(SUPPORT_PAGE_URL);
 }

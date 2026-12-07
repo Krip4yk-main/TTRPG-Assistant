@@ -216,6 +216,9 @@
 <footer class="footer qb-wood nri-footer">
   <div class="nri-footer-links">
     <a routerLink="/about">{{ 'shell.about' | translate }}</a>
+    @if (supportUrl) {
+      <a routerLink="/support">{{ 'shell.support' | translate }}</a>
+    }
     <a routerLink="/sponsors">{{ 'shell.sponsors' | translate }}</a>
     <a routerLink="/time">{{ 'shell.timePoll' | translate }}</a>
     <a routerLink="/systems">{{ 'shell.systems' | translate }}</a>

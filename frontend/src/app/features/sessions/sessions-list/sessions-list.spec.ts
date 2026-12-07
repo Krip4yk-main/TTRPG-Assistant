@@ -7,6 +7,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import type { MeDto, SessionDto } from '@nri/shared';
 import { SessionsList } from './sessions-list';
+import { SUPPORT_PAGE_URL } from '../../../core/support/support';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 import { formatDateTime, formatWindow } from '../../../core/i18n/dates';
@@ -693,6 +694,38 @@ describe('SessionsList', () => {
     fixture.componentRef.setInput('oneshot', true);
     await settle();
     expect(buttons(3)).toEqual(['alternatives', 'reschedule']);
+  });
+
+  describe('«Підтримати» під списком (План 71)', () => {
+    const recent: SessionDto = {
+      ...done,
+      id: 7,
+      startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+      doneAt: new Date(Date.now() - 82_800_000).toISOString(),
+    };
+    beforeEach(() => localStorage.removeItem('nri.support.hiddenUntil'));
+    const withUrl = () =>
+      TestBed.overrideProvider(SUPPORT_PAGE_URL, { useValue: 'https://example.test/b' });
+
+    it('shows after a session finished in the last days', async () => {
+      withUrl();
+      await create(false, true, [recent, upcoming]);
+      expect(el.querySelector('nri-support-nudge .support-nudge')).not.toBeNull();
+    });
+
+    it('not for an old finished session, unless the whole game is finished', async () => {
+      withUrl();
+      await create(false, true, [done, upcoming]);
+      expect(el.querySelector('nri-support-nudge')).toBeNull();
+      fixture.componentRef.setInput('finished', true);
+      await settle();
+      expect(el.querySelector('nri-support-nudge .support-nudge')).not.toBeNull();
+    });
+
+    it('nothing while the Base link is not set', async () => {
+      await create(false, true, [recent]);
+      expect(el.querySelector('.support-nudge')).toBeNull();
+    });
   });
 
   it('a finished or cancelled game offers no session actions', async () => {

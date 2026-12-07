@@ -71,6 +71,7 @@ describe('sitemap.xml / robots.txt', () => {
     expect(res.text).toContain(`<loc>${BASE}/about</loc>`);
     expect(res.text).toContain(`<loc>${BASE}/sponsors</loc>`);
     expect(res.text).toContain(`<loc>${BASE}/sponsors/list</loc>`);
+    expect(res.text).toContain(`<loc>${BASE}/support</loc>`);
     expect(res.text).toContain('<lastmod>');
     for (const id of [adult, draft, done]) expect(res.text).not.toContain(`/games/${id}<`);
     expect(res.text).not.toContain(del.publicId);

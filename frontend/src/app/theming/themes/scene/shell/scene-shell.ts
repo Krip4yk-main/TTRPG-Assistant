@@ -25,6 +25,7 @@ import { AppVersion } from '../../../../shared/app-version/app-version';
 import { AvatarFace } from '../../../../shared/avatar-face/avatar-face';
 import { ReportMenu } from '../../../../shared/tester-report/report-menu';
 import { PublicConfigStore } from '../../../../core/config/public-config.store';
+import { SUPPORT_PAGE_URL } from '../../../../core/support/support';
 import { TesterReport } from '../../../../shared/tester-report/tester-report';
 import { GuestThemeToggle } from '../../../guest-theme-toggle/guest-theme-toggle';
 import type { ShellSlot } from '../../../slots';
@@ -71,6 +72,8 @@ export class SceneShell implements ShellSlot {
   protected readonly report = inject(ReportMenu);
   /** Посилання на Telegram-канал нових ігор; немає — посилання в підвалі немає. */
   protected readonly channelUrl = inject(PublicConfigStore).gamesChannelUrl;
+  /** «Підтримати» у підвалі — лише коли задано сторінку «Бази» (План 71). */
+  protected readonly supportUrl = inject(SUPPORT_PAGE_URL);
   /** Кнопка меню навігації: сюди вертається фокус після діалогу «Відгук». */
   protected readonly navButtonEl = viewChild('navButton', { read: ElementRef });
 

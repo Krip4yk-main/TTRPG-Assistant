@@ -600,6 +600,7 @@
               [paused]="paused()"
               [rateable]="g.kind !== 'oneshot'"
               [oneshot]="g.kind === 'oneshot'"
+              [finished]="g.status === 'finished'"
               (cancelGame)="cancelGame()"
               (changed)="membersChanged()"
               (mutated)="quiet(['sessions'])"

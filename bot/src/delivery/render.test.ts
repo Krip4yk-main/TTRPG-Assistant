@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SUPPORT_FORBIDDEN_WORDS,
   GAME_TERM_FIELDS,
   NOTIFICATION_TYPES,
   type NotificationParams,
@@ -616,6 +617,24 @@ describe('renderNotification', () => {
       thanks.default,
     );
     expect(render('game.finished', { ...base, genreSlug: null }).text).toContain(thanks.default);
+  });
+
+  it('game.finished adds the support line only when the support page is set (План 71)', () => {
+    const url = 'https://example.test/support-page';
+    const on = (kind: string) =>
+      renderNotification(kind, { ...base, genreSlug: 'fantasy' }, null, {
+        siteUrl: SITE,
+        supportUrl: url,
+      }).text;
+    expect(on('game.finished')).toContain(`Підтримати НРІ Асистент: ${url}`);
+    expect(on('session.reminder')).not.toContain(url);
+    const off = renderNotification('game.finished', base, null, {
+      siteUrl: SITE,
+      supportUrl: null,
+    });
+    expect(off.text).not.toContain('Підтримати');
+    const line = (uk as { support: { line: string } }).support.line;
+    for (const w of SUPPORT_FORBIDDEN_WORDS) expect(line.toLowerCase()).not.toContain(w);
   });
 
   it('unknown kind → generic text, no crash', () => {

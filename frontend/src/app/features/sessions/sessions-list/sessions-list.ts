@@ -22,6 +22,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   EARLIER_SESSIONS_PAGE,
+  SUPPORT_NUDGE_RECENT_DAYS,
   EARLIER_SESSIONS_PAGE_MAX,
   SESSION_RATING_WINDOW_DAYS,
   SYSTEM_CANCEL_REASONS,
@@ -45,6 +46,7 @@ import {
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
 import { NoteEditor } from '../../notes/note-editor/note-editor';
+import { SupportNudge } from '../../../shared/support-nudge/support-nudge';
 import {
   FinishSessionDialog,
   PIN_FIRST,
@@ -128,6 +130,7 @@ const DIALOG_OPTIONS = {
     MatTooltipModule,
     TranslatePipe,
     NoteEditor,
+    SupportNudge,
   ],
   templateUrl: './sessions-list.html',
   styleUrl: './sessions-list.less',
@@ -155,6 +158,8 @@ export class SessionsList {
   readonly rateable = input(false);
   /** Ваншот: окрему сесію не скасовують — «Скасувати гру» (її підтвердження веде сторінка гри). */
   readonly oneshot = input(false);
+  /** Гра завершена: під списком — тихий рядок «Підтримати» (План 71). */
+  readonly finished = input(false);
   /** Сесії змінились — сторінці варто оновити «найближчу сесію». */
   readonly changed = output<void>();
   /** Майстер ваншота обрав «Скасувати гру»: підтвердження й запит — на сторінці гри. */
@@ -172,6 +177,17 @@ export class SessionsList {
     const ids = new Set(listed.items.map((s) => s.id));
     const rest = this.earlier().items.filter((s) => !ids.has(s.id));
     return [...rest, ...listed.items].sort(comparePos);
+  });
+  /**
+   * Тихий рядок «Підтримати» (План 71): гра завершена або сесію завершено за останні
+   * {@link SUPPORT_NUDGE_RECENT_DAYS} дні. Список бачать лише майстер і учасники.
+   */
+  protected readonly supportNudge = computed(() => {
+    if (this.finished()) return true;
+    const since = this.now() - SUPPORT_NUDGE_RECENT_DAYS * 86_400_000;
+    return (this.sessions() ?? []).some(
+      (s) => s.status === 'done' && !!s.doneAt && Date.parse(s.doneAt) >= since,
+    );
   });
   /** Є ще не показані раніші сесії — кнопка «Показати раніші». */
   protected readonly moreEarlier = computed(() => {

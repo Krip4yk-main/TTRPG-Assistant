@@ -1,6 +1,7 @@
 import {
   NOTIFICATION_TYPES,
   notificationLink,
+  SUPPORT_URL,
   type NotificationParams,
   type NotificationType,
   type TelegramButton,
@@ -24,6 +25,8 @@ export type RenderOptions = {
   t?: Translate;
   dict?: Record<string, unknown>;
   timeZone?: string;
+  /** Сторінка «Підтримати» (План 71); не задано — `SUPPORT_URL`, `null` — рядка немає. */
+  supportUrl?: string | null;
 };
 
 export type Rendered = {
@@ -298,6 +301,8 @@ export function renderNotification(
     if (kind === 'game.finished') {
       const thanks = params.genreSlug ? lookup(dict, `thanks.${params.genreSlug}`) : undefined;
       parts.push('', thanks ?? t('thanks.default'));
+      const supportUrl = opts.supportUrl === undefined ? SUPPORT_URL : opts.supportUrl;
+      if (supportUrl) parts.push(t('support.line', { url: supportUrl }));
     }
     const url = `${opts.siteUrl.replace(/\/+$/, '')}${notificationLink(kind, params)}`;
     parts.push('', t('notify.link', { url }));

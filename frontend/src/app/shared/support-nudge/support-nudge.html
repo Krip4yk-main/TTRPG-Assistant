@@ -1,0 +1,13 @@
+@if (visible()) {
+  <p class="support-nudge nri-muted" [attr.data-mode]="mode()">
+    <span>{{
+      (mode() === 'game' ? 'support.nudge.game' : 'support.nudge.quiet') | translate
+    }}</span>
+    <a class="support-link" routerLink="/support">{{ 'support.nudge.link' | translate }}</a>
+    @if (mode() === 'game') {
+      <button mat-button type="button" class="support-hide" (click)="hide()">
+        {{ 'support.nudge.hide' | translate }}
+      </button>
+    }
+  </p>
+}

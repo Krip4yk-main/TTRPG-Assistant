@@ -1,0 +1,25 @@
+<section class="nri-page">
+  <h1>{{ 'support.title' | translate }}</h1>
+  <div class="nri-card">
+    <p>{{ 'support.free' | translate }}</p>
+    <p>{{ 'support.why' | translate }}</p>
+    @if (url) {
+      <p>{{ 'support.how' | translate }}</p>
+      <p class="action">
+        <a
+          mat-flat-button
+          class="support-button"
+          [href]="url"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ 'support.button' | translate }}
+          <mat-icon iconPositionEnd aria-hidden="true">open_in_new</mat-icon>
+        </a>
+      </p>
+      <p class="nri-muted">{{ 'support.note' | translate }}</p>
+    } @else {
+      <p class="nri-muted not-ready">{{ 'support.notReady' | translate }}</p>
+    }
+  </div>
+</section>

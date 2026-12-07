@@ -76,6 +76,9 @@
   } @else {
     <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
   }
+  @if (supportNudge()) {
+    <nri-support-nudge />
+  }
 </section>
 
 <ng-template #row let-s>

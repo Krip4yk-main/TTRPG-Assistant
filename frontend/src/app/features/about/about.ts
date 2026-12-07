@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PublicConfigStore } from '../../core/config/public-config.store';
+import { SUPPORT_PAGE_URL } from '../../core/support/support';
 import { runtimeConfig } from '../../../environments/runtime-config';
 
 /** Публічні контакти автора. `label` — відображуваний текст, `href` — посилання. */
@@ -31,4 +32,5 @@ export class About {
   protected readonly authorLinks = AUTHOR_LINKS;
   protected readonly version = runtimeConfig.version;
   protected readonly channelUrl = inject(PublicConfigStore).gamesChannelUrl;
+  protected readonly supportUrl = inject(SUPPORT_PAGE_URL);
 }
