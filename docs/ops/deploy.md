@@ -1,5 +1,7 @@
 # Розгортання (production)
 
+**Прод — Docker Swarm на окремому сервері, з гілки `deploy`: див. [swarm.md](swarm.md) (План 72).** Нижче — попередні способи (кластер, compose).
+
 Гілки й образи: код потрапляє в `beta` (деплой на dev-кластер), а `main` — це прод; обидві гілки збирає `.github/workflows/deploy.yml` (теги `beta-<sha>` / `prod-<sha>`, дайджести в гілці `deploy`). Розкатка в кластері, змінні кожного сервісу, проби, міграції й бекапи — у [cluster.md](cluster.md). Налаштування dev-кластера — у середовищі GitHub і на боці кластера ([cluster.md](cluster.md#налаштування-dev-кластера)); на окремому сервері — лише в `.env`-файлах. Нижче — розгортання через `docker-compose.prod.yml` на окремому сервері.
 
 Той самий стек запускається і на окремому dev-сервері з іншим env-файлом — див. [environments.md](environments.md) (`DEPLOY_ENV`, `.env.dev.template`, `.env.prod.template`).

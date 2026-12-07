@@ -16,6 +16,8 @@
 #   2. pushes them to ghcr.io, tagged with the environment and the commit ID (the tags are for people)
 #   3. reads each pushed image's digest (the fingerprint of its exact content) and writes the four digests into
 #      the digest file of this branch, on the branch deploy
+# Production (main) is no longer a cluster: job prod-files hands the build to the Swarm server (Plan 72,
+# docs/ops/swarm.md) together with the stack file and the encrypted env files; step 3 above is beta's only.
 # The cluster's Argo CD reads the digest file from the branch deploy about every 30 s and rolls the services to
 # those digests (lab/cluster/pods/ttrpg/). Nothing reaches into the lab; the workflow needs no secret besides
 # GitHub's own token. Everything else (bot name, login providers, secrets) is set by the cluster or comes from the
@@ -159,6 +161,8 @@ jobs:
   pin:
     name: Point the cluster at this build
     needs: build
+    # beta only: main goes to the Swarm server (job prod-files below)
+    if: github.ref_name == 'beta'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -220,6 +224,170 @@ jobs:
             git -c user.name="github-actions[bot]" \
                 -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
                 commit -q -m "deploy ${DEPLOY_ENV} ${GITHUB_SHA}"
+            if git push -q origin deploy; then
+              exit 0
+            fi
+            echo "push refused (attempt ${attempt}); fetching deploy again"
+            sleep $((attempt * 2))
+          done
+          echo "could not push to deploy after 5 attempts" >&2
+          exit 1
+
+  # Production on the Swarm server (Plan 72, docs/ops/swarm.md). Kane's playbook app.yml
+  # (github.com/KaneVrex/ttrpg-ops) pulls the branch deploy every 3 minutes and deploys deploy/docker/ with the
+  # digests of deploy/images-prod.yaml. This job writes all of it in ONE commit, so the server never sees new
+  # images with old settings: the digests, the stack file, and the env files encrypted with SOPS for the server's
+  # public age key (only the server's private key opens them).
+  prod-files:
+    name: Hand this build to the Swarm server
+    needs: build
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # the GitHub environment with production's values; allow it for the branch main only (Deployment branches)
+    environment: Production
+    permissions:
+      contents: write
+      packages: read
+    env:
+      # the server's public age key (not a secret): host.yml of ttrpg-ops prints it once the server exists.
+      # Empty: only the digests are written, as before (no server to hand the stack to yet).
+      SERVER_AGE_KEY: ''
+      # SOPS, and the checksum of its Linux release file (the same as in ttrpg-ops)
+      SOPS_VERSION: '3.13.3'
+      SOPS_SHA256: 'e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            deploy/docker
+          persist-credentials: false
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The digests of this build
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/files"
+          mkdir -p "$out/deploy"
+          digest() {
+            docker buildx imagetools inspect "ghcr.io/krip4yk-main/ttrpg-$1:${TAG_PREFIX}-${GITHUB_SHA}" \
+              --format '{{json .Manifest}}' | jq -r .digest
+          }
+          {
+            echo "# built from commit ${GITHUB_SHA}"
+            for part in backend bot frontend backup; do echo "${part}: $(digest "$part")"; done
+          } > "$out/deploy/images-prod.yaml"
+          cat "$out/deploy/images-prod.yaml"
+          test "$(grep -c -E '^(backend|bot|frontend|backup): sha256:[0-9a-f]{64}$' "$out/deploy/images-prod.yaml")" = 4
+
+      - name: The env files, encrypted for the server
+        if: env.SERVER_AGE_KEY != ''
+        env:
+          # every setting by its name, for this one step only; a secret wins over a variable; nothing else is read
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE || vars.BACKUP_PASSPHRASE }}
+          CALENDAR_IMPORT_KEY: ${{ secrets.CALENDAR_IMPORT_KEY || vars.CALENDAR_IMPORT_KEY }}
+          CALENDAR_IMPORT_KEY_PREVIOUS: ${{ secrets.CALENDAR_IMPORT_KEY_PREVIOUS || vars.CALENDAR_IMPORT_KEY_PREVIOUS }}
+          CLOUDFLARE_PROXIED: ${{ secrets.CLOUDFLARE_PROXIED || vars.CLOUDFLARE_PROXIED }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID || vars.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET || vars.DISCORD_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || vars.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || vars.GOOGLE_CLIENT_SECRET }}
+          HEALTH_TOKEN: ${{ secrets.HEALTH_TOKEN || vars.HEALTH_TOKEN }}
+          IDENTITY_PEPPER: ${{ secrets.IDENTITY_PEPPER || vars.IDENTITY_PEPPER }}
+          INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY || vars.INTERNAL_API_KEY }}
+          LEGAL_OWNER_ADDRESS: ${{ secrets.LEGAL_OWNER_ADDRESS || vars.LEGAL_OWNER_ADDRESS }}
+          LEGAL_OWNER_NAME: ${{ secrets.LEGAL_OWNER_NAME || vars.LEGAL_OWNER_NAME }}
+          LEGAL_OWNER_PHONE: ${{ secrets.LEGAL_OWNER_PHONE || vars.LEGAL_OWNER_PHONE }}
+          LOG_LEVEL: ${{ secrets.LOG_LEVEL || vars.LOG_LEVEL }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD || vars.MYSQL_PASSWORD }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD || vars.MYSQL_ROOT_PASSWORD }}
+          MYSQL_USER: ${{ secrets.MYSQL_USER || vars.MYSQL_USER }}
+          OWNER_TELEGRAM_ID: ${{ secrets.OWNER_TELEGRAM_ID || vars.OWNER_TELEGRAM_ID }}
+          PUBLIC_BASE_URL: ${{ secrets.PUBLIC_BASE_URL || vars.PUBLIC_BASE_URL }}
+          PUBLIC_CONTACT_EMAIL: ${{ secrets.PUBLIC_CONTACT_EMAIL || vars.PUBLIC_CONTACT_EMAIL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID || vars.R2_ACCOUNT_ID }}
+          R2_BACKUP_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID || vars.R2_BACKUP_ACCESS_KEY_ID }}
+          R2_BACKUP_BUCKET: ${{ secrets.R2_BACKUP_BUCKET || vars.R2_BACKUP_BUCKET }}
+          R2_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY || vars.R2_BACKUP_SECRET_ACCESS_KEY }}
+          R2_LOGS_BUCKET: ${{ secrets.R2_LOGS_BUCKET || vars.R2_LOGS_BUCKET }}
+          R2_LOGS_PREFIX: ${{ secrets.R2_LOGS_PREFIX || vars.R2_LOGS_PREFIX }}
+          R2_READ_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || vars.R2_READ_ACCESS_KEY_ID }}
+          R2_READ_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || vars.R2_READ_SECRET_ACCESS_KEY }}
+          RATE_LIMIT_AUTH_MAX: ${{ secrets.RATE_LIMIT_AUTH_MAX || vars.RATE_LIMIT_AUTH_MAX }}
+          RATE_LIMIT_MAX: ${{ secrets.RATE_LIMIT_MAX || vars.RATE_LIMIT_MAX }}
+          RATE_LIMIT_WINDOW_SEC: ${{ secrets.RATE_LIMIT_WINDOW_SEC || vars.RATE_LIMIT_WINDOW_SEC }}
+          REALTIME_ADAPTER_KEY: ${{ secrets.REALTIME_ADAPTER_KEY || vars.REALTIME_ADAPTER_KEY }}
+          SESSION_TTL_DAYS: ${{ secrets.SESSION_TTL_DAYS || vars.SESSION_TTL_DAYS }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || vars.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_BOT_USERNAME: ${{ secrets.TELEGRAM_BOT_USERNAME || vars.TELEGRAM_BOT_USERNAME }}
+          TELEGRAM_CLIENT_ID: ${{ secrets.TELEGRAM_CLIENT_ID || vars.TELEGRAM_CLIENT_ID }}
+          TELEGRAM_CLIENT_SECRET: ${{ secrets.TELEGRAM_CLIENT_SECRET || vars.TELEGRAM_CLIENT_SECRET }}
+          TELEGRAM_GAMES_CHANNEL_ID: ${{ secrets.TELEGRAM_GAMES_CHANNEL_ID || vars.TELEGRAM_GAMES_CHANNEL_ID }}
+          TELEGRAM_GAMES_CHANNEL_URL: ${{ secrets.TELEGRAM_GAMES_CHANNEL_URL || vars.TELEGRAM_GAMES_CHANNEL_URL }}
+          TELEGRAM_LOGIN_MAX_AGE_SEC: ${{ secrets.TELEGRAM_LOGIN_MAX_AGE_SEC || vars.TELEGRAM_LOGIN_MAX_AGE_SEC }}
+          TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN || vars.TUNNEL_TOKEN }}
+        # the log shows the names only, never the values
+        run: |
+          set -euo pipefail
+          umask 077
+          plain=$(mktemp -d)
+          trap 'rm -rf "$plain"' EXIT
+          node scripts/swarm-env.mjs "$plain"
+
+          curl -fsSL -o "$RUNNER_TEMP/sops" \
+            "https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.amd64"
+          echo "${SOPS_SHA256}  $RUNNER_TEMP/sops" | sha256sum --check --quiet
+          chmod +x "$RUNNER_TEMP/sops"
+
+          out="$RUNNER_TEMP/files/deploy/docker"
+          mkdir -p "$out"
+          cp deploy/docker/stack.swarm.yml "$out/"
+          for file in .env backend/.env bot/.env cloudflared/.env; do
+            mkdir -p "$(dirname "$out/$file")"
+            "$RUNNER_TEMP/sops" encrypt --age "$SERVER_AGE_KEY" --input-type dotenv --output-type dotenv \
+              "$plain/$file" > "$out/$file"
+            # stop here if a value went through unencrypted
+            if grep -v -E '^(#|sops_)' "$out/$file" | grep -v -q -E '^[A-Za-z_][A-Za-z0-9_]*=ENC\[AES256_GCM,'; then
+              echo "$file: a value is not encrypted" >&2
+              exit 1
+            fi
+            echo "$file: encrypted"
+          done
+
+      - name: Commit it all to the branch deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/files"
+          git init -q "$RUNNER_TEMP/work"
+          cd "$RUNNER_TEMP/work"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # the beta jobs push to the same branch; a push that loses the race is refused, so every attempt starts
+          # from the branch as it is now and writes only production's files on top of it
+          for attempt in 1 2 3 4 5; do
+            if git fetch -q --depth 1 origin deploy; then
+              git checkout -q -f -B deploy FETCH_HEAD
+            else
+              git update-ref -d refs/heads/deploy 2>/dev/null || true
+              git checkout -q -f --orphan deploy
+              git rm -rq -f --cached . 2>/dev/null || true
+            fi
+            cp -R "$files/." .
+            git add -A deploy/images-prod.yaml deploy/docker
+            if git diff --cached --quiet; then
+              echo "the branch deploy already holds these files"
+              exit 0
+            fi
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -q -m "deploy prod ${GITHUB_SHA}"
             if git push -q origin deploy; then
               exit 0
             fi

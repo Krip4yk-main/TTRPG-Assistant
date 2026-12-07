@@ -22,9 +22,13 @@ ARG APP_VERSION=""
 ENV NG_APP_VERSION=${APP_VERSION}
 RUN npm run build -w frontend
 
-# Статика за nginx; /api і /socket.io проксіює зовнішній reverse proxy на бекенд.
+# Статика за nginx. /api і /socket.io: за BACKEND_URL (Swarm, План 72) їх передає бекенду сам nginx,
+# без нього (кластер беті) — зовнішній reverse proxy. NGINX_RESOLVER — DNS для адреси бекенду (Docker).
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
+ENV BACKEND_URL="" \
+    NGINX_RESOLVER="127.0.0.11"
 COPY frontend/nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY frontend/nginx-backend-proxy.conf /etc/nginx/snippets/backend-proxy.conf
 # Шаблон обробляє entrypoint nginx-образу (envsubst за змінною DEPLOY_ENV).
 # Береться з тієї ж гілки, що й збірка (NG_APP_DEPLOY_ENV); у кластері можна перевизначити змінною DEPLOY_ENV.
 ARG NG_APP_DEPLOY_ENV="prod"
