@@ -380,7 +380,8 @@ jobs:
               git rm -rq -f --cached . 2>/dev/null || true
             fi
             cp -R "$files/." .
-            git add -A deploy/images-prod.yaml deploy/docker
+            # the stack folder exists only once the server's key is set; deploy/ holds only what this job copied
+            git add -A deploy
             if git diff --cached --quiet; then
               echo "the branch deploy already holds these files"
               exit 0
