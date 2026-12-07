@@ -191,6 +191,7 @@ start
 stop
 stop_circle
 storage
+support
 sync
 sync_problem
 table
