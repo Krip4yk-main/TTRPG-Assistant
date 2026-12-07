@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { isOpenByDate } from '@nri/shared';
+import { isOpenByDate, SUPPORT_URL } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { games, users } from '../db/schema/index.js';
 import { listedGamePredicate } from '../games/games.search.js';
@@ -181,7 +181,8 @@ export function seoRootRouter(deps: AppDeps): Router {
       entry('/about'),
       entry('/terms'),
       entry('/privacy'),
-      entry('/support'),
+      // «Підтримати» (План 71) — лише коли задано сторінку «Бази»; до того сторінки немає.
+      ...(SUPPORT_URL ? [entry('/support')] : []),
       entry(SPONSORS_PATH),
       entry(SPONSORS_LIST_PATH),
       ...gameRows.map((g) => entry(`/games/${g.id}`, g.updatedAt)),

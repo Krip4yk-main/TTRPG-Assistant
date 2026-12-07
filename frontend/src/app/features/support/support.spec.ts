@@ -50,11 +50,14 @@ describe('Support (План 71)', () => {
     expect(el.querySelector('.not-ready')).toBeNull();
   });
 
-  it('without the Base link: no button, a “not ready yet” note', async () => {
+  it('without the Base link the page does not exist yet (Сторінку не знайдено)', async () => {
     setup(null);
-    const { el } = await open();
-    expect(el.querySelector('a.support-button')).toBeNull();
-    expect(el.querySelector('.not-ready')).not.toBeNull();
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/support');
+    await new Promise((r) => setTimeout(r, 0));
+    harness.detectChanges();
+    expect(page).not.toBeInstanceOf(Support);
+    expect(harness.routeNativeElement!.querySelector('a.support-button')).toBeNull();
   });
 
   it('support texts avoid charity / pledge wording', () => {

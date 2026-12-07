@@ -1,7 +1,9 @@
+import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
 import { devLoginRoutes } from '../environments/runtime-config';
 import { activeGuard, guestGuard, notPendingGuard, pendingGuard } from './core/auth/auth.guards';
 import { publicConfigGuard } from './core/config/public-config.guard';
+import { SUPPORT_PAGE_URL } from './core/support/support';
 import type { RouteSeo } from './core/seo/seo.service';
 import { bothViewsPage, gmPage, playerPage } from './core/view-mode/view-mode-routing';
 
@@ -225,6 +227,8 @@ export const routes: Routes = [
   {
     path: 'support',
     title: 'titles.support',
+    // Доки немає сторінки «Бази» (`SUPPORT_URL` = null), маршрут не існує — «Сторінку не знайдено».
+    canMatch: [() => !!inject(SUPPORT_PAGE_URL)],
     loadComponent: () => import('./features/support/support').then((m) => m.Support),
   },
   {
