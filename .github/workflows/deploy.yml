@@ -253,7 +253,7 @@ jobs:
     env:
       # the server's public age key (not a secret): host.yml of ttrpg-ops prints it once the server exists.
       # Empty: only the digests are written, as before (no server to hand the stack to yet).
-      SERVER_AGE_KEY: ''
+      SERVER_AGE_KEY: 'age1tke35wgm3jpfm8866r5t22n82n72vud70dwwganj7v5qm3vpma0q9nfjwf'
       # SOPS, and the checksum of its Linux release file (the same as in ttrpg-ops)
       SOPS_VERSION: '3.13.3'
       SOPS_SHA256: 'e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b'

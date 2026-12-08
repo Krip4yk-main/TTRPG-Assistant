@@ -82,7 +82,7 @@ Prometheus, порт 3000) і `cloudflared` (`:2000/metrics`).
 2. **Тунель Cloudflare**: Networking → Tunnels → Create (Cloudflared) → токен у `TUNNEL_TOKEN`. Маршрути — як у
    «Як це працює» вище.
 3. **Age-ключ сервера**: Кейн після першого `host.yml` дає публічний ключ (`age1…`, не секрет) → вписати в
-   `SERVER_AGE_KEY` job `prod-files` у `deploy.yml`. Доки він порожній, `main` пише лише дайджести, як раніше.
+   `SERVER_AGE_KEY` job `prod-files` у `deploy.yml` (вписано 2026-12-08). Порожній — `main` пише лише дайджести; заданий — бракує обов'язкового секрету в `Production` → збірка `main` падає з назвою секрету.
 4. Пакети `ttrpg-*` на ghcr.io — публічні (сервер тягне образи без входу).
 
 ## Перевірка стека локально
