@@ -85,6 +85,15 @@ export function buttonsFor(
       })),
     );
   }
+  // Запрошення на заміну (План 74): «Хочу» / «Ні, дякую» / «Більше не кликати».
+  if (n.type === 'session.replacement_call' && p.replacementInviteId !== undefined) {
+    const inviteId = p.replacementInviteId;
+    return (['want', 'no', 'stop'] as const).map((value): TelegramButton => ({
+      action: 'replace',
+      inviteId,
+      value,
+    }));
+  }
   const rsvpTypes = ['session.reminder', 'session.created', 'session.first_rsvp'];
   if (rsvpTypes.includes(n.type) && p.sessionId !== undefined && !recipientIsGm) {
     return [

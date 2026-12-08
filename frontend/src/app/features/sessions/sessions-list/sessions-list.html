@@ -250,6 +250,9 @@
           {{ 'sessions.actions.' + a.id | translate }}
         </button>
       }
+      @if (replaceable(s)) {
+        <nri-replacement-call [sessionId]="s.id" />
+      }
       @if (canRate(s)) {
         <a
           mat-stroked-button

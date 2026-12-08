@@ -164,8 +164,14 @@ describe('категорія «Нові ігри» вимкнена за зам�
       schedule: false,
       discovery: true,
       achievements: true,
+      replacements: false,
     });
-    expect(res.body.telegram).toEqual({ ...old.telegram, discovery: true, achievements: false });
+    expect(res.body.telegram).toEqual({
+      ...old.telegram,
+      discovery: true,
+      achievements: false,
+      replacements: false,
+    });
   });
 });
 
@@ -278,6 +284,7 @@ describe('збережені фільтри', () => {
       schedule: false,
       discovery: true,
       achievements: true,
+      replacements: false,
     });
     expect(prefs.telegram).toMatchObject({ games: false, sessions: true, discovery: true });
     expect(prefs).toMatchObject({ reminderOffsets: [15], quietHours: { start: '22:00' } });

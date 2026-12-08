@@ -157,6 +157,8 @@ export interface GameApplicationDto extends ApplicationDto {
   applicant: GameGmDto;
   /** Заявка за запрошенням майстра. */
   invited?: true;
+  /** Заявка за запрошенням «на заміну» (План 74). */
+  replacement?: true;
   meetsAgeRating: boolean;
   /** Стан перегляду заявки майстром. */
   seen: SeenState;

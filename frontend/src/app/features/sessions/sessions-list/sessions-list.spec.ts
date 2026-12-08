@@ -1,3 +1,4 @@
+import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -17,6 +18,13 @@ import { RescheduleDialog } from '../session-actions/reschedule-dialog';
 import { CancelSessionDialog } from '../session-actions/cancel-session-dialog';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { SessionSummaryDialog } from '../session-actions/session-summary-dialog';
+import { ReplacementCall } from '../replacement-call/replacement-call';
+
+/* eslint-disable-next-line no-restricted-syntax -- заглушка «Покликати на заміну» (своя перевірка — у її тестах) */
+@Component({ selector: 'nri-replacement-call', template: '<span class="replacement-stub"></span>' })
+class ReplacementCallStub {
+  readonly sessionId = input.required<number>();
+}
 
 const me = {
   id: 1,
@@ -105,6 +113,10 @@ describe('SessionsList', () => {
   ) {
     dialogOpen = vi.fn();
     changed = vi.fn<() => void>();
+    TestBed.overrideComponent(SessionsList, {
+      remove: { imports: [ReplacementCall] },
+      add: { imports: [ReplacementCallStub] },
+    });
     await TestBed.configureTestingModule({
       imports: [SessionsList],
       providers: [

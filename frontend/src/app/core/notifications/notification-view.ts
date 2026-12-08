@@ -32,6 +32,7 @@ export const ANONYMOUS_VARIANTS: readonly NotificationType[] = [
   'member.left',
   'session.rsvp_declined',
   'game.new_member_briefing',
+  'session.replacement_call',
 ];
 
 /** Жанри з власною подякою після завершення гри (`notifications.thanks.<slug>`). */
@@ -60,6 +61,7 @@ const CATEGORY_ICONS: Record<NotificationCategory, string> = {
   schedule: 'how_to_vote',
   discovery: 'travel_explore',
   achievements: 'military_tech',
+  replacements: 'person_search',
 };
 
 const isType = (t: string): t is NotificationType =>

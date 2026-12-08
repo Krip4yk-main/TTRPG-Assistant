@@ -133,6 +133,8 @@ const TABLES = [
   'achievement_settings',
   'play_again',
   'player_requests',
+  'replacement_invites',
+  'replacement_calls',
   'game_invites',
   'availability_busy_dates',
   'availability_days',

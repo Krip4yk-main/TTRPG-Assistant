@@ -143,6 +143,7 @@ describe('NotificationSettings', () => {
         schedule: true,
         discovery: false,
         achievements: true,
+        replacements: false,
       },
       reminderOffsets: [60, 15],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
@@ -173,6 +174,7 @@ describe('NotificationSettings', () => {
       schedule: false,
       discovery: false,
       achievements: true,
+      replacements: false,
     });
     expect(req.request.body.telegram).toEqual(defaultNotificationPrefs().telegram);
     req.flush({ ...req.request.body });
@@ -206,6 +208,7 @@ describe('NotificationSettings', () => {
         schedule: false,
         discovery: false,
         achievements: true,
+        replacements: false,
       },
     });
     const site = el.querySelector<HTMLButtonElement>(
@@ -350,6 +353,7 @@ describe('NotificationSettings', () => {
           schedule: true,
           discovery: false,
           achievements: true,
+          replacements: false,
         },
       });
       await flushAsync();

@@ -33,6 +33,7 @@ export * from './contracts/events.js';
 export * from './contracts/appeals.js';
 export * from './contracts/notifications.js';
 export * from './contracts/saved-searches.js';
+export * from './contracts/replacements.js';
 export * from './contracts/telegram.js';
 export * from './contracts/telegram-channel.js';
 export * from './contracts/views.js';

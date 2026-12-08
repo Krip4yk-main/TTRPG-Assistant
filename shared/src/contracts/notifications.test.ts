@@ -62,6 +62,8 @@ describe('notification contracts', () => {
       'achievement.earned',
       'game.play_again',
       'year.recap',
+      // Заміна (План 74): кличе майстер, кому — вирішує сервіс; подія в журналі не потрібна.
+      'session.replacement_call',
       'game.invited',
       'game.dice_suspicious',
     ];
@@ -101,16 +103,17 @@ describe('notification contracts', () => {
     ).toBe(false);
   });
 
-  it('defaults: all telegram categories on except discovery and achievements, offsets 24h and 1h', () => {
+  it('defaults: all telegram categories on except discovery, achievements and replacements (consent), offsets 24h and 1h', () => {
     const d = defaultNotificationPrefs();
     const off = Object.entries(d.telegram).flatMap(([c, on]) => (on ? [] : [c]));
-    expect(off).toEqual(['discovery', 'achievements']);
+    expect(off).toEqual(['discovery', 'achievements', 'replacements']);
     expect(d.site).toEqual({
       reminders: true,
       ratings: true,
       schedule: true,
       discovery: false,
       achievements: true,
+      replacements: false,
     });
     expect(d.reminderOffsets).toEqual([1440, 60]);
     expect(d.telegram.ratings).toBe(true);

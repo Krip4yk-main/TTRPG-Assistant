@@ -379,5 +379,7 @@ function buttonText(b: TelegramButton, t: Translate): string {
       return t(b.value === 'going' ? 'notify.buttons.going' : 'notify.buttons.notGoing');
     case 'vote':
       return t(`notify.buttons.vote.${b.value}`, { n: String(b.n) });
+    case 'replace':
+      return t(`notify.buttons.replace.${b.value}`);
   }
 }

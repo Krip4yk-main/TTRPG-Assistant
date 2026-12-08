@@ -92,6 +92,21 @@
               </li>
             }
           </ul>
+          <!-- Заміна (План 74): окремо й з видимим поясненням — це згода, а не просто категорія. -->
+          <div class="replacements">
+            <h3>{{ 'notifications.settings.replacements.title' | translate }}</h3>
+            <p class="nri-muted" id="category-hint-replacements">
+              {{ 'notifications.settings.replacements.text' | translate }}
+            </p>
+            <mat-slide-toggle
+              data-category="replacements"
+              [checked]="tg.replacements"
+              [disabled]="saving()"
+              aria-describedby="category-hint-replacements"
+              (change)="setTelegram('replacements', $event.checked)"
+              >{{ 'notifications.settings.replacements.toggle' | translate }}</mat-slide-toggle
+            >
+          </div>
         }
       </section>
 

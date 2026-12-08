@@ -24,6 +24,7 @@ import {
   EARLIER_SESSIONS_PAGE,
   SUPPORT_NUDGE_RECENT_DAYS,
   EARLIER_SESSIONS_PAGE_MAX,
+  REPLACEMENT_WINDOW_HOURS,
   SESSION_RATING_WINDOW_DAYS,
   SYSTEM_CANCEL_REASONS,
   X_CARD_COOLDOWN_SEC,
@@ -47,6 +48,7 @@ import {
 } from '../../../shared/confirm-dialog/confirm-dialog';
 import { NoteEditor } from '../../notes/note-editor/note-editor';
 import { SupportNudge } from '../../../shared/support-nudge/support-nudge';
+import { ReplacementCall } from '../replacement-call/replacement-call';
 import {
   FinishSessionDialog,
   PIN_FIRST,
@@ -130,6 +132,7 @@ const DIALOG_OPTIONS = {
     MatTooltipModule,
     TranslatePipe,
     NoteEditor,
+    ReplacementCall,
     SupportNudge,
   ],
   templateUrl: './sessions-list.html',
@@ -596,6 +599,18 @@ export class SessionsList {
    * Ранг (спільне правило дизайнів): головна — «Уточнити час», інакше «Завершити»; «Скасувати» —
    * небезпечна; решта — другорядні. Рядок упорядкований головна → другорядні → небезпечні.
    */
+  /**
+   * «Покликати на заміну» (План 74): майстер чи співмайстер, запланована сесія, що почнеться
+   * протягом `REPLACEMENT_WINDOW_HOURS`; решту умов (чи є «дірка», чи вже кликали) знає бекенд.
+   */
+  protected replaceable(s: SessionDto): boolean {
+    if (!(this.isGm() || this.coGm()) || !this.manageable() || s.status !== 'scheduled') {
+      return false;
+    }
+    const left = Date.parse(s.startsAt) - this.now();
+    return left > 0 && left <= REPLACEMENT_WINDOW_HOURS * 3_600_000;
+  }
+
   protected actions(s: SessionDto): { id: SessionAction; rank: ActionRank }[] {
     if (
       this.isGm() &&

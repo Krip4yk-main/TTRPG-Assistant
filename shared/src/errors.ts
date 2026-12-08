@@ -67,6 +67,8 @@ export const ERROR_CODES = [
   'INVITE_NOT_ALLOWED',
   'INVITE_EXISTS',
   'INVITE_LIMIT',
+  /** «Покликати на заміну» зараз недоступне (План 74): `details.block` — чому. */
+  'REPLACEMENT_UNAVAILABLE',
   'PLAYERS_NO_OPEN_GAME',
   'SANCTION_ACTIVE',
   'SANCTION_NOT_ACTIVE',

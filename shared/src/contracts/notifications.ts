@@ -16,6 +16,8 @@ export const NOTIFICATION_CATEGORIES = [
   'schedule',
   'discovery',
   'achievements',
+  // «Покликати на заміну» (План 74): лише за згодою — вимкнено за замовчуванням.
+  'replacements',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
@@ -32,6 +34,7 @@ export const SITE_OPTIONAL_CATEGORIES = [
   'schedule',
   'discovery',
   'achievements',
+  'replacements',
 ] as const;
 export type SiteOptionalCategory = (typeof SITE_OPTIONAL_CATEGORIES)[number];
 
@@ -48,7 +51,11 @@ export const SITE_LOCKED_CATEGORIES: readonly NotificationCategory[] = [
 ];
 
 /** Категорії, вимкнені за замовчуванням на сайті (і в Telegram): лише за явним бажанням. */
-export const OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = ['discovery'];
+export const OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = [
+  'discovery',
+  // Заміна (План 74): запрошення приходять лише тим, хто сам увімкнув.
+  'replacements',
+];
 /** Вимкнені за замовчуванням у Telegram: на сайті досить. */
 export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[] = [
   ...OFF_BY_DEFAULT_CATEGORIES,
@@ -177,6 +184,7 @@ export const NOTIFICATION_TYPES = [
   'game.content_removed',
   'game.content_restored',
   'game.dice_suspicious',
+  'session.replacement_call',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -235,6 +243,8 @@ export interface NotificationParams {
   reason?: string | null;
   /** Жанр гри (slug) — для подяки після завершення (`thanks.<genreSlug>`). */
   genreSlug?: string | null;
+  /** `session.replacement_call` (План 74): запрошення на заміну — для кнопок бота. */
+  replacementInviteId?: number;
   /** Офсет нагадування, хвилини. */
   offsetMin?: number;
   /** Коли закривається вікно оцінювання (ISO UTC); немає — без дедлайну. */
@@ -411,6 +421,7 @@ export const notificationPrefsInputSchema = z
         schedule: z.boolean().optional(),
         discovery: z.boolean().optional(),
         achievements: z.boolean().optional(),
+        replacements: z.boolean().optional(),
       })
       .strict(),
     site: z
@@ -420,6 +431,7 @@ export const notificationPrefsInputSchema = z
         ratings: z.boolean().optional(),
         discovery: z.boolean().optional(),
         achievements: z.boolean().optional(),
+        replacements: z.boolean().optional(),
       })
       .strict()
       .optional(),

@@ -1,0 +1,1 @@
+ALTER TABLE `notifications` MODIFY COLUMN `category` enum('applications','members','sessions','reminders','games','ratings','moderation','schedule','discovery','achievements','replacements') NOT NULL;

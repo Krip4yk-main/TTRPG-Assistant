@@ -60,7 +60,7 @@ export class NotificationSettings {
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
 
-  protected readonly categories = NOTIFICATION_CATEGORIES;
+  protected readonly categories = NOTIFICATION_CATEGORIES.filter((c) => c !== 'replacements');
   /** Категорії, які можна вимкнути й на сайті (зараз — «Розклад»). */
   protected readonly siteCategories = SITE_OPTIONAL_CATEGORIES;
   /** Від найближчого до найдальшого (15 хв … 48 год). */
@@ -97,7 +97,7 @@ export class NotificationSettings {
     if (!saved || !telegram || !site || !quiet) return false;
     const offsets = (a: readonly number[]) => [...a].sort((x, y) => y - x).join(',');
     return (
-      this.categories.some((c) => telegram[c] !== saved.telegram[c]) ||
+      NOTIFICATION_CATEGORIES.some((c) => telegram[c] !== saved.telegram[c]) ||
       this.siteCategories.some((c) => site[c] !== saved.site[c]) ||
       offsets(this.reminderOffsets()) !== offsets(saved.reminderOffsets) ||
       quiet.enabled !== saved.quietHours.enabled ||

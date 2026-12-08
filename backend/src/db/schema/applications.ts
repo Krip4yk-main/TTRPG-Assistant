@@ -77,6 +77,8 @@ export const gameApplications = mysqlTable(
     decidedAt: datetime('decided_at'),
     /** Подана за запрошенням майстра (`game_invites`). */
     invited: boolean('invited').notNull().default(false),
+    /** Подана за запрошенням «на заміну» (`replacement_invites`, План 74). */
+    replacement: boolean('replacement').notNull().default(false),
     decidedBy: id('decided_by').references(() => users.id, { onDelete: 'set null' }),
     /** Коли майстру нагадали про заявку без рішення (`applications.housekeeping`); один раз. */
     remindedAt: datetime('reminded_at'),

@@ -103,6 +103,11 @@
                           'games.applications.gm.invited' | translate
                         }}</span>
                       }
+                      @if (a.replacement) {
+                        <span class="membership" data-replacement>{{
+                          'games.applications.gm.replacement' | translate
+                        }}</span>
+                      }
                     </span>
                   </header>
                   <p class="nri-muted meta">

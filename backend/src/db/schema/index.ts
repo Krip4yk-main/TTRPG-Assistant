@@ -49,6 +49,7 @@ export * from './notifications.js';
 export * from './polls.js';
 export * from './profiles.js';
 export * from './ratings.js';
+export * from './replacements.js';
 export * from './achievements.js';
 export * from './saved-searches.js';
 export * from './scheduling.js';

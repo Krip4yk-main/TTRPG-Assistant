@@ -195,6 +195,7 @@ describe('/api/me/notification-prefs', () => {
         schedule: true,
         discovery: false,
         achievements: false,
+        replacements: false,
       },
       site: {
         reminders: true,
@@ -202,6 +203,7 @@ describe('/api/me/notification-prefs', () => {
         schedule: true,
         discovery: false,
         achievements: true,
+        replacements: false,
       },
       reminderOffsets: [1440, 60],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
@@ -213,13 +215,20 @@ describe('/api/me/notification-prefs', () => {
     expect(put.status).toBe(200);
     // Старий клієнт без `schedule`/`site`: вони лишаються збереженими (за замовчуванням — увімкнено).
     expect(put.body).toEqual({
-      telegram: { ...telegram, schedule: true, discovery: false, achievements: false },
+      telegram: {
+        ...telegram,
+        schedule: true,
+        discovery: false,
+        achievements: false,
+        replacements: false,
+      },
       site: {
         reminders: true,
         ratings: true,
         schedule: true,
         discovery: false,
         achievements: true,
+        replacements: false,
       },
       reminderOffsets: [2880, 15],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
@@ -253,6 +262,7 @@ describe('/api/me/notification-prefs', () => {
         schedule: true,
         discovery: false,
         achievements: false,
+        replacements: false,
       },
       site: {
         reminders: true,
@@ -260,6 +270,7 @@ describe('/api/me/notification-prefs', () => {
         schedule: true,
         discovery: false,
         achievements: true,
+        replacements: false,
       },
       reminderOffsets: [60],
       quietHours: { enabled: true, start: '23:00', end: '08:00' },
@@ -317,6 +328,7 @@ describe('/api/me/notification-prefs', () => {
       schedule: false,
       discovery: false,
       achievements: true,
+      replacements: false,
     });
     const legacy = await call('put', '/api/me/notification-prefs', u.cookie, {
       telegram,
@@ -329,6 +341,7 @@ describe('/api/me/notification-prefs', () => {
       schedule: false,
       discovery: false,
       achievements: true,
+      replacements: false,
     });
     for (const site of [{ schedule: 'no' }, { games: false }, {}]) {
       const bad = await call('put', '/api/me/notification-prefs', u.cookie, {

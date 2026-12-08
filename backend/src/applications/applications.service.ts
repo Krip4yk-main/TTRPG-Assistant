@@ -41,6 +41,10 @@ import {
 import { loadGames, toCardDto, viewerById } from '../games/games.service.js';
 import { isHiddenFromNonGm, toCardView, viewerAge } from '../games/games.visibility.js';
 import { acceptInvite } from '../player-requests/invites.service.js';
+import {
+  markReplacementApplied,
+  pendingReplacementFor,
+} from '../replacements/replacements.rules.js';
 import { AppError } from '../http/errors.js';
 import { insertBlock, lockUser, type Tx } from './applications.rules.js';
 import {
@@ -181,7 +185,7 @@ async function hasDoneSession(tx: Tx, gameId: number): Promise<boolean> {
   return Boolean(s);
 }
 
-async function isBannedInGame(tx: Tx, gameId: number, userId: number): Promise<boolean> {
+export async function isBannedInGame(tx: Tx, gameId: number, userId: number): Promise<boolean> {
   const [ban] = await tx
     .select({ id: gameBans.userId })
     .from(gameBans)
@@ -189,7 +193,7 @@ async function isBannedInGame(tx: Tx, gameId: number, userId: number): Promise<b
   return Boolean(ban);
 }
 
-async function isActiveMember(tx: Tx, gameId: number, userId: number): Promise<boolean> {
+export async function isActiveMember(tx: Tx, gameId: number, userId: number): Promise<boolean> {
   const [m] = await tx
     .select({ id: gameMembers.id })
     .from(gameMembers)
@@ -203,7 +207,7 @@ async function isActiveMember(tx: Tx, gameId: number, userId: number): Promise<b
   return Boolean(m);
 }
 
-async function hasWarnings(tx: Tx, g: GameRow): Promise<boolean> {
+export async function hasWarnings(tx: Tx, g: GameRow): Promise<boolean> {
   if (g.customWarnings.length) return true;
   const [w] = await tx
     .select({ id: gameContentWarnings.warningId })
@@ -256,7 +260,12 @@ async function afterChange(
  * Санкції проти нової заявки (наявні заявки й участь не чіпаються): `application_limit` — уже є
  * хоч одна заявка в статусі `pending` (членства не рахуються); `no_paid_apply` — гра платна.
  */
-async function assertApplySanctions(tx: Tx, userId: number, g: GameRow, now: Date): Promise<void> {
+export async function assertApplySanctions(
+  tx: Tx,
+  userId: number,
+  g: GameRow,
+  now: Date,
+): Promise<void> {
   const ends = await activeSanctionEnds(tx, userId, now);
   if (ends.has('application_limit')) {
     const [p] = await tx
@@ -329,7 +338,13 @@ export async function createApplication(
       }
       // Кампейн на паузі: окремий код, щоб інтерфейс пояснив причину.
       if (g.status === 'paused') throw new AppError(409, 'GAME_PAUSED');
-      if (!acceptsApplications(g)) throw new AppError(409, 'APPLICATION_CLOSED');
+      // Запрошення «на заміну» (План 74) відчиняє набір, закритий через те, що гра вже триває.
+      const replacementInvite = isGm ? null : await pendingReplacementFor(tx, gameId, userId, now);
+      const replacementOpen =
+        replacementInvite !== null && (g.status === 'recruiting' || g.status === 'started');
+      if (!acceptsApplications(g) && !replacementOpen) {
+        throw new AppError(409, 'APPLICATION_CLOSED');
+      }
       const phase = oneshotPhase(g, now);
       if (phase === 'started') throw new AppError(409, 'GAME_ALREADY_STARTED');
       if (phase === 'ended') throw new AppError(409, 'GAME_ALREADY_HELD');
@@ -373,8 +388,10 @@ export async function createApplication(
           constraints: input.constraints.map((text) => ({ id: constraintId(), text })),
           warningsAcceptedAt: now,
           invited,
+          replacement: replacementInvite !== null,
         })
         .$returningId();
+      if (replacementInvite !== null) await markReplacementApplied(tx, replacementInvite, now);
       return res!.id;
     });
   } catch (err) {
@@ -854,6 +871,7 @@ export async function listGameApplications(
     ...toDto(r.app, responses.get(r.app.id), memberships.get(r.app.id)),
     applicant: { publicId: r.publicId, nickname: r.nickname, avatarUrl: r.avatarUrl },
     ...(r.app.invited ? { invited: true as const } : {}),
+    ...(r.app.replacement ? { replacement: true as const } : {}),
     meetsAgeRating: meetsAgeRating(
       viewerAge(
         {

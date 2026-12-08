@@ -17,6 +17,8 @@ import {
   gameRolls,
   userDiceStats,
   gameInvites,
+  replacementCalls,
+  replacementInvites,
   gameMembers,
   games,
   gmBlacklist,
@@ -380,6 +382,18 @@ export async function exportMyData(
       })
       .from(gameInvites)
       .where(eq(gameInvites.userId, userId)),
+    // Запрошення на заміну (План 74): гра, сесія, відповідь.
+    replacementInvites: await db
+      .select({
+        gameId: replacementCalls.gameId,
+        sessionId: replacementCalls.sessionId,
+        status: replacementInvites.status,
+        createdAt: replacementInvites.createdAt,
+        decidedAt: replacementInvites.decidedAt,
+      })
+      .from(replacementInvites)
+      .innerJoin(replacementCalls, eq(replacementCalls.id, replacementInvites.callId))
+      .where(eq(replacementInvites.userId, userId)),
     playAgain: await db
       .select({ gameId: playAgain.gameId, createdAt: playAgain.createdAt })
       .from(playAgain)

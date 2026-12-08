@@ -67,7 +67,9 @@ export async function handleCallback(
     telegramId: q.from.id,
     action: parsed.action,
     id: parsed.id,
-    ...(parsed.action === 'rsvp' || parsed.action === 'vote' ? { value: parsed.value } : {}),
+    ...(parsed.action === 'rsvp' || parsed.action === 'vote' || parsed.action === 'replace'
+      ? { value: parsed.value }
+      : {}),
   });
   if (!outcome.ok) {
     const key = `actions.errors.${outcome.code}`;

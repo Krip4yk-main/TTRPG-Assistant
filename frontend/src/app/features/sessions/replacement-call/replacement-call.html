@@ -1,0 +1,32 @@
+@if (status(); as st) {
+  <div class="replacement" aria-live="polite">
+    @if (st.available) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="call"
+        [disabled]="busy()"
+        [attr.aria-describedby]="'replacement-hint-' + sessionId()"
+        (click)="call()"
+      >
+        <mat-icon aria-hidden="true">person_search</mat-icon>
+        {{ 'sessions.replacement.call' | translate }}
+      </button>
+      <p class="nri-muted hint" [id]="'replacement-hint-' + sessionId()">
+        {{ 'sessions.replacement.hint' | translate }}
+      </p>
+    }
+    @if (result() === 0) {
+      <p class="nri-notice" data-result="none">{{ 'sessions.replacement.none' | translate }}</p>
+    }
+    @if (st.call; as c) {
+      <p class="nri-muted" data-result="called">
+        <mat-icon aria-hidden="true">person_search</mat-icon>
+        {{ 'sessions.replacement.called' | translate: { n: c.invited } }}
+      </p>
+    }
+    @if (failed()) {
+      <p class="nri-alert" role="alert">{{ 'sessions.replacement.failed' | translate }}</p>
+    }
+  </div>
+}

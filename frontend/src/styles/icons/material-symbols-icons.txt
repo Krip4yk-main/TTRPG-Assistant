@@ -21,6 +21,7 @@ box
 brush
 bug_report
 calendar_month
+call
 campaign
 cancel
 cards

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { and, count, eq, isNull } from 'drizzle-orm';
 import {
   resolveTheme,
+  type ReplaceAnswer,
   telegramActionSchema,
   type TelegramActionResult,
   type ThemeId,
@@ -12,6 +13,7 @@ import { authIdentities, gameApplications, gameMembers, games, users } from '../
 import { AppError } from '../http/errors.js';
 import { logger } from '../lib/logger.js';
 import { pollIdOfOption, vote } from '../scheduling/polls.service.js';
+import { answerReplacement } from '../replacements/replacements.service.js';
 import { setRsvp } from '../sessions/rsvp.js';
 
 type Decision = 'approved' | 'rejected';
@@ -109,6 +111,9 @@ export function telegramActionsRouter(deps: AppDeps): Router {
     let overMax: TelegramActionResult['overMax'];
     if (input.action === 'rsvp') {
       result = await setRsvp(deps, userId, input.id, { status: input.value });
+    } else if (input.action === 'replace') {
+      // Запрошення на заміну (План 74): `id` — запрошення; чуже — 404.
+      result = await answerReplacement(deps, userId, input.id, input.value as ReplaceAnswer);
     } else if (input.action === 'vote') {
       // `id` — варіант голосування; членство, відкритість і належність варіанта перевіряє `vote`.
       const value = input.value as 'yes' | 'no' | 'maybe';
@@ -117,7 +122,7 @@ export function telegramActionsRouter(deps: AppDeps): Router {
       });
       result = `vote_${value}`;
     } else {
-      result = await decide(deps, userId, input.id, input.action);
+      result = await decide(deps, userId, input.id, input.action as 'approve' | 'reject');
       if (result === 'approved') overMax = await overMaxOf(deps, input.id);
     }
     const body: TelegramActionResult = { ok: true, result, ...(overMax && { overMax }), theme };

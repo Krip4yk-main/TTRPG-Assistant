@@ -12,7 +12,13 @@ import type { ThemeId } from './theme.js';
 export type TelegramButton =
   | { action: 'approve' | 'reject'; applicationId: number }
   | { action: 'rsvp'; sessionId: number; value: 'going' | 'not_going' }
-  | { action: 'vote'; optionId: number; n: number; value: PollVoteValue };
+  | { action: 'vote'; optionId: number; n: number; value: PollVoteValue }
+  /** Запрошення на заміну (План 74): «Хочу» / «Ні, дякую» / «Більше не кликати». */
+  | { action: 'replace'; inviteId: number; value: ReplaceAnswer };
+
+/** Відповідь на запрошення «на заміну». */
+export const REPLACE_ANSWERS = ['want', 'no', 'stop'] as const;
+export type ReplaceAnswer = (typeof REPLACE_ANSWERS)[number];
 
 /** Рядок `telegram_outbox`, виданий боту (`POST /api/internal/telegram/outbox/claim`). */
 export interface TelegramOutboxItem {
@@ -72,7 +78,7 @@ export const telegramOutboxFailedSchema = z
 export type TelegramOutboxFailedInput = z.input<typeof telegramOutboxFailedSchema>;
 
 /** Дії з кнопок Telegram-сповіщень. */
-export const TELEGRAM_ACTIONS = ['approve', 'reject', 'rsvp', 'vote'] as const;
+export const TELEGRAM_ACTIONS = ['approve', 'reject', 'rsvp', 'vote', 'replace'] as const;
 export type TelegramAction = (typeof TELEGRAM_ACTIONS)[number];
 
 /** Тіло `POST /api/internal/telegram/action` (бот → бекенд). */
@@ -82,7 +88,7 @@ export const telegramActionSchema = z
     action: z.enum(TELEGRAM_ACTIONS),
     id: z.number().int().positive(),
     /** `rsvp` — going/not_going; `vote` — yes/no/maybe (id — варіант голосування). */
-    value: z.enum(['going', 'not_going', ...POLL_VOTE_VALUES]).optional(),
+    value: z.enum(['going', 'not_going', ...POLL_VOTE_VALUES, ...REPLACE_ANSWERS]).optional(),
   })
   .strict()
   .refine(
@@ -91,7 +97,9 @@ export const telegramActionSchema = z
         ? b.value === 'going' || b.value === 'not_going'
         : b.action === 'vote'
           ? (POLL_VOTE_VALUES as readonly string[]).includes(b.value ?? '')
-          : b.value === undefined,
+          : b.action === 'replace'
+            ? (REPLACE_ANSWERS as readonly string[]).includes(b.value ?? '')
+            : b.value === undefined,
     { message: 'value must match the action', path: ['value'] },
   );
 export type TelegramActionInput = z.input<typeof telegramActionSchema>;
@@ -99,7 +107,20 @@ export type TelegramActionInput = z.input<typeof telegramActionSchema>;
 /** Успішна відповідь `POST /api/internal/telegram/action`. */
 export interface TelegramActionResult {
   ok: true;
-  result: 'approved' | 'rejected' | 'going' | 'not_going' | 'vote_yes' | 'vote_no' | 'vote_maybe';
+  result:
+    | 'approved'
+    | 'rejected'
+    | 'going'
+    | 'not_going'
+    | 'vote_yes'
+    | 'vote_no'
+    | 'vote_maybe'
+    // Заміна (План 74): заявку подано / треба відповісти на сайті / відмова / більше не кликати / місце зайняте.
+    | 'replace_applied'
+    | 'replace_site'
+    | 'replace_declined'
+    | 'replace_stopped'
+    | 'replace_taken';
   /** Лише після `approved`, коли активних гравців більше за максимум гри (межі немає — лише факт). */
   overMax?: { count: number; max: number };
   /** Дизайн того, хто натиснув, — голос відповіді бота; немає — спільний. */
