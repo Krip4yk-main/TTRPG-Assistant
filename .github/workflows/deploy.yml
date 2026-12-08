@@ -234,8 +234,9 @@ jobs:
           exit 1
 
   # Production on the Swarm server (Plan 72, docs/ops/swarm.md). Kane's playbook app.yml
-  # (github.com/KaneVrex/ttrpg-ops) pulls the branch deploy every 3 minutes and deploys deploy/docker/ with the
-  # digests of deploy/images-prod.yaml. This job writes all of it in ONE commit, so the server never sees new
+  # (github.com/KaneVrex/ttrpg-ops) pulls the branch deploy every 3 minutes and deploys the folder deploy/prod/:
+  # images.yaml (the digests), stack.swarm.yml, mysql-init/ and the env files. This job writes all of it in ONE
+  # commit, so the server never sees new
   # images with old settings: the digests, the stack file, and the env files encrypted with SOPS for the server's
   # public age key (only the server's private key opens them).
   prod-files:
@@ -274,7 +275,7 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/files"
-          mkdir -p "$out/deploy"
+          mkdir -p "$out/deploy/prod"
           digest() {
             docker buildx imagetools inspect "ghcr.io/krip4yk-main/ttrpg-$1:${TAG_PREFIX}-${GITHUB_SHA}" \
               --format '{{json .Manifest}}' | jq -r .digest
@@ -282,14 +283,15 @@ jobs:
           {
             echo "# built from commit ${GITHUB_SHA}"
             for part in backend bot frontend backup; do echo "${part}: $(digest "$part")"; done
-          } > "$out/deploy/images-prod.yaml"
-          cat "$out/deploy/images-prod.yaml"
-          test "$(grep -c -E '^(backend|bot|frontend|backup): sha256:[0-9a-f]{64}$' "$out/deploy/images-prod.yaml")" = 4
+          } > "$out/deploy/prod/images.yaml"
+          cat "$out/deploy/prod/images.yaml"
+          test "$(grep -c -E '^(backend|bot|frontend|backup): sha256:[0-9a-f]{64}$' "$out/deploy/prod/images.yaml")" = 4
 
       - name: The env files, encrypted for the server
         if: env.SERVER_AGE_KEY != ''
         env:
           # every setting by its name, for this one step only; a secret wins over a variable; nothing else is read
+          BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD || vars.BACKUP_DB_PASSWORD }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE || vars.BACKUP_PASSPHRASE }}
           CALENDAR_IMPORT_KEY: ${{ secrets.CALENDAR_IMPORT_KEY || vars.CALENDAR_IMPORT_KEY }}
           CALENDAR_IMPORT_KEY_PREVIOUS: ${{ secrets.CALENDAR_IMPORT_KEY_PREVIOUS || vars.CALENDAR_IMPORT_KEY_PREVIOUS }}
@@ -315,8 +317,6 @@ jobs:
           R2_BACKUP_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID || vars.R2_BACKUP_ACCESS_KEY_ID }}
           R2_BACKUP_BUCKET: ${{ secrets.R2_BACKUP_BUCKET || vars.R2_BACKUP_BUCKET }}
           R2_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY || vars.R2_BACKUP_SECRET_ACCESS_KEY }}
-          R2_LOGS_BUCKET: ${{ secrets.R2_LOGS_BUCKET || vars.R2_LOGS_BUCKET }}
-          R2_LOGS_PREFIX: ${{ secrets.R2_LOGS_PREFIX || vars.R2_LOGS_PREFIX }}
           R2_READ_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || vars.R2_READ_ACCESS_KEY_ID }}
           R2_READ_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || vars.R2_READ_SECRET_ACCESS_KEY }}
           RATE_LIMIT_AUTH_MAX: ${{ secrets.RATE_LIMIT_AUTH_MAX || vars.RATE_LIMIT_AUTH_MAX }}
@@ -345,9 +345,10 @@ jobs:
           echo "${SOPS_SHA256}  $RUNNER_TEMP/sops" | sha256sum --check --quiet
           chmod +x "$RUNNER_TEMP/sops"
 
-          out="$RUNNER_TEMP/files/deploy/docker"
+          out="$RUNNER_TEMP/files/deploy/prod"
           mkdir -p "$out"
           cp deploy/docker/stack.swarm.yml "$out/"
+          cp -R deploy/docker/mysql-init "$out/"
           for file in .env backend/.env bot/.env cloudflared/.env; do
             mkdir -p "$(dirname "$out/$file")"
             "$RUNNER_TEMP/sops" encrypt --age "$SERVER_AGE_KEY" --input-type dotenv --output-type dotenv \
@@ -379,9 +380,12 @@ jobs:
               git checkout -q -f --orphan deploy
               git rm -rq -f --cached . 2>/dev/null || true
             fi
-            cp -R "$files/." .
-            # the stack folder exists only once the server's key is set; deploy/ holds only what this job copied
-            git add -A deploy
+            # production's folder is deploy/prod/ (Plan 76); the old layout goes in the same commit
+            git rm -rq --ignore-unmatch deploy/docker deploy/images-prod.yaml
+            # deploy/prod/ holds only what this job copied (its stack files exist once the server's key is set)
+            rm -rf deploy/prod && mkdir -p deploy
+            cp -R "$files/deploy/prod" deploy/prod
+            git add -A deploy/prod
             if git diff --cached --quiet; then
               echo "the branch deploy already holds these files"
               exit 0

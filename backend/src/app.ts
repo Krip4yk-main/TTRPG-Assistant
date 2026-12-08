@@ -82,6 +82,7 @@ import {
 } from './text-guard/text-alerts.routes.js';
 import type { RealtimeHub } from './realtime/socket.js';
 import { healthRouter } from './http/health.js';
+import { metricsRouter } from './http/metrics.js';
 import { publicConfigRouter } from './http/public-config.js';
 import { playerGamesRouter } from './player-games/player-games.routes.js';
 import { tourRouter } from './tour/tour.routes.js';
@@ -129,6 +130,8 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(cookieParser());
   // Health-check — до rate limiter, CSRF та сесії: без cookie, дешево, не залежить від них.
   app.use(healthRouter(deps, limits.healthAuth));
+  // Метрики для збирача Кейна (План 76): так само до лімітів, CSRF і сесії.
+  app.use(metricsRouter());
   // Публічні налаштування для фронтенду: без cookie/CSRF/сесії, кеш на хвилину, загальний ліміт.
   app.use(publicConfigRouter(env, limits.general));
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.

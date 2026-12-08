@@ -12,6 +12,8 @@ export const ROOT = [
   'MYSQL_ROOT_PASSWORD',
   'MYSQL_USER',
   'MYSQL_PASSWORD',
+  // користувач MySQL `backup`: його створює mysql-init/backup-user.sh при першому запуску (План 76)
+  'BACKUP_DB_PASSWORD',
   'BACKUP_PASSPHRASE',
   'R2_ACCOUNT_ID',
   'R2_BACKUP_BUCKET',
@@ -52,8 +54,6 @@ export const BACKEND = [
   'CLOUDFLARE_PROXIED',
   'R2_ACCOUNT_ID',
   'R2_BACKUP_BUCKET',
-  'R2_LOGS_BUCKET',
-  'R2_LOGS_PREFIX',
   'R2_READ_ACCESS_KEY_ID',
   'R2_READ_SECRET_ACCESS_KEY',
 ];
@@ -86,6 +86,9 @@ export const NOT_IN_PROD = [
   'LOCAL_TUNNEL_ORIGIN',
   'LOCAL_TUNNEL_USERS',
   'LISTEN_HOST',
+  // Архів логів у R2 замінив Loki Кейна (180 днів, План 76).
+  'R2_LOGS_BUCKET',
+  'R2_LOGS_PREFIX',
 ];
 
 /** Без цих значень стек не стартує: краще зупинити збірку, ніж зламати деплой. */
@@ -93,6 +96,7 @@ export const REQUIRED = [
   'MYSQL_ROOT_PASSWORD',
   'MYSQL_USER',
   'MYSQL_PASSWORD',
+  'BACKUP_DB_PASSWORD',
   'PUBLIC_BASE_URL',
   'IDENTITY_PEPPER',
   'INTERNAL_API_KEY',

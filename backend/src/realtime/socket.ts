@@ -24,6 +24,8 @@ import {
 import { sessions, users } from '../db/schema/index.js';
 import { gameMembersRoom, gameRoom, watchAccess } from './game-rooms.js';
 import { logger } from '../lib/logger.js';
+import { setSocketCounter } from '../http/metrics.js';
+import { watchRedisErrors } from '../redis/client.js';
 import { hasRole } from '../moderation/permissions.js';
 import { attachHealthNamespace, HEALTH_WS_MAX_CLIENTS } from './health-namespace.js';
 
@@ -111,8 +113,8 @@ export function attachRealtime(
       .map(originOf)
       .filter((o): o is string => o !== null),
   );
-  const pub = deps.redis.duplicate();
-  const sub = deps.redis.duplicate();
+  const pub = watchRedisErrors(deps.redis.duplicate(), 'realtime-pub');
+  const sub = watchRedisErrors(deps.redis.duplicate(), 'realtime-sub');
 
   const io = new Server(httpServer, {
     cors: { origin: [...allowedOrigins], credentials: true },
@@ -124,6 +126,8 @@ export function attachRealtime(
     },
     adapter: createAdapter(pub, sub, { key: deps.env.REALTIME_ADAPTER_KEY }),
   });
+
+  setSocketCounter(() => io.engine.clientsCount);
 
   // Стан сервісів (План 25): окремий простір імен із власною авторизацією `HEALTH_TOKEN`
   // (сесійні cookie там не діють). Без токена в env простору імен немає.

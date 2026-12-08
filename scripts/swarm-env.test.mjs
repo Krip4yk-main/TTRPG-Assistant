@@ -152,7 +152,6 @@ describe('stack.swarm.yml: правила плейбука Кейна', () => {
       'frontend',
       'backup',
       'cloudflared',
-      'metrics-gate',
     ]) {
       assert.ok(services.includes(s), s);
     }
@@ -160,7 +159,7 @@ describe('stack.swarm.yml: правила плейбука Кейна', () => {
 
   it('без шляхів хоста, cap_add, network_mode і host-мереж', () => {
     const mounts = [...body.matchAll(/^ {6}- ([^\s:]+):\//gm)].map((m) => m[1]);
-    assert.deepEqual(mounts.sort(), ['backups', 'mysql_data', 'redis_data']);
+    assert.deepEqual(mounts.sort(), ['backups', 'frontend_confd', 'mysql_data', 'redis_data']);
     assert.doesNotMatch(body, /type: bind|source: \//);
     const code = stack.replace(/^\s*#.*$/gm, '');
     assert.doesNotMatch(code, /cap_add|network_mode|bprivileged:|driver: host|docker\.sock/);
@@ -182,13 +181,55 @@ describe('stack.swarm.yml: правила плейбука Кейна', () => {
     const others = [...stack.matchAll(/image: (\S+)$/gm)]
       .map((m) => m[1])
       .filter((i) => !i.startsWith('ghcr.io/krip4yk-main/'));
-    assert.ok(others.length >= 4);
+    assert.ok(others.length >= 3);
     for (const image of others) assert.match(image, /@sha256:[0-9a-f]{64}$/, image);
   });
 
-  it('метрики: мережа ttrpg-metrics лише в metrics-gate', () => {
+  // Частина файлу одного сервісу (до наступного сервісу чи кінця розділу services).
+  const own = [...body.matchAll(/^ {2}([a-z][a-z-]*):$/gm)].map((m) => m[1]);
+  const part = (s) => {
+    const from = body.indexOf(`\n  ${s}:\n`);
+    const next = own.map((o) => body.indexOf(`\n  ${o}:\n`)).filter((i) => i > from);
+    return body.slice(from, next.length ? Math.min(...next) : undefined);
+  };
+
+  it('метрики: мережа ttrpg-metrics лише в бекенду й cloudflared (План 76)', () => {
     assert.match(stack, /name: ttrpg-metrics/);
-    assert.equal([...stack.matchAll(/networks: \[default, metrics\]/g)].length, 1);
-    assert.match(stack.slice(stack.indexOf('  metrics-gate:')), /networks: \[default, metrics\]/);
+    const withMetrics = own.filter((s) => /networks: \[[^\]]*\bmetrics\b/.test(part(s)));
+    assert.deepEqual(withMetrics.sort(), ['backend', 'cloudflared']);
+  });
+
+  it('кожен сервіс: без capabilities, корінь лише для читання, ліміти, журнал journald', () => {
+    assert.deepEqual(own, [...new Set(own)]);
+    assert.equal(own.length, 8);
+    for (const s of own) {
+      const p = part(s);
+      assert.match(p, /cap_drop: \[ALL\]/, s);
+      assert.match(p, /read_only: true/, s);
+      assert.match(p, /limits: \{ memory: \d+[mg], cpus: '[\d.]+', pids: 512 \}/, s);
+      assert.match(p, /logging: \*logging/, s);
+    }
+    assert.match(stack, /driver: journald/);
+  });
+
+  it('внутрішні мережі; mysql, redis і frontend — без виходу назовні', () => {
+    for (const n of ['entry', 'botnet', 'db', 'cache']) {
+      assert.match(stack, new RegExp(`\\n  ${n}: \\{ internal: true \\}`), n);
+    }
+    assert.match(part('mysql'), /networks: \[db\]/);
+    assert.match(part('redis'), /networks: \[cache\]/);
+    assert.match(part('frontend'), /networks: \[entry\]/);
+  });
+
+  it('configs — лише з теки стека; користувач backup без зайвих прав', () => {
+    const files = [...stack.matchAll(/^ +file: (\S+)/gm)].map((m) => m[1]);
+    assert.deepEqual(files, ['./mysql-init/backup-user.sh']);
+    const script = read('deploy/docker/mysql-init/backup-user.sh');
+    assert.match(script, /GRANT SELECT, LOCK TABLES, SHOW VIEW, TRIGGER ON \\`nri\\`\.\*/);
+    assert.doesNotMatch(
+      script,
+      /ON \\`nri\\`\.\* TO 'backup'@'%';\n.*ALL PRIVILEGES ON \\`nri\\`\.\*/,
+    );
+    assert.doesNotMatch(script, /GRANT ALL PRIVILEGES ON \*\.\*/);
   });
 });

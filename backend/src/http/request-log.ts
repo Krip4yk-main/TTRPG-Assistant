@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Request, RequestHandler } from 'express';
 import { logger } from '../lib/logger.js';
+import { observeRequest, UNMATCHED_ROUTE } from './metrics.js';
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -33,7 +34,7 @@ function maskSegments(path: string): string {
  * (після помилки Express уже скидає його), числові сегменти бази — `:id`. Без збігу
  * (404, відповідь з ліміту/CSRF) — шлях без query з замаскованими id і токенами.
  */
-function trackRoute(req: Request): () => string {
+function trackRoute(req: Request): () => { template: string; matched: boolean } {
   let matched: string | undefined;
   let current: unknown;
   Object.defineProperty(req, 'route', {
@@ -48,7 +49,10 @@ function trackRoute(req: Request): () => string {
       }
     },
   });
-  return () => matched ?? maskSegments(req.path);
+  return () =>
+    matched !== undefined
+      ? { template: matched, matched: true }
+      : { template: maskSegments(req.path), matched: false };
 }
 
 /** Лог кожного HTTP-запиту після відповіді: метод, шаблон маршруту, статус, тривалість, reqId, userId. */
@@ -66,7 +70,8 @@ export function requestLogger(): RequestHandler {
       done = true;
       const durationMs = Math.round(Number(process.hrtime.bigint() - started) / 1e5) / 10;
       const status = res.statusCode;
-      const template = route();
+      const { template, matched } = route();
+      observeRequest(req.method, matched ? template : UNMATCHED_ROUTE, status, durationMs);
       const fields = {
         reqId,
         method: req.method,
