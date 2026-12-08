@@ -74,3 +74,21 @@
   gap: var(--nri-space-sm);
   margin-top: var(--nri-space-xs);
 }
+
+// «Як працює…» — згорнуте за замовчуванням пояснення під вступом.
+.how {
+  summary {
+    cursor: pointer;
+    color: var(--nri-primary-text);
+    font-weight: 600;
+  }
+
+  ul {
+    margin: var(--nri-space-xs) 0 0;
+    padding-left: var(--nri-space-lg);
+  }
+
+  li + li {
+    margin-top: var(--nri-space-xs);
+  }
+}

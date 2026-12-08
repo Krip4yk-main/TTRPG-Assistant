@@ -1,0 +1,10 @@
+<article class="faq">
+  <h1>{{ 'newcomers.guide.faq.title' | translate }}</h1>
+  <p class="lead">{{ 'newcomers.guide.faq.lead' | translate }}</p>
+  @for (k of keys; track k) {
+    <details class="item" [attr.data-q]="k">
+      <summary>{{ 'newcomers.guide.faq.items.' + k + '.q' | translate }}</summary>
+      <p>{{ 'newcomers.guide.faq.items.' + k + '.a' | translate }}</p>
+    </details>
+  }
+</article>

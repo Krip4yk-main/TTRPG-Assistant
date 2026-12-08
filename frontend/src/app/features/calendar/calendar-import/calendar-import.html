@@ -1,6 +1,14 @@
 <section class="calendar-import" aria-labelledby="calendar-import-title">
   <h2 id="calendar-import-title">{{ 'calendar.import.title' | translate }}</h2>
   <p class="nri-muted">{{ 'calendar.import.lead' | translate }}</p>
+  <details class="how">
+    <summary>{{ 'calendar.import.how.title' | translate }}</summary>
+    <ul>
+      @for (k of howKeys; track k) {
+        <li [attr.data-how]="k">{{ 'calendar.import.how.' + k | translate }}</li>
+      }
+    </ul>
+  </details>
 
   @switch (state()) {
     @case ('loading') {

@@ -57,6 +57,7 @@ edit_calendar
 edit_note
 email
 emoji_events
+emoji_people
 enable
 error
 event
@@ -67,6 +68,7 @@ event_repeat
 expand
 expand_less
 expand_more
+explore
 face
 feed
 filter_alt_off
@@ -117,6 +119,7 @@ menu_book
 merge
 merge_type
 message
+mic
 military_tech
 mode
 more
@@ -131,6 +134,7 @@ notifications_unread
 numbers
 open_in_new
 outlet
+overview
 pages
 paid
 palette
@@ -153,6 +157,7 @@ pool
 preview
 priority_high
 privacy
+psychology
 public
 publish
 push_pin
@@ -185,6 +190,7 @@ shield
 shield_person
 sort
 source
+sports_esports
 star
 stars
 start
@@ -192,6 +198,7 @@ stop
 stop_circle
 storage
 support
+swap_horiz
 sync
 sync_problem
 table

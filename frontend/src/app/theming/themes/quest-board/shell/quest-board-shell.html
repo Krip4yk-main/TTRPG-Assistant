@@ -157,6 +157,11 @@
           <mat-icon aria-hidden="true">menu_book</mat-icon>
           <span>{{ 'chronicle.title' | translate }}</span>
         </a>
+        <!-- «Новачку» (План 73): тихо, лише в меню акаунта — не набридає. -->
+        <a mat-menu-item routerLink="/newcomers">
+          <mat-icon aria-hidden="true">eco</mat-icon>
+          <span>{{ 'shell.newcomers' | translate }}</span>
+        </a>
         <!-- «Мої звернення» — лише тим, хто щось подавав (План 63). -->
         @if (me.hasRequests) {
           <a mat-menu-item routerLink="/my-requests">
@@ -181,6 +186,15 @@
       </button>
     </mat-menu>
   } @else {
+    <a
+      mat-button
+      class="newcomers-link"
+      routerLink="/newcomers"
+      [attr.aria-label]="'shell.newcomers' | translate"
+    >
+      <mat-icon aria-hidden="true">eco</mat-icon>
+      <span class="label">{{ 'shell.newcomers' | translate }}</span>
+    </a>
     <a mat-stroked-button class="login-link" routerLink="/login">{{ 'shell.login' | translate }}</a>
   }
 </header>
@@ -222,7 +236,7 @@
     <a routerLink="/sponsors">{{ 'shell.sponsors' | translate }}</a>
     <a routerLink="/time">{{ 'shell.timePoll' | translate }}</a>
     <a routerLink="/systems">{{ 'shell.systems' | translate }}</a>
-    <a routerLink="/first-game">{{ 'shell.firstGame' | translate }}</a>
+    <a routerLink="/newcomers">{{ 'shell.newcomers' | translate }}</a>
     <a routerLink="/sponsors/list">{{ 'shell.sponsorsList' | translate }}</a>
     <!-- Кнопка звіту вузького екрана (ширше — плаває, див. app.html): той самий відкладений чанк;
          місце під неї зарезервоване. -->

@@ -55,7 +55,9 @@
               @if (p.welcomesNewcomers) {
                 <p class="newcomers-line">
                   <nri-newcomers-badge />
-                  <a routerLink="/first-game">{{ 'newcomers.howFirstGame' | translate }}</a>
+                  <a routerLink="/newcomers/first-game">{{
+                    'newcomers.howFirstGame' | translate
+                  }}</a>
                 </p>
               }
               @if (isMe()) {

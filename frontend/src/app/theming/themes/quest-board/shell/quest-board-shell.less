@@ -149,6 +149,25 @@
   flex: none;
 }
 
+// «Новачку» для гостя (План 73): лише на найвужчому екрані лишається сама іконка.
+.newcomers-link {
+  flex: none;
+  color: inherit;
+
+  @media (max-width: 359.98px) {
+    min-width: 44px;
+    padding: 0 var(--nri-space-xs);
+
+    .label {
+      display: none;
+    }
+
+    mat-icon {
+      margin: 0;
+    }
+  }
+}
+
 // Перемикач дизайну гостя: латунна рамка на дереві, обраний — латунна плашка.
 nri-guest-theme-toggle {
   --gt-border: var(--qb-brass);
@@ -261,7 +280,8 @@ nri-sanctions-banner:empty {
     height: 32px;
   }
 
-  .plank:has(.nav-menu-button) .brand-name {
+  .plank:has(.nav-menu-button) .brand-name,
+  .plank:has(.newcomers-link) .brand-name {
     position: absolute;
     width: 1px;
     height: 1px;

@@ -4,6 +4,7 @@ import { devLoginRoutes } from '../environments/runtime-config';
 import { activeGuard, guestGuard, notPendingGuard, pendingGuard } from './core/auth/auth.guards';
 import { publicConfigGuard } from './core/config/public-config.guard';
 import { SUPPORT_PAGE_URL } from './core/support/support';
+import { NEWCOMER_CHAPTERS } from './features/newcomers/newcomers-chapters';
 import type { RouteSeo } from './core/seo/seo.service';
 import { bothViewsPage, gmPage, playerPage } from './core/view-mode/view-mode-routing';
 
@@ -231,10 +232,49 @@ export const routes: Routes = [
     canMatch: [() => !!inject(SUPPORT_PAGE_URL)],
     loadComponent: () => import('./features/support/support').then((m) => m.Support),
   },
+  // «Новачку» (План 73): вкладки розділів; «Перша гра» — один із них, стара адреса веде туди.
+  { path: 'first-game', pathMatch: 'full', redirectTo: 'newcomers/first-game' },
   {
-    path: 'first-game',
-    title: 'titles.firstGame',
-    loadComponent: () => import('./features/first-game/first-game').then((m) => m.FirstGame),
+    path: 'newcomers',
+    loadComponent: () =>
+      import('./features/newcomers/newcomers-shell/newcomers-shell').then((m) => m.NewcomersShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'titles.newcomers',
+        data: { seo: { descriptionKey: 'newcomers.guide.overview.lead' } satisfies RouteSeo },
+        loadComponent: () =>
+          import('./features/newcomers/newcomers-overview/newcomers-overview').then(
+            (m) => m.NewcomersOverview,
+          ),
+      },
+      ...(['whatIs', 'afterBg3', 'onSite'] as const).map((chapter) => ({
+        path: NEWCOMER_CHAPTERS.find((c) => c.key === chapter)!.path,
+        title: `newcomers.guide.chapters.${chapter}`,
+        data: {
+          chapter,
+          seo: { descriptionKey: `newcomers.guide.${chapter}.lead` } satisfies RouteSeo,
+        },
+        loadComponent: () =>
+          import('./features/newcomers/newcomers-chapter/newcomers-chapter').then(
+            (m) => m.NewcomersChapter,
+          ),
+      })),
+      {
+        path: 'first-game',
+        title: 'titles.firstGame',
+        data: { seo: { descriptionKey: 'firstGame.lead' } satisfies RouteSeo },
+        loadComponent: () => import('./features/first-game/first-game').then((m) => m.FirstGame),
+      },
+      {
+        path: 'faq',
+        title: 'newcomers.guide.chapters.faq',
+        data: { seo: { descriptionKey: 'newcomers.guide.faq.lead' } satisfies RouteSeo },
+        loadComponent: () =>
+          import('./features/newcomers/newcomers-faq/newcomers-faq').then((m) => m.NewcomersFaq),
+      },
+    ],
   },
   {
     path: 'systems',

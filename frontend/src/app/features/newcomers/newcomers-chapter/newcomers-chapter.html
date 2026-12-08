@@ -1,0 +1,48 @@
+<article class="chapter" [attr.data-chapter]="chapter()">
+  <h1>{{ base() + '.title' | translate }}</h1>
+  <p class="lead">{{ base() + '.lead' | translate }}</p>
+
+  @for (s of sections(); track s.key) {
+    @let key = base() + '.sections.' + s.key;
+    <section class="nri-card part" [attr.data-part]="s.key">
+      @if (s.more) {
+        <details class="more">
+          <summary>
+            <h2>
+              <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
+              {{ key + '.title' | translate }}
+            </h2>
+          </summary>
+          <ng-container *ngTemplateOutlet="body; context: { $implicit: s, key: key }" />
+        </details>
+      } @else {
+        <h2>
+          <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
+          {{ key + '.title' | translate }}
+        </h2>
+        <ng-container *ngTemplateOutlet="body; context: { $implicit: s, key: key }" />
+      }
+    </section>
+  }
+</article>
+
+<ng-template #body let-s let-key="key">
+  @if (s.kind === 'list') {
+    <ul>
+      @for (item of key + '.items' | translate; track $index) {
+        <li>{{ item }}</li>
+      }
+    </ul>
+  } @else {
+    <p>{{ key + '.text' | translate }}</p>
+  }
+  @if (s.links; as links) {
+    <div class="links">
+      @for (l of links; track l.key) {
+        <a mat-stroked-button [routerLink]="l.route" [queryParams]="l.query ?? null">{{
+          key + '.' + l.key | translate
+        }}</a>
+      }
+    </div>
+  }
+</ng-template>

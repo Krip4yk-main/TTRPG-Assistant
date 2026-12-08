@@ -19,13 +19,15 @@ describe('FirstGame (План 69)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('five parts in order, every text translated, and the way to beginner games', async () => {
+  it('parts in order (План 73: + apply, etiquette, session zero folded), every text translated, and the way to beginner games', async () => {
     const el = await render();
     expect(el.querySelector('h1')!.textContent).toContain('Як проходить перша гра');
     expect([...el.querySelectorAll('[data-part]')].map((p) => p.getAttribute('data-part'))).toEqual(
-      ['what', 'bring', 'length', 'gm', 'stop'],
+      ['what', 'bring', 'length', 'apply', 'gm', 'etiquette', 'sessionZero', 'stop'],
     );
     expect(el.textContent).not.toMatch(/firstGame\./);
+    expect(el.querySelector('[data-part="sessionZero"] details:not([open])')).not.toBeNull();
+    expect(el.querySelectorAll('[data-part="etiquette"] li').length).toBe(4);
     const find = el.querySelector<HTMLAnchorElement>('.next a[href^="/games"]')!;
     expect(find.getAttribute('href')).toBe('/games?newcomers=1');
   });

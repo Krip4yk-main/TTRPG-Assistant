@@ -161,6 +161,8 @@ export class TourCard {
           ? TOUR_ROLE_CHOICES.map((id) => ({ id, label: texts.welcome.roles[id] }))
           : null,
       welcomeNote: welcome && !ask ? fill(own.note) : '',
+      // «Новачку» (План 73): у вітанні й на останньому кроці — у новій вкладці, навчання не переривається.
+      newcomers: !ask && (welcome || card.last),
       leaving: card.leaveTo !== null,
       back: !card.first && !ask,
       nextLabel: card.leaveTo

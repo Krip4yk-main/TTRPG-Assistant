@@ -51,6 +51,7 @@
     <nav [attr.aria-label]="'shell.accountMenu' | translate">
       @if (auth.isActive()) {
         <a [routerLink]="['/users', me.publicId]">{{ 'shell.myProfile' | translate }}</a>
+        <a routerLink="/newcomers">{{ 'shell.newcomers' | translate }}</a>
         <a routerLink="/account">{{ 'shell.account' | translate }}</a>
         @if (shell.isStaff()) {
           <a routerLink="/admin">{{ 'shell.admin' | translate }}</a>
@@ -59,6 +60,7 @@
       <button type="button" (click)="shell.logout()">{{ 'shell.logout' | translate }}</button>
     </nav>
   } @else {
+    <a routerLink="/newcomers">{{ 'shell.newcomers' | translate }}</a>
     <a routerLink="/login">{{ 'shell.login' | translate }}</a>
   }
   @if (report.visible()) {
@@ -110,7 +112,7 @@
     <a routerLink="/sponsors">{{ 'shell.sponsors' | translate }}</a>
     <a routerLink="/time">{{ 'shell.timePoll' | translate }}</a>
     <a routerLink="/systems">{{ 'shell.systems' | translate }}</a>
-    <a routerLink="/first-game">{{ 'shell.firstGame' | translate }}</a>
+    <a routerLink="/newcomers">{{ 'shell.newcomers' | translate }}</a>
     <a routerLink="/sponsors/list">{{ 'shell.sponsorsList' | translate }}</a>
     <!-- Кнопка звіту вузького екрана (ширше — плаває, див. app.html): той самий відкладений чанк;
          місце під неї зарезервоване. -->

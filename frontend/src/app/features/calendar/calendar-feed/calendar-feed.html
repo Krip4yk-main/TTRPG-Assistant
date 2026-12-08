@@ -1,6 +1,14 @@
 <section class="calendar-feed" aria-labelledby="calendar-feed-title">
   <h2 id="calendar-feed-title">{{ 'calendar.feed.title' | translate }}</h2>
   <p class="nri-muted">{{ 'calendar.feed.lead' | translate }}</p>
+  <details class="how">
+    <summary>{{ 'calendar.feed.how.title' | translate }}</summary>
+    <ul>
+      @for (k of howKeys; track k) {
+        <li [attr.data-how]="k">{{ 'calendar.feed.how.' + k | translate: howParams }}</li>
+      }
+    </ul>
+  </details>
 
   @switch (state()) {
     @case ('loading') {

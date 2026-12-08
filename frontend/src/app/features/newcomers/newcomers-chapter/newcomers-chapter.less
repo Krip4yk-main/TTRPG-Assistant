@@ -1,0 +1,61 @@
+:host {
+  display: block;
+}
+
+h1 {
+  margin: 0 0 var(--nri-space-sm);
+}
+
+.lead {
+  margin: 0 0 var(--nri-space-lg);
+  font-size: 1.1rem;
+}
+
+.part {
+  margin-bottom: var(--nri-space-md);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--nri-space-sm);
+    margin: 0 0 var(--nri-space-sm);
+    font-size: 1.3rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: var(--nri-space-lg);
+  }
+
+  li + li {
+    margin-top: var(--nri-space-xs);
+  }
+}
+
+// «Детальніше»: заголовок частини сам розгортає її, маркер — стрілка браузера.
+.more {
+  summary {
+    cursor: pointer;
+    list-style-position: outside;
+
+    h2 {
+      display: inline-flex;
+      margin: 0;
+    }
+  }
+
+  &[open] summary {
+    margin-bottom: var(--nri-space-sm);
+  }
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-sm);
+  margin-top: var(--nri-space-sm);
+}

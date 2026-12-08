@@ -1,0 +1,46 @@
+<section class="nri-page newcomers">
+  <nav class="chapters" [attr.aria-label]="'newcomers.guide.navLabel' | translate">
+    <ul>
+      @for (c of chapters; track c.key) {
+        <li>
+          <a
+            class="chapter"
+            [attr.data-chapter]="c.key"
+            [routerLink]="c.link"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+          >
+            <mat-icon aria-hidden="true">{{ c.icon }}</mat-icon>
+            <span>{{ 'newcomers.guide.chapters.' + c.key | translate }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <router-outlet />
+
+  @if (prev() || next()) {
+    <nav class="pager" [attr.aria-label]="'newcomers.guide.pagerLabel' | translate">
+      @if (prev(); as p) {
+        <a class="prev" [routerLink]="p.link">
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
+          <span>{{
+            'newcomers.guide.prev'
+              | translate: { title: ('newcomers.guide.chapters.' + p.key | translate) }
+          }}</span>
+        </a>
+      }
+      @if (next(); as n) {
+        <a class="next" [routerLink]="n.link">
+          <span>{{
+            'newcomers.guide.next'
+              | translate: { title: ('newcomers.guide.chapters.' + n.key | translate) }
+          }}</span>
+          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+        </a>
+      }
+    </nav>
+  }
+</section>

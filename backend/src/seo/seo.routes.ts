@@ -16,6 +16,15 @@ const CACHE = 'public, max-age=3600';
 
 /** Сторінка для спонсорів (`/sponsors`): статичні OG-метадані, картинка — промо 1920×1080 з ассетів фронтенду. */
 export const SPONSORS_PATH = '/sponsors';
+/** Розділи сторінки «Новачку» (План 73; той самий перелік, що й маршрути сайту). */
+export const NEWCOMERS_PATHS = [
+  '/newcomers',
+  '/newcomers/what-is',
+  '/newcomers/after-bg3',
+  '/newcomers/first-game',
+  '/newcomers/on-site',
+  '/newcomers/faq',
+] as const;
 /** Окрема легка картинка для прев'ю (1200×630 JPEG): PNG 1920 завеликий для ботів і WhatsApp. */
 export const SPONSORS_OG_IMAGE_PATH = '/assets/promo/nri-promo-og.jpg';
 const SPONSORS_TITLE = `Спонсорам — ${SITE_NAME}`;
@@ -184,6 +193,10 @@ export function seoRootRouter(deps: AppDeps): Router {
       // «Підтримати» (План 71) — лише коли задано сторінку «Бази»; до того сторінки немає.
       ...(SUPPORT_URL ? [entry('/support')] : []),
       entry(SPONSORS_PATH),
+      // «Новачку» (План 73): огляд і розділи; /systems і /time — публічні довідкові сторінки.
+      ...NEWCOMERS_PATHS.map((p) => entry(p)),
+      entry('/systems'),
+      entry('/time'),
       entry(SPONSORS_LIST_PATH),
       ...gameRows.map((g) => entry(`/games/${g.id}`, g.updatedAt)),
       ...userRows.map((u) => entry(`/users/${u.publicId}`, u.updatedAt)),

@@ -1,26 +1,31 @@
-<section class="nri-page first-game">
+<article class="first-game">
   <h1>{{ 'firstGame.title' | translate }}</h1>
   <p class="lead">{{ 'firstGame.lead' | translate }}</p>
 
   @for (s of sections; track s.key) {
     <section class="nri-card part" [attr.data-part]="s.key" [attr.aria-labelledby]="'fg-' + s.key">
-      <h2 [id]="'fg-' + s.key">
-        <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
-        {{ 'firstGame.' + s.key + '.title' | translate }}
-      </h2>
-      <p>{{ 'firstGame.' + s.key + '.text' | translate }}</p>
-      @if (s.key === 'bring') {
-        <ul>
-          <li>{{ 'firstGame.bring.online' | translate }}</li>
-          <li>{{ 'firstGame.bring.offline' | translate }}</li>
-          <li>{{ 'firstGame.bring.character' | translate }}</li>
-        </ul>
+      @if (s.more) {
+        <details class="more">
+          <summary>
+            <h2 [id]="'fg-' + s.key">
+              <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
+              {{ 'firstGame.' + s.key + '.title' | translate }}
+            </h2>
+          </summary>
+          <p>{{ 'firstGame.' + s.key + '.text' | translate }}</p>
+        </details>
+      } @else {
+        <h2 [id]="'fg-' + s.key">
+          <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
+          {{ 'firstGame.' + s.key + '.title' | translate }}
+        </h2>
+        <p>{{ 'firstGame.' + s.key + '.text' | translate }}</p>
       }
-      @if (s.key === 'stop') {
+      @if (s.list; as items) {
         <ul>
-          <li>{{ 'firstGame.stop.xCard' | translate }}</li>
-          <li>{{ 'firstGame.stop.lines' | translate }}</li>
-          <li>{{ 'firstGame.stop.leave' | translate }}</li>
+          @for (item of items; track item) {
+            <li>{{ 'firstGame.' + s.key + '.' + item | translate }}</li>
+          }
         </ul>
       }
     </section>
@@ -37,4 +42,4 @@
       <a mat-stroked-button routerLink="/systems">{{ 'firstGame.next.systems' | translate }}</a>
     </div>
   </div>
-</section>
+</article>

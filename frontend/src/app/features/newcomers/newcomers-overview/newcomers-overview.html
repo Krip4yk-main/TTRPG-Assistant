@@ -1,0 +1,50 @@
+<article class="overview">
+  <h1>{{ 'newcomers.guide.overview.title' | translate }}</h1>
+  <p class="lead">{{ 'newcomers.guide.overview.lead' | translate }}</p>
+
+  <section class="paths" aria-labelledby="newcomers-paths-title">
+    <h2 id="newcomers-paths-title">{{ 'newcomers.guide.overview.pathsTitle' | translate }}</h2>
+    <ul>
+      @for (p of paths; track p.key) {
+        <li>
+          <a class="nri-card path" [attr.data-path]="p.key" [routerLink]="p.link">
+            <mat-icon aria-hidden="true">{{ p.icon }}</mat-icon>
+            <span class="path-title">{{
+              'newcomers.guide.overview.paths.' + p.key + '.title' | translate
+            }}</span>
+            <span class="path-text">{{
+              'newcomers.guide.overview.paths.' + p.key + '.text' | translate
+            }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="quick" aria-labelledby="newcomers-quick-title">
+    <h2 id="newcomers-quick-title">{{ 'newcomers.guide.overview.quickTitle' | translate }}</h2>
+    <ol>
+      @for (step of 'newcomers.guide.overview.quick' | translate; track $index) {
+        <li>{{ step }}</li>
+      }
+    </ol>
+    <a mat-flat-button routerLink="/games" [queryParams]="{ newcomers: 1 }">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      {{ 'newcomers.guide.overview.find' | translate }}
+    </a>
+  </section>
+
+  <section class="all" aria-labelledby="newcomers-all-title">
+    <h2 id="newcomers-all-title">{{ 'newcomers.guide.overview.chaptersTitle' | translate }}</h2>
+    <dl>
+      @for (c of chapters; track c.key) {
+        <div class="row" [attr.data-chapter]="c.key">
+          <dt>
+            <a [routerLink]="c.link">{{ 'newcomers.guide.chapters.' + c.key | translate }}</a>
+          </dt>
+          <dd>{{ 'newcomers.guide.overview.about.' + c.key | translate }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+</article>

@@ -43,3 +43,17 @@
   gap: var(--nri-space-sm);
   margin-top: var(--nri-space-md);
 }
+
+// Згорнута частина: заголовок сам розгортає її.
+.more summary {
+  cursor: pointer;
+
+  h2 {
+    display: inline-flex;
+    margin: 0;
+  }
+}
+
+.more[open] summary {
+  margin-bottom: var(--nri-space-sm);
+}

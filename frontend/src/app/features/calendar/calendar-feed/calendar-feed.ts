@@ -5,7 +5,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { CalendarFeedStatusDto } from '@nri/shared';
+import {
+  CALENDAR_FEED_FUTURE_DAYS,
+  CALENDAR_FEED_PAST_DAYS,
+  type CalendarFeedStatusDto,
+} from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -15,6 +19,9 @@ import {
   ConfirmDialog,
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
+
+/** Пункти пояснення «Як працює підписка» (тексти — `calendar.feed.how.*`). */
+export const FEED_HOW = ['direction', 'what', 'updates', 'cancelled', 'link', 'both'] as const;
 
 interface Message {
   kind: 'error' | 'info';
@@ -34,6 +41,12 @@ interface Message {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalendarFeed {
+  /** «Як працює підписка»: пункти згорнутого пояснення по порядку. */
+  protected readonly howKeys = FEED_HOW;
+  protected readonly howParams = {
+    past: CALENDAR_FEED_PAST_DAYS,
+    future: CALENDAR_FEED_FUTURE_DAYS,
+  };
   private readonly api = inject(CalendarFeedApi);
   private readonly auth = inject(AuthStore);
   private readonly dialog = inject(MatDialog);

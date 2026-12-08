@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
+import { NEWCOMERS_PATHS } from '../../src/seo/seo.routes.js';
 import { games, gameSystems, genres, sponsors, userProfiles } from '../../src/db/schema/index.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 import { bornYearsAgo } from '../games/fixtures.js';
@@ -59,7 +60,7 @@ describe('sitemap.xml / robots.txt', () => {
     const done = await insertGame({ status: 'finished' });
     const del = await createUser(db, { status: 'deleted' });
     const res = await request(app).get('/sitemap.xml');
-    for (const path of ['/terms', '/privacy']) {
+    for (const path of ['/terms', '/privacy', ...NEWCOMERS_PATHS, '/systems', '/time']) {
       expect(res.text).toContain(`<loc>${BASE}${path}</loc>`);
     }
     expect(res.status).toBe(200);

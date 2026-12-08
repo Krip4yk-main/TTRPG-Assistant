@@ -1080,7 +1080,9 @@ describe('GameDetails', () => {
       );
       await settle();
       expect(el().querySelector('p.gm nri-newcomers-badge')).not.toBeNull();
-      expect(el().querySelector('a.first-game-link')!.getAttribute('href')).toBe('/first-game');
+      expect(el().querySelector('a.first-game-link')!.getAttribute('href')).toBe(
+        '/newcomers/first-game',
+      );
       expect(el().querySelector('nri-session-zero')).toBeNull();
     });
 

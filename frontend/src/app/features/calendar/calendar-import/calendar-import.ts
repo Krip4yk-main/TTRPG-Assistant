@@ -33,6 +33,18 @@ interface Message {
   params?: Record<string, string | number>;
 }
 
+/** Пункти пояснення «Як працює імпорт» (тексти — `calendar.import.how.*`). */
+export const IMPORT_HOW = [
+  'direction',
+  'what',
+  'often',
+  'where',
+  'who',
+  'empty',
+  'broken',
+  'off',
+] as const;
+
 const isReason = (r: unknown): r is CalendarImportErrorCode =>
   typeof r === 'string' && (CALENDAR_IMPORT_ERROR_CODES as readonly string[]).includes(r);
 
@@ -50,6 +62,8 @@ const isReason = (r: unknown): r is CalendarImportErrorCode =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalendarImport {
+  /** «Як працює імпорт»: пункти згорнутого пояснення по порядку. */
+  protected readonly howKeys = IMPORT_HOW;
   private readonly api = inject(CalendarImportApi);
   private readonly auth = inject(AuthStore);
   private readonly dialog = inject(MatDialog);

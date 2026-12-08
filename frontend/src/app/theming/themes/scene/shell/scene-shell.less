@@ -132,6 +132,25 @@
   flex: none;
 }
 
+// «Новачку» для гостя (План 73): лише на найвужчому екрані лишається сама іконка.
+.newcomers-link {
+  flex: none;
+  color: inherit;
+
+  @media (max-width: 359.98px) {
+    min-width: 44px;
+    padding: 0 var(--nri-space-xs);
+
+    .label {
+      display: none;
+    }
+
+    mat-icon {
+      margin: 0;
+    }
+  }
+}
+
 // Перемикач дизайну гостя: скляна смуга з тонкою рамкою, обраний — неонове підкреслення.
 nri-guest-theme-toggle {
   --gt-radius: 6px;
@@ -233,7 +252,8 @@ nri-guest-theme-toggle {
     height: 32px;
   }
 
-  .top:has(.nav-menu-button) .brand-name {
+  .top:has(.nav-menu-button) .brand-name,
+  .top:has(.newcomers-link) .brand-name {
     position: absolute;
     width: 1px;
     height: 1px;

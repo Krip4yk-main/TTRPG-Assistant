@@ -45,6 +45,14 @@
             <p>{{ p }}</p>
           }
         </div>
+        @if (v.newcomers) {
+          <p class="nri-tour-newcomers">
+            <a href="/newcomers" target="_blank" rel="noopener"
+              >{{ v.ui.newcomers
+              }}<span class="nri-visually-hidden"> ({{ v.ui.newcomersHint }})</span></a
+            >
+          </p>
+        }
         @if (v.roles; as roles) {
           <div class="roles" role="group" aria-labelledby="nri-tour-title">
             @for (r of roles; track r.id) {
