@@ -45,6 +45,7 @@ import { gameMembersRouter } from './members/members.routes.js';
 import { blacklistRouter } from './members/blacklist.routes.js';
 import { gameSessionsRouter, sessionsRouter } from './sessions/sessions.routes.js';
 import { replacementsRouter } from './replacements/replacements.routes.js';
+import { adminHealthRouter } from './health/admin-health.routes.js';
 import { gameSchedulingRouter, pollsRouter } from './scheduling/scheduling.routes.js';
 import { calendarImportRouter } from './scheduling/ical/calendar-import.routes.js';
 import type { IcsFetcher } from './scheduling/ical/fetch.js';
@@ -217,6 +218,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/time-polls', timePollsRouter(deps));
   app.use('/api/admin/reports', adminGuestReportsRouter(deps));
   app.use('/api/admin/log', adminLogRouter(deps));
+  app.use('/api/admin/health', adminHealthRouter(deps));
   app.use('/api/admin/text-alerts', adminTextAlertsRouter(deps));
   app.use('/api/text-check', textCheckRouter(deps));
   app.use('/api/admin/dead-games', adminDeadGamesRouter(deps));

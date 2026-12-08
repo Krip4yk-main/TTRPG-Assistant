@@ -78,7 +78,8 @@
       "sponsors": "Спонсори — адмінка",
       "log": "Журнал — адмінка",
       "testerReports": "Відгуки про сайт — адмінка",
-      "reports": "Звернення — адмінка"
+      "reports": "Звернення — адмінка",
+      "health": "Стан сервісів"
     },
     "myRequests": "Мої звернення",
     "firstGame": "Перша гра",
@@ -2960,7 +2961,8 @@
       "log": "Журнал",
       "testerReports": "Відгуки про сайт",
       "reports": "Звернення",
-      "newCount": "нових: {{n}}"
+      "newCount": "нових: {{n}}",
+      "health": "Стан сервісів"
     },
     "filter": "Фільтр",
     "empty": "Тут поки порожньо.",
@@ -3493,6 +3495,63 @@
       "button": "Відповісти",
       "edit": "Змінити відповідь",
       "sent": "Відповідь автору:"
+    },
+    "health": {
+      "title": "Стан сервісів",
+      "live": "Наживо",
+      "notLive": "Без оновлень наживо — оновіть сторінку",
+      "loadError": "Не вдалося завантажити стан сервісів.",
+      "meta": "Середовище: {{env}} · версія {{version}} · знімок {{when}}",
+      "check": "Перевірити зараз",
+      "checking": "Перевіряємо…",
+      "overall": {
+        "ok": "Усе працює",
+        "degraded": "Є проблеми",
+        "down": "Не працює важливе"
+      },
+      "groups": {
+        "ours": "Наші сервіси",
+        "theirs": "Сторонні сервіси"
+      },
+      "status": {
+        "ok": "Працює",
+        "not_configured": "Не підключено",
+        "down": "Не працює",
+        "stale": "Застаріло",
+        "degraded": "З проблемами",
+        "unknown": "Невідомо"
+      },
+      "latency": "{{ms}} мс",
+      "checkedAt": "перевірено {{when}}",
+      "required": "обов’язковий",
+      "providerPage": "сторінка стану",
+      "provider": {
+        "operational": "Провайдер: працює",
+        "degraded": "Провайдер: з проблемами",
+        "partial_outage": "Провайдер: частковий збій",
+        "major_outage": "Провайдер: великий збій",
+        "maintenance": "Провайдер: обслуговування",
+        "unknown": "Провайдер: невідомо"
+      },
+      "services": {
+        "mysql": "База даних (MySQL)",
+        "redis": "Кеш і черги (Redis)",
+        "worker": "Фонові задачі",
+        "bot": "Telegram-бот",
+        "backup": "Резервні копії",
+        "frontend": "Сайт (фронтенд)",
+        "telegram_bot_api": "Telegram Bot API",
+        "telegram_login_widget": "Вхід через Telegram",
+        "google_oauth": "Вхід через Google",
+        "discord_api": "Discord API",
+        "avatar_cdns": "Сервери аватарів",
+        "backup_storage": "Сховище резервних копій",
+        "logs_archive": "Архів журналів",
+        "tls_certificate": "Сертифікат TLS",
+        "dns_public": "Публічний DNS",
+        "cloudflare": "Cloudflare",
+        "internet_outbound": "Вихід в інтернет"
+      }
     }
   },
   "notFound": {

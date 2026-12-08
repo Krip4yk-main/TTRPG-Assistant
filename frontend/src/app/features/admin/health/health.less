@@ -1,0 +1,149 @@
+:host {
+  display: block;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  margin: 0;
+  color: var(--nri-text-muted);
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--nri-text-muted);
+  }
+
+  &.on .dot {
+    background: var(--nri-success-text);
+  }
+}
+
+.overall {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--nri-space-xs) var(--nri-space-md);
+  margin: var(--nri-space-md) 0;
+
+  p {
+    margin: 0;
+  }
+
+  .check {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+
+.overall-status {
+  display: flex;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.overall[data-status='ok'] .overall-status mat-icon {
+  color: var(--nri-success-text);
+}
+
+.overall[data-status='degraded'] .overall-status mat-icon {
+  color: var(--nri-accent-text);
+}
+
+.overall[data-status='down'] .overall-status mat-icon {
+  color: var(--nri-danger-text);
+}
+
+.group h3 {
+  margin: var(--nri-space-lg) 0 var(--nri-space-sm);
+}
+
+.services {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--nri-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+
+  p {
+    margin: 0;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+}
+
+.name {
+  font-weight: 600;
+}
+
+// Стан — текстом і кольором (не лише кольором): підпис завжди є.
+.status {
+  flex: none;
+  padding: 0 var(--nri-space-xs);
+  border: 1px solid currentColor;
+  border-radius: var(--nri-radius-sm);
+  font-size: 0.85rem;
+  white-space: nowrap;
+
+  &[data-status='ok'] {
+    color: var(--nri-success-text);
+  }
+
+  &[data-status='down'],
+  &[data-status='stale'] {
+    color: var(--nri-danger-text);
+  }
+
+  &[data-status='degraded'] {
+    color: var(--nri-accent-text);
+  }
+
+  &[data-status='unknown'],
+  &[data-status='not_configured'] {
+    color: var(--nri-text-muted);
+  }
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--nri-space-sm);
+  font-size: 0.9rem;
+}
+
+.message code {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.provider {
+  font-size: 0.9rem;
+}

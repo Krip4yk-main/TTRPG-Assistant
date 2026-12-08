@@ -44,6 +44,7 @@ const TABS: readonly AdminTab[] = [
   { path: 'catalog', label: 'admin.tabs.catalog', min: 'admin' },
   { path: 'sponsors', label: 'admin.tabs.sponsors', min: 'admin' },
   { path: 'log', label: 'admin.tabs.log', min: 'admin' },
+  { path: 'health', label: 'admin.tabs.health', min: 'admin' },
   { path: 'tester-reports', label: 'admin.tabs.testerReports', min: 'admin' },
 ];
 

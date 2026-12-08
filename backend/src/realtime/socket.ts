@@ -3,6 +3,9 @@ import { parse as parseCookie } from 'cookie';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { Server } from 'socket.io';
 import {
+  ADMIN_HEALTH_ROOM,
+  ADMIN_HEALTH_UNWATCH_EVENT,
+  ADMIN_HEALTH_WATCH_EVENT,
   GAME_UNWATCH_EVENT,
   GAME_WATCH_EVENT,
   HEALTH_CHANGED_EVENT,
@@ -21,6 +24,7 @@ import {
 import { sessions, users } from '../db/schema/index.js';
 import { gameMembersRoom, gameRoom, watchAccess } from './game-rooms.js';
 import { logger } from '../lib/logger.js';
+import { hasRole } from '../moderation/permissions.js';
 import { attachHealthNamespace, HEALTH_WS_MAX_CLIENTS } from './health-namespace.js';
 
 export interface RealtimeHub {
@@ -221,6 +225,30 @@ export function attachRealtime(
         .then(() => reply(ack, { ok: true, members: false }))
         .catch(() => reply(ack, { ok: false }));
     });
+    // «Стан сервісів» (План 75): лише адмін і власник — роль перевіряється з БД при кожній підписці.
+    socket.on(ADMIN_HEALTH_WATCH_EVENT, (_input: unknown, ack?: unknown) => {
+      const answer = (ok: boolean) => {
+        if (typeof ack === 'function') (ack as (v: { ok: boolean }) => void)({ ok });
+      };
+      void (async () => {
+        const [u] = await deps.db
+          .select({ role: users.role })
+          .from(users)
+          .where(eq(users.id, userId));
+        if (!u || !hasRole(u.role, 'admin')) {
+          await socket.leave(ADMIN_HEALTH_ROOM);
+          return answer(false);
+        }
+        await socket.join(ADMIN_HEALTH_ROOM);
+        answer(true);
+      })().catch((err: unknown) => {
+        logger.error({ err }, '[realtime] admin.health.watch failed');
+        answer(false);
+      });
+    });
+    socket.on(ADMIN_HEALTH_UNWATCH_EVENT, () => {
+      void socket.leave(ADMIN_HEALTH_ROOM);
+    });
     socket.on('disconnect', () => {
       state.watched.clear();
       state.inFlight.clear();
@@ -330,6 +358,8 @@ export function attachRealtime(
     emitHealth: (event) => {
       try {
         health?.emit(HEALTH_CHANGED_EVENT, event);
+        // Сторінки «Стан сервісів» в адмінці (План 75).
+        io.to(ADMIN_HEALTH_ROOM).emit(HEALTH_CHANGED_EVENT, event);
       } catch (err) {
         logErr(err);
       }

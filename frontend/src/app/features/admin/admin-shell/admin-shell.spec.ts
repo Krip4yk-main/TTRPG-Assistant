@@ -72,7 +72,7 @@ describe('AdminShell', () => {
   });
 
   it.each(['admin', 'owner'] as const)(
-    '%s also sees roles, the catalog, sponsors and the log',
+    '%s also sees roles, the catalog, sponsors, the log and services health',
     async (role) => {
       expect(await tabsFor(role)).toEqual([
         'complaints',
@@ -86,6 +86,7 @@ describe('AdminShell', () => {
         'catalog',
         'sponsors',
         'log',
+        'health',
         'tester-reports',
       ]);
     },

@@ -127,3 +127,13 @@ export const healthChangedEventSchema = z.object({
   startup: z.boolean().optional(),
 });
 export type HealthChangedEvent = z.infer<typeof healthChangedEventSchema>;
+
+/**
+ * «Стан сервісів» в адмінці (План 75): основний простір імен Socket.IO (сесійна кука). Персонал
+ * (адмін і власник) просить `admin.health.watch` (відповідь `{ ok }`) — і отримує ті самі
+ * `health.changed`, що й простір імен `/health`; `admin.health.unwatch` — відписка.
+ */
+export const ADMIN_HEALTH_WATCH_EVENT = 'admin.health.watch';
+export const ADMIN_HEALTH_UNWATCH_EVENT = 'admin.health.unwatch';
+/** Кімната підписаних на зміни стану сторінок адмінки. */
+export const ADMIN_HEALTH_ROOM = 'staff:health';
