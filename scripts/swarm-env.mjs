@@ -78,7 +78,15 @@ export const STACK_SET = [
 ];
 
 /** Не для продакшену: вхід розробника й локальні налаштування. */
-export const NOT_IN_PROD = ['DEV_LOGIN_CODES', 'DEV_OWNER_KEY', 'DATABASE_URL_TEST'];
+export const NOT_IN_PROD = [
+  'DEV_LOGIN_CODES',
+  'DEV_OWNER_KEY',
+  'DATABASE_URL_TEST',
+  // Лише локально: тунель Tailscale і адреса прослуховування (у контейнері — усі адреси).
+  'LOCAL_TUNNEL_ORIGIN',
+  'LOCAL_TUNNEL_USERS',
+  'LISTEN_HOST',
+];
 
 /** Без цих значень стек не стартує: краще зупинити збірку, ніж зламати деплой. */
 export const REQUIRED = [

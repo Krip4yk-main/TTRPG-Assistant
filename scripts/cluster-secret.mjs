@@ -58,7 +58,14 @@ export const CLUSTER_SET = [
 ];
 
 /** Лише для машини розробника. */
-export const LOCAL_ONLY = ['DATABASE_URL_TEST', 'DEV_OWNER_KEY'];
+export const LOCAL_ONLY = [
+  'DATABASE_URL_TEST',
+  'DEV_OWNER_KEY',
+  // Тунель Tailscale і адреса прослуховування — лише на комп'ютері розробника.
+  'LISTEN_HOST',
+  'LOCAL_TUNNEL_ORIGIN',
+  'LOCAL_TUNNEL_USERS',
+];
 
 /**
  * @param {Record<string, string | undefined>} env

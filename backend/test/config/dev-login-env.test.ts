@@ -112,3 +112,29 @@ describe('dev login per DEPLOY_ENV', () => {
     expect(env.DEV_LOGIN_CODES).toHaveLength(1);
   });
 });
+
+describe('LOCAL_TUNNEL_*', () => {
+  it('parses users (lowercase, trimmed); only allowed locally', () => {
+    const env = loadEnv({
+      ...base,
+      LOCAL_TUNNEL_ORIGIN: 'https://pc.example.ts.net',
+      LOCAL_TUNNEL_USERS: ' Me@Example.com ,x@y.z',
+    });
+    expect(env.LOCAL_TUNNEL_USERS).toEqual(['me@example.com', 'x@y.z']);
+    expect(loadEnv(base).LOCAL_TUNNEL_USERS).toEqual([]);
+    for (const d of ['dev', 'prod'] as const) {
+      expect(
+        startupError({ ...deployed(d), LOCAL_TUNNEL_ORIGIN: 'https://pc.example.ts.net' }),
+      ).toMatch(/LOCAL_TUNNEL_ORIGIN/);
+      expect(startupError({ ...deployed(d), LOCAL_TUNNEL_USERS: 'me@example.com' })).toMatch(
+        /LOCAL_TUNNEL_USERS/,
+      );
+    }
+  });
+
+  it('origin must be https', () => {
+    expect(startupError({ ...base, LOCAL_TUNNEL_ORIGIN: 'http://pc.example.ts.net' })).toMatch(
+      /LOCAL_TUNNEL_ORIGIN/,
+    );
+  });
+});

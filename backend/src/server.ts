@@ -22,9 +22,11 @@ if (env.DEPLOY_ENV === 'prod') {
   if (missing.length) logger.warn({ missing }, 'legal details of the owner are not set');
 }
 
-httpServer.listen(env.PORT, () => {
-  logger.info({ port: env.PORT }, `API listening on :${env.PORT}`);
-});
+const onListen = () => {
+  logger.info({ port: env.PORT, host: env.LISTEN_HOST ?? '*' }, `API listening on :${env.PORT}`);
+};
+if (env.LISTEN_HOST) httpServer.listen(env.PORT, env.LISTEN_HOST, onListen);
+else httpServer.listen(env.PORT, onListen);
 
 // Фоновий воркер черги задач (у тестах не запускається — тести викликають runDueJobs).
 // ensureRecurring воркер викликає сам у циклі: недоступна на старті БД не валить API.

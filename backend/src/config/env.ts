@@ -97,6 +97,8 @@ const schema = z
      */
     DEPLOY_ENV: z.enum(DEPLOY_ENVS).default('local'),
     PORT: z.coerce.number().int().positive().default(3000),
+    /** Адреса, на якій слухає API; не задано — усі (так треба в контейнері). Локально — `127.0.0.1`. */
+    LISTEN_HOST: z.string().trim().min(1).optional(),
     /** Рівень логів (План 23); не задано — `info` у production, `debug` локально, `silent` у тестах. */
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
     PUBLIC_BASE_URL: z.string().min(1).default('http://localhost:4200'),
@@ -157,6 +159,21 @@ const schema = z
     DEV_LOGIN_ENABLED: bool,
     DEV_LOGIN_CODES: devLoginCodes,
     DEV_OWNER_KEY: optional,
+    /**
+     * Тунель Tailscale до локального сервера (лише `DEPLOY_ENV=local`): адреса тунелю (`https://<машина>.<tailnet>.ts.net`)
+     * для сокетів і логіни Tailscale (через кому), яким дозволено dev-вхід через тунель — і лише з
+     * `DEV_OWNER_KEY` (для будь-якого ніка). Не задано — тунель не діє.
+     */
+    LOCAL_TUNNEL_ORIGIN: z.url({ protocol: /^https$/ }).optional(),
+    LOCAL_TUNNEL_USERS: z
+      .string()
+      .optional()
+      .transform((s) =>
+        (s ?? '')
+          .split(',')
+          .map((v) => v.trim().toLowerCase())
+          .filter(Boolean),
+      ),
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(300),
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
@@ -207,6 +224,15 @@ const schema = z
       };
       for (const [key, isSet] of Object.entries(set)) {
         if (isSet) ctx.addIssue({ code: 'custom', path: [key], message: NOT_ON_PROD });
+      }
+    }
+    // Тунель до локального сервера — лише локально.
+    if (e.DEPLOY_ENV !== 'local') {
+      if (e.LOCAL_TUNNEL_ORIGIN) {
+        ctx.addIssue({ code: 'custom', path: ['LOCAL_TUNNEL_ORIGIN'], message: 'local only' });
+      }
+      if (e.LOCAL_TUNNEL_USERS.length > 0) {
+        ctx.addIssue({ code: 'custom', path: ['LOCAL_TUNNEL_USERS'], message: 'local only' });
       }
     }
     if (e.DEPLOY_ENV === 'dev' && e.DEV_LOGIN_ENABLED && e.DEV_LOGIN_CODES.length === 0) {

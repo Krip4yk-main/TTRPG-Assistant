@@ -29,6 +29,23 @@ export function isLocalRequest(req: Pick<Request, 'socket' | 'headers'>): boolea
   return typeof addr === 'string' && LOOPBACK.has(addr);
 }
 
+/**
+ * Запит через тунель Tailscale (`tailscale serve` → дев-сервер → бекенд): сокет — localhost, Origin —
+ * `LOCAL_TUNNEL_ORIGIN`, а `Tailscale-User-Login` (його ставить і перезаписує сам Tailscale) — один із
+ * `LOCAL_TUNNEL_USERS`. Такому запиту dev-вхід дозволено лише з `DEV_OWNER_KEY`.
+ */
+export function isTunnelRequest(
+  req: Pick<Request, 'socket' | 'headers'>,
+  env: Pick<Env, 'LOCAL_TUNNEL_ORIGIN' | 'LOCAL_TUNNEL_USERS'>,
+): boolean {
+  if (!env.LOCAL_TUNNEL_ORIGIN || env.LOCAL_TUNNEL_USERS.length === 0) return false;
+  const addr = req.socket?.remoteAddress;
+  if (typeof addr !== 'string' || !LOOPBACK.has(addr)) return false;
+  if (req.headers?.origin !== new URL(env.LOCAL_TUNNEL_ORIGIN).origin) return false;
+  const login = req.headers?.['tailscale-user-login'];
+  return typeof login === 'string' && env.LOCAL_TUNNEL_USERS.includes(login.trim().toLowerCase());
+}
+
 type DevEnv = Pick<
   Env,
   | 'NODE_ENV'
@@ -36,6 +53,8 @@ type DevEnv = Pick<
   | 'DEV_LOGIN_ENABLED'
   | 'DEV_LOGIN_CODES'
   | 'DEV_OWNER_KEY'
+  | 'LOCAL_TUNNEL_ORIGIN'
+  | 'LOCAL_TUNNEL_USERS'
   | 'TRUST_PROXY'
 >;
 
@@ -212,8 +231,13 @@ export function devLoginRouter(
   if (mode === 'local') {
     // Не локальний запит → 404, як невідомий маршрут.
     router.post('/dev-login', async (req, res) => {
-      if (!isLocalRequest(req)) throw new AppError(404, 'NOT_FOUND');
+      const tunnel = !isLocalRequest(req) && isTunnelRequest(req, env);
+      if (!isLocalRequest(req) && !tunnel) throw new AppError(404, 'NOT_FOUND');
       const { nickname, ownerKey } = bodySchema.parse(req.body);
+      // Через тунель — лише з ключем власника, хоч би під ким входили.
+      if (tunnel && !ownerKeyMatches(env.DEV_OWNER_KEY, ownerKey)) {
+        throw new AppError(403, 'FORBIDDEN');
+      }
       const { userId, deleted } = await devSignIn(deps, req, res, nickname, {
         mode: 'local',
         ownerKey,

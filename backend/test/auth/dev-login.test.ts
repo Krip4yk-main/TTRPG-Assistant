@@ -172,3 +172,37 @@ describe('POST /api/auth/dev-login', () => {
     expect((await post(app, { nickname: 'x'.repeat(33) })).status).toBe(400);
   });
 });
+
+describe('dev-login through the Tailscale tunnel', () => {
+  const TUNNEL = {
+    ...DEV,
+    LOCAL_TUNNEL_ORIGIN: 'https://pc.example.ts.net',
+    LOCAL_TUNNEL_USERS: 'Me@Example.com, friend@example.com',
+  };
+  const viaTunnel = (app: ReturnType<typeof createApp>, body: unknown, login = 'me@example.com') =>
+    post(app, body)
+      .set('X-Forwarded-For', '100.64.0.7')
+      .set('Origin', 'https://pc.example.ts.net')
+      .set('Tailscale-User-Login', login);
+
+  it('signs in only with the owner key, from an allowed Tailscale login and the tunnel origin', async () => {
+    const app = await appWith(TUNNEL);
+    expect((await viaTunnel(app, { nickname: 'Hero' })).status).toBe(403);
+    expect((await viaTunnel(app, { nickname: 'Hero', ownerKey: 'wrong-key!' })).status).toBe(403);
+    expect((await viaTunnel(app, { nickname: 'Hero', ownerKey: 'sekret-key' })).status).toBe(200);
+    // Чужий логін Tailscale чи інша адреса — як невідомий маршрут.
+    expect(
+      (await viaTunnel(app, { nickname: 'Hero', ownerKey: 'sekret-key' }, 'stranger@x.com')).status,
+    ).toBe(404);
+    const otherOrigin = await post(app, { nickname: 'Hero', ownerKey: 'sekret-key' })
+      .set('X-Forwarded-For', '100.64.0.7')
+      .set('Origin', 'https://evil.example')
+      .set('Tailscale-User-Login', 'me@example.com');
+    expect(otherOrigin.status).toBe(404);
+  });
+
+  it('without the tunnel settings a proxied request stays 404 even with the Tailscale header', async () => {
+    const res = await viaTunnel(await appWith(DEV), { nickname: 'Hero', ownerKey: 'sekret-key' });
+    expect(res.status).toBe(404);
+  });
+});

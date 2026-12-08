@@ -105,17 +105,22 @@ export function attachRealtime(
     healthMaxClients = HEALTH_WS_MAX_CLIENTS,
   }: RealtimeOptions = {},
 ): RealtimeHub {
-  const allowedOrigin = originOf(deps.env.PUBLIC_BASE_URL);
+  const allowedOrigins = new Set(
+    [deps.env.PUBLIC_BASE_URL, deps.env.LOCAL_TUNNEL_ORIGIN]
+      .filter((u): u is string => !!u)
+      .map(originOf)
+      .filter((o): o is string => o !== null),
+  );
   const pub = deps.redis.duplicate();
   const sub = deps.redis.duplicate();
 
   const io = new Server(httpServer, {
-    cors: { origin: deps.env.PUBLIC_BASE_URL, credentials: true },
+    cors: { origin: [...allowedOrigins], credentials: true },
     // Захист від cross-site WebSocket hijacking: Origin, якщо є, має збігатися.
     // Відсутній Origin дозволено свідомо (не-браузерні клієнти); автентифікує кука.
     allowRequest: (req, cb) => {
       const origin = req.headers.origin;
-      cb(null, !origin || origin === allowedOrigin);
+      cb(null, !origin || allowedOrigins.has(origin));
     },
     adapter: createAdapter(pub, sub, { key: deps.env.REALTIME_ADAPTER_KEY }),
   });

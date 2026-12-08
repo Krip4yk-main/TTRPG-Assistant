@@ -176,6 +176,7 @@
           "defaultConfiguration": "development",
           "options": {
             "proxyConfig": "proxy.conf.json",
+            "allowedHosts": [".ts.net"],
             "prebundle": { "exclude": ["@nri/shared"] }
           }
         },
