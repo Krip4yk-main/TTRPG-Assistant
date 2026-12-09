@@ -12,6 +12,8 @@ import {
   createGame,
   getGameView,
   listMyGames,
+  myGamesHistory,
+  myGamesOverview,
   resolveViewer,
   transitionGame,
   updateGame,
@@ -42,6 +44,13 @@ export function gamesRouter(deps: AppDeps): Router {
   });
   router.get('/mine', auth, requireActive, async (req, res) => {
     res.json(await listMyGames(deps, req.user!.userId));
+  });
+  // Сторінками (План 77): поточні — усі, завершені й скасовані — сторінками.
+  router.get('/mine/overview', auth, requireActive, async (req, res) => {
+    res.json(await myGamesOverview(deps, req.user!.userId));
+  });
+  router.get('/mine/history', auth, requireActive, async (req, res) => {
+    res.json(await myGamesHistory(deps, req.user!.userId, req.query));
   });
   router.get('/:id', async (req, res) => {
     const viewer = await resolveViewer(deps, req.user);

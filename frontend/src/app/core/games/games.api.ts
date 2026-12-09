@@ -10,7 +10,9 @@ import type {
   GameViewDto,
   MyDeadGameDto,
   MyDeadGamesDto,
-  MyGameCardDto,
+  FinishedGameStatus,
+  MyGamesOverviewDto,
+  MyGamesPageDto,
   PauseInput,
   ResumeInput,
   ScheduleRuleInput,
@@ -48,9 +50,19 @@ export class GamesApi {
     return this.http.post<SearchGmsDto>('/api/games/search/gms', input);
   }
 
-  /** «Мої ігри» майстра: картки з кількістю учасників і нових заявок. */
-  mine(): Observable<MyGameCardDto[]> {
-    return this.http.get<MyGameCardDto[]>('/api/games/mine');
+  /**
+   * «Мої ігри» майстра: картки з кількістю учасників і нових заявок. Поточні — усі, завершені й
+   * скасовані — перша сторінка (План 77).
+   */
+  mine(): Observable<MyGamesOverviewDto> {
+    return this.http.get<MyGamesOverviewDto>('/api/games/mine/overview');
+  }
+
+  /** Наступна сторінка минулих ігор майстра статусу `status`. */
+  mineHistory(status: FinishedGameStatus, before: number): Observable<MyGamesPageDto> {
+    return this.http.get<MyGamesPageDto>('/api/games/mine/history', {
+      params: { status, before },
+    });
   }
 
   /** Нове правило розкладу кампанії (майбутні сесії з правила перебудовуються). */

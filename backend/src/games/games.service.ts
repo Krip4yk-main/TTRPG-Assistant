@@ -9,7 +9,9 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   notExists,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -35,7 +37,13 @@ import {
   isRestrictedGame,
   isSeriesKind,
   meetsAgeRating,
+  FINISHED_GAME_STATUSES,
+  type FinishedGameStatus,
+  MY_GAMES_PAGE,
   type MyGameCardDto,
+  type MyGamesOverviewDto,
+  type MyGamesPageDto,
+  myGamesHistoryQuerySchema,
   pauseInputSchema,
   type RestrictedGameDto,
   resumeInputSchema,
@@ -1509,8 +1517,76 @@ async function blockMarks(
 
 /** «Мої ігри»: усі ігри майстра в усіх статусах. */
 export async function listMyGames(deps: AppDeps, userId: number): Promise<MyGameCardDto[]> {
+  return myGameCards(deps, userId, await loadGames(deps, eq(games.gmUserId, userId)));
+}
+
+/** Сторінка минулих ігор майстра одного статусу, новіші першими (на одну більше — чи є далі). */
+async function myFinishedGames(
+  deps: AppDeps,
+  userId: number,
+  status: FinishedGameStatus,
+  before: number | undefined,
+): Promise<{ loaded: Loaded[]; next: number | null }> {
+  const loaded = await loadGames(
+    deps,
+    and(
+      eq(games.gmUserId, userId),
+      eq(games.status, status),
+      before === undefined ? undefined : lt(games.id, before),
+    ),
+    [desc(games.id)],
+    MY_GAMES_PAGE + 1,
+  );
+  const more = loaded.length > MY_GAMES_PAGE;
+  if (more) loaded.pop();
+  return { loaded, next: more ? loaded.at(-1)!.row.id : null };
+}
+
+/**
+ * «Мої ігри» майстра (План 77): поточні — усі (з ними працюють щодня); завершені й скасовані —
+ * перша сторінка кожного статусу, курсори й повні лічильники.
+ */
+export async function myGamesOverview(deps: AppDeps, userId: number): Promise<MyGamesOverviewDto> {
+  const [counts, live, ...pages] = await Promise.all([
+    deps.db
+      .select({ status: games.status, n: count() })
+      .from(games)
+      .where(and(eq(games.gmUserId, userId), inArray(games.status, [...FINISHED_GAME_STATUSES])))
+      .groupBy(games.status),
+    loadGames(
+      deps,
+      and(eq(games.gmUserId, userId), notInArray(games.status, [...FINISHED_GAME_STATUSES])),
+    ),
+    ...FINISHED_GAME_STATUSES.map((s) => myFinishedGames(deps, userId, s, undefined)),
+  ]);
+  const totals: MyGamesOverviewDto['totals'] = {};
+  for (const c of counts) totals[c.status as FinishedGameStatus] = c.n;
+  const more: MyGamesOverviewDto['more'] = {};
+  FINISHED_GAME_STATUSES.forEach((s, i) => {
+    const next = pages[i]!.next;
+    if (next !== null) more[s] = next;
+  });
+  const loaded = [...live, ...pages.flatMap((p) => p.loaded)];
+  return { items: await myGameCards(deps, userId, loaded), more, totals };
+}
+
+/** Наступна сторінка минулих ігор майстра статусу `status` — старіші за `before`. */
+export async function myGamesHistory(
+  deps: AppDeps,
+  userId: number,
+  query: unknown,
+): Promise<MyGamesPageDto> {
+  const { status, before } = myGamesHistoryQuerySchema.parse(query);
+  const page = await myFinishedGames(deps, userId, status, before);
+  return { items: await myGameCards(deps, userId, page.loaded), nextCursor: page.next };
+}
+
+async function myGameCards(
+  deps: AppDeps,
+  userId: number,
+  loaded: Loaded[],
+): Promise<MyGameCardDto[]> {
   const now = new Date();
-  const loaded = await loadGames(deps, eq(games.gmUserId, userId));
   if (loaded.length === 0) return [];
   const pending = await deps.db
     .select({ gameId: gameApplications.gameId, n: count() })

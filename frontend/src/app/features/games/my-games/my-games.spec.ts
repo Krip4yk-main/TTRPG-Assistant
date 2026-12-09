@@ -118,9 +118,10 @@ describe('MyGames', () => {
     fixture = TestBed.createComponent(MyGames);
     el = fixture.nativeElement as HTMLElement;
     await settle();
-    http
-      .expectOne('/api/games/mine')
-      .flush([
+    http.expectOne('/api/games/mine/overview').flush({
+      more: { finished: 4 },
+      totals: { finished: 3 },
+      items: [
         card(1, 'draft'),
         { ...card(2, 'recruiting'), pendingApplications: 3 },
         { ...card(3, 'started'), memberCount: 2, seen: 'updated' },
@@ -129,7 +130,8 @@ describe('MyGames', () => {
         { ...card(6, 'recruiting'), staleness: 'stale' },
         { ...card(7, 'started'), staleness: 'dead', suspicious: true },
         { ...card(8, 'started'), suspicious: true },
-      ]);
+      ],
+    });
     await settle();
   });
 
@@ -138,6 +140,22 @@ describe('MyGames', () => {
     TestBed.inject(ViewsService).flush();
     http.match('/api/me/views').forEach((r) => r.flush(null));
     http.verify();
+  });
+  it('finished games come page by page from the server; the count is the full one', async () => {
+    const group = () => el.querySelector<HTMLElement>('section.group[data-status="finished"]')!;
+    expect(group().querySelector('.count')!.textContent).toContain('3');
+    group().querySelector<HTMLButtonElement>('nri-load-more button')!.click();
+    const req = http.expectOne(
+      (r) => r.url === '/api/games/mine/history' && r.params.get('before') === '4',
+    );
+    expect(req.request.params.get('status')).toBe('finished');
+    req.flush({
+      items: [card(3, 'finished'), card(2, 'finished')].map((c, i) => ({ ...c, id: 40 - i })),
+      nextCursor: null,
+    });
+    await settle();
+    expect(group().querySelectorAll('li')).toHaveLength(3);
+    expect(group().querySelector('nri-load-more')).toBeNull();
   });
 
   it('shows the «updated» badge and marks the game viewed', () => {
@@ -224,7 +242,9 @@ describe('MyGames', () => {
     expect(article(2).querySelector('.status')!.textContent).toContain('games.status.cancelled');
     expect(actions(2)).toEqual([]);
     // Лічильники картки (учасники, нові заявки) беремо з сервера після переходу.
-    http.expectOne('/api/games/mine').flush([card(2, 'cancelled')]);
+    http
+      .expectOne('/api/games/mine/overview')
+      .flush({ items: [card(2, 'cancelled')], more: {}, totals: {} });
     await settle();
     expect(article(2).querySelector('.pending-count')).toBeNull();
     expect(article(1)).toBeNull();
@@ -275,7 +295,9 @@ describe('MyGames', () => {
     // Картка оновлюється з відповіді переходу разом із вікном найближчої сесії.
     const patched = fixture.componentInstance['games']()!.find((g) => g.id === 5)!;
     expect(patched).toMatchObject({ status: 'started', nextSessionWindowMinutes: 90 });
-    http.expectOne('/api/games/mine').flush([{ ...card(5, 'started'), memberCount: 2 }]);
+    http
+      .expectOne('/api/games/mine/overview')
+      .flush({ items: [{ ...card(5, 'started'), memberCount: 2 }], more: {}, totals: {} });
     await settle();
   });
 
@@ -297,7 +319,9 @@ describe('MyGames', () => {
     expect(open.mock.calls[1]![0]).toBe(PinTimeDialog);
     expect(open.mock.calls[1]![1].data).toEqual({ sessionId: 77, viewerTimezone: 'Europe/Kyiv' });
     await vi.waitFor(() => expect(el.textContent).toContain('games.my.pinned.start'));
-    http.expectOne('/api/games/mine').flush([{ ...card(5, 'recruiting'), memberCount: 2 }]);
+    http
+      .expectOne('/api/games/mine/overview')
+      .flush({ items: [{ ...card(5, 'recruiting'), memberCount: 2 }], more: {}, totals: {} });
     await settle();
   });
 
@@ -379,7 +403,9 @@ describe('MyGames', () => {
       await settle();
       expect(article(7).querySelector('.status')!.textContent).toContain('games.status.finished');
       expect(flags(7)).toEqual([]);
-      http.expectOne('/api/games/mine').flush([card(7, 'finished')]);
+      http
+        .expectOne('/api/games/mine/overview')
+        .flush({ items: [card(7, 'finished')], more: {}, totals: {} });
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(el.textContent).toContain('games.dead.done.close');
@@ -396,7 +422,9 @@ describe('MyGames', () => {
         fixture.detectChanges();
         expect(el.textContent).toContain('errors.GAME_INVALID_TRANSITION');
       });
-      http.expectOne('/api/games/mine').flush([card(6, 'cancelled')]);
+      http
+        .expectOne('/api/games/mine/overview')
+        .flush({ items: [card(6, 'cancelled')], more: {}, totals: {} });
       await settle();
       expect(flags(6)).toEqual([]);
     });
@@ -428,7 +456,9 @@ describe('MyGames', () => {
       expect(article(11).querySelector('.status')!.textContent).toContain('games.status.paused');
       expect(actions(11)).toEqual(['resume', 'edit', 'recruit', 'finish', 'cancel']);
       expect(el.textContent).toContain('games.pause.done.pause');
-      http.expectOne('/api/games/mine').flush([campaign(11, 'paused')]);
+      http
+        .expectOne('/api/games/mine/overview')
+        .flush({ items: [campaign(11, 'paused')], more: {}, totals: {} });
       await settle();
     });
 
@@ -451,7 +481,9 @@ describe('MyGames', () => {
       );
       expect(article(12).querySelector('.status')!.textContent).toContain('games.status.started');
       expect(el.textContent).toContain('games.pause.done.recruit');
-      http.expectOne('/api/games/mine').flush([campaign(12, 'started')]);
+      http
+        .expectOne('/api/games/mine/overview')
+        .flush({ items: [campaign(12, 'started')], more: {}, totals: {} });
       await settle();
     });
 
@@ -462,7 +494,9 @@ describe('MyGames', () => {
       await settle();
       http.expectOne('/api/games/13/finish').flush(campaign(13, 'finished'));
       await settle();
-      http.expectOne('/api/games/mine').flush([campaign(13, 'finished')]);
+      http
+        .expectOne('/api/games/mine/overview')
+        .flush({ items: [campaign(13, 'finished')], more: {}, totals: {} });
       await settle();
       expect(actions(13)).toEqual([]);
     });

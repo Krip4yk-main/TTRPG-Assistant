@@ -11,12 +11,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+  FINISHED_GAME_STATUSES,
   GAME_TEXT_FIELDS,
   isRestrictedGame,
+  type FinishedGameStatus,
   type GameAction,
   type GameStatus,
   type GameTextField,
   type MyGameCardDto,
+  type MyGamesOverviewDto,
 } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
@@ -39,6 +42,12 @@ import { openPauseDialog, openResumeDialog, resumedNoticeKey } from '../pause/pa
 import { viewerTimeZone } from '../../../core/i18n/dates';
 import { openPinTime } from '../../scheduling/pin-time-dialog/open-pin-time';
 import { Slot } from '../../../theming/slot';
+import { LoadMore, type LoadMoreState } from '../../../shared/load-more/load-more';
+import {
+  type StatusCursors,
+  mergeOverview,
+  withCursor,
+} from '../../../shared/load-more/status-pages';
 import type { SlotLinkAction, SlotOutputEvent } from '../../../theming/slots';
 
 /** Дії заголовка сторінки. */
@@ -108,7 +117,7 @@ interface Message {
  */
 @Component({
   selector: 'nri-my-games',
-  imports: [RouterLink, MatButtonModule, TranslatePipe, Slot],
+  imports: [RouterLink, MatButtonModule, TranslatePipe, Slot, LoadMore],
   templateUrl: './my-games.html',
   styleUrl: './my-games.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -151,6 +160,66 @@ export class MyGames {
     })).filter((g) => g.rows.length > 0);
   });
 
+  /** Завершені й скасовані ігри — сторінками з сервера (План 77): курсори, стан, повні лічильники. */
+  private readonly cursors = signal<StatusCursors<FinishedGameStatus>>({});
+  private readonly moreStates = signal<Partial<Record<string, LoadMoreState>>>({});
+  private readonly totals = signal<StatusCursors<FinishedGameStatus>>({});
+
+  protected total(group: Group): number {
+    const s = group.status;
+    return isFinishedGame(s)
+      ? Math.max(this.totals()[s] ?? 0, group.rows.length)
+      : group.rows.length;
+  }
+
+  protected hasMore(group: Group): boolean {
+    const s = group.status;
+    return isFinishedGame(s) && this.cursors()[s] !== undefined;
+  }
+
+  protected moreState(group: Group): LoadMoreState {
+    return this.moreStates()[group.status] ?? 'idle';
+  }
+
+  /** Наступна сторінка минулих ігор групи. */
+  protected async more(group: Group): Promise<void> {
+    const s = group.status;
+    const before = isFinishedGame(s) ? this.cursors()[s] : undefined;
+    if (!isFinishedGame(s) || before === undefined || this.moreStates()[s] === 'loading') return;
+    this.moreStates.update((m) => ({ ...m, [s]: 'loading' }));
+    try {
+      const page = await firstValueFrom(this.api.mineHistory(s, before));
+      this.games.update((list) => {
+        const known = new Set((list ?? []).map((g) => g.id));
+        return [...(list ?? []), ...page.items.filter((g) => !known.has(g.id))];
+      });
+      this.seen.track(page.items);
+      this.cursors.update((m) => withCursor(m, s, page.nextCursor));
+      this.moreStates.update((m) => ({ ...m, [s]: 'idle' }));
+    } catch (err) {
+      const unauthenticated = toApiError(err).code === 'UNAUTHENTICATED';
+      this.moreStates.update((m) => ({ ...m, [s]: unauthenticated ? 'idle' : 'error' }));
+    }
+  }
+
+  /** Свіжий огляд: довантажені старіші сторінки минулих ігор лишаються. */
+  private apply(fresh: MyGamesOverviewDto): void {
+    const { items, cursors } = mergeOverview(
+      this.games(),
+      this.cursors(),
+      fresh,
+      FINISHED_GAME_STATUSES,
+      (g) => g.status,
+    );
+    this.games.set(items);
+    this.cursors.set(cursors);
+    this.totals.set(fresh.totals);
+  }
+
+  private fetchOverview(): Promise<MyGamesOverviewDto> {
+    return firstValueFrom(this.api.mine());
+  }
+
   /** Швидкий перехід до групи: прокрутка й фокус на її заголовок. */
   protected jump(status: GameStatus): void {
     const h = this.host.nativeElement.querySelector<HTMLElement>(`#my-games-${status}`);
@@ -165,9 +234,9 @@ export class MyGames {
   protected async load(): Promise<void> {
     this.loadFailed.set(false);
     try {
-      const games = await firstValueFrom(this.api.mine());
-      this.games.set(games);
-      this.seen.track(games);
+      const fresh = await this.fetchOverview();
+      this.apply(fresh);
+      this.seen.track(fresh.items);
     } catch (err) {
       if (toApiError(err).code !== 'UNAUTHENTICATED') this.loadFailed.set(true);
     }
@@ -176,7 +245,7 @@ export class MyGames {
   /** Тихе оновлення карток; помилка лишає наявний список. */
   private async refresh(): Promise<void> {
     try {
-      this.games.set(await firstValueFrom(this.api.mine()));
+      this.apply(await this.fetchOverview());
     } catch {
       // Список уже показано; лічильники оновляться при наступному відкритті.
     }
@@ -384,4 +453,8 @@ export class MyGames {
     });
     void this.refresh();
   }
+}
+
+function isFinishedGame(s: GameStatus): s is FinishedGameStatus {
+  return (FINISHED_GAME_STATUSES as readonly GameStatus[]).includes(s);
 }

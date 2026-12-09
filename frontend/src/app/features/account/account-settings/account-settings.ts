@@ -259,7 +259,7 @@ export class AccountSettings {
     if (this.hasGmGames() !== null || this.checkingGames) return;
     this.checkingGames = true;
     try {
-      const mine = await firstValueFrom(this.gamesApi.mine());
+      const { items: mine } = await firstValueFrom(this.gamesApi.mine());
       this.hasGmGames.set(
         mine.some((g) => ['draft', 'recruiting', 'started', 'paused'].includes(g.status)),
       );

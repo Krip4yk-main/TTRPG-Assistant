@@ -492,6 +492,40 @@ export interface GameCardDto {
 }
 
 /** Картка «Мої ігри» (`GET /api/games/mine`, лише майстру): склад і нові заявки. */
+/** Минулі ігри майстра — архів, що росте: «Мої ігри» віддають його сторінками (План 77). */
+export const FINISHED_GAME_STATUSES = [
+  'finished',
+  'cancelled',
+] as const satisfies readonly GameStatus[];
+export type FinishedGameStatus = (typeof FINISHED_GAME_STATUSES)[number];
+/** Сторінка минулих ігор одного статусу в «Моїх іграх» майстра. */
+export const MY_GAMES_PAGE = 12;
+
+/**
+ * `GET /api/games/mine/overview`: поточні ігри майстра (чернетки, набір, триває, пауза) — усі;
+ * завершені й скасовані — перша сторінка кожного; `more` — курсор далі, `totals` — скільки всього.
+ */
+export interface MyGamesOverviewDto {
+  items: MyGameCardDto[];
+  more: Partial<Record<FinishedGameStatus, number>>;
+  totals: Partial<Record<FinishedGameStatus, number>>;
+}
+
+/** `GET /api/games/mine/history?status=&before=`. */
+export interface MyGamesPageDto {
+  items: MyGameCardDto[];
+  nextCursor: number | null;
+}
+
+export const myGamesHistoryQuerySchema = z.object({
+  status: z.enum(FINISHED_GAME_STATUSES),
+  before: z
+    .string()
+    .regex(/^[1-9]\d{0,15}$/)
+    .transform(Number)
+    .optional(),
+});
+
 export interface MyGameCardDto extends GameCardDto {
   /** Дата старту (перша сесія правила, ISO UTC); `null` — чернетка, дату ще не визначено. */
   startsAt: string | null;

@@ -86,7 +86,9 @@ describe('AccountSettings nickname', () => {
     http
       .match('/api/me/tour')
       .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
-    http.match('/api/games/mine').forEach((r) => r.flush([]));
+    http
+      .match('/api/games/mine/overview')
+      .forEach((r) => r.flush({ items: [], more: {}, totals: {} }));
     http.verify();
     vi.restoreAllMocks();
   });
@@ -313,7 +315,9 @@ describe('AccountSettings nickname', () => {
       // Той самий пояс — нічого зберігати, кнопки немає.
       expect(el.querySelector('.tz-actions button[type="submit"]')).toBeNull();
       await typeTz('Europe/Berlin');
-      http.expectOne('/api/games/mine').flush([{ id: 1, status: 'recruiting' }] as never);
+      http
+        .expectOne('/api/games/mine/overview')
+        .flush({ items: [{ id: 1, status: 'recruiting' }] as never, more: {}, totals: {} });
       await fixture.whenStable();
       fixture.detectChanges();
       const sessions = el.querySelector<HTMLButtonElement>('.keep-sessions button')!;
@@ -352,7 +356,7 @@ describe('AccountSettings nickname', () => {
     it('not a GM of any game — only the calendar toggle; both off — saved without a warning', async () => {
       fixture.detectChanges();
       await typeTz('Europe/Berlin');
-      http.expectOne('/api/games/mine').flush([]);
+      http.expectOne('/api/games/mine/overview').flush({ items: [], more: {}, totals: {} });
       await fixture.whenStable();
       fixture.detectChanges();
       expect(el.querySelector('.keep-calendar')).not.toBeNull();
@@ -470,7 +474,9 @@ describe('AccountSettings Discord identity', () => {
     http
       .match('/api/me/tour')
       .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
-    http.match('/api/games/mine').forEach((r) => r.flush([]));
+    http
+      .match('/api/games/mine/overview')
+      .forEach((r) => r.flush({ items: [], more: {}, totals: {} }));
     http.verify();
   });
 
@@ -587,7 +593,9 @@ describe('AccountSettings staff Telegram', () => {
     http
       .match('/api/me/tour')
       .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
-    http.match('/api/games/mine').forEach((r) => r.flush([]));
+    http
+      .match('/api/games/mine/overview')
+      .forEach((r) => r.flush({ items: [], more: {}, totals: {} }));
     http.verify();
   });
 
@@ -663,7 +671,9 @@ describe('AccountSettings — removing the account', () => {
     http
       .match('/api/me/tour')
       .forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
-    http.match('/api/games/mine').forEach((r) => r.flush([]));
+    http
+      .match('/api/games/mine/overview')
+      .forEach((r) => r.flush({ items: [], more: {}, totals: {} }));
     http.verify();
   });
 
