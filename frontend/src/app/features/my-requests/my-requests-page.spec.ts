@@ -49,6 +49,8 @@ const data: MyRequestsDto = {
     },
   ],
   appealsCount: 1,
+  complaintsTotal: 2,
+  testerReportsTotal: 1,
 };
 
 describe('MyRequestsPage («Мої звернення»)', () => {
@@ -112,6 +114,43 @@ describe('MyRequestsPage («Мої звернення»)', () => {
     const { el } = await open('/my-requests?complaint=7');
     expect(el.querySelector('[data-complaint="7"]')!.classList).toContain('focused');
     expect(el.querySelector('[data-complaint="8"]')!.classList).not.toContain('focused');
+  });
+});
+
+describe('MyRequestsPage — long lists', () => {
+  let http: HttpTestingController;
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'my-requests', component: MyRequestsPage }]),
+        provideTranslateService(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => {
+    http.match('/api/me');
+    http.verify();
+  });
+
+  it('an old request from a notification: more pages are read until it is found', async () => {
+    TestBed.inject(AuthStore).setMe({ id: 1, timezone: 'Europe/Kyiv' } as never);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/my-requests?complaint=3', MyRequestsPage);
+    http.expectOne('/api/me/requests').flush({ ...data, complaintsMore: 7, complaintsTotal: 3 });
+    const req = await vi.waitFor(() =>
+      http.expectOne((r) => r.url === '/api/me/requests/complaints'),
+    );
+    expect(req.request.params.get('before')).toBe('7');
+    req.flush({ items: [{ ...data.complaints[0]!, id: 3 }], nextCursor: null });
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      const el = harness.routeNativeElement!;
+      expect(el.querySelector('[data-complaint="3"]')!.classList).toContain('focused');
+      expect(el.querySelector('nri-load-more')).toBeNull();
+    });
   });
 });
 

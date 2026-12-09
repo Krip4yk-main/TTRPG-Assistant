@@ -13,7 +13,7 @@ import {
   updateUiPrefsSchema,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
-import { myRequests } from './my-requests.service.js';
+import { myComplaintsPage, myRequests, myTesterReportsPage } from './my-requests.service.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { clearSessionCookie } from '../auth/session.service.js';
 import { authIdentities } from '../db/schema/index.js';
@@ -63,6 +63,13 @@ export function usersRouter(deps: AppDeps): Router {
   );
 
   // «Мої звернення» (План 63): свої скарги й відгуки про сайт з відповідями адміністрації.
+  // Наступні сторінки звернень (План 77).
+  router.get('/requests/complaints', auth, async (req, res) => {
+    res.json(await myComplaintsPage(deps, req.user!.userId, req.query));
+  });
+  router.get('/requests/tester-reports', auth, async (req, res) => {
+    res.json(await myTesterReportsPage(deps, req.user!.userId, req.query));
+  });
   router.get('/requests', auth, async (req, res) => {
     res.json(await myRequests(deps, req.user!.userId));
   });

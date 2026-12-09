@@ -106,6 +106,14 @@ export class AdminApi {
     return this.http.get<AdminUserDto>(`/api/admin/users/${encodeURIComponent(publicId)}`);
   }
 
+  /** Наступна сторінка скарг на людину (картка користувача, План 77). */
+  userComplaints(publicId: string, before: number): Observable<AdminPageDto<ComplaintDto>> {
+    return this.http.get<AdminPageDto<ComplaintDto>>(
+      `/api/admin/users/${encodeURIComponent(publicId)}/complaints`,
+      { params: { before } },
+    );
+  }
+
   impose(publicId: string, input: SanctionInput): Observable<SanctionDto> {
     return this.http.post<SanctionDto>(
       `/api/admin/users/${encodeURIComponent(publicId)}/sanctions`,

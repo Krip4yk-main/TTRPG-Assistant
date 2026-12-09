@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { ADMIN_USER_COMPLAINTS_PAGE, MY_REQUESTS_PAGE } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
   complaints,
@@ -164,5 +165,58 @@ describe('GET /api/me/requests and hasRequests', () => {
     const after = await call('get', '/api/me/requests', rep.cookie);
     expect(after.body.complaints[0].targetUser.nickname).toBeNull();
     expect((await call('get', '/api/me/requests', undefined)).status).toBe(401);
+  });
+
+  it('long lists come page by page: totals, a cursor and no repeats', async () => {
+    const rep = await user('Rep');
+    const target = await user('Target');
+    for (let i = 0; i < MY_REQUESTS_PAGE + 4; i++) await complaint(rep.id, target.id);
+    await testerReport(rep.id);
+    const res = await call('get', '/api/me/requests', rep.cookie);
+    expect(res.body.complaints).toHaveLength(MY_REQUESTS_PAGE);
+    expect(res.body.complaintsTotal).toBe(MY_REQUESTS_PAGE + 4);
+    expect(res.body.testerReportsTotal).toBe(1);
+    expect(res.body.testerReportsMore).toBeUndefined();
+    const next = await call(
+      'get',
+      `/api/me/requests/complaints?before=${res.body.complaintsMore}`,
+      rep.cookie,
+    );
+    expect(next.status).toBe(200);
+    expect(next.body.items).toHaveLength(4);
+    expect(next.body.nextCursor).toBeNull();
+    const ids = [...res.body.complaints, ...next.body.items].map((c: { id: number }) => c.id);
+    expect(new Set(ids).size).toBe(MY_REQUESTS_PAGE + 4);
+    expect(
+      (await call('get', '/api/me/requests/tester-reports?before=1', rep.cookie)).body,
+    ).toEqual({ items: [], nextCursor: null });
+    expect((await call('get', '/api/me/requests/complaints', rep.cookie)).status).toBe(400);
+    expect((await call('get', '/api/me/requests/complaints?before=1', undefined)).status).toBe(401);
+  });
+});
+
+describe('admin user card — complaints page by page', () => {
+  it('the card has the first page and a cursor; the next page continues without repeats', async () => {
+    const mod = await user('Mod', 'moderator');
+    const rep = await user('Rep');
+    const target = await user('Target');
+    for (let i = 0; i < ADMIN_USER_COMPLAINTS_PAGE + 3; i++) await complaint(rep.id, target.id);
+    const card = await call('get', `/api/admin/users/${target.publicId}`, mod.cookie);
+    expect(card.status).toBe(200);
+    expect(card.body.complaints).toHaveLength(ADMIN_USER_COMPLAINTS_PAGE);
+    const next = await call(
+      'get',
+      `/api/admin/users/${target.publicId}/complaints?before=${card.body.complaintsMore}`,
+      mod.cookie,
+    );
+    expect(next.status).toBe(200);
+    expect(next.body.items).toHaveLength(3);
+    expect(next.body.nextCursor).toBeNull();
+    const ids = [...card.body.complaints, ...next.body.items].map((c: { id: number }) => c.id);
+    expect(new Set(ids).size).toBe(ADMIN_USER_COMPLAINTS_PAGE + 3);
+    expect(
+      (await call('get', `/api/admin/users/${target.publicId}/complaints?before=1`, rep.cookie))
+        .status,
+    ).toBe(403);
   });
 });

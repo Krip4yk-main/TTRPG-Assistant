@@ -26,7 +26,7 @@
       <section class="group" aria-labelledby="my-complaints-title">
         <h2 id="my-complaints-title">
           {{ 'myRequests.complaints' | translate }}
-          <span class="count">({{ d.complaints.length }})</span>
+          <span class="count">({{ d.complaintsTotal }})</span>
         </h2>
         <ul class="list">
           @for (c of d.complaints; track c.id) {
@@ -81,6 +81,14 @@
             </li>
           }
         </ul>
+        @if (d.complaintsMore !== undefined || moreState().complaints === 'error') {
+          <nri-load-more
+            class="more"
+            [state]="moreState().complaints ?? 'idle'"
+            labelKey="search.loadMore"
+            (more)="more('complaints')"
+          />
+        }
       </section>
     }
 
@@ -88,7 +96,7 @@
       <section class="group" aria-labelledby="my-reports-title">
         <h2 id="my-reports-title">
           {{ 'myRequests.reports' | translate }}
-          <span class="count">({{ d.testerReports.length }})</span>
+          <span class="count">({{ d.testerReportsTotal }})</span>
         </h2>
         <ul class="list">
           @for (r of d.testerReports; track r.id) {
@@ -124,6 +132,14 @@
             </li>
           }
         </ul>
+        @if (d.testerReportsMore !== undefined || moreState().testerReports === 'error') {
+          <nri-load-more
+            class="more"
+            [state]="moreState().testerReports ?? 'idle'"
+            labelKey="search.loadMore"
+            (more)="more('testerReports')"
+          />
+        }
       </section>
     }
   } @else {

@@ -181,6 +181,9 @@
             <li class="nri-muted">{{ 'admin.users.noComplaints' | translate }}</li>
           }
         </ul>
+        @if (u.complaintsMore !== undefined || complaintsMore() === 'error') {
+          <nri-load-more class="more" [state]="complaintsMore()" (more)="moreComplaints()" />
+        }
       </section>
 
       <section class="block" aria-labelledby="user-leave-notes">

@@ -2,13 +2,24 @@ import { Router } from 'express';
 import type { AppDeps } from '../app.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
-import { appealMySanction, countVisibleAppeals, decideAppeal, listAppeals } from './appeals.service.js';
+import {
+  appealMySanction,
+  countVisibleAppeals,
+  decideAppeal,
+  listAppeals,
+} from './appeals.service.js';
 import { countVisibleComplaints, type StaffViewer } from './complaints.service.js';
 import { countOpenTextAlerts } from '../text-guard/text-alerts.service.js';
 import { removeGameContent, restoreGameContent } from './game-content.js';
 import { requireStaff } from './permissions.js';
 import { cancelRating, hideRatingText, listRatings } from './ratings-moderation.js';
-import { adminUserCard, changeRole, searchUsers, transferOwner } from './roles.service.js';
+import {
+  adminUserCard,
+  adminUserComplaints,
+  changeRole,
+  searchUsers,
+  transferOwner,
+} from './roles.service.js';
 
 const viewerOf = (req: { user?: { userId: number; role: StaffViewer['role'] } }): StaffViewer => ({
   userId: req.user!.userId,
@@ -73,6 +84,11 @@ export function adminRouter(deps: AppDeps): Router {
 
   router.get('/users', ...mod, async (req, res) => {
     res.json(await searchUsers(deps, viewerOf(req), req.query));
+  });
+  router.get('/users/:publicId/complaints', ...mod, async (req, res) => {
+    res.json(
+      await adminUserComplaints(deps, viewerOf(req), String(req.params.publicId), req.query),
+    );
   });
   router.get('/users/:publicId', ...mod, async (req, res) => {
     res.json(await adminUserCard(deps, viewerOf(req), String(req.params.publicId)));

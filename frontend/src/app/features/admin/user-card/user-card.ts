@@ -24,6 +24,7 @@ import { DialogConflict } from '../dialog-conflict';
 import { openSanctionDialog, openTextDialog } from '../dialogs';
 import { AdminUserAchievements } from './user-achievements/admin-user-achievements';
 import { AdminUserRef } from '../user-ref/user-ref';
+import { LoadMore, type LoadMoreState } from '../../../shared/load-more/load-more';
 
 /**
  * Стан санкції для показу. Строк минув — задача ставить `liftedAt = endsAt` без діяча;
@@ -50,6 +51,7 @@ export function sanctionState(s: SanctionDto): 'active' | 'lifted' | 'expired' {
     AdminDatePipe,
     AdminUserAchievements,
     AdminUserRef,
+    LoadMore,
   ],
   templateUrl: './user-card.html',
   styleUrls: ['../admin-list.less', './user-card.less'],
@@ -64,6 +66,33 @@ export class AdminUserCard {
   readonly publicId = input.required<string>();
 
   protected readonly user = signal<AdminUserDto | null>(null);
+  /** Довантаження скарг на людину (План 77). */
+  protected readonly complaintsMore = signal<LoadMoreState>('idle');
+
+  protected async moreComplaints(): Promise<void> {
+    const u = this.user();
+    if (!u || u.complaintsMore === undefined || this.complaintsMore() === 'loading') return;
+    const seq = this.seq;
+    this.complaintsMore.set('loading');
+    try {
+      const page = await firstValueFrom(this.api.userComplaints(u.publicId, u.complaintsMore));
+      if (seq !== this.seq) return;
+      this.user.update((cur) => {
+        if (!cur) return cur;
+        const known = new Set(cur.complaints.map((c) => c.id));
+        const next: AdminUserDto = {
+          ...cur,
+          complaints: [...cur.complaints, ...page.items.filter((c) => !known.has(c.id))],
+        };
+        if (page.nextCursor === null) delete next.complaintsMore;
+        else next.complaintsMore = page.nextCursor;
+        return next;
+      });
+      this.complaintsMore.set('idle');
+    } catch {
+      if (seq === this.seq) this.complaintsMore.set('error');
+    }
+  }
   protected readonly state = signal<'loading' | 'ready' | 'notFound' | 'error'>('loading');
   protected readonly notice = signal<string | null>(null);
   private seq = 0;
@@ -156,6 +185,7 @@ export class AdminUserCard {
       const u = await firstValueFrom(this.api.user(publicId));
       if (seq !== this.seq) return;
       this.user.set(u);
+      this.complaintsMore.set('idle');
       this.state.set('ready');
     } catch (err) {
       if (seq !== this.seq) return;

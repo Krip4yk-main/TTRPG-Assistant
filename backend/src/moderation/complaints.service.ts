@@ -12,6 +12,7 @@ import {
   type ComplaintDto,
   type ComplaintStatus,
   type GameContentDto,
+  ADMIN_USER_COMPLAINTS_PAGE,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -567,19 +568,23 @@ export async function complaintsAboutUser(
   db: DbLike,
   viewer: StaffViewer,
   userId: number,
-  limit = 100,
-): Promise<ComplaintDto[]> {
+  before?: number,
+): Promise<{ items: ComplaintDto[]; next: number | null }> {
   const rows = await baseQuery(db)
     .where(
       and(
         visibleWhere(viewer.role),
         sql`(${complaints.targetUserId} = ${userId} OR ${games.gmUserId} = ${userId})`,
+        before === undefined ? undefined : lt(complaints.id, before),
       ),
     )
     .orderBy(desc(complaints.id))
-    .limit(limit);
+    .limit(ADMIN_USER_COMPLAINTS_PAGE + 1);
+  const more = rows.length > ADMIN_USER_COMPLAINTS_PAGE;
+  if (more) rows.pop();
   const seeReporters = ROLE_RANK[viewer.role] >= ROLE_RANK.admin;
-  return rows.map((r) =>
+  const items = rows.map((r) =>
     toComplaintDto(r, { showReporter: seeReporters && !isSubject(r, viewer.userId) }),
   );
+  return { items, next: more ? items.at(-1)!.id : null };
 }

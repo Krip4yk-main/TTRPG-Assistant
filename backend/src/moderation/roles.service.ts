@@ -19,14 +19,17 @@ import {
 } from 'drizzle-orm';
 import {
   adminUsersQuerySchema,
+  myRequestsPageQuerySchema,
   ownerTransferSchema,
   roleChangeSchema,
+  type AdminPageDto,
   type AdminUserDto,
   type AdminUserListItemDto,
   type AdminUserRoleFilter,
   type AdminUserSort,
   type AdminUserStateFilter,
   type AdminUsersPageDto,
+  type ComplaintDto,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { evictUserSessionCache } from '../auth/session.service.js';
@@ -201,6 +204,7 @@ export async function adminUserCard(
         .orderBy(desc(sanctions.startsAt), desc(sanctions.id))
     : [];
   const now = new Date();
+  const about = await complaintsAboutUser(deps.db, viewer, u.id);
   const list = [];
   for (const { id } of ids) list.push(await sanctionDto(deps.db, id, now));
   return {
@@ -213,9 +217,25 @@ export async function adminUserCard(
     hasTelegram: u.status !== 'deleted' && (await hasTelegram(deps.db, u.id)),
     createdAt: u.createdAt.toISOString(),
     sanctions: list,
-    complaints: await complaintsAboutUser(deps.db, viewer, u.id),
+    complaints: about.items,
+    ...(about.next !== null ? { complaintsMore: about.next } : {}),
     leaveNotes: visible ? await leaveNotesOf(deps.db, viewer, u.id) : [],
   };
+}
+
+/** Наступна сторінка скарг на людину в картці користувача (План 77). */
+export async function adminUserComplaints(
+  deps: Pick<AppDeps, 'db'>,
+  viewer: StaffViewer,
+  publicId: string,
+  query: unknown,
+): Promise<AdminPageDto<ComplaintDto>> {
+  assertCan(viewer.role, 'complaints.review');
+  const { before } = myRequestsPageQuerySchema.parse(query);
+  const [u] = await deps.db.select().from(users).where(eq(users.publicId, publicId));
+  if (!u || u.status === 'pending') throw new AppError(404, 'NOT_FOUND');
+  const page = await complaintsAboutUser(deps.db, viewer, u.id, before);
+  return { items: page.items, nextCursor: page.next };
 }
 
 // ---------- ролі ----------

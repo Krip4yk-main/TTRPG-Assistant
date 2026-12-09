@@ -330,8 +330,13 @@ export interface AdminUserDto {
   hasTelegram: boolean;
   createdAt: string;
   sanctions: SanctionDto[];
-  /** Скарги на цю людину; `reporter` прихований для модераторів. */
+  /**
+   * Скарги на цю людину, новіші першими — перша сторінка (`ADMIN_USER_COMPLAINTS_PAGE`, План 77);
+   * `complaintsMore` — курсор наступної (`GET /api/admin/users/:publicId/complaints?before=`).
+   * `reporter` прихований для модераторів.
+   */
   complaints: ComplaintDto[];
+  complaintsMore?: number;
   /** Пояснення для адміністрації при виходах з ігор, новіші першими. */
   leaveNotes: AdminLeaveNoteDto[];
 }
@@ -489,3 +494,6 @@ export interface AdminRatingDto {
   moderated: RatingModerationState;
   createdAt: string;
 }
+
+/** Скарг у картці користувача за раз. */
+export const ADMIN_USER_COMPLAINTS_PAGE = 30;

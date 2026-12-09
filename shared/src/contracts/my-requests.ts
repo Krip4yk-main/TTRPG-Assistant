@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { ComplaintReason, ComplaintStatus } from './moderation.js';
 import type { TesterReportKind, TesterReportStatus } from './tester-reports.js';
 
@@ -33,9 +34,33 @@ export interface MyTesterReportDto {
   createdAt: string;
 }
 
+/** Звернень одного виду за раз (новіші першими), далі — довантаження (План 77). */
+export const MY_REQUESTS_PAGE = 30;
+
+/**
+ * `GET /api/me/requests`: перша сторінка скарг і відгуків про сайт; `…More` — курсор наступної
+ * (`GET /api/me/requests/complaints|tester-reports?before=`), `…Total` — скільки всього.
+ */
 export interface MyRequestsDto {
   complaints: MyComplaintDto[];
+  complaintsMore?: number;
+  complaintsTotal: number;
   testerReports: MyTesterReportDto[];
+  testerReportsMore?: number;
+  testerReportsTotal: number;
   /** Скільки апеляцій на власні обмеження (вони — на «Обмеження акаунта»). */
   appealsCount: number;
 }
+
+/** Наступна сторінка одного виду звернень. */
+export interface MyRequestsPageDto<T> {
+  items: T[];
+  nextCursor: number | null;
+}
+
+export const myRequestsPageQuerySchema = z.object({
+  before: z
+    .string()
+    .regex(/^[1-9][0-9]{0,15}$/)
+    .transform(Number),
+});
