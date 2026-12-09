@@ -81,7 +81,12 @@
       </a>
     </header>
 
-    <div class="panel-body" [attr.aria-busy]="store.loading()" (scroll)="playVisibleAccepted()">
+    <div
+      #panelBody
+      class="panel-body"
+      [attr.aria-busy]="store.loading()"
+      (scroll)="playVisibleAccepted()"
+    >
       @if (confirmLoadFailed()) {
         <p class="nri-alert load-error confirm-load-error" role="alert">
           {{ 'shell.connectionError' | translate }}
@@ -261,23 +266,20 @@
             </li>
           }
         </ul>
-        @if (store.error()) {
+        @if (store.hasMore()) {
+          <!-- Старіші — щойно кінець стрічки видно в прокрутці панелі (кнопка — запасний шлях). -->
+          <nri-load-more
+            class="more"
+            [root]="panelBody"
+            [state]="store.loading() ? 'loading' : store.error() ? 'error' : 'idle'"
+            labelKey="notifications.panel.more"
+            errorKey="notifications.panel.error"
+            (more)="loadMore()"
+          />
+        } @else if (store.error()) {
           <p class="nri-alert load-error" role="alert">
             {{ 'notifications.panel.error' | translate }}
           </p>
-        }
-        @if (store.hasMore()) {
-          <div class="more">
-            <button
-              mat-stroked-button
-              type="button"
-              class="load-more"
-              [disabled]="store.loading()"
-              (click)="loadMore()"
-            >
-              {{ 'notifications.panel.more' | translate }}
-            </button>
-          </div>
         }
       }
     </div>

@@ -175,24 +175,13 @@
               </li>
             }
           </ul>
-          @if (archiveState() === 'error') {
-            <p class="nri-alert" role="alert">{{ 'games.player.archiveError' | translate }}</p>
-          }
           @if (d.archive.nextCursor) {
-            <div class="more">
-              <button
-                mat-stroked-button
-                type="button"
-                class="more-archive"
-                [disabled]="archiveState() === 'loading'"
-                [disabledInteractive]="true"
-                (click)="moreArchive()"
-              >
-                {{
-                  (archiveState() === 'loading' ? 'common.loading' : 'search.loadMore') | translate
-                }}
-              </button>
-            </div>
+            <nri-load-more
+              class="more-archive"
+              [state]="archiveState()"
+              errorKey="games.player.archiveError"
+              (more)="moreArchive()"
+            />
           }
         </section>
       }

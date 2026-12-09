@@ -1,0 +1,16 @@
+@switch (state()) {
+  @case ('loading') {
+    <span class="nri-muted" role="status">{{ loadingKey() | translate }}</span>
+  }
+  @case ('error') {
+    <span class="failed" role="alert">{{ errorKey() | translate }}</span>
+    <button mat-button type="button" class="load-more" (click)="more.emit()">
+      {{ 'common.retry' | translate }}
+    </button>
+  }
+  @default {
+    <button mat-stroked-button type="button" class="load-more" (click)="more.emit()">
+      {{ labelKey() | translate }}
+    </button>
+  }
+}

@@ -185,24 +185,16 @@
             </li>
           }
           @if (hasMore() || moreState() === 'error') {
-            <li #more class="more">
-              @switch (moreState()) {
-                @case ('loading') {
-                  <span class="nri-muted" role="status">{{ 'dice.loadingMore' | translate }}</span>
-                }
-                @case ('error') {
-                  <span class="error" role="alert">{{ 'dice.moreFailed' | translate }}</span>
-                  <button mat-button type="button" class="load-more" (click)="loadMore()">
-                    {{ 'common.retry' | translate }}
-                  </button>
-                }
-                @default {
-                  <button mat-button type="button" class="load-more" (click)="loadMore()">
-                    {{ 'dice.loadMore' | translate }}
-                  </button>
-                }
-              }
-            </li>
+            <li
+              nri-load-more
+              class="more"
+              [state]="moreState()"
+              [root]="feed"
+              labelKey="dice.loadMore"
+              loadingKey="dice.loadingMore"
+              errorKey="dice.moreFailed"
+              (more)="loadMore()"
+            ></li>
           }
         </ol>
       } @else {

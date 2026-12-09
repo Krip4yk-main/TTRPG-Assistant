@@ -47,7 +47,7 @@
               (click)="jump(group.status)"
             >
               {{ 'games.applications.statusGroup.' + group.status | translate }}
-              <span class="count">{{ group.items.length }}</span>
+              <span class="count">{{ total(group) }}</span>
             </button>
           }
         </nav>
@@ -56,7 +56,7 @@
         <section class="group" [attr.data-status]="group.status">
           <h2 tabindex="-1" [id]="'group-' + group.status">
             {{ 'games.applications.statusGroup.' + group.status | translate }}
-            <span class="count">({{ group.items.length }})</span>
+            <span class="count">({{ total(group) }})</span>
           </h2>
           <ul class="nri-card-grid">
             @for (a of shown(group); track a.id) {
@@ -183,17 +183,13 @@
               </li>
             }
           </ul>
-          @if (group.items.length > shown(group).length) {
-            <div class="more">
-              <button
-                mat-stroked-button
-                type="button"
-                class="show-more"
-                (click)="showMore(group.status)"
-              >
-                {{ 'search.loadMore' | translate }}
-              </button>
-            </div>
+          @if (hasMore(group)) {
+            <nri-load-more
+              class="more show-more"
+              [state]="moreState(group)"
+              labelKey="search.loadMore"
+              (more)="more(group)"
+            />
           }
         </section>
       }

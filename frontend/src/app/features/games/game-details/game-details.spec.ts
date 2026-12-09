@@ -470,7 +470,7 @@ describe('GameDetails', () => {
       // Учасник бачить склад гри (без меню керування), сесії й свою заявку.
       http.expectOne('/api/games/7/members').flush([]);
       http.expectOne('/api/games/7/sessions').flush([]);
-      http.expectOne('/api/me/applications').flush([]);
+      http.expectOne('/api/me/applications/overview').flush({ items: [], more: {}, totals: {} });
       flushNotesAndCalendar(false);
       await settle();
       expect(el().querySelector('nri-sessions-list')).not.toBeNull();
@@ -693,7 +693,7 @@ describe('GameDetails', () => {
     await settle();
     expect(el().querySelector('[data-member-id="pppppppppp"] button.member-menu')).not.toBeNull();
     // Майстер не подає заявок — власні заявки не запитуються; кнопки виходу немає.
-    http.expectNone('/api/me/applications');
+    http.expectNone('/api/me/applications/overview');
     expect(el().querySelector('button.leave')).toBeNull();
   });
 
@@ -837,7 +837,9 @@ describe('GameDetails', () => {
     const flushMemberExtras = async (applications: unknown[] = []) => {
       http.expectOne('/api/games/7/members').flush([]);
       http.expectOne('/api/games/7/sessions').flush([]);
-      http.expectOne('/api/me/applications').flush(applications);
+      http
+        .expectOne('/api/me/applications/overview')
+        .flush({ items: applications, more: {}, totals: {} });
       flushNotesAndCalendar(false);
       await settle();
     };
@@ -974,7 +976,7 @@ describe('GameDetails', () => {
       await open(me, (r) => r.flush(asMember));
       http.expectOne('/api/games/7/members').flush([]);
       http.expectOne('/api/games/7/sessions').flush([]);
-      http.expectOne('/api/me/applications').flush([]);
+      http.expectOne('/api/me/applications/overview').flush({ items: [], more: {}, totals: {} });
       flushNotesAndCalendar(false, false);
       await settle();
       http.expectOne('/api/me/calendar/pinned-games').flush({ gameIds: [] });
@@ -1186,7 +1188,9 @@ describe('GameDetails', () => {
       await open(me, (r) => r.flush(game));
       http.match('/api/games/7/members').forEach((r) => r.flush([]));
       http.match('/api/games/7/sessions').forEach((r) => r.flush([]));
-      http.match('/api/me/applications').forEach((r) => r.flush([]));
+      http
+        .match('/api/me/applications/overview')
+        .forEach((r) => r.flush({ items: [], more: {}, totals: {} }));
       http.match('/api/me/settings').forEach((r) => r.flush({ calendarAutoBusy: true }));
       http.match('/api/games/7/notes/shared').forEach((r) => r.flush({ pages: [] }));
       await settle();
@@ -1253,7 +1257,7 @@ describe('GameDetails', () => {
     const flushMemberExtras = async () => {
       http.expectOne('/api/games/7/members').flush([]);
       http.expectOne('/api/games/7/sessions').flush([]);
-      http.expectOne('/api/me/applications').flush([]);
+      http.expectOne('/api/me/applications/overview').flush({ items: [], more: {}, totals: {} });
       flushNotesAndCalendar(false);
       await settle();
     };
@@ -1605,7 +1609,7 @@ describe('GameDetails', () => {
       expect(badge()!.textContent).toContain('games.unlisted');
       http.expectOne('/api/games/7/members').flush([]);
       http.expectOne('/api/games/7/sessions').flush([]);
-      http.expectOne('/api/me/applications').flush([]);
+      http.expectOne('/api/me/applications/overview').flush({ items: [], more: {}, totals: {} });
       flushNotesAndCalendar(false);
       await settle();
     });

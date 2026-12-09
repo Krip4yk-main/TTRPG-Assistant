@@ -8,6 +8,8 @@ import {
   createApplication,
   listGameApplications,
   listMyApplications,
+  myApplicationsHistory,
+  myApplicationsOverview,
   rejectApplication,
   respondToConstraint,
   withdrawApplication,
@@ -63,6 +65,13 @@ export function myApplicationsRouter(deps: AppDeps): Router {
   const router = Router();
   router.get('/', requireAuth(deps), requireActive, async (req, res) => {
     res.json(await listMyApplications(deps, req.user!.userId));
+  });
+  // Сторінками (План 77): живі — усі, завершені — перша сторінка, далі — `history`.
+  router.get('/overview', requireAuth(deps), requireActive, async (req, res) => {
+    res.json(await myApplicationsOverview(deps, req.user!.userId));
+  });
+  router.get('/history', requireAuth(deps), requireActive, async (req, res) => {
+    res.json(await myApplicationsHistory(deps, req.user!.userId, req.query));
   });
   return router;
 }

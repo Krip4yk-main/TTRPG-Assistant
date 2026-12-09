@@ -2,14 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  type ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -35,6 +33,7 @@ import { SocketService } from '../../core/realtime/socket.service';
 import { ThemeService } from '../../theming/theme.service';
 import { DiceApi, formatChance, formatMean, histogram } from './dice';
 import { DICE_TRAY_ENABLED, DiceTray } from './dice-tray';
+import { LoadMore } from '../../shared/load-more/load-more';
 
 /** Який шанс показано біля кидків — пам'ятає браузер. */
 const CHANCE_KEY = 'nri.dice.chance';
@@ -60,7 +59,7 @@ const QUICK = [4, 6, 8, 10, 12, 20, 100] as const;
  */
 @Component({
   selector: 'nri-dice-panel',
-  imports: [MatButtonModule, TranslatePipe, DiceTray],
+  imports: [MatButtonModule, TranslatePipe, DiceTray, LoadMore],
   templateUrl: './dice-panel.html',
   styleUrl: './dice-panel.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -125,30 +124,8 @@ export class DicePanel {
 
   private readonly zone = computed(() => viewerTimeZone(this.auth.me()));
   private loadedFor: number | null = null;
-  private readonly feedEl = viewChild<ElementRef<HTMLElement>>('feed');
-  private readonly moreEl = viewChild<ElementRef<HTMLElement>>('more');
-  private observer: IntersectionObserver | null = null;
 
   constructor() {
-    // Нескінченна прокрутка: «маяк» у кінці стрічки видно в її власній прокрутці — довантажуємо.
-    effect((onCleanup) => {
-      const root = this.feedEl()?.nativeElement;
-      const el = this.moreEl()?.nativeElement;
-      if (!root || !el || typeof IntersectionObserver === 'undefined') return;
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting) && this.moreState() === 'idle')
-            void this.loadMore();
-        },
-        { root, rootMargin: '0px 0px 160px 0px' },
-      );
-      observer.observe(el);
-      this.observer = observer;
-      onCleanup(() => {
-        observer.disconnect();
-        if (this.observer === observer) this.observer = null;
-      });
-    });
     effect(() => {
       const id = this.gameId();
       untracked(() => void this.load(id));
@@ -275,18 +252,9 @@ export class DicePanel {
       });
       this.hasMore.set(page.hasMore);
       this.moreState.set('idle');
-      this.recheckMore();
     } catch {
       if (id === this.gameId()) this.moreState.set('error');
     }
-  }
-
-  /** Перепідписка — observer заново скаже, чи «маяк» досі видно (сторінка могла не заповнити стрічку). */
-  private recheckMore(): void {
-    const el = this.moreEl()?.nativeElement;
-    if (!this.observer || !el) return;
-    this.observer.unobserve(el);
-    this.observer.observe(el);
   }
 
   private async load(id: number): Promise<void> {

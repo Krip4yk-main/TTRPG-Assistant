@@ -145,6 +145,44 @@ export interface ApplicationDto {
   membership: ApplicationMembership | null;
 }
 
+/** Завершені заявки — історія, що росте: «Мої заявки» віддають її сторінками (План 77). */
+export const FINISHED_APPLICATION_STATUSES = [
+  'rejected',
+  'withdrawn',
+  'cancelled',
+  'expired',
+] as const satisfies readonly ApplicationStatus[];
+export type FinishedApplicationStatus = (typeof FINISHED_APPLICATION_STATUSES)[number];
+
+/** Сторінка завершених заявок одного статусу в «Моїх заявках». */
+export const MY_APPLICATIONS_PAGE = 12;
+
+/**
+ * `GET /api/me/applications/overview`: живі заявки (`pending`, `approved`) — усі; завершені —
+ * перша сторінка кожного статусу. `more[статус]` — курсор наступної сторінки, лише де ще є;
+ * `totals[статус]` — скільки їх усього (для лічильників груп), лише для непорожніх.
+ */
+export interface MyApplicationsOverviewDto {
+  items: MyApplicationDto[];
+  more: Partial<Record<FinishedApplicationStatus, number>>;
+  totals: Partial<Record<FinishedApplicationStatus, number>>;
+}
+
+/** `GET /api/me/applications/history?status=&before=`: наступна сторінка завершених. */
+export interface MyApplicationsPageDto {
+  items: MyApplicationDto[];
+  nextCursor: number | null;
+}
+
+export const myApplicationsHistoryQuerySchema = z.object({
+  status: z.enum(FINISHED_APPLICATION_STATUSES),
+  before: z
+    .string()
+    .regex(/^[1-9]\d{0,15}$/)
+    .transform(Number)
+    .optional(),
+});
+
 /** `GET /api/me/applications`: картка гри — через ті самі вікові правила (`toCardView`). */
 export interface MyApplicationDto extends ApplicationDto {
   game: GameCardDto | RestrictedGameDto;

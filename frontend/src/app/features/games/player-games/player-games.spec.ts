@@ -257,7 +257,7 @@ describe('PlayerGames', () => {
 
   it('the archive loads page by page without repeats; focus — on the first added', async () => {
     await show(dto({ archive: { items: [archived(40)], nextCursor: 'c1' } }));
-    const more = () => el.querySelector<HTMLButtonElement>('.more-archive');
+    const more = () => el.querySelector<HTMLButtonElement>('.more-archive button');
     more()!.click();
     http
       .expectOne('/api/me/player-games/archive?cursor=c1')
@@ -288,7 +288,7 @@ describe('PlayerGames', () => {
       }),
     );
     expect(request).toHaveBeenCalledWith('game.watch', { gameId: 10 });
-    el.querySelector<HTMLButtonElement>('.more-archive')!.click();
+    el.querySelector<HTMLButtonElement>('.more-archive button')!.click();
     http
       .expectOne('/api/me/player-games/archive?cursor=c1')
       .flush({ items: [archived(41), archived(42)], nextCursor: 'c3' });
@@ -312,7 +312,7 @@ describe('PlayerGames', () => {
     expect(ids).toEqual(['40', '41']);
     expect(row(1).classList).toContain('nri-flash');
     expect(send).toHaveBeenCalledTimes(0);
-    el.querySelector<HTMLButtonElement>('.more-archive')!.click();
+    el.querySelector<HTMLButtonElement>('.more-archive button')!.click();
     http.expectOne('/api/me/player-games/archive?cursor=c3').flush({ items: [], nextCursor: null });
     await tick();
     fixture.destroy();

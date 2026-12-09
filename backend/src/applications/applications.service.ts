@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import {
   APPLICATION_QUICK_WITHDRAW_MS,
   APPLICATION_REJECT_COOLDOWN_MS,
   APPLICATION_WITHDRAW_COOLDOWN_MS,
+  FINISHED_APPLICATION_STATUSES,
+  MY_APPLICATIONS_PAGE,
   applicationBanInputSchema,
   applicationInputSchema,
   type ApplicationCooldownDetails,
@@ -14,7 +16,11 @@ import {
   type ApplicationMembership,
   type ConstraintResponse,
   type GameApplicationDto,
+  type FinishedApplicationStatus,
   type MyApplicationDto,
+  type MyApplicationsOverviewDto,
+  type MyApplicationsPageDto,
+  myApplicationsHistoryQuerySchema,
   type QuestionsChangedDetails,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
@@ -793,12 +799,97 @@ export async function listMyApplications(
   deps: AppDeps,
   userId: number,
 ): Promise<MyApplicationDto[]> {
-  const { db } = deps;
-  const rows = await db
+  const rows = await deps.db
     .select()
     .from(gameApplications)
     .where(eq(gameApplications.userId, userId))
     .orderBy(desc(gameApplications.createdAt), desc(gameApplications.id));
+  return myApplicationDtos(deps, userId, rows);
+}
+
+/** Сторінка завершених заявок одного статусу, новіші першими (на один більше — чи є далі). */
+async function finishedPage(
+  deps: AppDeps,
+  userId: number,
+  status: FinishedApplicationStatus,
+  before: number | undefined,
+): Promise<{ rows: ApplicationRow[]; next: number | null }> {
+  const rows = await deps.db
+    .select()
+    .from(gameApplications)
+    .where(
+      and(
+        eq(gameApplications.userId, userId),
+        eq(gameApplications.status, status),
+        before === undefined ? undefined : lt(gameApplications.id, before),
+      ),
+    )
+    .orderBy(desc(gameApplications.id))
+    .limit(MY_APPLICATIONS_PAGE + 1);
+  const more = rows.length > MY_APPLICATIONS_PAGE;
+  if (more) rows.pop();
+  return { rows, next: more ? rows.at(-1)!.id : null };
+}
+
+/**
+ * «Мої заявки» (План 77): живі (`pending`, `approved`) — усі, бо важливі; завершені — перша
+ * сторінка кожного статусу й курсор до решти (`history`).
+ */
+export async function myApplicationsOverview(
+  deps: AppDeps,
+  userId: number,
+): Promise<MyApplicationsOverviewDto> {
+  const [counts, live, ...pages] = await Promise.all([
+    deps.db
+      .select({ status: gameApplications.status, n: count() })
+      .from(gameApplications)
+      .where(
+        and(
+          eq(gameApplications.userId, userId),
+          inArray(gameApplications.status, [...FINISHED_APPLICATION_STATUSES]),
+        ),
+      )
+      .groupBy(gameApplications.status),
+    deps.db
+      .select()
+      .from(gameApplications)
+      .where(
+        and(
+          eq(gameApplications.userId, userId),
+          inArray(gameApplications.status, ['pending', 'approved']),
+        ),
+      ),
+    ...FINISHED_APPLICATION_STATUSES.map((s) => finishedPage(deps, userId, s, undefined)),
+  ]);
+  const totals: MyApplicationsOverviewDto['totals'] = {};
+  for (const c of counts) totals[c.status as FinishedApplicationStatus] = c.n;
+  const more: MyApplicationsOverviewDto['more'] = {};
+  FINISHED_APPLICATION_STATUSES.forEach((s, i) => {
+    const next = pages[i]!.next;
+    if (next !== null) more[s] = next;
+  });
+  const rows = [...live, ...pages.flatMap((p) => p.rows)].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id,
+  );
+  return { items: await myApplicationDtos(deps, userId, rows), more, totals };
+}
+
+/** Наступна сторінка завершених заявок статусу `status` — старіші за `before`. */
+export async function myApplicationsHistory(
+  deps: AppDeps,
+  userId: number,
+  query: unknown,
+): Promise<MyApplicationsPageDto> {
+  const { status, before } = myApplicationsHistoryQuerySchema.parse(query);
+  const page = await finishedPage(deps, userId, status, before);
+  return { items: await myApplicationDtos(deps, userId, page.rows), nextCursor: page.next };
+}
+
+async function myApplicationDtos(
+  deps: AppDeps,
+  userId: number,
+  rows: ApplicationRow[],
+): Promise<MyApplicationDto[]> {
   if (rows.length === 0) return [];
   const gameIds = [...new Set(rows.map((r) => r.gameId))];
   const [loaded, responses, memberships, viewer, seen] = await Promise.all([

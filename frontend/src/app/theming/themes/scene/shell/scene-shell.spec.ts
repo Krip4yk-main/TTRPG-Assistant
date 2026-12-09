@@ -242,7 +242,7 @@ describe('SceneShell (slot «shell»): home by view mode', () => {
     TestBed.inject(ViewModeStore).setMode('player');
     await TestBed.inject(Router).navigateByUrl('/my-applications');
     await settle();
-    http.expectOne('/api/me/applications').flush([]);
+    http.expectOne('/api/me/applications/overview').flush({ items: [], more: {}, totals: {} });
     await settle();
     expect(el.querySelector('nri-my-applications')).not.toBeNull();
   });

@@ -6,8 +6,10 @@ import type {
   ApplicationDto,
   ApplicationInput,
   ConstraintResponseInput,
+  FinishedApplicationStatus,
   GameApplicationDto,
-  MyApplicationDto,
+  MyApplicationsOverviewDto,
+  MyApplicationsPageDto,
 } from '@nri/shared';
 
 /** Тонкий шар над HTTP API заявок (гравця й майстра). */
@@ -24,8 +26,16 @@ export class ApplicationsApi {
     return this.http.delete<ApplicationDto>(`/api/applications/${id}`);
   }
 
-  mine(): Observable<MyApplicationDto[]> {
-    return this.http.get<MyApplicationDto[]>('/api/me/applications');
+  /** Живі заявки — усі, завершені — перша сторінка кожного статусу (План 77). */
+  overview(): Observable<MyApplicationsOverviewDto> {
+    return this.http.get<MyApplicationsOverviewDto>('/api/me/applications/overview');
+  }
+
+  /** Наступна сторінка завершених заявок статусу `status`. */
+  history(status: FinishedApplicationStatus, before: number): Observable<MyApplicationsPageDto> {
+    return this.http.get<MyApplicationsPageDto>('/api/me/applications/history', {
+      params: { status, before },
+    });
   }
 
   /** Заявки на гру — лише майстру. */

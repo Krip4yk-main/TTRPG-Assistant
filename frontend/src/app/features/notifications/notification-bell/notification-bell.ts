@@ -47,6 +47,7 @@ import type { ConfirmDialogData } from '../../../shared/confirm-dialog/confirm-d
 import { NotificationsStore } from '../../../core/notifications/notifications.store';
 import { AcceptedNoticeMoment } from '../../../theming/moments/accepted-notice';
 import { ThemeService } from '../../../theming/theme.service';
+import { LoadMore } from '../../../shared/load-more/load-more';
 
 /** Найбільше число на бейджі; більше — «99+». */
 export const BADGE_MAX = 99;
@@ -78,6 +79,7 @@ interface Row {
     MatIconModule,
     MatProgressBarModule,
     TranslatePipe,
+    LoadMore,
   ],
   templateUrl: './notification-bell.html',
   styleUrl: './notification-bell.less',

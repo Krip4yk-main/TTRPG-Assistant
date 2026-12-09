@@ -1022,7 +1022,8 @@ export class GameDetails {
 
   private async loadMyConstraints(gameId: number): Promise<void> {
     try {
-      const mine = await firstValueFrom(this.applications.mine());
+      // Затверджені заявки огляд віддає всі (живі — без сторінок).
+      const { items: mine } = await firstValueFrom(this.applications.overview());
       if (this.constraintsFor !== gameId) return;
       // Затверджена заявка на цю гру; якщо їх кілька (виключили й прийняли знову) — новіша.
       const approved = mine

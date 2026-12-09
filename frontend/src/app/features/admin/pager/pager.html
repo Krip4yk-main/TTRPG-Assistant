@@ -11,9 +11,6 @@
 } @else if (l.loaded() && !l.items().length) {
   <p class="nri-muted empty">{{ emptyKey() | translate }}</p>
 } @else if (l.hasMore()) {
-  <div class="more">
-    <button mat-stroked-button type="button" class="load-more" (click)="l.more()">
-      {{ 'admin.more' | translate }}
-    </button>
-  </div>
+  <!-- Наступна сторінка — щойно кінець списку видно при прокрутці (кнопка — запасний шлях). -->
+  <nri-load-more class="more" labelKey="admin.more" (more)="l.more()" />
 }

@@ -32,6 +32,7 @@ import { changedKeys, Highlighter } from '../../../core/realtime/highlight';
 import { SessionsApi } from '../../../core/sessions/sessions.api';
 import { ViewsService } from '../../../core/views/views.service';
 import { UpdateBanner } from '../../../shared/update-banner/update-banner';
+import { LoadMore } from '../../../shared/load-more/load-more';
 import { Slot } from '../../../theming/slot';
 import type { SlotLinkAction } from '../../../theming/slots';
 import { GameCard } from '../../search/game-card/game-card';
@@ -81,6 +82,7 @@ interface Message {
     GameCard,
     Slot,
     UpdateBanner,
+    LoadMore,
   ],
   templateUrl: './player-games.html',
   styleUrl: './player-games.less',

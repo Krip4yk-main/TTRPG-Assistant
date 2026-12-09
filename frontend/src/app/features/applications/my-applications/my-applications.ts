@@ -15,10 +15,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   APPLICATION_STATUSES,
+  FINISHED_APPLICATION_STATUSES,
   isRestrictedGame,
   type ApplicationStatus,
+  type FinishedApplicationStatus,
   type GameCardDto,
   type MyApplicationDto,
+  type MyApplicationsOverviewDto,
 } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
@@ -28,6 +31,7 @@ import { ChangeWatcher } from '../../../core/realtime/change-watcher';
 import { changedKeys, Highlighter } from '../../../core/realtime/highlight';
 import { ViewsService } from '../../../core/views/views.service';
 import { UpdateBanner } from '../../../shared/update-banner/update-banner';
+import { LoadMore, type LoadMoreState } from '../../../shared/load-more/load-more';
 import { Slot } from '../../../theming/slot';
 import type { SlotLinkAction } from '../../../theming/slots';
 import { GameCard } from '../../search/game-card/game-card';
@@ -48,8 +52,13 @@ const EMPTY_ACTION: SlotLinkAction = {
   primary: true,
 };
 
-/** Скільки заявок групи видно одразу й скільки додає «Показати ще». */
+/** Живі групи (усі вже на сторінці): скільки видно одразу й скільки додає прокрутка до кінця. */
 export const APPLICATIONS_PAGE = 12;
+
+/** Завершена заявка — її група приходить із сервера сторінками (План 77). */
+export function isFinished(s: GroupKey): s is FinishedApplicationStatus {
+  return (FINISHED_APPLICATION_STATUSES as readonly string[]).includes(s);
+}
 
 /** Повідомлення сторінки: ключ i18n. */
 interface Message {
@@ -98,7 +107,7 @@ export function decidedLater(a: MyApplicationDto): boolean {
  */
 @Component({
   selector: 'nri-my-applications',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe, UpdateBanner, Slot, GameCard],
+  imports: [MatButtonModule, MatIconModule, TranslatePipe, UpdateBanner, Slot, GameCard, LoadMore],
   templateUrl: './my-applications.html',
   styleUrl: './my-applications.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -113,8 +122,14 @@ export class MyApplications {
   protected readonly items = signal<MyApplicationDto[] | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly busyId = signal<number | null>(null);
-  /** Скільки заявок показано в кожній групі (решта — за «Показати ще»). */
+  /** Скільки заявок показано в живих групах (решта — при прокрутці до кінця групи). */
   private readonly limits = signal<Partial<Record<GroupKey, number>>>({});
+  /** Завершені групи: курсор наступної сторінки, стан довантаження, скільки їх усього. */
+  private readonly cursors = signal<MyApplicationsOverviewDto['more']>({});
+  private readonly moreStates = signal<Partial<Record<FinishedApplicationStatus, LoadMoreState>>>(
+    {},
+  );
+  private readonly totals = signal<MyApplicationsOverviewDto['totals']>({});
   protected readonly message = signal<Message | null>(null);
   protected readonly seen = inject(ViewsService).tracker('application');
   protected readonly flash = new Highlighter<number>();
@@ -141,8 +156,53 @@ export class MyApplications {
     })).filter((g) => g.items.length > 0);
   });
 
+  /** Скільки заявок у групі всього (завершені — за сервером: на сторінці може бути лише частина). */
+  protected total(group: Group): number {
+    const s = group.status;
+    return isFinished(s) ? Math.max(this.totals()[s] ?? 0, group.items.length) : group.items.length;
+  }
+
+  /** Чи є в групі ще що показати: живі — уже на сторінці, завершені — на сервері. */
+  protected hasMore(group: Group): boolean {
+    const s = group.status;
+    if (isFinished(s)) return this.cursors()[s] !== undefined;
+    return group.items.length > this.shown(group).length;
+  }
+
+  protected moreState(group: Group): LoadMoreState {
+    const s = group.status;
+    return isFinished(s) ? (this.moreStates()[s] ?? 'idle') : 'idle';
+  }
+
+  /** Наступна порція групи: живі — показати ще, завершені — сторінка з сервера. */
+  protected async more(group: Group): Promise<void> {
+    const s = group.status;
+    if (!isFinished(s)) {
+      this.showMore(s);
+      return;
+    }
+    const before = this.cursors()[s];
+    if (before === undefined || this.moreStates()[s] === 'loading') return;
+    this.moreStates.update((m) => ({ ...m, [s]: 'loading' }));
+    try {
+      const page = await firstValueFrom(this.api.history(s, before));
+      this.items.update((list) => {
+        const known = new Set((list ?? []).map((a) => a.id));
+        return [...(list ?? []), ...page.items.filter((a) => !known.has(a.id))];
+      });
+      this.seen.track(page.items);
+      this.cursors.update((m) => withCursor(m, s, page.nextCursor));
+      this.moreStates.update((m) => ({ ...m, [s]: 'idle' }));
+    } catch (err) {
+      const unauthenticated = toApiError(err).code === 'UNAUTHENTICATED';
+      this.moreStates.update((m) => ({ ...m, [s]: unauthenticated ? 'idle' : 'error' }));
+    }
+  }
+
   /** Видимі заявки групи; підсвічена (щойно змінена) видна завжди. */
   protected shown(group: Group): MyApplicationDto[] {
+    // Завершені — усе, що вже прийшло з сервера (порціями по сторінці).
+    if (isFinished(group.status)) return group.items;
     const n = this.limits()[group.status] ?? APPLICATIONS_PAGE;
     const flashed = this.flash.keys();
     return group.items.filter((a, i) => i < n || flashed.has(a.id));
@@ -174,9 +234,12 @@ export class MyApplications {
   protected async load(silent = false): Promise<boolean> {
     if (!silent) this.loadFailed.set(false);
     try {
-      const items = await firstValueFrom(this.api.mine());
+      const fresh = await firstValueFrom(this.api.overview());
+      const { items, cursors } = mergeOverview(this.items(), this.cursors(), fresh);
       this.items.set(items);
-      this.seen.track(items);
+      this.cursors.set(cursors);
+      this.totals.set(fresh.totals);
+      this.seen.track(fresh.items);
       return true;
     } catch (err) {
       if (!silent && toApiError(err).code !== 'UNAUTHENTICATED') this.loadFailed.set(true);
@@ -258,4 +321,39 @@ export class MyApplications {
       this.busyId.set(null);
     }
   }
+}
+
+function withCursor(
+  m: MyApplicationsOverviewDto['more'],
+  s: FinishedApplicationStatus,
+  next: number | null,
+): MyApplicationsOverviewDto['more'] {
+  const copy = { ...m };
+  if (next === null) delete copy[s];
+  else copy[s] = next;
+  return copy;
+}
+
+/**
+ * Свіжий огляд замість старого списку, але вже довантажені старіші сторінки завершених груп
+ * лишаються (разом зі своїм курсором) — оновлення за банером не скидає прокручене.
+ */
+export function mergeOverview(
+  prev: readonly MyApplicationDto[] | null,
+  prevCursors: MyApplicationsOverviewDto['more'],
+  fresh: MyApplicationsOverviewDto,
+): { items: MyApplicationDto[]; cursors: MyApplicationsOverviewDto['more'] } {
+  const items = [...fresh.items];
+  let cursors = { ...fresh.more };
+  const ids = new Set(items.map((a) => a.id));
+  for (const s of FINISHED_APPLICATION_STATUSES) {
+    const page = fresh.items.filter((a) => a.status === s);
+    if (!page.length || fresh.more[s] === undefined) continue;
+    const oldest = Math.min(...page.map((a) => a.id));
+    const below = (prev ?? []).filter((a) => a.status === s && a.id < oldest && !ids.has(a.id));
+    if (!below.length) continue;
+    items.push(...below);
+    cursors = withCursor(cursors, s, prevCursors[s] ?? null);
+  }
+  return { items, cursors };
 }

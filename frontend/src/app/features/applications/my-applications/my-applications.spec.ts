@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
-import type { GameCardDto, MyApplicationDto } from '@nri/shared';
+import type { GameCardDto, MyApplicationDto, MyApplicationsOverviewDto } from '@nri/shared';
 import { MyApplications, decidedLater, groupOf } from './my-applications';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { SocketService } from '../../../core/realtime/socket.service';
@@ -97,7 +97,11 @@ describe('MyApplications', () => {
     fixture.detectChanges();
   };
 
-  async function create(items: MyApplicationDto[] = list) {
+  async function create(
+    items: MyApplicationDto[] = list,
+    more: MyApplicationsOverviewDto['more'] = {},
+    totals: MyApplicationsOverviewDto['totals'] = {},
+  ) {
     dialogOpen = vi.fn();
     pings = new Subject();
     await TestBed.configureTestingModule({
@@ -127,7 +131,7 @@ describe('MyApplications', () => {
     fixture = TestBed.createComponent(MyApplications);
     el = fixture.nativeElement as HTMLElement;
     await settle();
-    http.expectOne('/api/me/applications').flush(items);
+    http.expectOne('/api/me/applications/overview').flush({ items, more, totals });
     await settle();
   }
 
@@ -235,39 +239,85 @@ describe('MyApplications', () => {
       .flush({ error: { code: 'APPLICATION_CLOSED' } }, { status: 409, statusText: 'Conflict' });
     await settle();
     expect(el.textContent).toContain('errors.APPLICATION_CLOSED');
-    http.expectOne('/api/me/applications').flush([{ ...base, status: 'approved' }]);
+    http
+      .expectOne('/api/me/applications/overview')
+      .flush({ items: [{ ...base, status: 'approved' }], more: {}, totals: {} });
     await settle();
     expect(group('pending')).toBeNull();
     expect(group('approved')).not.toBeNull();
     expect(el.querySelector('[role="status"]')?.textContent ?? '').not.toContain('common.loading');
   });
 
-  it('jumps between groups; long groups show 12 more at a time', async () => {
+  it('jumps between groups; live groups show 12 more at a time from the page', async () => {
     const many: MyApplicationDto[] = Array.from({ length: 30 }, (_, i) => ({
       ...base,
       id: 100 + i,
-      status: 'rejected' as const,
+      status: 'approved' as const,
       createdAt: new Date(Date.UTC(2026, 10, 1) + i * 60_000).toISOString(),
     }));
     await create([base, ...many]);
     const nav = [...el.querySelectorAll<HTMLButtonElement>('nav.group-nav button.group-jump')];
-    expect(nav.map((b) => b.dataset['status'])).toEqual(['pending', 'rejected']);
+    expect(nav.map((b) => b.dataset['status'])).toEqual(['pending', 'approved']);
     expect(nav[1]!.textContent).toContain('30');
-    const rejected = () => group('rejected')!.querySelectorAll('[data-application-id]');
-    expect(rejected()).toHaveLength(12);
+    const approved = () => group('approved')!.querySelectorAll('[data-application-id]');
+    expect(approved()).toHaveLength(12);
     const scroll = vi.fn();
-    const heading = el.querySelector<HTMLElement>('#group-rejected')!;
+    const heading = el.querySelector<HTMLElement>('#group-approved')!;
     heading.scrollIntoView = scroll;
     nav[1]!.click();
     expect(scroll).toHaveBeenCalled();
     expect(document.activeElement === heading || !document.contains(heading)).toBe(true);
-    group('rejected')!.querySelector<HTMLButtonElement>('button.show-more')!.click();
+    const more = () => group('approved')!.querySelector<HTMLButtonElement>('.show-more button');
+    more()!.click();
     await settle();
-    expect(rejected()).toHaveLength(24);
-    group('rejected')!.querySelector<HTMLButtonElement>('button.show-more')!.click();
+    expect(approved()).toHaveLength(24);
+    more()!.click();
     await settle();
-    expect(rejected()).toHaveLength(30);
-    expect(group('rejected')!.querySelector('button.show-more')).toBeNull();
+    expect(approved()).toHaveLength(30);
+    expect(more()).toBeNull();
+    // Живі групи — без запитів до сервера.
+    http.expectNone((r) => r.url.includes('/history'));
+  });
+
+  it('finished groups come page by page from the server; the count is the full one', async () => {
+    const page = (from: number, n: number): MyApplicationDto[] =>
+      Array.from({ length: n }, (_, i) => ({
+        ...base,
+        id: from - i,
+        status: 'rejected' as const,
+        createdAt: new Date(Date.UTC(2026, 10, 1) + (from - i) * 60_000).toISOString(),
+      }));
+    await create([base, ...page(200, 12)], { rejected: 189 }, { rejected: 20 });
+    const rejected = () => group('rejected')!.querySelectorAll('[data-application-id]');
+    expect(rejected()).toHaveLength(12);
+    expect(group('rejected')!.querySelector('.count')!.textContent).toContain('20');
+    const more = () => group('rejected')!.querySelector<HTMLButtonElement>('.show-more button');
+    more()!.click();
+    const req = http.expectOne(
+      (r) => r.url === '/api/me/applications/history' && r.params.get('before') === '189',
+    );
+    expect(req.request.params.get('status')).toBe('rejected');
+    req.flush({ items: page(188, 8), nextCursor: null });
+    await settle();
+    expect(rejected()).toHaveLength(20);
+    expect(more()).toBeNull();
+
+    // Оновлення за банером — свіжа перша сторінка, довантажене нижче лишається.
+    pings.next({ gameId: 7, scope: 'applications' });
+    await settle();
+    el.querySelector<HTMLElement>('nri-update-banner .banner')!
+      .querySelector<HTMLButtonElement>('button.refresh')!
+      .click();
+    await settle();
+    http.expectOne('/api/me/applications/overview').flush({
+      items: [base, ...page(201, 12)],
+      more: { rejected: 190 },
+      totals: { rejected: 21 },
+    });
+    await settle();
+    await settle();
+    expect(rejected()).toHaveLength(21);
+    expect(more()).toBeNull();
   });
 
   it('one group — no group navigation', async () => {
@@ -293,12 +343,14 @@ describe('MyApplications', () => {
       pings.next({ gameId: 7, scope: 'applications' });
       await settle();
       expect(banner()).not.toBeNull();
-      http.expectNone('/api/me/applications');
+      http.expectNone('/api/me/applications/overview');
       banner()!.querySelector<HTMLButtonElement>('button.refresh')!.click();
       await settle();
-      http
-        .expectOne('/api/me/applications')
-        .flush(list.map((a) => (a.id === 1 ? { ...a, status: 'rejected' as const } : a)));
+      http.expectOne('/api/me/applications/overview').flush({
+        items: list.map((a) => (a.id === 1 ? { ...a, status: 'rejected' as const } : a)),
+        more: {},
+        totals: { rejected: 1 },
+      });
       await settle();
       await settle();
       expect(card$(1).classList).toContain('nri-flash');
@@ -313,7 +365,7 @@ describe('MyApplications', () => {
       banner()!.querySelector<HTMLButtonElement>('button.refresh')!.click();
       await settle();
       http
-        .expectOne('/api/me/applications')
+        .expectOne('/api/me/applications/overview')
         .flush(null, { status: 500, statusText: 'Server Error' });
       await settle();
       await settle();
