@@ -45,6 +45,8 @@ import { ChangeWatcher } from '../../../core/realtime/change-watcher';
 import { changedKeys, Highlighter } from '../../../core/realtime/highlight';
 import { ViewsService } from '../../../core/views/views.service';
 import { UpdateBanner } from '../../../shared/update-banner/update-banner';
+import { LoadMore, type LoadMoreState } from '../../../shared/load-more/load-more';
+import { type FinishedCursors, isFinished, mergeOverview, withCursor } from '../finished-pages';
 import {
   ConfirmDialog,
   type ConfirmDialogData,
@@ -106,6 +108,7 @@ const draftKey = (appId: number, cid: string) => `${appId}:${cid}`;
     MatRadioModule,
     TranslatePipe,
     UpdateBanner,
+    LoadMore,
   ],
   templateUrl: './game-applications.html',
   styleUrl: './game-applications.less',
@@ -149,16 +152,66 @@ export class GameApplications {
     return !!g && this.memberCount() >= g.maxPlayers;
   });
 
-  /** Непорожні групи в порядку `APPLICATION_STATUSES` (`pending` першими); старші — вище. */
+  /**
+   * Непорожні групи в порядку `APPLICATION_STATUSES` (`pending` першими). Рішення й склад —
+   * старші вище (черга); розглянуті приходять сторінками — новіші вище, старіші довантажуються.
+   */
   protected readonly groups = computed<Group[]>(() => {
     const list = this.items() ?? [];
     return APPLICATION_STATUSES.map((status) => ({
       status,
       items: list
         .filter((a) => a.status === status)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        .sort((a, b) =>
+          isFinished(status)
+            ? b.createdAt.localeCompare(a.createdAt) || b.id - a.id
+            : a.createdAt.localeCompare(b.createdAt),
+        ),
     })).filter((g) => g.items.length > 0);
   });
+
+  /** Розглянуті групи: курсор наступної сторінки, стан довантаження, скільки їх усього. */
+  private readonly cursors = signal<FinishedCursors>({});
+  private loadedFor: number | null = null;
+  private readonly moreStates = signal<Partial<Record<string, LoadMoreState>>>({});
+  private readonly totals = signal<FinishedCursors>({});
+
+  protected total(group: Group): number {
+    const s = group.status;
+    return isFinished(s) ? Math.max(this.totals()[s] ?? 0, group.items.length) : group.items.length;
+  }
+
+  protected hasMore(group: Group): boolean {
+    const s = group.status;
+    return isFinished(s) && this.cursors()[s] !== undefined;
+  }
+
+  protected moreState(group: Group): LoadMoreState {
+    return this.moreStates()[group.status] ?? 'idle';
+  }
+
+  /** Наступна сторінка розглянутих заявок групи. */
+  protected async more(group: Group): Promise<void> {
+    const s = group.status;
+    const before = isFinished(s) ? this.cursors()[s] : undefined;
+    if (!isFinished(s) || before === undefined || this.moreStates()[s] === 'loading') return;
+    const gameId = Number(this.id());
+    this.moreStates.update((m) => ({ ...m, [s]: 'loading' }));
+    try {
+      const page = await firstValueFrom(this.api.gameHistory(gameId, s, before));
+      if (gameId !== Number(this.id())) return;
+      this.items.update((list) => {
+        const known = new Set((list ?? []).map((a) => a.id));
+        return [...(list ?? []), ...page.items.filter((a) => !known.has(a.id))];
+      });
+      this.seen.track(page.items);
+      this.cursors.update((m) => withCursor(m, s, page.nextCursor));
+      this.moreStates.update((m) => ({ ...m, [s]: 'idle' }));
+    } catch (err) {
+      const unauthenticated = toApiError(err).code === 'UNAUTHENTICATED';
+      this.moreStates.update((m) => ({ ...m, [s]: unauthenticated ? 'idle' : 'error' }));
+    }
+  }
 
   constructor() {
     effect(() => {
@@ -468,14 +521,21 @@ export class GameApplications {
       return false;
     }
     try {
-      const [game, items, members] = await Promise.all([
+      const [game, overview, members] = await Promise.all([
         firstValueFrom(this.games.get(id)),
-        firstValueFrom(this.api.forGame(id)),
+        firstValueFrom(this.api.gameOverview(id)),
         firstValueFrom(this.members.list(id)),
       ]);
       this.game.set(isRestrictedGame(game) ? null : game);
+      // Тихе оновлення (банер, після дії) не губить уже довантажені старіші сторінки.
+      const prev = silent && this.loadedFor === id ? this.items() : null;
+      const { items, cursors } = mergeOverview(prev, this.cursors(), overview);
+      this.loadedFor = id;
       this.items.set(items);
-      this.seen.track(items);
+      this.cursors.set(cursors);
+      this.totals.set(overview.totals);
+      this.moreStates.set({});
+      this.seen.track(overview.items);
       this.memberCount.set(members.length);
       this.state.set('ready');
       return true;

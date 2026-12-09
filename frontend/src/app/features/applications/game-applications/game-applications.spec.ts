@@ -5,7 +5,12 @@ import { provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
-import type { GameApplicationDto, GameDto, MemberDto } from '@nri/shared';
+import type {
+  GameApplicationDto,
+  GameApplicationsOverviewDto,
+  GameDto,
+  MemberDto,
+} from '@nri/shared';
 import uk from '../../../../assets/i18n/uk.json';
 import { GM_ERRORS, GameApplications } from './game-applications';
 import { BanDialog, type BanDialogData } from '../ban-dialog/ban-dialog';
@@ -121,6 +126,8 @@ describe('GameApplications', () => {
   async function create(
     members: MemberDto[] = [member('m1')],
     items: GameApplicationDto[] = [rejected, pending],
+    more: GameApplicationsOverviewDto['more'] = {},
+    totals: GameApplicationsOverviewDto['totals'] = {},
   ) {
     dialogOpen = vi.fn();
     pings = new Subject();
@@ -153,7 +160,7 @@ describe('GameApplications', () => {
     el = fixture.nativeElement as HTMLElement;
     await settle();
     http.expectOne('/api/games/7').flush(game);
-    http.expectOne('/api/games/7/applications').flush(items);
+    http.expectOne('/api/games/7/applications/overview').flush({ items, more, totals });
     http.expectOne('/api/games/7/members').flush(members);
     await settle();
     await settle();
@@ -372,7 +379,9 @@ describe('GameApplications', () => {
         .flush({ error: { code: 'APPLICATION_CLOSED' } }, { status: 409, statusText: 'x' });
       await settle();
       http.expectOne('/api/games/7').flush(game);
-      http.expectOne('/api/games/7/applications').flush([{ ...pending, status: 'withdrawn' }]);
+      http
+        .expectOne('/api/games/7/applications/overview')
+        .flush({ items: [{ ...pending, status: 'withdrawn' }], more: {}, totals: {} });
       http.expectOne('/api/games/7/members').flush([]);
       await settle();
       await settle();
@@ -406,7 +415,9 @@ describe('GameApplications', () => {
     el = fixture.nativeElement as HTMLElement;
     await settle();
     http.expectOne('/api/games/7').flush(game);
-    http.expectOne('/api/games/7/applications').flush([pending, second]);
+    http
+      .expectOne('/api/games/7/applications/overview')
+      .flush({ items: [pending, second], more: {}, totals: {} });
     http.expectOne('/api/games/7/members').flush([]);
     await settle();
     await settle();
@@ -518,8 +529,8 @@ describe('GameApplications', () => {
       await settle();
       http.expectOne('/api/games/7').flush(game);
       http
-        .expectOne('/api/games/7/applications')
-        .flush([rejected, { ...pending, message: 'Змінено' }]);
+        .expectOne('/api/games/7/applications/overview')
+        .flush({ items: [rejected, { ...pending, message: 'Змінено' }], more: {}, totals: {} });
       http.expectOne('/api/games/7/members').flush([member('m1')]);
       await settle();
       await settle();
@@ -557,7 +568,9 @@ describe('GameApplications', () => {
         .flush({ error: { code } }, { status: 409, statusText: 'Conflict' });
       await settle();
       http.expectOne('/api/games/7').flush(game);
-      http.expectOne('/api/games/7/applications').flush([rejected, pending]);
+      http
+        .expectOne('/api/games/7/applications/overview')
+        .flush({ items: [rejected, pending], more: {}, totals: {} });
       http.expectOne('/api/games/7/members').flush([member('m1')]);
       await settle();
     };
@@ -615,5 +628,35 @@ describe('GameApplications', () => {
         expect(card(11).querySelectorAll('fieldset')).toHaveLength(2);
       });
     }
+  });
+
+  it('reviewed applications come page by page, newest first; the count is the full one', async () => {
+    const old = (id: number, minute: number): GameApplicationDto => ({
+      ...rejected,
+      id,
+      createdAt: new Date(Date.UTC(2026, 10, 1, 10, minute)).toISOString(),
+    });
+    await create(
+      [member('m1')],
+      [pending, old(50, 50), old(49, 49)],
+      { rejected: 49 },
+      { rejected: 4 },
+    );
+    const group = () => el.querySelector<HTMLElement>('section.group[data-status="rejected"]')!;
+    const ids = () =>
+      [...group().querySelectorAll<HTMLElement>('[data-application-id]')].map((e) =>
+        Number(e.dataset['applicationId']),
+      );
+    expect(group().querySelector('.count')!.textContent).toContain('4');
+    expect(ids()).toEqual([50, 49]);
+    group().querySelector<HTMLButtonElement>('nri-load-more button')!.click();
+    const req = http.expectOne(
+      (r) => r.url === '/api/games/7/applications/history' && r.params.get('before') === '49',
+    );
+    expect(req.request.params.get('status')).toBe('rejected');
+    req.flush({ items: [old(48, 48), old(47, 47)], nextCursor: null });
+    await settle();
+    expect(ids()).toEqual([50, 49, 48, 47]);
+    expect(group().querySelector('nri-load-more')).toBeNull();
   });
 });

@@ -15,7 +15,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   APPLICATION_STATUSES,
-  FINISHED_APPLICATION_STATUSES,
   isRestrictedGame,
   type ApplicationStatus,
   type FinishedApplicationStatus,
@@ -32,6 +31,7 @@ import { changedKeys, Highlighter } from '../../../core/realtime/highlight';
 import { ViewsService } from '../../../core/views/views.service';
 import { UpdateBanner } from '../../../shared/update-banner/update-banner';
 import { LoadMore, type LoadMoreState } from '../../../shared/load-more/load-more';
+import { type FinishedCursors, isFinished, mergeOverview, withCursor } from '../finished-pages';
 import { Slot } from '../../../theming/slot';
 import type { SlotLinkAction } from '../../../theming/slots';
 import { GameCard } from '../../search/game-card/game-card';
@@ -54,11 +54,6 @@ const EMPTY_ACTION: SlotLinkAction = {
 
 /** Живі групи (усі вже на сторінці): скільки видно одразу й скільки додає прокрутка до кінця. */
 export const APPLICATIONS_PAGE = 12;
-
-/** Завершена заявка — її група приходить із сервера сторінками (План 77). */
-export function isFinished(s: GroupKey): s is FinishedApplicationStatus {
-  return (FINISHED_APPLICATION_STATUSES as readonly string[]).includes(s);
-}
 
 /** Повідомлення сторінки: ключ i18n. */
 interface Message {
@@ -125,7 +120,7 @@ export class MyApplications {
   /** Скільки заявок показано в живих групах (решта — при прокрутці до кінця групи). */
   private readonly limits = signal<Partial<Record<GroupKey, number>>>({});
   /** Завершені групи: курсор наступної сторінки, стан довантаження, скільки їх усього. */
-  private readonly cursors = signal<MyApplicationsOverviewDto['more']>({});
+  private readonly cursors = signal<FinishedCursors>({});
   private readonly moreStates = signal<Partial<Record<FinishedApplicationStatus, LoadMoreState>>>(
     {},
   );
@@ -321,39 +316,4 @@ export class MyApplications {
       this.busyId.set(null);
     }
   }
-}
-
-function withCursor(
-  m: MyApplicationsOverviewDto['more'],
-  s: FinishedApplicationStatus,
-  next: number | null,
-): MyApplicationsOverviewDto['more'] {
-  const copy = { ...m };
-  if (next === null) delete copy[s];
-  else copy[s] = next;
-  return copy;
-}
-
-/**
- * Свіжий огляд замість старого списку, але вже довантажені старіші сторінки завершених груп
- * лишаються (разом зі своїм курсором) — оновлення за банером не скидає прокручене.
- */
-export function mergeOverview(
-  prev: readonly MyApplicationDto[] | null,
-  prevCursors: MyApplicationsOverviewDto['more'],
-  fresh: MyApplicationsOverviewDto,
-): { items: MyApplicationDto[]; cursors: MyApplicationsOverviewDto['more'] } {
-  const items = [...fresh.items];
-  let cursors = { ...fresh.more };
-  const ids = new Set(items.map((a) => a.id));
-  for (const s of FINISHED_APPLICATION_STATUSES) {
-    const page = fresh.items.filter((a) => a.status === s);
-    if (!page.length || fresh.more[s] === undefined) continue;
-    const oldest = Math.min(...page.map((a) => a.id));
-    const below = (prev ?? []).filter((a) => a.status === s && a.id < oldest && !ids.has(a.id));
-    if (!below.length) continue;
-    items.push(...below);
-    cursors = withCursor(cursors, s, prevCursors[s] ?? null);
-  }
-  return { items, cursors };
 }

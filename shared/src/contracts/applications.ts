@@ -174,7 +174,7 @@ export interface MyApplicationsPageDto {
   nextCursor: number | null;
 }
 
-export const myApplicationsHistoryQuerySchema = z.object({
+export const applicationsHistoryQuerySchema = z.object({
   status: z.enum(FINISHED_APPLICATION_STATUSES),
   before: z
     .string()
@@ -182,6 +182,22 @@ export const myApplicationsHistoryQuerySchema = z.object({
     .transform(Number)
     .optional(),
 });
+
+/**
+ * `GET /api/games/:id/applications/overview` (майстер): `pending` і `approved` — усі, розглянуті —
+ * перша сторінка кожного статусу; `more` і `totals` — як у «Моїх заявках».
+ */
+export interface GameApplicationsOverviewDto {
+  items: GameApplicationDto[];
+  more: Partial<Record<FinishedApplicationStatus, number>>;
+  totals: Partial<Record<FinishedApplicationStatus, number>>;
+}
+
+/** `GET /api/games/:id/applications/history?status=&before=`. */
+export interface GameApplicationsPageDto {
+  items: GameApplicationDto[];
+  nextCursor: number | null;
+}
 
 /** `GET /api/me/applications`: картка гри — через ті самі вікові правила (`toCardView`). */
 export interface MyApplicationDto extends ApplicationDto {

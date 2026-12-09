@@ -6,6 +6,8 @@ import {
   approveApplication,
   banApplicant,
   createApplication,
+  gameApplicationsHistory,
+  gameApplicationsOverview,
   listGameApplications,
   listMyApplications,
   myApplicationsHistory,
@@ -26,6 +28,15 @@ export function gameApplicationsRouter(deps: AppDeps): Router {
   router.get('/', auth, requireActive, async (req, res) => {
     const id = numericId((req.params as { id?: string }).id);
     res.json(await listGameApplications(deps, req.user!.userId, id));
+  });
+  // Сторінками (План 77): рішення й склад — усі, розглянуті — сторінками.
+  router.get('/overview', auth, requireActive, async (req, res) => {
+    const id = numericId((req.params as { id?: string }).id);
+    res.json(await gameApplicationsOverview(deps, req.user!.userId, id));
+  });
+  router.get('/history', auth, requireActive, async (req, res) => {
+    const id = numericId((req.params as { id?: string }).id);
+    res.json(await gameApplicationsHistory(deps, req.user!.userId, id, req.query));
   });
   return router;
 }

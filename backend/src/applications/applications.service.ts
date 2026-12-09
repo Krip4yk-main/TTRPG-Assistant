@@ -1,5 +1,18 @@
 import { randomBytes } from 'node:crypto';
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import {
+  type SQL,
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+} from 'drizzle-orm';
 import {
   APPLICATION_QUICK_WITHDRAW_MS,
   APPLICATION_REJECT_COOLDOWN_MS,
@@ -16,11 +29,13 @@ import {
   type ApplicationMembership,
   type ConstraintResponse,
   type GameApplicationDto,
+  type GameApplicationsOverviewDto,
+  type GameApplicationsPageDto,
   type FinishedApplicationStatus,
   type MyApplicationDto,
   type MyApplicationsOverviewDto,
   type MyApplicationsPageDto,
-  myApplicationsHistoryQuerySchema,
+  applicationsHistoryQuerySchema,
   type QuestionsChangedDetails,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
@@ -880,7 +895,7 @@ export async function myApplicationsHistory(
   userId: number,
   query: unknown,
 ): Promise<MyApplicationsPageDto> {
-  const { status, before } = myApplicationsHistoryQuerySchema.parse(query);
+  const { status, before } = applicationsHistoryQuerySchema.parse(query);
   const page = await finishedPage(deps, userId, status, before);
   return { items: await myApplicationDtos(deps, userId, page.rows), nextCursor: page.next };
 }
@@ -920,13 +935,80 @@ export async function listGameApplications(
   gmUserId: number,
   gameId: number,
 ): Promise<GameApplicationDto[]> {
-  const { db } = deps;
-  const [g] = await db.select().from(games).where(eq(games.id, gameId));
+  const g = await gameForGm(deps, gmUserId, gameId);
+  const rows = await gameApplicationRows(deps, eq(gameApplications.gameId, gameId));
+  return gameApplicationDtos(deps, g, gmUserId, rows);
+}
+
+/**
+ * Заявки на гру для майстра сторінками (План 77): `pending` і `approved` — усі (рішення й склад),
+ * розглянуті — перша сторінка кожного статусу (новіші першими), курсори й повні лічильники.
+ */
+export async function gameApplicationsOverview(
+  deps: AppDeps,
+  gmUserId: number,
+  gameId: number,
+): Promise<GameApplicationsOverviewDto> {
+  const g = await gameForGm(deps, gmUserId, gameId);
+  const [counts, live, ...pages] = await Promise.all([
+    deps.db
+      .select({ status: gameApplications.status, n: count() })
+      .from(gameApplications)
+      .where(
+        and(
+          eq(gameApplications.gameId, gameId),
+          inArray(gameApplications.status, [...FINISHED_APPLICATION_STATUSES]),
+        ),
+      )
+      .groupBy(gameApplications.status),
+    gameApplicationRows(
+      deps,
+      and(
+        eq(gameApplications.gameId, gameId),
+        inArray(gameApplications.status, ['pending', 'approved']),
+      ),
+    ),
+    ...FINISHED_APPLICATION_STATUSES.map((s) => gameFinishedPage(deps, gameId, s, undefined)),
+  ]);
+  const totals: GameApplicationsOverviewDto['totals'] = {};
+  for (const c of counts) totals[c.status as FinishedApplicationStatus] = c.n;
+  const more: GameApplicationsOverviewDto['more'] = {};
+  FINISHED_APPLICATION_STATUSES.forEach((s, i) => {
+    const next = pages[i]!.next;
+    if (next !== null) more[s] = next;
+  });
+  const rows = [...live, ...pages.flatMap((p) => p.rows)];
+  return { items: await gameApplicationDtos(deps, g, gmUserId, rows), more, totals };
+}
+
+/** Наступна сторінка розглянутих заявок на гру статусу `status` — старіші за `before`. */
+export async function gameApplicationsHistory(
+  deps: AppDeps,
+  gmUserId: number,
+  gameId: number,
+  query: unknown,
+): Promise<GameApplicationsPageDto> {
+  const { status, before } = applicationsHistoryQuerySchema.parse(query);
+  const g = await gameForGm(deps, gmUserId, gameId);
+  const page = await gameFinishedPage(deps, gameId, status, before);
+  return {
+    items: await gameApplicationDtos(deps, g, gmUserId, page.rows),
+    nextCursor: page.next,
+  };
+}
+
+/** Гра, якщо глядач — її майстер; інакше 404 (прихована) чи 403. */
+async function gameForGm(deps: AppDeps, gmUserId: number, gameId: number) {
+  const [g] = await deps.db.select().from(games).where(eq(games.id, gameId));
   if (!g) throw new AppError(404, 'NOT_FOUND');
   if (g.gmUserId !== gmUserId) {
     throw isHiddenFromNonGm(g) ? new AppError(404, 'NOT_FOUND') : new AppError(403, 'FORBIDDEN');
   }
-  const rows = await db
+  return g;
+}
+
+function gameApplicationRows(deps: AppDeps, where: SQL | undefined, limit?: number) {
+  const q = deps.db
     .select({
       app: gameApplications,
       publicId: users.publicId,
@@ -938,8 +1020,43 @@ export async function listGameApplications(
     })
     .from(gameApplications)
     .innerJoin(users, eq(users.id, gameApplications.userId))
-    .where(eq(gameApplications.gameId, gameId))
-    .orderBy(asc(gameApplications.createdAt), asc(gameApplications.id));
+    .where(where)
+    .orderBy(desc(gameApplications.id));
+  return limit === undefined ? q : q.limit(limit);
+}
+
+type GameApplicationRow = Awaited<ReturnType<typeof gameApplicationRows>>[number];
+
+async function gameFinishedPage(
+  deps: AppDeps,
+  gameId: number,
+  status: FinishedApplicationStatus,
+  before: number | undefined,
+): Promise<{ rows: GameApplicationRow[]; next: number | null }> {
+  const rows = await gameApplicationRows(
+    deps,
+    and(
+      eq(gameApplications.gameId, gameId),
+      eq(gameApplications.status, status),
+      before === undefined ? undefined : lt(gameApplications.id, before),
+    ),
+    MY_APPLICATIONS_PAGE + 1,
+  );
+  const more = rows.length > MY_APPLICATIONS_PAGE;
+  if (more) rows.pop();
+  return { rows, next: more ? rows.at(-1)!.app.id : null };
+}
+
+async function gameApplicationDtos(
+  deps: AppDeps,
+  g: typeof games.$inferSelect,
+  gmUserId: number,
+  rows: GameApplicationRow[],
+): Promise<GameApplicationDto[]> {
+  // Старші першими (як було): сторінка сама групує й сортує.
+  rows = [...rows].sort(
+    (a, b) => a.app.createdAt.getTime() - b.app.createdAt.getTime() || a.app.id - b.app.id,
+  );
   const [responses, memberships, seen] = await Promise.all([
     responsesOf(
       deps,

@@ -7,7 +7,8 @@ import type {
   ApplicationInput,
   ConstraintResponseInput,
   FinishedApplicationStatus,
-  GameApplicationDto,
+  GameApplicationsOverviewDto,
+  GameApplicationsPageDto,
   MyApplicationsOverviewDto,
   MyApplicationsPageDto,
 } from '@nri/shared';
@@ -38,9 +39,20 @@ export class ApplicationsApi {
     });
   }
 
-  /** Заявки на гру — лише майстру. */
-  forGame(gameId: number): Observable<GameApplicationDto[]> {
-    return this.http.get<GameApplicationDto[]>(`/api/games/${gameId}/applications`);
+  /** Заявки на гру майстру: рішення й склад — усі, розглянуті — перша сторінка (План 77). */
+  gameOverview(gameId: number): Observable<GameApplicationsOverviewDto> {
+    return this.http.get<GameApplicationsOverviewDto>(`/api/games/${gameId}/applications/overview`);
+  }
+
+  /** Наступна сторінка розглянутих заявок на гру статусу `status`. */
+  gameHistory(
+    gameId: number,
+    status: FinishedApplicationStatus,
+    before: number,
+  ): Observable<GameApplicationsPageDto> {
+    return this.http.get<GameApplicationsPageDto>(`/api/games/${gameId}/applications/history`, {
+      params: { status, before },
+    });
   }
 
   approve(id: number): Observable<ApplicationDto> {

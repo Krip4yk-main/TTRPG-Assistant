@@ -62,7 +62,7 @@
         <section class="group" [attr.data-status]="group.status">
           <h2>
             {{ 'games.applications.statusGroup.' + group.status | translate }}
-            <span class="count">({{ group.items.length }})</span>
+            <span class="count">({{ total(group) }})</span>
           </h2>
           <ul class="cards">
             @for (a of group.items; track a.id) {
@@ -285,6 +285,14 @@
               </li>
             }
           </ul>
+          @if (hasMore(group) || moreState(group) === 'error') {
+            <nri-load-more
+              class="more"
+              [state]="moreState(group)"
+              labelKey="search.loadMore"
+              (more)="more(group)"
+            />
+          }
         </section>
       }
     }

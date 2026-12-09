@@ -113,3 +113,48 @@ describe('GET /api/me/applications (pages)', () => {
     expect((await call('get', '/api/me/applications/overview', '')).status).toBe(401);
   });
 });
+
+describe('GET /api/games/:id/applications (GM pages)', () => {
+  it('pending and approved — all; reviewed ones page by page; only the GM', async () => {
+    const gm = await userWithAge(30, 'Gm');
+    const gameId = await createGame(gm.cookie, {}, true);
+    const players = [];
+    for (let i = 0; i < 3; i++) players.push(await userWithAge(25, `P${i}`));
+    await seed(gameId, players[0]!.id, 'pending', 1);
+    await seed(gameId, players[1]!.id, 'approved', MY_APPLICATIONS_PAGE + 2);
+    await seed(gameId, players[2]!.id, 'rejected', MY_APPLICATIONS_PAGE * 2 + 1);
+
+    const base = `/api/games/${gameId}/applications`;
+    const res = await call('get', `${base}/overview`, gm.cookie);
+    expect(res.status).toBe(200);
+    const count = (s: string) =>
+      (res.body.items as { status: string }[]).filter((a) => a.status === s).length;
+    expect(count('pending')).toBe(1);
+    expect(count('approved')).toBe(MY_APPLICATIONS_PAGE + 2);
+    expect(count('rejected')).toBe(MY_APPLICATIONS_PAGE);
+    expect(res.body.totals).toEqual({ rejected: MY_APPLICATIONS_PAGE * 2 + 1 });
+
+    const ids = new Set<number>(
+      (res.body.items as { id: number; status: string }[])
+        .filter((a) => a.status === 'rejected')
+        .map((a) => a.id),
+    );
+    let before: number | null = res.body.more.rejected;
+    while (before !== null) {
+      const page = await call('get', `${base}/history?status=rejected&before=${before}`, gm.cookie);
+      expect(page.status).toBe(200);
+      for (const a of page.body.items as { id: number; applicant: { nickname: string } }[]) {
+        expect(a.applicant.nickname).toBe('P2');
+        ids.add(a.id);
+      }
+      before = page.body.nextCursor;
+    }
+    expect(ids.size).toBe(MY_APPLICATIONS_PAGE * 2 + 1);
+
+    expect((await call('get', `${base}/overview`, players[0]!.cookie)).status).toBe(403);
+    expect((await call('get', `${base}/history?status=rejected`, players[0]!.cookie)).status).toBe(
+      403,
+    );
+    expect((await call('get', `${base}/history?status=pending`, gm.cookie)).status).toBe(400);
+  });
+});
