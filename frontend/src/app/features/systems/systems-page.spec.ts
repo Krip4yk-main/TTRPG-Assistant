@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import type { CatalogDto } from '@nri/shared';
 import { SystemsPage } from './systems-page';
+import { CHUNK_SIZE } from '../../shared/load-more/chunked';
 
 const catalog: CatalogDto = {
   systems: [
@@ -80,5 +81,35 @@ describe('SystemsPage', () => {
     expect(fan.querySelector('.fan-note')!.textContent).toContain('systems.fanNote');
     const fanLinks = [...fan.querySelectorAll<HTMLAnchorElement>('a[href^="https://"]')];
     expect(fanLinks.map((a) => a.href)).toEqual(['https://bethesda.net/']);
+  });
+
+  it('a long catalog is shown in portions without new requests', async () => {
+    await TestBed.configureTestingModule({
+      imports: [SystemsPage],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideTranslateService(),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(SystemsPage);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const many = Array.from({ length: CHUNK_SIZE + 5 }, (_, i) => ({
+      ...catalog.systems[0]!,
+      id: 100 + i,
+      slug: `s${i}`,
+    }));
+    http.expectOne('/api/catalog').flush({ ...catalog, systems: many });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('li.system')).toHaveLength(CHUNK_SIZE);
+    el.querySelector<HTMLButtonElement>('nri-load-more button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('li.system')).toHaveLength(CHUNK_SIZE + 5);
+    expect(el.querySelector('nri-load-more')).toBeNull();
+    http.verify();
   });
 });

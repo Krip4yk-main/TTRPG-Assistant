@@ -21,6 +21,8 @@ import { ChronicleApi } from '../../../core/chronicle/chronicle.api';
 import { formatHours } from '../../../core/i18n/duration';
 import { AchievementMark } from '../../achievements/achievement-mark/achievement-mark';
 import { drawYearImage, loadFonts, saveCanvas } from '../year-image';
+import { LoadMore } from '../../../shared/load-more/load-more';
+import { Chunked } from '../../../shared/load-more/chunked';
 
 interface MonthGroup {
   key: string;
@@ -36,7 +38,7 @@ const plural = new Intl.PluralRules('uk-UA');
  */
 @Component({
   selector: 'nri-chronicle-page',
-  imports: [MatButtonModule, MatIconModule, RouterLink, TranslatePipe, AchievementMark],
+  imports: [MatButtonModule, MatIconModule, RouterLink, TranslatePipe, AchievementMark, LoadMore],
   templateUrl: './chronicle-page.html',
   styleUrl: './chronicle-page.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +85,9 @@ export class ChroniclePage {
       return { n, share: (n / top) * 100, short: short.format(at), long: long.format(at) };
     });
   });
+  /** Сесії року вже всі на сторінці — показуємо частинами без запитів (План 77). */
+  protected readonly chunk = new Chunked(computed(() => this.data()?.sessions ?? []));
+
   protected readonly groups = computed<MonthGroup[]>(() => {
     const timeZone = this.zone();
     const month = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric', timeZone });
@@ -93,7 +98,7 @@ export class ChroniclePage {
       timeZone,
     });
     const out: MonthGroup[] = [];
-    for (const s of this.data()?.sessions ?? []) {
+    for (const s of this.chunk.shown()) {
       const at = new Date(s.startsAt);
       const label = month.format(at);
       let group = out.at(-1);
@@ -131,6 +136,7 @@ export class ChroniclePage {
       const data = await firstValueFrom(this.api.load(year));
       if (seq !== this.seq) return;
       this.data.set(data);
+      this.chunk.reset();
       this.state.set('ready');
     } catch {
       if (seq === this.seq) this.state.set('error');

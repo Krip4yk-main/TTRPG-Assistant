@@ -134,6 +134,9 @@
               </ol>
             </section>
           }
+          @if (chunk.hasMore()) {
+            <nri-load-more class="more" (more)="chunk.more()" />
+          }
         } @else {
           <div class="nri-notice empty">
             <p>{{ (d.years.length ? 'chronicle.emptyYear' : 'chronicle.empty') | translate }}</p>

@@ -2,9 +2,9 @@
   <h1>{{ 'systems.title' | translate }}</h1>
   <p class="intro">{{ 'systems.intro' | translate }}</p>
 
-  @if (systems(); as list) {
+  @if (systems()) {
     <ul class="list">
-      @for (s of list; track s.id) {
+      @for (s of chunk.shown(); track s.id) {
         <li class="nri-card system" [attr.data-system]="s.slug">
           <h2>{{ s.name }}</h2>
           @if (s.isFan) {
@@ -37,6 +37,9 @@
         </li>
       }
     </ul>
+    @if (chunk.hasMore()) {
+      <nri-load-more class="more" (more)="chunk.more()" />
+    }
   } @else {
     <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
   }
