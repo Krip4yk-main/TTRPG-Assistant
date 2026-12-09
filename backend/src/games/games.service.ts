@@ -45,6 +45,8 @@ import {
   type MyGamesPageDto,
   myGamesHistoryQuerySchema,
   pauseInputSchema,
+  PROFILE_GAMES_PAGE,
+  type ProfileGameRole,
   type RestrictedGameDto,
   resumeInputSchema,
   scheduleRuleInputSchema,
@@ -169,6 +171,7 @@ export async function loadGames(
   order: SQL[] = [desc(games.createdAt), desc(games.id)],
   limit?: number,
   sortAt?: SQL<string | Date | null>,
+  offset = 0,
 ): Promise<Loaded[]> {
   const { db } = deps;
   const query = db
@@ -193,7 +196,7 @@ export async function loadGames(
     )
     .where(where)
     .orderBy(...order);
-  const rows = await (limit === undefined ? query : query.limit(limit));
+  const rows = await (limit === undefined ? query : query.limit(limit).offset(offset));
   if (rows.length === 0) return [];
   const counts = await db
     .select({ gameId: gameMembers.gameId, n: count() })
@@ -1644,9 +1647,16 @@ export async function listProfileGames(
   viewer: Viewer,
   /** Показувати й ігри, які власник сховав зі свого профілю (сам власник і персонал). */
   showHidden = false,
+  /**
+   * Сторінка (План 77): `offset` — скільки вже показано; `role` — лише один список. Береться на
+   * одну гру більше, ніж `PROFILE_GAMES_PAGE`, — так видно, чи є ще.
+   */
+  page: { offset: number; role?: ProfileGameRole } = { offset: 0 },
 ): Promise<{
   asGm: (GameCardDto | RestrictedGameDto)[];
   asPlayer: (GameCardDto | RestrictedGameDto)[];
+  gmMore: boolean;
+  playerMore: boolean;
 }> {
   const now = new Date();
   const order = [desc(games.startsAt), desc(games.id)];
@@ -1691,10 +1701,34 @@ export async function listProfileGames(
               ),
             ),
       );
+  const take = PROFILE_GAMES_PAGE + 1;
   const [asGm, asPlayer] = await Promise.all([
-    loadGames(deps, and(visible, eq(games.gmUserId, userId)), order),
-    loadGames(deps, and(playerVisible, inArray(games.id, memberOf)), order),
+    page.role === 'player'
+      ? []
+      : loadGames(
+          deps,
+          and(visible, eq(games.gmUserId, userId)),
+          order,
+          take,
+          undefined,
+          page.offset,
+        ),
+    page.role === 'gm'
+      ? []
+      : loadGames(
+          deps,
+          and(playerVisible, inArray(games.id, memberOf)),
+          order,
+          take,
+          undefined,
+          page.offset,
+        ),
   ]);
   const view = (l: Loaded) => toCardView(toCardDto(l, now), l.row.gmUserId, viewer, now);
-  return { asGm: asGm.map(view), asPlayer: asPlayer.map(view) };
+  return {
+    asGm: asGm.slice(0, PROFILE_GAMES_PAGE).map(view),
+    asPlayer: asPlayer.slice(0, PROFILE_GAMES_PAGE).map(view),
+    gmMore: asGm.length > PROFILE_GAMES_PAGE,
+    playerMore: asPlayer.length > PROFILE_GAMES_PAGE,
+  };
 }

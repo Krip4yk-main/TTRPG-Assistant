@@ -1,7 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type { ProfileDto, ProfileInput, PublicProfileDto } from '@nri/shared';
+import type {
+  ProfileDto,
+  ProfileGameRole,
+  ProfileGamesPageDto,
+  ProfileInput,
+  PublicProfileDto,
+} from '@nri/shared';
 
 /** Профілі: власний (`/api/me/profile`) і публічні (`/api/users/:publicId`). */
 @Injectable({ providedIn: 'root' })
@@ -10,6 +16,13 @@ export class ProfileApi {
 
   getPublic(publicId: string): Observable<PublicProfileDto> {
     return this.http.get<PublicProfileDto>(`/api/users/${encodeURIComponent(publicId)}`);
+  }
+
+  /** Наступна сторінка ігор профілю (`offset` — скільки вже показано). */
+  games(publicId: string, role: ProfileGameRole, offset: number): Observable<ProfileGamesPageDto> {
+    return this.http.get<ProfileGamesPageDto>(`/api/users/${encodeURIComponent(publicId)}/games`, {
+      params: { role, offset },
+    });
   }
 
   /** Сховати (`true`) чи показати (`false`) гру в історії власного профілю. */

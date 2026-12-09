@@ -256,6 +256,14 @@
                     </li>
                   }
                 </ul>
+                @if (section.more || gamesMore()[section.role] === 'error') {
+                  <nri-load-more
+                    class="more"
+                    [state]="gamesMore()[section.role] ?? 'idle'"
+                    labelKey="search.loadMore"
+                    (more)="moreGames(section.role)"
+                  />
+                }
               } @else {
                 <p class="nri-muted">{{ 'profile.page.noGames' | translate }}</p>
               }

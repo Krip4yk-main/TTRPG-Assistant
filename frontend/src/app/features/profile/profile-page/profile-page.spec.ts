@@ -10,7 +10,7 @@ import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import type { CatalogDto, GameCardDto, MeDto, PublicProfileDto } from '@nri/shared';
 import uk from '../../../../assets/i18n/uk.json';
-import { ProfilePage } from './profile-page';
+import { ProfilePage, keepLoadedGames } from './profile-page';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 
@@ -136,6 +136,51 @@ describe('ProfilePage', () => {
   }
 
   afterEach(() => http.verify());
+
+  it('long game lists: the first page, then more on scroll by offset; nothing repeats', async () => {
+    const many = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ ...game, id: from + i, title: `Гра ${from + i}` }));
+    await open(me, 'zzzzzzzzzz', {
+      publicId: 'zzzzzzzzzz',
+      status: 'active',
+      nickname: 'Gandalf',
+      avatarUrl: null,
+      gamesAsGm: many(1, 12),
+      gamesAsGmMore: true,
+      gamesAsPlayer: [],
+      ratings: { gm: null, playerFromGm: null, playerFromPlayer: null },
+    });
+    const section = () => el().querySelector<HTMLElement>('section.games')!;
+    expect(section().querySelectorAll('nri-game-card')).toHaveLength(12);
+    section().querySelector<HTMLButtonElement>('nri-load-more button')!.click();
+    http
+      .expectOne(
+        (r) =>
+          r.url === '/api/users/zzzzzzzzzz/games' &&
+          r.params.get('role') === 'gm' &&
+          r.params.get('offset') === '12',
+      )
+      .flush({ items: [...many(12, 1), ...many(13, 4)], more: false });
+    await settle();
+    expect(section().querySelectorAll('nri-game-card')).toHaveLength(16);
+    expect(section().querySelector('nri-load-more')).toBeNull();
+  });
+
+  it('a quiet re-read keeps the games loaded beyond the first page', () => {
+    const list = (ids: number[]) => ids.map((id) => ({ ...game, id }));
+    const prev = {
+      publicId: 'a',
+      status: 'active',
+      ratings: { gm: null, playerFromGm: null, playerFromPlayer: null },
+      gamesAsGm: list([5, 4, 3, 2, 1]),
+    } as PublicProfileDto;
+    const fresh = { ...prev, gamesAsGm: list([6, 5, 4]), gamesAsGmMore: true } as PublicProfileDto;
+    const merged = keepLoadedGames(prev, fresh);
+    expect(merged.gamesAsGm!.map((g) => g.id)).toEqual([6, 5, 4, 2, 1]);
+    // У попередньому стані все вже було довантажено — «є ще» знято.
+    expect(merged.gamesAsGmMore).toBeUndefined();
+    expect(keepLoadedGames({ ...prev, publicId: 'b' }, fresh)).toBe(fresh);
+  });
 
   it('a broken avatar URL falls back to the placeholder', async () => {
     await open(me, 'zzzzzzzzzz', {

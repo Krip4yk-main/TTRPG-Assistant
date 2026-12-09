@@ -1,8 +1,10 @@
 import { and, eq, exists, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import {
   PROFILE_PRIVACY_KEYS,
+  profileGamesQuerySchema,
   resolveTheme,
   type ProfileDto,
+  type ProfileGamesPageDto,
   type ProfilePrivacy,
   type PublicProfileDto,
   type profileInputSchema,
@@ -172,11 +174,18 @@ export async function getPublicProfile(
   if (row.welcomesNewcomers) dto.welcomesNewcomers = true;
   // Сховані ігри бачать лише власник профілю й персонал; решті вони не потрапляють навіть у вибірку.
   const showHidden = await canSeeHiddenGames(deps, u.id, viewer);
-  const { asGm, asPlayer } = await listProfileGames(deps, u.id, viewer, showHidden);
+  const { asGm, asPlayer, gmMore, playerMore } = await listProfileGames(
+    deps,
+    u.id,
+    viewer,
+    showHidden,
+  );
   const achievements = await profileAchievements(deps, u.id, viewer);
   if (achievements) dto.achievements = achievements;
   dto.gamesAsGm = asGm;
   dto.gamesAsPlayer = asPlayer;
+  if (gmMore) dto.gamesAsGmMore = true;
+  if (playerMore) dto.gamesAsPlayerMore = true;
   if (showHidden) {
     const rows = await deps.db
       .select({ gameId: hiddenProfileGames.gameId })
@@ -287,4 +296,24 @@ export async function getPublicProfileHead(
     avatarUrl: u.avatarUrl,
     bio: visible.bio ? row.bio : null,
   };
+}
+
+/**
+ * Наступна сторінка ігор профілю (План 77): ті самі правила видимості, що й у профілі; видалений
+ * чи невідомий — 404, приватність історії ігор не змінює (списки бачать усі).
+ */
+export async function getProfileGamesPage(
+  deps: AppDeps,
+  publicId: string,
+  viewer: Viewer,
+  query: unknown,
+): Promise<ProfileGamesPageDto> {
+  const { role, offset } = profileGamesQuerySchema.parse(query);
+  const [u] = await deps.db.select().from(users).where(eq(users.publicId, publicId));
+  if (!u || u.status === 'pending' || u.status === 'deleted') throw new AppError(404, 'NOT_FOUND');
+  const showHidden = await canSeeHiddenGames(deps, u.id, viewer);
+  const page = await listProfileGames(deps, u.id, viewer, showHidden, { offset, role });
+  return role === 'gm'
+    ? { items: page.asGm, more: page.gmMore }
+    : { items: page.asPlayer, more: page.playerMore };
 }

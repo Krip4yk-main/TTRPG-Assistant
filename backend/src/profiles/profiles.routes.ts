@@ -6,6 +6,7 @@ import { gameId } from '../games/games.routes.js';
 import { resolveViewer } from '../games/games.service.js';
 import {
   getOwnProfile,
+  getProfileGamesPage,
   getPublicProfile,
   setProfileGameHidden,
   updateProfile,
@@ -31,6 +32,11 @@ export function publicUsersRouter(deps: AppDeps): Router {
   router.get('/:publicId', async (req, res) => {
     const viewer = await resolveViewer(deps, req.user);
     res.json(await getPublicProfile(deps, String(req.params.publicId), viewer));
+  });
+  // Наступні сторінки ігор профілю (План 77).
+  router.get('/:publicId/games', async (req, res) => {
+    const viewer = await resolveViewer(deps, req.user);
+    res.json(await getProfileGamesPage(deps, String(req.params.publicId), viewer, req.query));
   });
   return router;
 }

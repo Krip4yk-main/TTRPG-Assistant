@@ -102,6 +102,12 @@ export interface PublicProfileDto {
   /** Ігри, де користувач — учасник (`game_members`); ті самі правила. */
   gamesAsPlayer?: (GameCardDto | RestrictedGameDto)[];
   /**
+   * Списки вище — перша сторінка (`PROFILE_GAMES_PAGE`, План 77); `true` — є ще, далі
+   * `GET /api/users/:publicId/games?role=gm|player&offset=`.
+   */
+  gamesAsGmMore?: true;
+  gamesAsPlayerMore?: true;
+  /**
    * id ігор зі списків вище, які власник сховав із профілю. Є лише у відповіді самому власникові
    * й персоналу (`moderator`/`admin`/`owner`); решті глядачів і гостям такої гри немає в списках,
    * а самого поля — у JSON.
@@ -111,4 +117,21 @@ export interface PublicProfileDto {
   achievements?: ProfileAchievementsDto;
   /** Опубліковані рейтинги (лише зрізи пачок); видалений користувач — усі `null`. */
   ratings: UserRatingsDto;
+}
+
+/** Ігор у профілі за раз (перша сторінка в самому профілі, далі — довантаження). */
+export const PROFILE_GAMES_PAGE = 12;
+
+export const PROFILE_GAME_ROLES = ['gm', 'player'] as const;
+export type ProfileGameRole = (typeof PROFILE_GAME_ROLES)[number];
+
+export const profileGamesQuerySchema = z.object({
+  role: z.enum(PROFILE_GAME_ROLES),
+  offset: z.coerce.number().int().min(1).max(100_000),
+});
+
+/** `GET /api/users/:publicId/games?role=&offset=`: наступна сторінка ігор профілю. */
+export interface ProfileGamesPageDto {
+  items: (GameCardDto | RestrictedGameDto)[];
+  more: boolean;
 }

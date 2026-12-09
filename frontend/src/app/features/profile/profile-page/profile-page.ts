@@ -14,7 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ACHIEVEMENT_FRAMES, type PublicProfileDto } from '@nri/shared';
+import { ACHIEVEMENT_FRAMES, type ProfileGameRole, type PublicProfileDto } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -39,6 +39,7 @@ import {
   ComplaintDialog,
   type ComplaintDialogData,
 } from '../../moderation/complaint-dialog/complaint-dialog';
+import { LoadMore, type LoadMoreState } from '../../../shared/load-more/load-more';
 
 /**
  * Публічний профіль (`/users/:publicId`). Приховані власником поля бекенд не надсилає,
@@ -58,6 +59,7 @@ import {
     NewcomersBadge,
     ProfileAchievements,
     PageDesignNote,
+    LoadMore,
   ],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.less',
@@ -109,19 +111,56 @@ export class ProfilePage {
     if (!ids) return null;
     return ids.map((id) => this.catalog.systemName(id)).filter((n): n is string => !!n);
   });
-  /** Два однакові списки ігор профілю: веде й грає. */
+  /** Два однакові списки ігор профілю: веде й грає; довші — сторінками (План 77). */
   protected readonly gameSections = computed(() => [
     {
       id: 'profile-gm',
+      role: 'gm' as const,
       title: 'profile.page.gamesAsGm',
       games: this.profile()?.gamesAsGm ?? [],
+      more: !!this.profile()?.gamesAsGmMore,
     },
     {
       id: 'profile-player',
+      role: 'player' as const,
       title: 'profile.page.gamesAsPlayer',
       games: this.profile()?.gamesAsPlayer ?? [],
+      more: !!this.profile()?.gamesAsPlayerMore,
     },
   ]);
+  /** Стан довантаження ігор кожного списку. */
+  protected readonly gamesMore = signal<Partial<Record<ProfileGameRole, LoadMoreState>>>({});
+
+  /** Наступна сторінка ігор списку `role`. */
+  protected async moreGames(role: ProfileGameRole): Promise<void> {
+    const p = this.profile();
+    if (!p || this.gamesMore()[role] === 'loading') return;
+    const listKey = role === 'gm' ? 'gamesAsGm' : 'gamesAsPlayer';
+    const moreKey = role === 'gm' ? 'gamesAsGmMore' : 'gamesAsPlayerMore';
+    if (!p[moreKey]) return;
+    const seq = this.seq;
+    this.gamesMore.update((m) => ({ ...m, [role]: 'loading' }));
+    try {
+      const page = await firstValueFrom(
+        this.api.games(p.publicId, role, (p[listKey] ?? []).length),
+      );
+      if (seq !== this.seq) return;
+      this.profile.update((cur) => {
+        if (!cur) return cur;
+        const known = new Set((cur[listKey] ?? []).map((g) => g.id));
+        const next: PublicProfileDto = {
+          ...cur,
+          [listKey]: [...(cur[listKey] ?? []), ...page.items.filter((g) => !known.has(g.id))],
+        };
+        if (page.more) next[moreKey] = true;
+        else delete next[moreKey];
+        return next;
+      });
+      this.gamesMore.update((m) => ({ ...m, [role]: 'idle' }));
+    } catch {
+      if (seq === this.seq) this.gamesMore.update((m) => ({ ...m, [role]: 'error' }));
+    }
+  }
   /** Рамка аватара (невідома клієнту — без рамки). */
   protected readonly frame = computed(() => {
     const f = this.profile()?.achievements?.frame;
@@ -224,7 +263,7 @@ export class ProfilePage {
     const seq = this.seq;
     try {
       const p = await firstValueFrom(this.api.getPublic(publicId));
-      if (seq === this.seq) this.profile.set(p);
+      if (seq === this.seq) this.profile.set(keepLoadedGames(this.profile(), p));
     } catch {
       // Лишається показане; помилку дії видно.
     }
@@ -311,4 +350,29 @@ export class ProfilePage {
       noindex: p.status !== 'active',
     });
   }
+}
+
+/**
+ * Тихе перечитування профілю: свіжа перша сторінка ігор, а вже довантажені далі лишаються
+ * (разом із «є ще») — оновлення не скидає прокручене.
+ */
+export function keepLoadedGames(
+  prev: PublicProfileDto | null,
+  fresh: PublicProfileDto,
+): PublicProfileDto {
+  if (!prev || prev.publicId !== fresh.publicId) return fresh;
+  const next: PublicProfileDto = { ...fresh };
+  for (const [listKey, moreKey] of [
+    ['gamesAsGm', 'gamesAsGmMore'],
+    ['gamesAsPlayer', 'gamesAsPlayerMore'],
+  ] as const) {
+    const old = prev[listKey] ?? [];
+    const first = fresh[listKey] ?? [];
+    if (old.length <= first.length || !fresh[moreKey]) continue;
+    const known = new Set(first.map((g) => g.id));
+    next[listKey] = [...first, ...old.slice(first.length).filter((g) => !known.has(g.id))];
+    if (prev[moreKey]) next[moreKey] = true;
+    else delete next[moreKey];
+  }
+  return next;
 }
