@@ -78,6 +78,9 @@ h2 {
 
 // Сітка прокручується всередині себе (вертикально), сторінка — без горизонтального скролу.
 .grid-scroll {
+  // Блок для прихованих підписів часу (.nri-visually-hidden, position: absolute): інакше прокрутка їх
+  // не обрізає й вони розтягують сторінку.
+  position: relative;
   max-height: min(60vh, 560px);
   overflow: auto;
   border: 1px solid var(--nri-border);
