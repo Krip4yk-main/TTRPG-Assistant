@@ -12,8 +12,14 @@
 .filters {
   position: sticky;
   top: calc(var(--nri-header-height) + var(--nri-space-md));
+  // Верх — не вище місця «прилипання»: коли сторінка коротка і панель виїжджає вгору разом із нею,
+  // панель не росте далі (інакше росла б і сторінка).
   max-height: calc(
-    100dvh - var(--nri-fit-top, calc(var(--nri-header-height) + var(--nri-space-md))) -
+    100dvh -
+      max(
+        var(--nri-fit-top, calc(var(--nri-header-height) + var(--nri-space-md))),
+        calc(var(--nri-header-height) + var(--nri-space-md))
+      ) -
       var(--nri-space-md)
   );
   overflow-y: auto;
@@ -50,6 +56,13 @@
       )
     );
   }
+}
+
+// Колонка результатів не нижча за найвищу можливу панель фільтрів (її max-height при панелі під
+// шапкою). Інакше, коли ігор немає, низ сторінки задає панель, а її висота росте з прокруткою:
+// сторінка подовжується під колесом, і прокрутка «в'язне» (кожен крок прокручує менше).
+.results {
+  min-height: calc(100dvh - var(--nri-header-height) - 2 * var(--nri-space-md));
 }
 
 .results-header {
@@ -140,6 +153,10 @@
     max-height: none;
     overflow: visible;
     padding-right: 0;
+  }
+
+  .results {
+    min-height: 0;
   }
 }
 
