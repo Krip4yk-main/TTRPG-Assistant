@@ -300,6 +300,8 @@ export const SERVICES: readonly ServiceDef[] = [
     required: false,
     source: 'polled',
     isConfigured: (env) => logArchiveTarget(env) !== null,
+    // На проді логи зберігає Loki Кейна (План 76), архіву в R2 там немає — картка зайва.
+    hideWhenNotConfigured: true,
     provider: () => 'cloudflare',
     async check(ctx) {
       const target = logArchiveTarget(ctx.env)!;

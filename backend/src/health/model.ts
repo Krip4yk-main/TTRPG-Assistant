@@ -84,6 +84,8 @@ export type ServiceDef = {
    * жодних мережевих перевірок і опитування сторінки статусу провайдера.
    */
   isConfigured(env: Env): boolean;
+  /** Не підключений — не показувати зовсім (не потрібен там, де його немає з волі розгортання). */
+  hideWhenNotConfigured?: boolean;
   /** Перевірка (для `polled`); має поважати `ctx.signal`. */
   check?(ctx: CheckContext): Promise<CheckResult>;
   /** Провайдер зі сторінкою статусу (id із `PROVIDERS`), якщо є. */

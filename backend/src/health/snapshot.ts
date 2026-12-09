@@ -83,7 +83,8 @@ export async function buildHealthSnapshot(
     checkBot(deps.redis, now),
   ]);
 
-  const services = SERVICES.map((def): HealthServiceDto => {
+  const shown = SERVICES.filter((def) => !def.hideWhenNotConfigured || def.isConfigured(deps.env));
+  const services = shown.map((def): HealthServiceDto => {
     const configured = def.isConfigured(deps.env);
     let res: CheckResult;
     let checkedAt: string | null = nowIso;

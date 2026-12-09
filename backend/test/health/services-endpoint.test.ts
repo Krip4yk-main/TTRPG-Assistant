@@ -207,6 +207,15 @@ describe('GET /api/health/services — body', () => {
     }
   });
 
+  it('the log archive is left out while not configured (prod keeps logs in Loki); other services stay', async () => {
+    const { app: a, deps } = app({ R2_LOGS_BUCKET: undefined });
+    await pollOnce(deps);
+    const res = await request(a).get('/api/health/services').set(auth());
+    const ids = (res.body.services as { id: string }[]).map((s) => s.id);
+    expect(ids).not.toContain('logs_archive');
+    expect(ids).toContain('backup_storage');
+  });
+
   it('required service failure → overall down, still HTTP 200', async () => {
     const broken = {
       execute: () => Promise.reject(new Error('db gone')),
