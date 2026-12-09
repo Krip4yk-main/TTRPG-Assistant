@@ -48,7 +48,7 @@ describe('dice helpers', () => {
 describe('DicePanel', () => {
   const pings = new Subject<GameChangedPing>();
 
-  async function open(items: GameRollDto[] = [roll()], gm = false) {
+  async function open(items: GameRollDto[] = [roll()], gm = false, hasMore = false) {
     await TestBed.configureTestingModule({
       imports: [DicePanel],
       providers: [
@@ -72,7 +72,7 @@ describe('DicePanel', () => {
     fixture.componentRef.setInput('gm', gm);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('/api/games/7/rolls').flush({ items });
+    http.expectOne('/api/games/7/rolls').flush({ items, hasMore });
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -186,5 +186,82 @@ describe('DicePanel', () => {
     fixture.detectChanges();
     expect(el.querySelectorAll('.feed li')).toHaveLength(2);
     expect(el.querySelector('[data-roll="2"]')!.classList).toContain('fresh');
+    // Озвучується лише новий кидок; сама стрічка — не живий регіон.
+    expect(el.querySelector('.feed')!.hasAttribute('aria-live')).toBe(false);
+    expect(el.querySelector('p.nri-visually-hidden[role="status"]')!.textContent).toContain(
+      'dice.announce',
+    );
+  });
+
+  describe('older rolls', () => {
+    const ids = (el: HTMLElement) =>
+      [...el.querySelectorAll('.feed li[data-roll]')].map((li) =>
+        Number(li.getAttribute('data-roll')),
+      );
+    const older = (http: HttpTestingController, before: number) =>
+      http.expectOne(
+        (r) => r.url === '/api/games/7/rolls' && r.params.get('before') === String(before),
+      );
+
+    it('load after the last one; the end of the feed is quiet when nothing is left', async () => {
+      const { el, http, fixture } = await open([roll({ id: 3 }), roll({ id: 2 })], false, true);
+      expect(el.querySelector('.feed .more')).not.toBeNull();
+      el.querySelector<HTMLButtonElement>('.feed .load-more')!.click();
+      fixture.detectChanges();
+      expect(el.querySelector('.feed .more [role="status"]')!.textContent).toContain(
+        'dice.loadingMore',
+      );
+      older(http, 2).flush({ items: [roll({ id: 1 })], hasMore: false });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(ids(el)).toEqual([3, 2, 1]);
+      expect(el.querySelector('.feed .more')).toBeNull();
+      // Старіші кидки не підсвічуються як нові.
+      expect(el.querySelector('[data-roll="1"]')!.classList).not.toContain('fresh');
+    });
+
+    it('a ping refreshes the newest page and keeps what was loaded below it', async () => {
+      const { el, http, fixture } = await open([roll({ id: 3 }), roll({ id: 2 })], false, true);
+      el.querySelector<HTMLButtonElement>('.feed .load-more')!.click();
+      older(http, 2).flush({ items: [roll({ id: 1 })], hasMore: false });
+      await fixture.whenStable();
+      pings.next({ gameId: 7, scope: 'rolls' });
+      http
+        .expectOne('/api/games/7/rolls')
+        .flush({ items: [roll({ id: 4 }), roll({ id: 3 }), roll({ id: 2 })], hasMore: true });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(ids(el)).toEqual([4, 3, 2, 1]);
+      expect(el.querySelector('.feed .more')).toBeNull();
+    });
+
+    it('a failed page says so and can be tried again', async () => {
+      const { el, http, fixture } = await open([roll({ id: 2 })], false, true);
+      el.querySelector<HTMLButtonElement>('.feed .load-more')!.click();
+      older(http, 2).flush(null, { status: 500, statusText: 'x' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('.feed .more [role="alert"]')!.textContent).toContain(
+        'dice.moreFailed',
+      );
+      el.querySelector<HTMLButtonElement>('.feed .load-more')!.click();
+      older(http, 2).flush({ items: [roll({ id: 1 })], hasMore: false });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(ids(el)).toEqual([2, 1]);
+    });
+
+    it('own new rolls do not cut off the older ones already loaded', async () => {
+      const many = Array.from({ length: 60 }, (_, i) => roll({ id: 60 - i }));
+      const { el, http, fixture } = await open(many.slice(0, 50), false, true);
+      el.querySelector<HTMLButtonElement>('.feed .load-more')!.click();
+      older(http, 11).flush({ items: many.slice(50), hasMore: false });
+      await fixture.whenStable();
+      el.querySelector<HTMLButtonElement>('button.roll')!.click();
+      http.expectOne((r) => r.method === 'POST').flush(roll({ id: 61, mine: true }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(ids(el)).toHaveLength(61);
+    });
   });
 });

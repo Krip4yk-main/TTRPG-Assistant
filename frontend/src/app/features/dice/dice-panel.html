@@ -105,6 +105,20 @@
   }
 
   <h3 class="feed-title">{{ 'dice.feed' | translate }}</h3>
+  <!-- Озвучуємо лише новий кидок: довантажені старіші сторінки не зачитуються. -->
+  <p class="nri-visually-hidden" role="status">
+    @if (announced(); as a) {
+      {{
+        'dice.announce'
+          | translate
+            : {
+                who: a.roller?.nickname || ('user.deleted' | translate),
+                expression: a.expression,
+                total: a.total,
+              }
+      }}
+    }
+  </p>
   @switch (state()) {
     @case ('loading') {
       <p class="nri-muted">{{ 'dice.loading' | translate }}</p>
@@ -117,7 +131,7 @@
     }
     @default {
       @if (rolls().length) {
-        <ol class="feed" aria-live="polite">
+        <ol #feed class="feed">
           @for (r of rolls(); track r.id) {
             <li
               [attr.data-roll]="r.id"
@@ -168,6 +182,26 @@
                   </button>
                 </p>
               </div>
+            </li>
+          }
+          @if (hasMore() || moreState() === 'error') {
+            <li #more class="more">
+              @switch (moreState()) {
+                @case ('loading') {
+                  <span class="nri-muted" role="status">{{ 'dice.loadingMore' | translate }}</span>
+                }
+                @case ('error') {
+                  <span class="error" role="alert">{{ 'dice.moreFailed' | translate }}</span>
+                  <button mat-button type="button" class="load-more" (click)="loadMore()">
+                    {{ 'common.retry' | translate }}
+                  </button>
+                }
+                @default {
+                  <button mat-button type="button" class="load-more" (click)="loadMore()">
+                    {{ 'dice.loadMore' | translate }}
+                  </button>
+                }
+              }
             </li>
           }
         </ol>

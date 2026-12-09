@@ -15,7 +15,7 @@ export const DICE_SIDES_MAX = 1000;
 export const DICE_TERMS_MAX = 10;
 /** Найбільше число-модифікатор. */
 export const DICE_MODIFIER_MAX = 10_000;
-/** Скільки кидків гри видно в стрічці. */
+/** Скільки кидків гри в одній сторінці стрічки (старіші — довантаженням, `?before=`). */
 export const GAME_ROLLS_SHOWN = 50;
 /** Кидків на користувача за хвилину. */
 export const DICE_ROLLS_PER_MINUTE = 30;
@@ -221,4 +221,15 @@ export interface GameRollDto {
 
 export interface GameRollsDto {
   items: GameRollDto[];
+  /** Чи є ще старіші кидки: наступна сторінка — `?before=<id останнього>`. */
+  hasMore: boolean;
 }
+
+/** Запит стрічки: `before` — id, старіші за який повернути (довантаження при прокрутці). */
+export const gameRollsQuerySchema = z.object({
+  before: z
+    .string()
+    .regex(/^[1-9]\d{0,15}$/)
+    .transform(Number)
+    .optional(),
+});

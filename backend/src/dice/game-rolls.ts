@@ -5,6 +5,7 @@ import {
   GAME_ROLL_KEEP_DAYS,
   GAME_ROLLS_SHOWN,
   diceRollSchema,
+  gameRollsQuerySchema,
   parseDice,
   rollDice,
   rollOutcome,
@@ -48,11 +49,15 @@ async function assertMember(deps: Deps, userId: number, gameId: number) {
   return game;
 }
 
-/** Останні кидки гри, нові першими. Приховані бачать лише майстер і автор кидка. */
+/**
+ * Кидки гри сторінками, нові першими; `before` — лише старіші за цей id (довантаження).
+ * Приховані бачать лише майстер і автор кидка.
+ */
 export async function listGameRolls(
   deps: Deps,
   userId: number,
   gameId: number,
+  before?: number,
 ): Promise<GameRollsDto> {
   const game = await assertMember(deps, userId, gameId);
   const rows = await deps.db
@@ -61,13 +66,17 @@ export async function listGameRolls(
     .where(
       and(
         eq(gameRolls.gameId, gameId),
+        before === undefined ? undefined : lt(gameRolls.id, before),
         game.gmUserId === userId
           ? undefined
           : or(eq(gameRolls.hidden, false), eq(gameRolls.userId, userId)),
       ),
     )
     .orderBy(desc(gameRolls.id))
-    .limit(GAME_ROLLS_SHOWN);
+    // На один більше — щоб знати, чи є наступна сторінка, без окремого підрахунку.
+    .limit(GAME_ROLLS_SHOWN + 1);
+  const hasMore = rows.length > GAME_ROLLS_SHOWN;
+  if (hasMore) rows.pop();
   const ids = [...new Set(rows.map((r) => r.userId))];
   const people = ids.length
     ? await deps.db
@@ -83,6 +92,7 @@ export async function listGameRolls(
     : [];
   const byId = new Map(people.map((p) => [p.id, p]));
   return {
+    hasMore,
     items: rows.map((r): GameRollDto => {
       const p = byId.get(r.userId);
       return {
@@ -169,7 +179,8 @@ export function gameRollsRouter(deps: AppDeps): Router {
   const auth = requireAuth(deps);
   const idOf = (req: { params: unknown }) => numericId((req.params as { id?: string }).id);
   router.get('/', auth, requireActive, async (req, res) => {
-    res.json(await listGameRolls(deps, req.user!.userId, idOf(req)));
+    const { before } = gameRollsQuerySchema.parse({ before: req.query.before });
+    res.json(await listGameRolls(deps, req.user!.userId, idOf(req), before));
   });
   router.post('/', auth, requireActive, async (req, res) => {
     res.status(201).json(await createGameRoll(deps, req.user!.userId, idOf(req), req.body));

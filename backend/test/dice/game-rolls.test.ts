@@ -105,12 +105,64 @@ describe('game dice rolls', () => {
     const list = await call('get', `/api/games/${gameId}/rolls`, p1.cookie);
     expect(list.body.items).toHaveLength(GAME_ROLLS_SHOWN);
     expect(list.body.items[0].total).toBe(GAME_ROLLS_SHOWN + 1);
+    expect(list.body.hasMore).toBe(true);
 
     const path = `/api/games/${gameId}/rolls`;
     for (let i = 0; i < DICE_ROLLS_PER_MINUTE; i++) {
       expect((await call('post', path, p1.cookie, { expression: 'd4' })).status).toBe(201);
     }
     expect((await call('post', path, p1.cookie, { expression: 'd4' })).status).toBe(429);
+  });
+
+  it('older rolls come page by page before a cursor; hidden ones stay hidden', async () => {
+    const { gm, gameId, p1 } = await setup();
+    const path = `/api/games/${gameId}/rolls`;
+    const total = GAME_ROLLS_SHOWN * 2 + 3;
+    for (let i = 0; i < total; i++) {
+      await db.insert(gameRolls).values({
+        gameId,
+        userId: gm.id,
+        expression: '1d6',
+        parts: [{ kind: 'dice', sign: 1, sides: 6, values: [1] }],
+        total: i,
+        // Кожен десятий — прихований кидок майстра: гравець його не бачить ні на якій сторінці.
+        hidden: i % 10 === 0,
+      });
+    }
+    const pages: GameRollDto[][] = [];
+    let before: number | undefined;
+    for (;;) {
+      const res = await call('get', before ? `${path}?before=${before}` : path, p1.cookie);
+      expect(res.status).toBe(200);
+      pages.push(res.body.items);
+      if (!res.body.hasMore) break;
+      before = res.body.items.at(-1).id;
+    }
+    const seen = pages.flat();
+    const visible = Array.from({ length: total }, (_, i) => i).filter((i) => i % 10 !== 0);
+    expect(seen.map((r) => r.total)).toEqual(visible.reverse());
+    expect(pages.slice(0, -1).every((p) => p.length === GAME_ROLLS_SHOWN)).toBe(true);
+    expect(new Set(seen.map((r) => r.id)).size).toBe(seen.length);
+
+    // Майстер бачить і приховані; остання сторінка рівно повна — hasMore чесне (false).
+    const gmAll: GameRollDto[] = [];
+    before = undefined;
+    for (;;) {
+      const res = await call('get', before ? `${path}?before=${before}` : path, gm.cookie);
+      gmAll.push(...res.body.items);
+      if (!res.body.hasMore) break;
+      before = res.body.items.at(-1).id;
+    }
+    expect(gmAll).toHaveLength(total);
+    const oldest = gmAll.at(-1)!.id;
+    expect((await call('get', `${path}?before=${oldest}`, gm.cookie)).body).toEqual({
+      items: [],
+      hasMore: false,
+    });
+
+    for (const bad of ['0', '-5', 'abc', '1.5']) {
+      expect((await call('get', `${path}?before=${bad}`, p1.cookie)).status).toBe(400);
+    }
   });
 
   it('members get a live «rolls» ping; old rolls are purged after 30 days', async () => {

@@ -2,18 +2,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  type ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   DICE_EXPR_MAX,
-  GAME_ROLLS_SHOWN,
   DICE_CHANCE_MODES,
   chanceAtLeast,
   chanceOf,
@@ -80,6 +81,9 @@ export class DicePanel {
   protected readonly target = signal<number | null>(null);
   protected readonly rolls = signal<GameRollDto[]>([]);
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
+  /** Є старіші кидки за останнім у стрічці — довантажуються при прокрутці до кінця. */
+  protected readonly hasMore = signal(false);
+  protected readonly moreState = signal<'idle' | 'loading' | 'error'>('idle');
   protected readonly busy = signal(false);
   /** Шанс біля кидків: «стільки або більше» → «або менше» → «рівно стільки» (натискання). */
   protected readonly chanceMode = signal<DiceChanceMode>(readChanceMode());
@@ -97,6 +101,11 @@ export class DicePanel {
   );
   /** Кидки, що з'явилися після першого завантаження — підсвічуються. */
   protected readonly fresh = signal<ReadonlySet<number>>(new Set());
+  /** Найновіший такий кидок — для озвучення (сама стрічка не «жива»: довантаження не зачитується). */
+  protected readonly announced = computed(() => {
+    const fresh = this.fresh();
+    return this.rolls().find((r) => fresh.has(r.id)) ?? null;
+  });
 
   protected readonly parsed = computed(() => parseDice(this.expression()));
   protected readonly stats = computed(() => {
@@ -116,8 +125,30 @@ export class DicePanel {
 
   private readonly zone = computed(() => viewerTimeZone(this.auth.me()));
   private loadedFor: number | null = null;
+  private readonly feedEl = viewChild<ElementRef<HTMLElement>>('feed');
+  private readonly moreEl = viewChild<ElementRef<HTMLElement>>('more');
+  private observer: IntersectionObserver | null = null;
 
   constructor() {
+    // Нескінченна прокрутка: «маяк» у кінці стрічки видно в її власній прокрутці — довантажуємо.
+    effect((onCleanup) => {
+      const root = this.feedEl()?.nativeElement;
+      const el = this.moreEl()?.nativeElement;
+      if (!root || !el || typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting) && this.moreState() === 'idle')
+            void this.loadMore();
+        },
+        { root, rootMargin: '0px 0px 160px 0px' },
+      );
+      observer.observe(el);
+      this.observer = observer;
+      onCleanup(() => {
+        observer.disconnect();
+        if (this.observer === observer) this.observer = null;
+      });
+    });
     effect(() => {
       const id = this.gameId();
       untracked(() => void this.load(id));
@@ -179,9 +210,7 @@ export class DicePanel {
     try {
       const roll = await firstValueFrom(this.api.roll(this.gameId(), p.text, this.hidden()));
       this.expression.set(p.text);
-      this.rolls.update((list) =>
-        list.some((r) => r.id === roll.id) ? list : [roll, ...list].slice(0, GAME_ROLLS_SHOWN),
-      );
+      this.rolls.update((list) => (list.some((r) => r.id === roll.id) ? list : [roll, ...list]));
       this.fresh.update((s) => new Set(s).add(roll.id));
       this.tray.set({ roll, fresh: true });
     } catch (err) {
@@ -231,10 +260,45 @@ export class DicePanel {
     return sign + body;
   }
 
+  /** Наступна сторінка старіших кидків (кнопка в кінці стрічки або прокрутка до неї). */
+  protected async loadMore(): Promise<void> {
+    const id = this.gameId();
+    const last = this.rolls().at(-1);
+    if (!this.hasMore() || !last || this.moreState() === 'loading') return;
+    this.moreState.set('loading');
+    try {
+      const page = await firstValueFrom(this.api.list(id, last.id));
+      if (id !== this.gameId()) return;
+      this.rolls.update((list) => {
+        const known = new Set(list.map((r) => r.id));
+        return [...list, ...page.items.filter((r) => !known.has(r.id))];
+      });
+      this.hasMore.set(page.hasMore);
+      this.moreState.set('idle');
+      this.recheckMore();
+    } catch {
+      if (id === this.gameId()) this.moreState.set('error');
+    }
+  }
+
+  /** Перепідписка — observer заново скаже, чи «маяк» досі видно (сторінка могла не заповнити стрічку). */
+  private recheckMore(): void {
+    const el = this.moreEl()?.nativeElement;
+    if (!this.observer || !el) return;
+    this.observer.unobserve(el);
+    this.observer.observe(el);
+  }
+
   private async load(id: number): Promise<void> {
     try {
-      const { items } = await firstValueFrom(this.api.list(id));
+      const { items, hasMore } = await firstValueFrom(this.api.list(id));
       if (id !== this.gameId()) return;
+      // Уже довантажене нижче нової першої сторінки лишається (і його hasMore теж).
+      const oldest = items.at(-1)?.id;
+      const below =
+        this.loadedFor === id && oldest !== undefined
+          ? this.rolls().filter((r) => r.id < oldest)
+          : [];
       if (this.loadedFor === id) {
         const known = new Set(this.rolls().map((r) => r.id));
         const added = items.filter((r) => !known.has(r.id)).map((r) => r.id);
@@ -248,8 +312,10 @@ export class DicePanel {
       } else if (items[0]) {
         this.tray.set({ roll: items[0], fresh: false });
       }
+      if (this.loadedFor !== id) this.moreState.set('idle');
       this.loadedFor = id;
-      this.rolls.set(items);
+      this.rolls.set([...items, ...below]);
+      if (!below.length) this.hasMore.set(hasMore);
       this.state.set('ready');
     } catch {
       if (this.state() === 'loading') this.state.set('error');

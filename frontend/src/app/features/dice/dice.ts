@@ -8,8 +8,11 @@ import type { DiceStats, GameRollDto, GameRollsDto } from '@nri/shared';
 export class DiceApi {
   private readonly http = inject(HttpClient);
 
-  list(gameId: number): Observable<GameRollsDto> {
-    return this.http.get<GameRollsDto>(`/api/games/${gameId}/rolls`);
+  /** Сторінка стрічки, нові першими; `before` — лише старіші за цей id. */
+  list(gameId: number, before?: number): Observable<GameRollsDto> {
+    return this.http.get<GameRollsDto>(`/api/games/${gameId}/rolls`, {
+      params: before === undefined ? {} : { before },
+    });
   }
 
   roll(gameId: number, expression: string, hidden = false): Observable<GameRollDto> {
