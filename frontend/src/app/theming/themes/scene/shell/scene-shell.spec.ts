@@ -154,7 +154,7 @@ describe('SceneShell (slot «shell»): home by view mode', () => {
     TestBed.inject(ViewModeStore).setMode('gm');
     await TestBed.inject(Router).navigateByUrl('/');
     await settle();
-    http.expectOne('/api/games/mine').flush([]);
+    http.expectOne('/api/games/mine/overview').flush({ items: [], more: {}, totals: {} });
     await settle();
     expect(el.querySelector('nri-my-games')).not.toBeNull();
     expect(el.querySelector('nri-search-page')).toBeNull();
