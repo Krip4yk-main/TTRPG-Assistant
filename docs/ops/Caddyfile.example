@@ -85,7 +85,7 @@ example.com {
 	}
 
 	@botSiteHome {
-		path_regexp home ^/(games)?$
+		path_regexp home ^/(games(/(online|newcomers|oneshots|system/[a-z0-9-]+|city/[a-z-]+))?)?$
 		header_regexp User-Agent (?i)(TelegramBot|Discordbot|facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp)
 	}
 	handle @botSiteHome {

@@ -1,0 +1,99 @@
+@if (spec() === null) {
+  <nri-not-found />
+} @else if (spec(); as s) {
+  <section class="nri-page nri-board games-landing" [attr.data-landing]="s.key">
+    <h1>{{ 'collections.' + s.key + '.title' | translate: s.params }}</h1>
+    <p class="intro">{{ 'collections.' + s.key + '.intro' | translate: s.params }}</p>
+    @if (s.key === 'newcomers') {
+      <p class="guide">
+        <a routerLink="/newcomers">{{ 'collections.newcomersGuide' | translate }}</a>
+      </p>
+    }
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="nri-muted state" role="status">{{ 'collections.loading' | translate }}</p>
+      }
+      @case ('error') {
+        <div class="state" role="alert">
+          <span>{{ 'collections.error' | translate }}</span>
+          <button mat-stroked-button type="button" class="retry" (click)="retry()">
+            {{ 'common.retry' | translate }}
+          </button>
+        </div>
+      }
+      @case ('ready') {
+        @if (items().length > 0) {
+          <h2 class="nri-visually-hidden">{{ 'collections.gamesHeading' | translate }}</h2>
+          <ul class="cards nri-card-grid">
+            @for (game of items(); track game.id) {
+              <li>
+                <nri-game-card [game]="game" [guest]="!signedIn()" />
+              </li>
+            }
+          </ul>
+          <p class="all">
+            <a mat-flat-button class="search" [routerLink]="['/games']" [queryParams]="s.query">
+              {{ (more() ? 'collections.more' : 'collections.allFilters') | translate }}
+            </a>
+          </p>
+        } @else {
+          <div class="nri-card empty">
+            <h2>{{ 'collections.empty.title' | translate }}</h2>
+            <p>{{ 'collections.empty.text' | translate }}</p>
+            <div class="empty-actions">
+              @if (s.key !== 'online') {
+                <a mat-flat-button class="to-online" routerLink="/games/online">
+                  {{ 'collections.empty.online' | translate }}
+                </a>
+              }
+              <a mat-stroked-button class="watch" [routerLink]="['/games']" [queryParams]="s.query">
+                {{ 'collections.empty.watch' | translate }}
+              </a>
+              <a mat-stroked-button class="announce" routerLink="/games/new">
+                {{ 'collections.empty.announce' | translate }}
+              </a>
+            </div>
+          </div>
+        }
+      }
+    }
+
+    <nav class="other" [attr.aria-label]="'collections.other.label' | translate">
+      <h2>{{ 'collections.other.title' | translate }}</h2>
+      <ul class="links fixed">
+        @for (f of fixed; track f) {
+          @if (f !== s.key) {
+            <li>
+              <a [routerLink]="['/games', f]">{{ 'collections.' + f + '.short' | translate }}</a>
+            </li>
+          }
+        }
+      </ul>
+      <h3>{{ 'collections.other.cities' | translate }}</h3>
+      <ul class="links cities">
+        @for (c of cities; track c.slug) {
+          @if (!(s.key === 'city' && c.slug === slug())) {
+            <li>
+              <a [routerLink]="['/games/city', c.slug]">{{ c.name }}</a>
+            </li>
+          }
+        }
+      </ul>
+      @if (systems().length > 0) {
+        <details class="systems-box">
+          <summary>{{ 'collections.other.systems' | translate }}</summary>
+          <ul class="links systems">
+            @for (sys of systems(); track sys.id) {
+              @if (!(s.key === 'system' && sys.slug === slug())) {
+                <li>
+                  <a [routerLink]="['/games/system', sys.slug]">{{ sys.name }}</a>
+                </li>
+              }
+            }
+          </ul>
+        </details>
+      }
+    </nav>
+  </section>
+}

@@ -1,9 +1,16 @@
 import { type RequestHandler, Router } from 'express';
 import { createHash } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { isOpenByDate, isRestrictedGame, type PublicGameDto, SUPPORT_URL } from '@nri/shared';
+import {
+  isOpenByDate,
+  isRestrictedGame,
+  LANDING_FIXED,
+  landingCityByName,
+  type PublicGameDto,
+  SUPPORT_URL,
+} from '@nri/shared';
 import type { AppDeps } from '../app.js';
-import { games, users } from '../db/schema/index.js';
+import { games, gameSystems, users } from '../db/schema/index.js';
 import { listedGamePredicate } from '../games/games.search.js';
 import { loadGames, toGameDto } from '../games/games.service.js';
 import { toGameView } from '../games/games.visibility.js';
@@ -178,8 +185,15 @@ export function seoRootRouter(deps: AppDeps): Router {
       return;
     }
     const gameRows = await db
-      .select({ id: games.id, updatedAt: games.updatedAt })
+      .select({
+        id: games.id,
+        updatedAt: games.updatedAt,
+        systemSlug: gameSystems.slug,
+        format: games.format,
+        city: games.city,
+      })
       .from(games)
+      .leftJoin(gameSystems, eq(gameSystems.id, games.systemId))
       .where(
         and(
           inArray(games.status, ['recruiting', 'started']),
@@ -212,6 +226,21 @@ export function seoRootRouter(deps: AppDeps): Router {
       entry('/systems'),
       entry('/time'),
       entry(SPONSORS_LIST_PATH),
+      // Добірки (план кампанії, п. 18): сталі — завжди; системи й міста — лише з відкритими іграми.
+      ...LANDING_FIXED.map((p) => entry(`/games/${p}`)),
+      ...[...new Set(gameRows.map((g) => g.systemSlug).filter((x): x is string => !!x))]
+        .sort()
+        .map((slug) => entry(`/games/system/${slug}`)),
+      ...[
+        ...new Set(
+          gameRows
+            .filter((g) => g.format === 'offline' && g.city)
+            .map((g) => landingCityByName(g.city!)?.slug)
+            .filter((x): x is string => !!x),
+        ),
+      ]
+        .sort()
+        .map((slug) => entry(`/games/city/${slug}`)),
       ...gameRows.map((g) => entry(`/games/${g.id}`, g.updatedAt)),
       ...userRows.map((u) => entry(`/users/${u.publicId}`, u.updatedAt)),
     ];

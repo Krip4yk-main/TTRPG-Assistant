@@ -158,6 +158,21 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/moderation/my-sanctions/my-sanctions').then((m) => m.MySanctions),
   },
+  // Добірки ігор для пошуковиків (план кампанії, п. 18): до `games/:id`, бо шлях збігається з ним.
+  ...(['online', 'newcomers', 'oneshots'] as const).map((landing) => ({
+    path: `games/${landing}`,
+    title: 'titles.games',
+    data: { landing },
+    loadComponent: () =>
+      import('./features/landing/games-landing/games-landing').then((m) => m.GamesLanding),
+  })),
+  ...(['system', 'city'] as const).map((landing) => ({
+    path: `games/${landing}/:slug`,
+    title: 'titles.games',
+    data: { landing },
+    loadComponent: () =>
+      import('./features/landing/games-landing/games-landing').then((m) => m.GamesLanding),
+  })),
   {
     path: 'games/:id',
     title: 'titles.game',

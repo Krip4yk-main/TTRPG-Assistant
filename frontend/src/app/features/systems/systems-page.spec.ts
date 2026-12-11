@@ -66,7 +66,7 @@ describe('SystemsPage', () => {
     expect(link.href).toBe('https://dnd.wizards.com/');
     expect(link.rel).toBe('noopener noreferrer');
     expect(link.target).toBe('_blank');
-    expect(dnd.querySelector('a.find')!.getAttribute('href')).toBe('/games?systems=1');
+    expect(dnd.querySelector('a.find')!.getAttribute('href')).toBe('/games/system/dnd5e');
     expect(el.querySelector('[data-system="homebrew"]')!.textContent).toContain(
       'systems.noPublisher',
     );

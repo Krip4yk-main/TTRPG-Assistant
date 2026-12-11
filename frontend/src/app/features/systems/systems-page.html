@@ -31,7 +31,7 @@
           } @else {
             <p class="nri-muted publisher">{{ 'systems.noPublisher' | translate }}</p>
           }
-          <a class="find" [routerLink]="['/games']" [queryParams]="{ systems: s.id }">{{
+          <a class="find" [routerLink]="['/games/system', s.slug]">{{
             'systems.findGames' | translate
           }}</a>
         </li>

@@ -81,6 +81,23 @@ describe('sitemap.xml / robots.txt', () => {
     expect(res.text).toContain(`${BASE}/users/${gm!.publicId}<`);
   });
 
+  it('collections: fixed ones always; systems and cities only with open games', async () => {
+    const [sys] = await db.select().from(gameSystems).limit(2);
+    const systems = await db.select().from(gameSystems);
+    const other = systems.find((x) => x.id !== sys!.id)!;
+    await insertGame({ systemId: sys!.id, format: 'offline', city: 'київ' });
+    await insertGame({ systemId: other.id, status: 'draft', format: 'offline', city: 'Львів' });
+    await insertGame({ format: 'offline', city: 'Бровари' });
+    const res = await request(app).get('/sitemap.xml');
+    for (const p of ['online', 'newcomers', 'oneshots'])
+      expect(res.text).toContain(`<loc>${BASE}/games/${p}</loc>`);
+    expect(res.text).toContain(`<loc>${BASE}/games/system/${sys!.slug}</loc>`);
+    expect(res.text).not.toContain(`/games/system/${other.slug}<`);
+    expect(res.text).toContain(`<loc>${BASE}/games/city/kyiv</loc>`);
+    expect(res.text).not.toContain('/games/city/lviv');
+    expect(res.text.match(/\/games\/city\//g)).toHaveLength(1);
+  });
+
   it('past one-shots are not listed; running campaigns are', async () => {
     const past = await insertGame({ startsAt: new Date(Date.now() - 86_400_000) });
     const running = await insertGame({
