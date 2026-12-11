@@ -29,7 +29,8 @@ function dayLabel(startDate: string, day: number): string {
   }).format(new Date(Date.UTC(y, m - 1, d + day)));
 }
 
-const hh = (h: number): string => `${String(h % 24).padStart(2, '0')}:00`;
+/** Година «19:00»; кінець доби — «24:00», а не «00:00». */
+const hh = (h: number): string => `${String(h).padStart(2, '0')}:00`;
 
 /** «1 відповідь», «2 відповіді», «5 відповідей». */
 export function answersWord(n: number): string {

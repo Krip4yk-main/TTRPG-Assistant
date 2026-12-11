@@ -167,6 +167,8 @@ export class GamesLanding {
   protected async load(spec: Landing): Promise<void> {
     const seq = ++this.seq;
     this.status.set('loading');
+    // Розмітка попередньої добірки не лишається на новій сторінці (і коли запит не вдасться).
+    this.dropListLd();
     try {
       const res = await firstValueFrom(
         this.api.search({ ...spec.filters, sort: 'soonest', limit: LANDING_LIMIT }),
@@ -174,7 +176,7 @@ export class GamesLanding {
       if (seq !== this.seq) return;
       this.items.set(res.items);
       // Список ігор добірки для пошуковиків (schema.org ItemList).
-      this.removeListLd?.();
+      this.dropListLd();
       this.removeListLd = res.items.length
         ? putJsonLd(
             this.doc,
@@ -191,6 +193,11 @@ export class GamesLanding {
     } catch {
       if (seq === this.seq) this.status.set('error');
     }
+  }
+
+  private dropListLd(): void {
+    this.removeListLd?.();
+    this.removeListLd = null;
   }
 
   protected retry(): void {

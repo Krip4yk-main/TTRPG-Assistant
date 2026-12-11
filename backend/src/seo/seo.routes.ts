@@ -15,9 +15,10 @@ import { listedGamePredicate } from '../games/games.search.js';
 import { loadGames, toGameDto } from '../games/games.service.js';
 import { toGameView } from '../games/games.visibility.js';
 import { getPublicProfile, getPublicProfileHead } from '../profiles/profiles.service.js';
-import { profileCard, profileCardSvg } from './profile-card.js';
+import { type ProfileCard, profileCard, profileCardSvg } from './profile-card.js';
 import { timeCard, timeCardSvg } from './time-card.js';
 import { getTimePoll } from '../time-polls/time-polls.js';
+import { AppError } from '../http/errors.js';
 import { truncateDescription } from './excerpt.js';
 import {
   type GameCard,
@@ -296,17 +297,27 @@ async function profileCardOf(
   deps: AppDeps,
   publicId: string,
   base: string,
+  knownHead?: Awaited<ReturnType<typeof getPublicProfileHead>>,
 ): Promise<{ svg: () => string; hash: string } | null> {
   if (!/^[a-z0-9]{1,20}$/.test(publicId)) return null;
-  const head = await getPublicProfileHead(deps, publicId);
+  const head = knownHead ?? (await getPublicProfileHead(deps, publicId));
   if (!head || head.status !== 'active' || head.isBanned) return null;
-  const card = profileCard(await getPublicProfile(deps, publicId, null));
   const host = new URL(base).host;
+  // Повний профіль важкий (рейтинги, списки ігор): текст картки кешуємо на 5 хв.
+  const key = `og:usercard:v1:${publicId}`;
+  let card: ProfileCard | null = null;
+  const cached = await deps.redis.get(key);
+  if (cached) card = JSON.parse(cached) as ProfileCard;
+  if (!card) {
+    card = profileCard(await getPublicProfile(deps, publicId, null));
+    await deps.redis.set(key, JSON.stringify(card), 'EX', 300);
+  }
   const hash = createHash('sha256')
     .update(JSON.stringify([card, host, publicId]))
     .digest('hex')
     .slice(0, 16);
-  return { svg: () => profileCardSvg(card, host), hash };
+  const c = card;
+  return { svg: () => profileCardSvg(c, host), hash };
 }
 
 /**
@@ -319,7 +330,11 @@ async function timeCardOf(
   base: string,
 ): Promise<{ title: string; svg: () => string; hash: string } | null> {
   if (!/^[A-Za-z0-9_-]{16}$/.test(token)) return null;
-  const poll = await getTimePoll(deps, token).catch(() => null);
+  // Лише «немає такого» — загальна картка; збій бази — помилка (не кешована загальна картка).
+  const poll = await getTimePoll(deps, token).catch((e: unknown) => {
+    if (e instanceof AppError && e.status === 404) return null;
+    throw e;
+  });
   if (!poll) return null;
   const card = timeCard(poll);
   const host = new URL(base).host;
@@ -565,7 +580,9 @@ export function ogRouter(deps: AppDeps): Router {
       return;
     }
     // Згенерована картка профілю замість маленької аватарки (лише на https: інакше og:image немає).
-    const card = base.startsWith('https://') ? await profileCardOf(deps, publicId, base) : null;
+    const card = base.startsWith('https://')
+      ? await profileCardOf(deps, publicId, base, profile)
+      : null;
     sendHtml(
       res,
       renderOg({

@@ -21,6 +21,9 @@ describe('time poll card', () => {
     const c = timeCard(poll());
     expect(c.facts[0]).toMatch(/^сб, 12 груд\. — пт, 18 груд\., 16:00–23:00$/);
     expect(c.facts[1]).toBe('Поки ніхто не відповів — будьте першими');
+    expect(timeCard(poll({ days: 1, fromHour: 20, toHour: 24 })).facts[0]).toBe(
+      'сб, 12 груд., 20:00–24:00',
+    );
   });
 
   it('answers and the best time so far, without names', () => {

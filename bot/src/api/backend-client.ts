@@ -57,8 +57,11 @@ export type BackendClient = {
   channelFailed(gameId: number, input: ChannelFailedInput): Promise<void>;
   /** Сигнал життя бота для стану сервісів (План 25). Кидає при збої. */
   heartbeat(): Promise<void>;
-  /** Оголошення відкритих ігор для inline-режиму; збій чи старий бекенд — `[]`. Не кидає. */
-  inlineGames(q: string): Promise<InlineGameDto[]>;
+  /**
+   * Оголошення відкритих ігор (inline-режим чи /games — мітка джерела в посиланнях); короткий
+   * таймаут; збій чи старий бекенд — `[]`. Не кидає.
+   */
+  inlineGames(q: string, source?: 'tg_inline' | 'tg_games'): Promise<InlineGameDto[]>;
 };
 
 /** Помилка виклику внутрішнього API (лише статус — без URL і тіла). */
@@ -79,6 +82,9 @@ const REASONS: Record<string, 'taken' | 'expired' | 'banned' | 'already'> = {
 /** Дизайн із відповіді бекенду: лише рядок, інакше поля немає. */
 const themeOf = (data: { theme?: unknown }): { theme?: string } =>
   typeof data.theme === 'string' ? { theme: data.theme } : {};
+
+/** Таймаут запиту оголошень (inline-режим, /games), мс. */
+const INLINE_TIMEOUT_MS = 3_000;
 
 export function createBackendClient(
   baseUrl: string,
@@ -155,9 +161,16 @@ export function createBackendClient(
     async heartbeat() {
       await post('/bot/heartbeat', {});
     },
-    async inlineGames(q) {
+    async inlineGames(q, source = 'tg_inline') {
       try {
-        const res = await post('/telegram/inline-games', { q: q.slice(0, 64) });
+        // Набирають наживо — чекати довше за 3 с немає сенсу; обрізаємо за символами, не байтами.
+        const res = await fetchImpl(`${base}/telegram/inline-games`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-internal-key': apiKey },
+          body: JSON.stringify({ q: Array.from(q).slice(0, 64).join(''), source }),
+          signal: AbortSignal.timeout(INLINE_TIMEOUT_MS),
+        });
+        if (!res.ok) return [];
         const data = (await res.json().catch(() => null)) as { items?: unknown } | null;
         return Array.isArray(data?.items) ? (data.items as InlineGameDto[]) : [];
       } catch {

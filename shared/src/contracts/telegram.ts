@@ -128,7 +128,13 @@ export interface TelegramActionResult {
 }
 
 /** Тіло `POST /api/internal/telegram/inline-games`: текст, який набрали після імені бота. */
-export const inlineGamesSchema = z.object({ q: z.string().max(64).default('') }).strict();
+export const inlineGamesSchema = z
+  .object({
+    q: z.string().max(64).default(''),
+    /** Мітка джерела в посиланнях: inline-режим чи команда /games. */
+    source: z.enum(['tg_inline', 'tg_games']).default('tg_inline'),
+  })
+  .strict();
 export type InlineGamesInput = z.input<typeof inlineGamesSchema>;
 
 /**

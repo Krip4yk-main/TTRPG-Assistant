@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
+import { clearInlinePool } from '../../src/telegram-inline/inline-games.js';
 
 const deps = await testDeps();
 const { db, redis } = deps;
@@ -15,14 +16,17 @@ afterAll(() => closeDeps(deps));
 beforeEach(async () => {
   await redis.flushdb();
   await resetDb(db);
+  clearInlinePool();
 });
 
 const inDays = (d: number) =>
   new Date(Math.floor((Date.now() + d * 86_400_000) / 60_000) * 60_000).toISOString();
 
-const inline = (q: unknown, key: string | null = INTERNAL_KEY) => {
+const inline = (q: unknown, key: string | null = INTERNAL_KEY, extra: object = {}) => {
   const r = request(app).post('/api/internal/telegram/inline-games');
-  return (key === null ? r : r.set('X-Internal-Key', key)).send(q === undefined ? {} : { q });
+  return (key === null ? r : r.set('X-Internal-Key', key)).send(
+    q === undefined ? extra : { q, ...extra },
+  );
 };
 
 describe('POST /api/internal/telegram/inline-games', () => {
@@ -90,5 +94,11 @@ describe('POST /api/internal/telegram/inline-games', () => {
     expect(kyiv.body.items.map((g: { id: number }) => g.id)).toEqual([night]);
     expect((await inline('дракон')).body.items).toEqual([]);
     expect((await inline('x'.repeat(65))).status).toBe(400);
+    // Місто з запиту — фільтр пошуку; решта слів — відбір.
+    expect((await inline('київ')).body.items.map((g: { id: number }) => g.id)).toEqual([night]);
+    expect((await inline('київ туман')).body.items).toEqual([]);
+    // /games — своя мітка джерела.
+    const games = await inline('', INTERNAL_KEY, { source: 'tg_games' });
+    expect(games.body.items[0].url).toBe(`${base}/games/${night}?utm_source=tg_games`);
   });
 });

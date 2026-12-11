@@ -43,7 +43,12 @@ describe('backend client inlineGames', () => {
     expect(await client.inlineGames('д'.repeat(80))).toEqual([game]);
     const [url, init] = f.mock.calls[0]!;
     expect(url).toBe('http://x/api/internal/telegram/inline-games');
-    expect(JSON.parse(init.body as string)).toEqual({ q: 'д'.repeat(64) });
+    expect(JSON.parse(init.body as string)).toEqual({ q: 'д'.repeat(64), source: 'tg_inline' });
+    await client.inlineGames('🎲'.repeat(70), 'tg_games');
+    expect(JSON.parse(f.mock.calls[1]![1].body as string)).toEqual({
+      q: '🎲'.repeat(64),
+      source: 'tg_games',
+    });
     const old = createBackendClient(
       'http://x',
       'k',

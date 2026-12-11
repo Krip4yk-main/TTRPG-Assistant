@@ -84,17 +84,23 @@ export async function main(): Promise<void> {
       // /games — одразу найближчі відкриті ігри (немає чи збій — звичайна відповідь).
       const r =
         command === 'games'
-          ? gamesReply(await client.inlineGames(''), links, t)
+          ? gamesReply(await client.inlineGames('', 'tg_games'), links, t)
           : commandReply(command, links, t);
       await ctx.reply(r.text, r.other);
     });
   }
   // Inline-режим: `@бот [слова]` у будь-якому чаті — оголошення відкритих ігор (вмикається в BotFather).
-  bot.on('inline_query', async (ctx) => {
-    const games = await client.inlineGames(ctx.inlineQuery.query);
-    await ctx.answerInlineQuery(inlineResults(games, t('buttons.details')), {
-      cache_time: INLINE_CACHE_SEC,
-      is_personal: false,
+  // Не чекаємо відповіді: оновлення обробляються по черзі, і набір у `@бот …` не має затримувати
+  // кнопки сповіщень (затвердити заявку, «Буду»).
+  bot.on('inline_query', (ctx) => {
+    void (async () => {
+      const games = await client.inlineGames(ctx.inlineQuery.query);
+      await ctx.answerInlineQuery(inlineResults(games, t('buttons.details')), {
+        cache_time: INLINE_CACHE_SEC,
+        is_personal: false,
+      });
+    })().catch(() => {
+      // Запит застарів (людина набирає далі) — Telegram уже не чекає відповіді.
     });
   });
   // Кнопки сповіщень (затвердити/відхилити заявку, RSVP); права перевіряє бекенд.
