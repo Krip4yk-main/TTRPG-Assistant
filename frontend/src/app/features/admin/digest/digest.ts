@@ -39,7 +39,10 @@ export class AdminDigest implements OnDestroy {
   protected readonly image = signal<{ url: string; file: string } | null>(null);
   protected readonly imageBusy = signal(false);
 
+  private destroyed = false;
+
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.dropImage();
   }
 
@@ -50,6 +53,8 @@ export class AdminDigest implements OnDestroy {
     this.message.set(null);
     try {
       const blob = await firstValueFrom(this.api.digestImage());
+      // Вкладку закрили, поки йшов запит: адресу в пам'яті браузера не створюємо (не було б кому звільнити).
+      if (this.destroyed) return;
       this.dropImage();
       const day = new Date().toISOString().slice(0, 10);
       this.image.set({ url: URL.createObjectURL(blob), file: `vidkryti-igry-${day}.png` });

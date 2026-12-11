@@ -98,4 +98,14 @@ describe('AdminDigest', () => {
     expect(el.querySelector('.nri-alert')!.textContent).toContain('admin.digest.imageFailed');
     expect(el.querySelector('img.preview')).toBeNull();
   });
+  it('closing the tab while the image loads creates no blob URL', async () => {
+    const create = vi.fn().mockReturnValue('blob:x');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
+    el.querySelector<HTMLButtonElement>('button.make-image')!.click();
+    const req = http.expectOne('/api/admin/digest/image.png');
+    fixture.destroy();
+    req.flush(new Blob(['png'], { type: 'image/png' }));
+    await Promise.resolve();
+    expect(create).not.toHaveBeenCalled();
+  });
 });

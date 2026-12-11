@@ -180,6 +180,28 @@ describe('GameShare', () => {
       expect(results).toEqual([]);
     });
 
+    it('the share window expired while loading: the button asks for a second tap, which shares', async () => {
+      const notAllowed = Object.assign(new Error('x'), { name: 'NotAllowedError' });
+      const share = vi.fn().mockRejectedValueOnce(notAllowed).mockResolvedValueOnce(undefined);
+      stubNavigator('share', share);
+      stubNavigator('canShare', vi.fn().mockReturnValue(true));
+      await create();
+      el().querySelector<HTMLButtonElement>('button.share-story')!.click();
+      TestBed.inject(HttpTestingController).expectOne('/api/og/games/7/story.png').flush(png());
+      await settle();
+      await settle();
+      expect(share).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('button.share-story')!.textContent).toContain(
+        'Поділитися картинкою',
+      );
+      await click('button.share-story');
+      TestBed.inject(HttpTestingController).expectNone('/api/og/games/7/story.png');
+      expect(share).toHaveBeenCalledTimes(2);
+      expect(el().querySelector('button.share-story')!.textContent).toContain(
+        'Картинка для сторіз',
+      );
+    });
+
     it('otherwise the picture is downloaded', async () => {
       const create_ = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:story');
       const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});

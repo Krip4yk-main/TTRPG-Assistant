@@ -100,7 +100,18 @@ export class GameShare {
     }
   }
 
+  /**
+   * Картинка вже завантажена, але браузер не дав поділитися нею одразу (дозвіл від натиску минув,
+   * поки йшов запит; Safari суворий) — наступний натиск ділиться нею без запиту.
+   */
+  protected readonly storyReady = signal<File | null>(null);
+
   protected async shareStory(): Promise<void> {
+    const ready = this.storyReady();
+    if (ready) {
+      await this.shareFile(ready);
+      return;
+    }
     if (this.storyBusy()) return;
     this.storyBusy.set(true);
     const id = this.game().id;
@@ -110,19 +121,31 @@ export class GameShare {
       );
       const file = new File([blob], `nri-game-${id}.png`, { type: 'image/png' });
       if (this.nav?.canShare?.({ files: [file] })) {
-        try {
-          await this.nav.share({ files: [file], title: this.game().title });
-          return;
-        } catch (err) {
-          if (QUIET_ERRORS.has((err as { name?: string } | null)?.name ?? '')) return;
-          // Системне меню не взяло файл — просто завантажуємо.
-        }
+        await this.shareFile(file);
+        return;
       }
-      this.download(blob, file.name);
+      this.download(file, file.name);
     } catch {
       this.result.emit({ storyFailed: true });
     } finally {
       this.storyBusy.set(false);
+    }
+  }
+
+  /** Системне меню з файлом; не дозволено без натиску — чекаємо другого; інша відмова — завантаження. */
+  private async shareFile(file: File): Promise<void> {
+    try {
+      await this.nav!.share({ files: [file], title: this.game().title });
+      this.storyReady.set(null);
+    } catch (err) {
+      const name = (err as { name?: string } | null)?.name ?? '';
+      if (QUIET_ERRORS.has(name)) return;
+      if (name === 'NotAllowedError' && !this.storyReady()) {
+        this.storyReady.set(file);
+        return;
+      }
+      this.storyReady.set(null);
+      this.download(file, file.name);
     }
   }
 

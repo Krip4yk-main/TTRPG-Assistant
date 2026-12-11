@@ -20,11 +20,18 @@ export interface GameCard {
   chips: string[];
 }
 
+/**
+ * Символи, яких XML не дозволяє (керівні, сурогати поодинці, U+FFFE/U+FFFF): resvg на них падає,
+ * тож їх прибираємо з будь-якого тексту.
+ */
+const NON_XML = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
 /** Один рядок без керівних і невидимих символів (зокрема зміни напрямку тексту). */
 export const clean = (s: string): string =>
   s
     .replace(/\p{Cf}/gu, '')
     .replace(/\p{Cc}/gu, ' ')
+    .replace(NON_XML, '')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -35,8 +42,12 @@ const XML_ESCAPES: Record<string, string> = {
   '"': '&quot;',
   "'": '&#39;',
 };
-/** Екранування тексту для SVG: текст майстра не може стати розміткою (а отже й посиланням на файл). */
-export const escapeXml = (s: string): string => s.replace(/[&<>"']/g, (c) => XML_ESCAPES[c]!);
+/**
+ * Екранування тексту для SVG: текст майстра не може стати розміткою (а отже й посиланням на файл);
+ * недопустимі для XML символи прибираються.
+ */
+export const escapeXml = (s: string): string =>
+  s.replace(NON_XML, '').replace(/[&<>"']/g, (c) => XML_ESCAPES[c]!);
 
 /** Шрифт тексту на картинці: Fixel Display Bold — заголовки, Fixel Text — решта. */
 export interface Font {
@@ -60,7 +71,8 @@ export function textWidth(text: string, font: Font): number {
       font: { fontFiles: FONT_FILES, loadSystemFonts: false },
     }).innerBBox();
     w = box ? Math.ceil(box.width) : 0;
-    if (widths.size > 5000) widths.clear();
+    // Найстаріший запис іде першим (Map пам'ятає порядок додавання): кеш не скидається весь.
+    if (widths.size >= 5000) widths.delete(widths.keys().next().value!);
     widths.set(key, w);
   }
   return w;
@@ -93,7 +105,7 @@ export function fitLines(text: string, maxPx: number, font: Font, maxLines: numb
     }
     if (cur) lines.push(cur);
     let w = word;
-    while (textWidth(w, font) > maxPx) {
+    while (w && maxPx > 0 && textWidth(w, font) > maxPx) {
       const head = fitPrefix(w, maxPx, font);
       lines.push(head);
       w = w.slice(head.length);

@@ -56,6 +56,16 @@ describe('og image: text', () => {
     expect(long.join('').replace('…', '')).toMatch(/^Найдовшаназва/);
   });
 
+  it('never loops on a width it cannot fit', () => {
+    expect(fitLines('слово', 0, F, 3)).toEqual(['слово']);
+    expect(fitLines('слово', -5, F, 3)).toEqual(['слово']);
+  });
+
+  it('strips characters XML forbids', () => {
+    expect(escapeXml('a\uFFFFb\uFFFE\u0001c')).toBe('abc');
+    expect(fitLines('а\uFFFFб', 1000, F, 1)).toEqual(['аб']);
+  });
+
   it('drops control and bidi characters', () => {
     expect(fitLines('а\u202Eб\u0007в', 1000, F, 1)).toEqual(['аб в']);
   });

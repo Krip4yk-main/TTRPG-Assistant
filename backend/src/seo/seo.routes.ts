@@ -9,7 +9,14 @@ import { loadGames, toGameDto } from '../games/games.service.js';
 import { toGameView } from '../games/games.visibility.js';
 import { getPublicProfileHead } from '../profiles/profiles.service.js';
 import { truncateDescription } from './excerpt.js';
-import { gameCard, gameCardSvg, OG_HEIGHT, OG_WIDTH, renderPng } from './og-image.js';
+import {
+  type GameCard,
+  gameCard,
+  gameCardSvg,
+  OG_HEIGHT,
+  OG_WIDTH,
+  renderPng,
+} from './og-image.js';
 import { SITE_CARD_TEXT, SITE_CARDS, type SiteCardKind, siteCardPng } from './site-card.js';
 import { SITEMAP_KEY } from './sitemap-cache.js';
 import { gameStorySvg } from './story-card.js';
@@ -58,7 +65,8 @@ export function escapeHtml(value: string): string {
 
 type OgInput = {
   title: string;
-  url: string;
+  /** Без адреси — без `og:url` (бот бере посилання, яке йому дали). */
+  url?: string;
   type: 'website' | 'profile';
   description?: string;
   image?: string | null;
@@ -76,10 +84,10 @@ function renderOg(o: OgInput): string {
     `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}">`,
     `<meta property="og:type" content="${o.type}">`,
     `<meta property="og:title" content="${title}">`,
-    `<meta property="og:url" content="${escapeHtml(o.url)}">`,
     `<meta name="twitter:card" content="${o.image?.startsWith('https://') ? 'summary_large_image' : 'summary'}">`,
     `<meta name="twitter:title" content="${title}">`,
   ];
+  if (o.url) tags.splice(4, 0, `<meta property="og:url" content="${escapeHtml(o.url)}">`);
   if (o.description) {
     const d = escapeHtml(o.description);
     tags.push(
@@ -234,10 +242,18 @@ async function openGameView(deps: AppDeps, id: number, now: Date): Promise<Publi
   return view && !isRestrictedGame(view) ? (view as PublicGameDto) : null;
 }
 
-/** SVG картки гри і його короткий хеш (для ключа кешу й `?v=` в адресі картинки). */
-function cardOf(view: PublicGameDto, base: string): { svg: string; hash: string } {
-  const svg = gameCardSvg(gameCard(view), new URL(base).host);
-  return { svg, hash: createHash('sha256').update(svg).digest('hex').slice(0, 16) };
+/**
+ * Вміст картки гри і його короткий хеш (ключ кешу й `?v=` в адресі картинки). Хеш — від тексту
+ * картки, а не від SVG: малювати (і міряти текст) треба лише тоді, коли картинки ще немає в кеші.
+ */
+function cardOf(view: PublicGameDto, base: string): { card: GameCard; host: string; hash: string } {
+  const card = gameCard(view);
+  const host = new URL(base).host;
+  const hash = createHash('sha256')
+    .update(JSON.stringify([card, host, view.id]))
+    .digest('hex')
+    .slice(0, 16);
+  return { card, host, hash };
 }
 
 /**
@@ -248,14 +264,12 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
   const base = deps.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
   const router = Router();
 
-  /** PNG гри з кешу Redis (ключ — вид картинки й хеш SVG) або щойно намальований. */
-  const cachedPng = async (kind: string, svg: string): Promise<Buffer> => {
-    const key = ogImageKey(
-      `${kind}:${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`,
-    );
+  /** PNG з кешу Redis (ключ — вид картинки й хеш вмісту) або щойно намальований (`svg()`). */
+  const cachedPng = async (kind: string, hash: string, svg: () => string): Promise<Buffer> => {
+    const key = ogImageKey(`${kind}:${hash}`);
     let png = await deps.redis.getBuffer(key);
     if (!png) {
-      png = renderPng(svg);
+      png = renderPng(svg());
       await deps.redis.set(key, png, 'EX', OG_IMAGE_TTL_SEC);
     }
     return png;
@@ -269,7 +283,8 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
       res.status(404).end();
       return;
     }
-    const png = await cachedPng('og', cardOf(view, base).svg);
+    const { card, host, hash } = cardOf(view, base);
+    const png = await cachedPng('og', hash, () => gameCardSvg(card, host));
     res.set('Cache-Control', CACHE).type('png').send(png);
   });
 
@@ -281,8 +296,8 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
       res.status(404).end();
       return;
     }
-    const svg = gameStorySvg(gameCard(view), new URL(base).host, `/games/${view.id}`);
-    const png = await cachedPng('story', svg);
+    const { card, host, hash } = cardOf(view, base);
+    const png = await cachedPng('story', hash, () => gameStorySvg(card, host, `/games/${view.id}`));
     res.set('Cache-Control', CACHE).type('png').send(png);
   });
 
@@ -357,7 +372,8 @@ export function ogRouter(deps: AppDeps): Router {
       res,
       renderOg({
         title: t.title,
-        url: `${base}${t.path}`,
+        // Без og:url: картка стоїть і на /time/<токен>, /newcomers/<розділ> — Facebook вважав би
+        // канонічною загальну сторінку й вів би туди.
         type: 'website',
         description: t.description,
         image: `${base}/api/og/site/${kind}.png`,

@@ -34,6 +34,6 @@
     (click)="shareStory()"
   >
     <mat-icon aria-hidden="true">photo</mat-icon>
-    {{ 'games.share.story' | translate }}
+    {{ (storyReady() ? 'games.share.storyReady' : 'games.share.story') | translate }}
   </button>
 }

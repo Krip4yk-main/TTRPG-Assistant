@@ -268,6 +268,17 @@ describe('og previews', () => {
     expect(Buffer.compare(Buffer.from(again.body), Buffer.from(img.body))).toBe(0);
   });
 
+  it('characters XML forbids in the title do not break the preview or the image', async () => {
+    const id = await insertGame({ title: 'Гра\uFFFF з \uFFFEсимволом' });
+    const prodApp = createApp({
+      ...deps,
+      env: { ...deps.env, DEPLOY_ENV: 'prod', PUBLIC_BASE_URL: 'https://nri.example/' },
+    });
+    expect((await request(prodApp).get(`/api/og/games/${id}`)).status).toBe(200);
+    expect((await request(app).get(`/api/og/games/${id}/image.png`)).status).toBe(200);
+    expect((await request(app).get(`/api/og/games/${id}/story.png`)).status).toBe(200);
+  });
+
   it('a cover still wins over the generated card', async () => {
     const id = await insertGame({ coverUrl: 'https://img.example/c.png' });
     const res = await request(app).get(`/api/og/games/${id}`);
@@ -301,7 +312,9 @@ describe('og previews', () => {
     for (const [kind, url, title] of cases) {
       const res = await request(prodApp).get(`/api/og/site/${kind}`);
       expect(res.status).toBe(200);
-      expect(res.text).toContain(`<meta property="og:url" content="${url}">`);
+      // Без og:url: та сама картка й на /time/<токен> — Facebook не вестиме на загальну сторінку.
+      expect(res.text).not.toContain('og:url');
+      void url;
       expect(res.text).toMatch(new RegExp(`og:title" content="[^"]*${title}`));
       expect(res.text).toContain(
         `<meta property="og:image" content="https://nri.example/api/og/site/${kind}.png">`,
