@@ -4,7 +4,8 @@ import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { linkIdentity } from '../auth/identity.service.js';
 import { and, eq } from 'drizzle-orm';
-import { resolveTheme } from '@nri/shared';
+import { inlineGamesSchema, resolveTheme } from '@nri/shared';
+import { inlineGames } from '../telegram-inline/inline-games.js';
 import { authIdentities, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { hasValidInternalKey } from '../http/security.js';
@@ -101,6 +102,12 @@ export function internalRouter(deps: AppDeps): Router {
   });
 
   // Сигнал життя бота (План 25): бот шле кожні 30 с, поки працює long polling.
+  // Inline-режим бота (`@бот` у будь-якому чаті): готові оголошення відкритих ігор.
+  router.post('/telegram/inline-games', async (req, res) => {
+    const { q } = inlineGamesSchema.parse(req.body);
+    res.json({ items: await inlineGames(deps, q) });
+  });
+
   router.post('/bot/heartbeat', async (_req, res) => {
     await recordBotHeartbeat(deps.redis);
     res.status(204).end();

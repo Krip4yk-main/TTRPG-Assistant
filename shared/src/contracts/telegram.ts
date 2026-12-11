@@ -126,3 +126,25 @@ export interface TelegramActionResult {
   /** Дизайн того, хто натиснув, — голос відповіді бота; немає — спільний. */
   theme?: ThemeId;
 }
+
+/** Тіло `POST /api/internal/telegram/inline-games`: текст, який набрали після імені бота. */
+export const inlineGamesSchema = z.object({ q: z.string().max(64).default('') }).strict();
+export type InlineGamesInput = z.input<typeof inlineGamesSchema>;
+
+/**
+ * Гра для inline-режиму бота (`@бот` у будь-якому чаті): готове оголошення, яке людина вставляє
+ * в чат. Лише ігри, які бачить гість у пошуку, з вільними місцями.
+ */
+export interface InlineGameDto {
+  id: number;
+  /** Заголовок у списку результатів. */
+  title: string;
+  /** Підпис у списку: система, місце, коли. */
+  description: string;
+  /** Текст повідомлення, яке піде в чат (посилання — останнім рядком). */
+  text: string;
+  /** Посилання на гру з міткою джерела. */
+  url: string;
+  /** Мініатюра (https): обкладинка чи картка гри; немає — `null`. */
+  thumbUrl: string | null;
+}

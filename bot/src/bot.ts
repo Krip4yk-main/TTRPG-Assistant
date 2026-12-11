@@ -1,3 +1,4 @@
+import { INLINE_CACHE_SEC, inlineResults } from './inline.js';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Api, Bot } from 'grammy';
@@ -83,6 +84,14 @@ export async function main(): Promise<void> {
       await ctx.reply(r.text, r.other);
     });
   }
+  // Inline-режим: `@бот [слова]` у будь-якому чаті — оголошення відкритих ігор (вмикається в BotFather).
+  bot.on('inline_query', async (ctx) => {
+    const games = await client.inlineGames(ctx.inlineQuery.query);
+    await ctx.answerInlineQuery(inlineResults(games, t('buttons.details')), {
+      cache_time: INLINE_CACHE_SEC,
+      is_personal: false,
+    });
+  });
   // Кнопки сповіщень (затвердити/відхилити заявку, RSVP); права перевіряє бекенд.
   bot.on('callback_query:data', (ctx) => handleCallback(ctx, client, t));
   bot.catch((err) => {

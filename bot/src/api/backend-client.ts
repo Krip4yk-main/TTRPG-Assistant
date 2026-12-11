@@ -1,4 +1,5 @@
 import type {
+  InlineGameDto,
   ChannelFailedInput,
   ChannelPostItem,
   ChannelSentInput,
@@ -56,6 +57,8 @@ export type BackendClient = {
   channelFailed(gameId: number, input: ChannelFailedInput): Promise<void>;
   /** Сигнал життя бота для стану сервісів (План 25). Кидає при збої. */
   heartbeat(): Promise<void>;
+  /** Оголошення відкритих ігор для inline-режиму; збій чи старий бекенд — `[]`. Не кидає. */
+  inlineGames(q: string): Promise<InlineGameDto[]>;
 };
 
 /** Помилка виклику внутрішнього API (лише статус — без URL і тіла). */
@@ -151,6 +154,15 @@ export function createBackendClient(
     },
     async heartbeat() {
       await post('/bot/heartbeat', {});
+    },
+    async inlineGames(q) {
+      try {
+        const res = await post('/telegram/inline-games', { q: q.slice(0, 64) });
+        const data = (await res.json().catch(() => null)) as { items?: unknown } | null;
+        return Array.isArray(data?.items) ? (data.items as InlineGameDto[]) : [];
+      } catch {
+        return [];
+      }
     },
     async whois(telegramId) {
       try {
