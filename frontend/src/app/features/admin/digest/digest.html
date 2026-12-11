@@ -1,0 +1,35 @@
+<div class="toolbar digest-toolbar">
+  <p class="nri-muted intro">{{ 'admin.digest.intro' | translate }}</p>
+  <button mat-flat-button type="button" class="make" [disabled]="busy()" (click)="make()">
+    <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+    {{ (digest() ? 'admin.digest.remake' : 'admin.digest.make') | translate }}
+  </button>
+</div>
+
+<div class="notice-area" aria-live="polite">
+  @if (message(); as msg) {
+    <p
+      [class.nri-alert]="msg.kind === 'error'"
+      [class.nri-notice]="msg.kind === 'info'"
+      [attr.role]="msg.kind === 'error' ? 'alert' : null"
+    >
+      {{ msg.key | translate }}
+    </p>
+  }
+</div>
+
+@if (digest(); as d) {
+  <section class="nri-card result" aria-labelledby="digest-title">
+    <div class="result-head">
+      <h2 id="digest-title">{{ 'admin.digest.count' | translate: { n: d.count } }}</h2>
+      <button mat-stroked-button type="button" class="copy" (click)="copy()">
+        <mat-icon aria-hidden="true">content_copy</mat-icon>
+        {{ 'admin.digest.copy' | translate }}
+      </button>
+    </div>
+    <label class="nri-visually-hidden" for="digest-text">{{
+      'admin.digest.textLabel' | translate
+    }}</label>
+    <textarea id="digest-text" class="text" readonly [value]="d.text"></textarea>
+  </section>
+}

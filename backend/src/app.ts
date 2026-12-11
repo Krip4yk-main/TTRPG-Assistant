@@ -62,6 +62,7 @@ import { gameRatingsRouter, myRatingsRouter } from './ratings/ratings.routes.js'
 import { adminComplaintsRouter, complaintsRouter } from './moderation/complaints.routes.js';
 import { adminSanctionsRouter, mySanctionsRouter } from './moderation/sanctions.routes.js';
 import { adminRouter, mySanctionAppealsRouter } from './moderation/admin.routes.js';
+import { adminDigestRouter } from './marketing/digest.js';
 import { timePollsRouter } from './time-polls/time-polls.js';
 import { gameRollsRouter } from './dice/game-rolls.js';
 import { adminGuestReportsRouter, guestReportsRouter } from './moderation/guest-reports.js';
@@ -222,6 +223,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/admin/reports', adminGuestReportsRouter(deps));
   app.use('/api/admin/log', adminLogRouter(deps));
   app.use('/api/admin/health', adminHealthRouter(deps));
+  app.use('/api/admin/digest', adminDigestRouter(deps));
   app.use('/api/admin/text-alerts', adminTextAlertsRouter(deps));
   app.use('/api/text-check', textCheckRouter(deps));
   app.use('/api/admin/dead-games', adminDeadGamesRouter(deps));

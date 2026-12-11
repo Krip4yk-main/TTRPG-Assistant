@@ -9,6 +9,8 @@ import {
   untracked,
 } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -74,6 +76,8 @@ export class ProfilePage {
   private readonly translate = inject(TranslateService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly dialog = inject(MatDialog);
+  private readonly clipboard = inject(Clipboard);
+  private readonly doc = inject(DOCUMENT);
 
   /** `:publicId` з маршруту. */
   readonly publicId = input.required<string>();
@@ -185,6 +189,29 @@ export class ProfilePage {
       const id = this.publicId();
       untracked(() => void this.load(id));
     });
+  }
+
+  /**
+   * «Скопіювати посилання на профіль» (власний профіль): канонічна адреса `/users/:publicId` — її
+   * майстри ставлять у біо; прев'ю посилання показує нікнейм, аватар і «Про себе».
+   */
+  protected async copyLink(): Promise<void> {
+    const p = this.profile();
+    if (!p) return;
+    const url = `${this.doc.location.origin}/users/${p.publicId}`;
+    let copied: boolean;
+    try {
+      // Немає Clipboard API (http, старий браузер) — виняток, тож запасний спосіб.
+      await this.doc.defaultView!.navigator.clipboard.writeText(url);
+      copied = true;
+    } catch {
+      copied = this.clipboard.copy(url);
+    }
+    this.notice.set(
+      copied
+        ? { key: 'profile.page.linkCopied' }
+        : { key: 'profile.page.linkCopyFailed', error: true },
+    );
   }
 
   protected async complain(): Promise<void> {

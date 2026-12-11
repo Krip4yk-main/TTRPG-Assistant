@@ -1615,6 +1615,27 @@ describe('GameDetails', () => {
     });
   });
 
+  it('a recruiting indexed game puts one schema.org Event in <head>; an 18+ one does not', async () => {
+    await open(me, (r) =>
+      r.flush({ ...game, status: 'recruiting', nextSessionAt: '2026-12-20T17:00:00.000Z' }),
+    );
+    const ld = document.querySelectorAll('#nri-game-event-ld');
+    expect(ld.length).toBe(1);
+    expect(JSON.parse(ld[0]!.textContent!)).toMatchObject({ '@type': 'Event', name: game.title });
+  });
+
+  it('no Event markup for a game that is not indexed', async () => {
+    await open(me, (r) =>
+      r.flush({
+        ...game,
+        status: 'recruiting',
+        ageRating: '18+',
+        nextSessionAt: '2026-12-20T17:00:00.000Z',
+      }),
+    );
+    expect(document.getElementById('nri-game-event-ld')).toBeNull();
+  });
+
   it('an 18+ game is not indexed', async () => {
     await open(me, (r) => r.flush({ ...game, ageRating: '18+' }));
     expect(TestBed.inject(Meta).getTag("name='robots'")?.content).toBe('noindex');

@@ -70,6 +70,10 @@
                     <mat-icon aria-hidden="true">calendar_month</mat-icon>
                     {{ 'profile.page.calendar' | translate }}
                   </a>
+                  <button mat-stroked-button type="button" class="copy-link" (click)="copyLink()">
+                    <mat-icon aria-hidden="true">link</mat-icon>
+                    {{ 'profile.page.copyLink' | translate }}
+                  </button>
                 </div>
               }
               @if (canComplain()) {

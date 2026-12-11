@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, Renderer2 } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { putJsonLd } from '../../../core/seo/json-ld';
 import { FAQ_KEYS } from '../newcomers-chapters';
 
 const LD_ID = 'nri-newcomers-faq-ld';
@@ -21,7 +22,6 @@ export class NewcomersFaq {
 
   constructor() {
     const doc = inject(DOCUMENT);
-    const renderer = inject(Renderer2);
     const translate = inject(TranslateService);
     const base = 'newcomers.guide.faq.items';
     const ld = {
@@ -33,13 +33,6 @@ export class NewcomersFaq {
         acceptedAnswer: { '@type': 'Answer', text: translate.instant(`${base}.${k}.a`) as string },
       })),
     };
-    doc.getElementById(LD_ID)?.remove();
-    const script = renderer.createElement('script') as HTMLScriptElement;
-    script.id = LD_ID;
-    script.type = 'application/ld+json';
-    // `<` не дасть тексту закрити тег скрипту.
-    script.textContent = JSON.stringify(ld).replace(/</g, '\u003c');
-    renderer.appendChild(doc.head, script);
-    inject(DestroyRef).onDestroy(() => script.remove());
+    inject(DestroyRef).onDestroy(putJsonLd(doc, LD_ID, ld));
   }
 }

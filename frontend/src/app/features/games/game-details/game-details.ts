@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -46,6 +46,7 @@ import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { GamesApi } from '../../../core/games/games.api';
 import { RatingsApi } from '../../../core/ratings/ratings.api';
 import { SeoService } from '../../../core/seo/seo.service';
+import { gameEventLd, putJsonLd } from '../../../core/seo/json-ld';
 import {
   formatDateTime,
   formatWindow,
@@ -102,6 +103,8 @@ import { formatHours } from '../../../core/i18n/duration';
 
 const EDITABLE = new Set<GameStatus>(['draft', 'recruiting', 'started', 'paused']);
 const NOINDEX_STATUSES = new Set<GameStatus>(['draft', 'cancelled', 'paused']);
+/** Розмітка schema.org `Event` гри (одна на сторінку). */
+const EVENT_LD_ID = 'nri-game-event-ld';
 /** Дії майстра з паузи, які можна відкрити посиланням (`?action=…`, з нагадування). */
 const PAUSE_LINK_ACTIONS: readonly PauseAction[] = ['resume', 'recruit', 'finish'];
 
@@ -169,6 +172,7 @@ export class GameDetails {
   protected readonly auth = inject(AuthStore);
   private readonly catalog = inject(CatalogStore);
   private readonly seo = inject(SeoService);
+  private readonly doc = inject(DOCUMENT);
   private readonly applications = inject(ApplicationsApi);
   private readonly ratings = inject(RatingsApi);
   private readonly dialog = inject(MatDialog);
@@ -531,6 +535,7 @@ export class GameDetails {
     });
     inject(DestroyRef).onDestroy(() => {
       if (this.flashTimer) clearTimeout(this.flashTimer);
+      this.removeEventLd();
     });
     effect(() => {
       const g = this.game();
@@ -1075,17 +1080,22 @@ export class GameDetails {
     }
   }
 
-  /** Назва гри у вкладці й превʼю; 16+/18+/21+, приховані, чернетки й скасовані — без індексації. */
+  /**
+   * Назва гри у вкладці й превʼю; 16+/18+/21+, приховані, чернетки й скасовані — без індексації.
+   * Гра, що набирає й індексується, — ще й розмітка `Event` (найближча сесія) для пошуковиків.
+   */
   private updateSeo(g: GameViewDto): void {
+    this.removeEventLd();
     if (isRestrictedGame(g)) {
       this.seo.set({ title: g.title, noindex: true });
       return;
     }
-    this.seo.set({
-      title: g.title,
-      description: g.description,
-      image: g.coverUrl,
-      noindex: g.ageRating !== 'none' || g.unlisted === true || NOINDEX_STATUSES.has(g.status),
-    });
+    const noindex = g.ageRating !== 'none' || g.unlisted === true || NOINDEX_STATUSES.has(g.status);
+    this.seo.set({ title: g.title, description: g.description, image: g.coverUrl, noindex });
+    const recruiting = g.status === 'recruiting' || (g.status === 'started' && g.showWhenFull);
+    const ld = !noindex && recruiting ? gameEventLd(g, this.doc.location.origin) : null;
+    if (ld) this.removeEventLd = putJsonLd(this.doc, EVENT_LD_ID, ld);
   }
+
+  private removeEventLd: () => void = () => undefined;
 }

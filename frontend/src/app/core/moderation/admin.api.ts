@@ -35,6 +35,7 @@ import type {
   SanctionDto,
   SanctionInput,
   TextAlertAction,
+  WeeklyDigestDto,
 } from '@nri/shared';
 
 /** Query без порожніх значень. */
@@ -70,6 +71,11 @@ export class AdminApi {
     return this.http.get<AdminPageDto<ComplaintDto>>('/api/admin/complaints', {
       params: params({ status, cursor }),
     });
+  }
+
+  /** Дайджест тижня для каналу й соцмереж (адмін і власник). */
+  digest(): Observable<WeeklyDigestDto> {
+    return this.http.get<WeeklyDigestDto>('/api/admin/digest');
   }
 
   removeGameContent(id: number, part: GameContentPart, reason: string): Observable<GameContentDto> {

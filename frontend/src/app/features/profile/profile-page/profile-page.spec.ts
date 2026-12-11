@@ -305,6 +305,28 @@ describe('ProfilePage', () => {
     );
   });
 
+  it('my own profile: «Copy link» copies the canonical /users address and says so', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      await open(me, me.publicId, { ...other, publicId: me.publicId, nickname: me.nickname });
+      el().querySelector<HTMLButtonElement>('button.copy-link')!.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(writeText).toHaveBeenCalledWith(`${location.origin}/users/${me.publicId}`);
+      expect(el().querySelector('.profile-notice')!.textContent).toContain(
+        'profile.page.linkCopied',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('no «Copy link» on someone else’s profile', async () => {
+    await open(me, 'zzzzzzzzzz', other);
+    expect(el().querySelector('button.copy-link')).toBeNull();
+  });
+
   it('no «Complain» on my own profile', async () => {
     await open(me, me.publicId, { ...other, publicId: me.publicId, nickname: me.nickname });
     expect(el().querySelector('button.complain')).toBeNull();
