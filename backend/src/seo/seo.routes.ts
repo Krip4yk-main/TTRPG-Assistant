@@ -14,7 +14,8 @@ import { games, gameSystems, users } from '../db/schema/index.js';
 import { listedGamePredicate } from '../games/games.search.js';
 import { loadGames, toGameDto } from '../games/games.service.js';
 import { toGameView } from '../games/games.visibility.js';
-import { getPublicProfileHead } from '../profiles/profiles.service.js';
+import { getPublicProfile, getPublicProfileHead } from '../profiles/profiles.service.js';
+import { profileCard, profileCardSvg } from './profile-card.js';
 import { truncateDescription } from './excerpt.js';
 import {
   type GameCard,
@@ -286,6 +287,27 @@ function cardOf(view: PublicGameDto, base: string): { card: GameCard; host: stri
 }
 
 /**
+ * Картка профілю для прев'ю: лише активний незаблокований користувач, вид гостя (з його
+ * приватністю); інакше `null`. Хеш — від тексту картки.
+ */
+async function profileCardOf(
+  deps: AppDeps,
+  publicId: string,
+  base: string,
+): Promise<{ svg: () => string; hash: string } | null> {
+  if (!/^[a-z0-9]{1,20}$/.test(publicId)) return null;
+  const head = await getPublicProfileHead(deps, publicId);
+  if (!head || head.status !== 'active' || head.isBanned) return null;
+  const card = profileCard(await getPublicProfile(deps, publicId, null));
+  const host = new URL(base).host;
+  const hash = createHash('sha256')
+    .update(JSON.stringify([card, host, publicId]))
+    .digest('hex')
+    .slice(0, 16);
+  return { svg: () => profileCardSvg(card, host), hash };
+}
+
+/**
  * Картинка прев'ю гри (`/api/og/games/:id/image.png`): без cookie, CSRF і сесії — щоб її могли
  * кешувати Cloudflare і боти; під загальним лімітом.
  */
@@ -327,6 +349,17 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
     }
     const { card, host, hash } = cardOf(view, base);
     const png = await cachedPng('story', hash, () => gameStorySvg(card, host, `/games/${view.id}`));
+    res.set('Cache-Control', CACHE).type('png').send(png);
+  });
+
+  // Картка профілю (1200×630): нік, місто, рейтинг майстра, «Радий новачкам», «Набирає гравців».
+  router.get('/api/og/users/:publicId/image.png', limit, async (req, res) => {
+    const p = await profileCardOf(deps, String(req.params.publicId), base);
+    if (!p) {
+      res.status(404).end();
+      return;
+    }
+    const png = await cachedPng('user', p.hash, p.svg);
     res.set('Cache-Control', CACHE).type('png').send(png);
   });
 
@@ -467,6 +500,8 @@ export function ogRouter(deps: AppDeps): Router {
       sendHtml(res, neutral(url));
       return;
     }
+    // Згенерована картка профілю замість маленької аватарки (лише на https: інакше og:image немає).
+    const card = base.startsWith('https://') ? await profileCardOf(deps, publicId, base) : null;
     sendHtml(
       res,
       renderOg({
@@ -474,7 +509,14 @@ export function ogRouter(deps: AppDeps): Router {
         url,
         type: 'profile',
         description: profile.bio ? truncateDescription(profile.bio) : undefined,
-        image: profile.avatarUrl,
+        ...(card
+          ? {
+              image: `${base}/api/og/users/${encodeURIComponent(publicId)}/image.png?v=${card.hash}`,
+              imageWidth: OG_WIDTH,
+              imageHeight: OG_HEIGHT,
+              imageAlt: `Профіль на НРІ Асистенті: ${profile.nickname ?? ''}`,
+            }
+          : { image: profile.avatarUrl }),
       }),
     );
   });

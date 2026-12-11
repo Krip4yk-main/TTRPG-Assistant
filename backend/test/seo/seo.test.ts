@@ -388,6 +388,33 @@ describe('og previews', () => {
     expect(del.text).not.toContain('Ghost');
   });
 
+  it('profile card: og:image on https, PNG for an active user; banned, deleted, unknown → 404', async () => {
+    const prodApp = createApp({
+      ...deps,
+      env: { ...deps.env, DEPLOY_ENV: 'prod', PUBLIC_BASE_URL: 'https://nri.example/' },
+    });
+    const u = await createUser(db, {
+      nickname: 'Майстриня',
+      avatarUrl: 'https://img.example/u.png',
+    });
+    const res = await request(prodApp).get(`/api/og/users/${u.publicId}`);
+    const m = /<meta property="og:image" content="([^"]+)">/.exec(res.text);
+    expect(m?.[1]).toMatch(
+      new RegExp(`^https://nri\\.example/api/og/users/${u.publicId}/image\\.png\\?v=[0-9a-f]{16}$`),
+    );
+    expect(res.text).toContain('summary_large_image');
+    const img = await request(prodApp).get(new URL(m![1]!).pathname).buffer(true);
+    expect(img.status).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(img.headers['set-cookie']).toBeUndefined();
+    const banned = await createUser(db, { nickname: 'Bad', isBanned: true });
+    const deleted = await createUser(db, { nickname: 'Gone', status: 'deleted' });
+    for (const id of [banned.publicId, deleted.publicId, 'zzzzzzzzzz', 'BAD!!'])
+      expect(
+        (await request(prodApp).get(`/api/og/users/${encodeURIComponent(id)}/image.png`)).status,
+      ).toBe(404);
+  });
+
   it('hidden bio is not exposed; non-https avatar skipped', async () => {
     const u = await createUser(db, { nickname: 'Shy', avatarUrl: 'http://x.example/a.png' });
     await db
