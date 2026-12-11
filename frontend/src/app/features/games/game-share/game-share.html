@@ -25,3 +25,15 @@
     </a>
   </mat-menu>
 }
+@if (story()) {
+  <button
+    mat-stroked-button
+    type="button"
+    class="share-story"
+    [disabled]="storyBusy()"
+    (click)="shareStory()"
+  >
+    <mat-icon aria-hidden="true">photo</mat-icon>
+    {{ 'games.share.story' | translate }}
+  </button>
+}

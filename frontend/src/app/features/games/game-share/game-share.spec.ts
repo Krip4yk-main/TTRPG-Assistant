@@ -1,4 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import type { PublicGameDto } from '@nri/shared';
@@ -15,6 +17,7 @@ const campaign = {
   nextSessionWindowMinutes: null,
   timezone: 'Europe/Kyiv',
   freeSlots: 2,
+  ageRating: 'none',
 } as unknown as PublicGameDto;
 const oneshot = { ...campaign, kind: 'oneshot' } as PublicGameDto;
 
@@ -30,13 +33,17 @@ describe('GameShare', () => {
     fixture.detectChanges();
   };
   /** Підміняє частину `navigator` на час тесту. */
-  const stubNavigator = (key: 'share' | 'clipboard', value: unknown) =>
+  const stubNavigator = (key: 'share' | 'clipboard' | 'canShare', value: unknown) =>
     Object.defineProperty(navigator, key, { value, configurable: true, writable: true });
 
   async function create(game = campaign, accepting = true) {
     await TestBed.configureTestingModule({
       imports: [GameShare],
-      providers: [provideTranslateService({ fallbackLang: 'uk' })],
+      providers: [
+        provideTranslateService({ fallbackLang: 'uk' }),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('uk', uk);
@@ -56,6 +63,8 @@ describe('GameShare', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'share');
     Reflect.deleteProperty(navigator, 'clipboard');
+    Reflect.deleteProperty(navigator, 'canShare');
+    vi.restoreAllMocks();
     overlay()?.replaceChildren();
     history.replaceState(null, '', '/');
   });
@@ -139,5 +148,60 @@ describe('GameShare', () => {
     await click('.share-copy', overlay()!);
     expect(copy).toHaveBeenCalledExactlyOnceWith(`${location.origin}/games/7`);
     expect(results).toEqual([{ copied, url: `${location.origin}/games/7` }]);
+  });
+  describe('story image', () => {
+    const png = () => new Blob(['png'], { type: 'image/png' });
+
+    it('only for a game that accepts applications and has no age rating', async () => {
+      await create(campaign, false);
+      expect(el().querySelector('button.share-story')).toBeNull();
+      TestBed.resetTestingModule();
+      await create({ ...campaign, ageRating: '18+' } as PublicGameDto, true);
+      expect(el().querySelector('button.share-story')).toBeNull();
+      TestBed.resetTestingModule();
+      await create();
+      expect(el().querySelector('button.share-story')!.textContent).toContain(
+        'Картинка для сторіз',
+      );
+    });
+
+    it('a phone that shares files gets the picture in the system menu', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      stubNavigator('share', share);
+      stubNavigator('canShare', vi.fn().mockReturnValue(true));
+      await create();
+      el().querySelector<HTMLButtonElement>('button.share-story')!.click();
+      TestBed.inject(HttpTestingController).expectOne('/api/og/games/7/story.png').flush(png());
+      await settle();
+      const arg = share.mock.calls[0]![0] as { files: File[]; title: string };
+      expect(arg.title).toBe('Туман над Дніпром');
+      expect(arg.files[0]!.name).toBe('nri-game-7.png');
+      expect(arg.files[0]!.type).toBe('image/png');
+      expect(results).toEqual([]);
+    });
+
+    it('otherwise the picture is downloaded', async () => {
+      const create_ = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:story');
+      const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      await create();
+      el().querySelector<HTMLButtonElement>('button.share-story')!.click();
+      TestBed.inject(HttpTestingController).expectOne('/api/og/games/7/story.png').flush(png());
+      await settle();
+      expect(create_).toHaveBeenCalledOnce();
+      const a = clicked.mock.contexts[0] as HTMLAnchorElement;
+      expect(a.download).toBe('nri-game-7.png');
+      expect(a.getAttribute('href')).toBe('blob:story');
+    });
+
+    it('a server error is reported to the page', async () => {
+      await create();
+      el().querySelector<HTMLButtonElement>('button.share-story')!.click();
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/og/games/7/story.png')
+        .flush(new Blob([]), { status: 404, statusText: 'Not Found' });
+      await settle();
+      expect(results).toEqual([{ storyFailed: true }]);
+      expect(el().querySelector<HTMLButtonElement>('button.share-story')!.disabled).toBe(false);
+    });
   });
 });

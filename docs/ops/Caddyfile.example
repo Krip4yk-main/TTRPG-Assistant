@@ -84,6 +84,33 @@ example.com {
 		reverse_proxy 127.0.0.1:3000
 	}
 
+	@botSiteHome {
+		path_regexp home ^/(games)?$
+		header_regexp User-Agent (?i)(TelegramBot|Discordbot|facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp)
+	}
+	handle @botSiteHome {
+		rewrite * /api/og/site/home
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	@botSiteTime {
+		path_regexp time ^/time(/[A-Za-z0-9_-]+)?$
+		header_regexp User-Agent (?i)(TelegramBot|Discordbot|facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp)
+	}
+	handle @botSiteTime {
+		rewrite * /api/og/site/time
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	@botSiteNewcomers {
+		path_regexp newcomers ^/newcomers(/[a-z0-9-]+)?$
+		header_regexp User-Agent (?i)(TelegramBot|Discordbot|facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp)
+	}
+	handle @botSiteNewcomers {
+		rewrite * /api/og/site/newcomers
+		reverse_proxy 127.0.0.1:3000
+	}
+
 	# API і сокети → бекенд.
 	handle /api/* {
 		reverse_proxy 127.0.0.1:3000

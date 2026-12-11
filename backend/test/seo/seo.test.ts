@@ -288,6 +288,49 @@ describe('og previews', () => {
     expect(await redis.keys('og:img:v1:*')).toHaveLength(0);
   });
 
+  it('site pages (home, time, newcomers): og tags with their own card; unknown → 404', async () => {
+    const prodApp = createApp({
+      ...deps,
+      env: { ...deps.env, DEPLOY_ENV: 'prod', PUBLIC_BASE_URL: 'https://nri.example/' },
+    });
+    const cases = [
+      ['home', 'https://nri.example/', 'знайди свою партію'],
+      ['time', 'https://nri.example/time', 'Спільний час'],
+      ['newcomers', 'https://nri.example/newcomers', 'Новачку'],
+    ] as const;
+    for (const [kind, url, title] of cases) {
+      const res = await request(prodApp).get(`/api/og/site/${kind}`);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(`<meta property="og:url" content="${url}">`);
+      expect(res.text).toMatch(new RegExp(`og:title" content="[^"]*${title}`));
+      expect(res.text).toContain(
+        `<meta property="og:image" content="https://nri.example/api/og/site/${kind}.png">`,
+      );
+      expect(res.text).toContain('summary_large_image');
+      expect(res.text).not.toContain('noindex');
+      const img = await request(prodApp).get(`/api/og/site/${kind}.png`).buffer(true);
+      expect(img.status).toBe(200);
+      expect(img.headers['content-type']).toBe('image/png');
+      expect(img.headers['set-cookie']).toBeUndefined();
+      expect(Buffer.from(img.body).readUInt32BE(16)).toBe(1200);
+    }
+    expect((await request(prodApp).get('/api/og/site/admin')).status).toBe(404);
+    expect((await request(prodApp).get('/api/og/site/admin.png')).status).toBe(404);
+  });
+
+  it('story picture 1080×1920 for a recruiting game only', async () => {
+    const id = await insertGame({ title: 'Сторіз' });
+    const img = await request(app).get(`/api/og/games/${id}/story.png`).buffer(true);
+    expect(img.status).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(img.headers['set-cookie']).toBeUndefined();
+    const png = Buffer.from(img.body);
+    expect(png.readUInt32BE(16)).toBe(1080);
+    expect(png.readUInt32BE(20)).toBe(1920);
+    const adult = await insertGame({ ageRating: '18+' });
+    expect((await request(app).get(`/api/og/games/${adult}/story.png`)).status).toBe(404);
+  });
+
   it('unknown game → 404 noindex', async () => {
     const res = await request(app).get('/api/og/games/999999');
     expect(res.status).toBe(404);

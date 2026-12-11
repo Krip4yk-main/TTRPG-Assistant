@@ -1,4 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
+import { HttpClient } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -17,13 +18,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { PublicGameDto } from '@nri/shared';
+import { firstValueFrom } from 'rxjs';
 import { formatWindow } from '../../../core/i18n/dates';
 
-/** Що вийшло з копіюванням: повідомлення показує сторінка. */
-export interface GameShareResult {
-  copied: boolean;
-  url: string;
-}
+/** Що вийшло з копіюванням (чи з картинкою для сторіз): повідомлення показує сторінка. */
+export type GameShareResult = { copied: boolean; url: string } | { storyFailed: true };
 
 /** Системне меню закрили або воно вже відкрите — повідомляти нічого. */
 const QUIET_ERRORS = new Set(['AbortError', 'InvalidStateError']);
@@ -34,6 +33,9 @@ const QUIET_ERRORS = new Set(['AbortError', 'InvalidStateError']);
  * система, дата ваншота (у поясі гри, з назвою поясу — читач може бути деінде) чи «кампанія»,
  * вільні місця, якщо гра приймає заявки. Посилання — канонічне (`/games/:id`, як у SEO), без
  * параметрів сторінки.
+ *
+ * «Картинка для сторіз» (гра, що приймає заявки, без вікової позначки): вертикальна картинка 1080×1920
+ * з сервера; де системне меню вміє ділитися файлами (телефон) — одразу в нього, інакше — завантаження.
  */
 @Component({
   selector: 'nri-game-share',
@@ -52,11 +54,16 @@ export class GameShare {
   private readonly clipboard = inject(Clipboard);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(Injector);
+  private readonly http = inject(HttpClient);
   private readonly nav = this.doc.defaultView?.navigator;
   private readonly trigger = viewChild(MatMenuTrigger);
 
   /** Є системне меню (і воно ще не відмовило). */
   protected readonly native = signal(typeof this.nav?.share === 'function');
+
+  /** Картинка для сторіз є лише в гри, яку бачить гість і яка набирає. */
+  protected readonly story = computed(() => this.accepting() && this.game().ageRating === 'none');
+  protected readonly storyBusy = signal(false);
 
   protected readonly url = computed(() => `${this.doc.location.origin}/games/${this.game().id}`);
   protected readonly text = computed(() => {
@@ -91,6 +98,42 @@ export class GameShare {
       this.native.set(false);
       afterNextRender(() => this.trigger()?.openMenu(), { injector: this.injector });
     }
+  }
+
+  protected async shareStory(): Promise<void> {
+    if (this.storyBusy()) return;
+    this.storyBusy.set(true);
+    const id = this.game().id;
+    try {
+      const blob = await firstValueFrom(
+        this.http.get(`/api/og/games/${id}/story.png`, { responseType: 'blob' }),
+      );
+      const file = new File([blob], `nri-game-${id}.png`, { type: 'image/png' });
+      if (this.nav?.canShare?.({ files: [file] })) {
+        try {
+          await this.nav.share({ files: [file], title: this.game().title });
+          return;
+        } catch (err) {
+          if (QUIET_ERRORS.has((err as { name?: string } | null)?.name ?? '')) return;
+          // Системне меню не взяло файл — просто завантажуємо.
+        }
+      }
+      this.download(blob, file.name);
+    } catch {
+      this.result.emit({ storyFailed: true });
+    } finally {
+      this.storyBusy.set(false);
+    }
+  }
+
+  private download(blob: Blob, name: string): void {
+    const href = URL.createObjectURL(blob);
+    const a = this.doc.createElement('a');
+    a.href = href;
+    a.download = name;
+    a.click();
+    // Посилання з пам'яті браузера звільняємо, коли завантаження вже почалося.
+    setTimeout(() => URL.revokeObjectURL(href), 10_000);
   }
 
   protected async copy(): Promise<void> {

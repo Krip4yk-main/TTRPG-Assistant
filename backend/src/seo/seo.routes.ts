@@ -10,7 +10,9 @@ import { toGameView } from '../games/games.visibility.js';
 import { getPublicProfileHead } from '../profiles/profiles.service.js';
 import { truncateDescription } from './excerpt.js';
 import { gameCard, gameCardSvg, OG_HEIGHT, OG_WIDTH, renderPng } from './og-image.js';
+import { SITE_CARD_TEXT, SITE_CARDS, type SiteCardKind, siteCardPng } from './site-card.js';
 import { SITEMAP_KEY } from './sitemap-cache.js';
+import { gameStorySvg } from './story-card.js';
 
 const SITE_NAME = 'НРІ Асистент';
 const NEUTRAL_TITLE = SITE_NAME;
@@ -246,20 +248,55 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
   const base = deps.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
   const router = Router();
 
+  /** PNG гри з кешу Redis (ключ — вид картинки й хеш SVG) або щойно намальований. */
+  const cachedPng = async (kind: string, svg: string): Promise<Buffer> => {
+    const key = ogImageKey(
+      `${kind}:${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`,
+    );
+    let png = await deps.redis.getBuffer(key);
+    if (!png) {
+      png = renderPng(svg);
+      await deps.redis.set(key, png, 'EX', OG_IMAGE_TTL_SEC);
+    }
+    return png;
+  };
+  const gameId = (raw: unknown): number => (/^\d{1,15}$/.test(String(raw)) ? Number(raw) : NaN);
+
   router.get('/api/og/games/:id/image.png', limit, async (req, res) => {
-    const id = /^\d{1,15}$/.test(String(req.params.id)) ? Number(req.params.id) : NaN;
+    const id = gameId(req.params.id);
     const view = Number.isSafeInteger(id) ? await openGameView(deps, id, new Date()) : null;
     if (!view) {
       res.status(404).end();
       return;
     }
-    const { svg, hash } = cardOf(view, base);
-    let png = await deps.redis.getBuffer(ogImageKey(hash));
-    if (!png) {
-      png = renderPng(svg);
-      await deps.redis.set(ogImageKey(hash), png, 'EX', OG_IMAGE_TTL_SEC);
-    }
+    const png = await cachedPng('og', cardOf(view, base).svg);
     res.set('Cache-Control', CACHE).type('png').send(png);
+  });
+
+  // Картинка для сторіз (1080×1920): та сама гра, що й у прев'ю; кнопка «Картинка для сторіз».
+  router.get('/api/og/games/:id/story.png', limit, async (req, res) => {
+    const id = gameId(req.params.id);
+    const view = Number.isSafeInteger(id) ? await openGameView(deps, id, new Date()) : null;
+    if (!view) {
+      res.status(404).end();
+      return;
+    }
+    const svg = gameStorySvg(gameCard(view), new URL(base).host, `/games/${view.id}`);
+    const png = await cachedPng('story', svg);
+    res.set('Cache-Control', CACHE).type('png').send(png);
+  });
+
+  // Картки сторінок (головна, «Спільний час», «Новачку»): статичні, у пам'яті процесу.
+  router.get('/api/og/site/:kind.png', limit, (req, res) => {
+    const kind = String(req.params.kind);
+    if (!(SITE_CARDS as readonly string[]).includes(kind)) {
+      res.status(404).end();
+      return;
+    }
+    res
+      .set('Cache-Control', CACHE)
+      .type('png')
+      .send(siteCardPng(kind as SiteCardKind, new URL(base).host));
   });
 
   return router;
@@ -303,6 +340,30 @@ export function ogRouter(deps: AppDeps): Router {
         imageWidth: 1200,
         imageHeight: 630,
         imageAlt: SPONSORS_OG_IMAGE_ALT,
+        noindex: env.DEPLOY_ENV === 'dev',
+      }),
+    );
+  });
+
+  router.get('/site/:kind', (req, res) => {
+    const kind = String(req.params.kind);
+    if (!(SITE_CARDS as readonly string[]).includes(kind)) {
+      sendHtml(res, neutral(`${base}/`), 404);
+      return;
+    }
+    const t = SITE_CARD_TEXT[kind as SiteCardKind];
+    res.set('Cache-Control', CACHE);
+    sendHtml(
+      res,
+      renderOg({
+        title: t.title,
+        url: `${base}${t.path}`,
+        type: 'website',
+        description: t.description,
+        image: `${base}/api/og/site/${kind}.png`,
+        imageWidth: OG_WIDTH,
+        imageHeight: OG_HEIGHT,
+        imageAlt: t.alt,
         noindex: env.DEPLOY_ENV === 'dev',
       }),
     );

@@ -915,7 +915,16 @@ export class GameDetails {
   }
 
   /** «Скопіювати посилання» з меню «Поділитися»: не вдалося — саме посилання в повідомленні. */
-  protected shared({ copied, url }: GameShareResult): void {
+  protected shared(r: GameShareResult): void {
+    if ('storyFailed' in r) {
+      this.notice.set({ kind: 'error', key: 'games.share.storyFailed', silent: true });
+      void this.announcer.announce(
+        this.translate.instant('games.share.storyFailed') as string,
+        'assertive',
+      );
+      return;
+    }
+    const { copied, url } = r;
     const key = copied ? 'games.share.copied' : 'games.share.copyFailed';
     this.notice.set({ kind: copied ? 'info' : 'error', key, params: { url }, silent: true });
     // Окремо, а не живою областю: повторне копіювання дає той самий текст, і область мовчала б.
