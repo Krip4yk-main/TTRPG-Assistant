@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { SearchGameCardDto } from '@nri/shared';
+import { LANDING_CITIES, type SearchGameCardDto } from '@nri/shared';
 import { GamesApi } from '../../../core/games/games.api';
 import { GameCard } from '../../search/game-card/game-card';
 
@@ -36,6 +36,8 @@ export class GuestLanding {
   protected readonly pick = PICK;
   protected readonly days = [0, 1, 2, 3, 4, 5, 6];
   protected readonly compare = ['when', 'reminders', 'newcomers', 'reschedule'] as const;
+  /** Найбільші міста — посилання на їхні добірки (решта — на сторінках добірок). */
+  protected readonly cities = LANDING_CITIES.slice(0, 6);
   /** `null` — ще вантажимо (блок не показуємо, щоб не блимав порожнім). */
   protected readonly games = signal<SearchGameCardDto[] | null>(null);
 

@@ -111,6 +111,26 @@
     </table>
   </section>
 
+  <nav class="nri-card collections" aria-labelledby="collections-title">
+    <h2 id="collections-title">{{ 'landing.collections.title' | translate }}</h2>
+    <ul>
+      <li>
+        <a routerLink="/games/online">{{ 'collections.online.short' | translate }}</a>
+      </li>
+      <li>
+        <a routerLink="/games/newcomers">{{ 'collections.newcomers.short' | translate }}</a>
+      </li>
+      <li>
+        <a routerLink="/games/oneshots">{{ 'collections.oneshots.short' | translate }}</a>
+      </li>
+      @for (c of cities; track c.slug) {
+        <li>
+          <a [routerLink]="['/games/city', c.slug]">{{ c.name }}</a>
+        </li>
+      }
+    </ul>
+  </nav>
+
   @if (games(); as list) {
     @if (list.length) {
       <section class="games" aria-labelledby="landing-games">

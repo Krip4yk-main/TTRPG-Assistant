@@ -68,6 +68,11 @@ describe('GuestLanding', () => {
     expect(el.querySelectorAll('.compare tbody tr')).toHaveLength(4);
     expect(el.querySelectorAll('.pick .cell')).toHaveLength(28);
     expect(el.querySelector('.try')).not.toBeNull();
+    // Добірки для пошуковиків і людей: сталі й найбільші міста.
+    const links = [...el.querySelectorAll('.collections a')].map((a) => a.getAttribute('href'));
+    expect(links.slice(0, 3)).toEqual(['/games/online', '/games/newcomers', '/games/oneshots']);
+    expect(links).toContain('/games/city/kyiv');
+    expect(links).toHaveLength(9);
   });
 
   it('recruiting games: at most six, restricted ones left out', async () => {
