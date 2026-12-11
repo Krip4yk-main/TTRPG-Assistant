@@ -241,6 +241,53 @@ describe('og previews', () => {
     }
   });
 
+  it('game without a cover: generated card image in og tags, served as a cached PNG', async () => {
+    const prodApp = createApp({
+      ...deps,
+      env: { ...deps.env, DEPLOY_ENV: 'prod', PUBLIC_BASE_URL: 'https://nri.example/' },
+    });
+    const id = await insertGame({ title: 'Туман' });
+    const res = await request(prodApp).get(`/api/og/games/${id}`);
+    const m = /<meta property="og:image" content="([^"]+)">/.exec(res.text);
+    expect(m?.[1]).toMatch(
+      new RegExp(`^https://nri\\.example/api/og/games/${id}/image\\.png\\?v=[0-9a-f]{16}$`),
+    );
+    expect(res.text).toContain('<meta property="og:image:width" content="1200">');
+    expect(res.text).toContain('<meta property="og:image:height" content="630">');
+    expect(res.text).toContain('og:image:alt" content="Оголошення про набір гравців: Туман"');
+    expect(res.text).toContain('summary_large_image');
+
+    const img = await request(prodApp).get(new URL(m![1]!).pathname).buffer(true);
+    expect(img.status).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(img.headers['cache-control']).toBe('public, max-age=3600');
+    expect(img.headers['set-cookie']).toBeUndefined();
+    expect(Buffer.from(img.body).subarray(1, 4).toString()).toBe('PNG');
+    expect(await redis.keys('og:img:v1:*')).toHaveLength(1);
+    const again = await request(prodApp).get(`/api/og/games/${id}/image.png`).buffer(true);
+    expect(Buffer.compare(Buffer.from(again.body), Buffer.from(img.body))).toBe(0);
+  });
+
+  it('a cover still wins over the generated card', async () => {
+    const id = await insertGame({ coverUrl: 'https://img.example/c.png' });
+    const res = await request(app).get(`/api/og/games/${id}`);
+    expect(res.text).toContain('og:image" content="https://img.example/c.png"');
+    expect(res.text).not.toContain('image.png');
+  });
+
+  it('no card image for 18+, drafts, cancelled, unknown or malformed ids', async () => {
+    const adult = await insertGame({ ageRating: '18+' });
+    const draft = await insertGame({ status: 'draft' });
+    const cancelled = await insertGame({ status: 'cancelled' });
+    for (const path of [adult, draft, cancelled, 999999, 'abc'].map(
+      (id) => `/api/og/games/${id}/image.png`,
+    )) {
+      const res = await request(app).get(path);
+      expect(res.status).toBe(404);
+    }
+    expect(await redis.keys('og:img:v1:*')).toHaveLength(0);
+  });
+
   it('unknown game → 404 noindex', async () => {
     const res = await request(app).get('/api/og/games/999999');
     expect(res.status).toBe(404);

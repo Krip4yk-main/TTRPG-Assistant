@@ -1,11 +1,15 @@
-import { Router } from 'express';
+import { type RequestHandler, Router } from 'express';
+import { createHash } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { isOpenByDate, SUPPORT_URL } from '@nri/shared';
+import { isOpenByDate, isRestrictedGame, type PublicGameDto, SUPPORT_URL } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import { games, users } from '../db/schema/index.js';
 import { listedGamePredicate } from '../games/games.search.js';
+import { loadGames, toGameDto } from '../games/games.service.js';
+import { toGameView } from '../games/games.visibility.js';
 import { getPublicProfileHead } from '../profiles/profiles.service.js';
 import { truncateDescription } from './excerpt.js';
+import { gameCard, gameCardSvg, OG_HEIGHT, OG_WIDTH, renderPng } from './og-image.js';
 import { SITEMAP_KEY } from './sitemap-cache.js';
 
 const SITE_NAME = 'НРІ Асистент';
@@ -209,6 +213,58 @@ export function seoRootRouter(deps: AppDeps): Router {
   return router;
 }
 
+const NO_CATALOG_REFS = { contentWarningIds: [], lineWarningIds: [], veilWarningIds: [] };
+/** Готовий PNG картки гри в Redis: ключ — хеш SVG, тож зміна гри (і місць) дає нову картинку. */
+const OG_IMAGE_TTL_SEC = 86_400;
+const ogImageKey = (hash: string) => `og:img:v1:${hash}`;
+
+/** Публічний вид гри, що набирає, для картинки прев'ю; інакше `null` (вікова, закрита, прихована). */
+async function openGameView(deps: AppDeps, id: number, now: Date): Promise<PublicGameDto | null> {
+  const [l] = await loadGames(deps, eq(games.id, id));
+  if (!l) return null;
+  const g = l.row;
+  const open =
+    (g.status === 'recruiting' || g.status === 'started') &&
+    g.ageRating === 'none' &&
+    isOpenByDate(g, now);
+  if (!open) return null;
+  const view = toGameView(toGameDto(l, NO_CATALOG_REFS, now), g.gmUserId, null, false, now);
+  return view && !isRestrictedGame(view) ? (view as PublicGameDto) : null;
+}
+
+/** SVG картки гри і його короткий хеш (для ключа кешу й `?v=` в адресі картинки). */
+function cardOf(view: PublicGameDto, base: string): { svg: string; hash: string } {
+  const svg = gameCardSvg(gameCard(view), new URL(base).host);
+  return { svg, hash: createHash('sha256').update(svg).digest('hex').slice(0, 16) };
+}
+
+/**
+ * Картинка прев'ю гри (`/api/og/games/:id/image.png`): без cookie, CSRF і сесії — щоб її могли
+ * кешувати Cloudflare і боти; під загальним лімітом.
+ */
+export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
+  const base = deps.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
+  const router = Router();
+
+  router.get('/api/og/games/:id/image.png', limit, async (req, res) => {
+    const id = /^\d{1,15}$/.test(String(req.params.id)) ? Number(req.params.id) : NaN;
+    const view = Number.isSafeInteger(id) ? await openGameView(deps, id, new Date()) : null;
+    if (!view) {
+      res.status(404).end();
+      return;
+    }
+    const { svg, hash } = cardOf(view, base);
+    let png = await deps.redis.getBuffer(ogImageKey(hash));
+    if (!png) {
+      png = renderPng(svg);
+      await deps.redis.set(ogImageKey(hash), png, 'EX', OG_IMAGE_TTL_SEC);
+    }
+    res.set('Cache-Control', CACHE).type('png').send(png);
+  });
+
+  return router;
+}
+
 /** `/api/og/*` — мінімальні HTML-документи для ботів прев'ю посилань. */
 export function ogRouter(deps: AppDeps): Router {
   const { db, env } = deps;
@@ -269,6 +325,9 @@ export function ogRouter(deps: AppDeps): Router {
       sendHtml(res, neutral(`${base}/games/${g.id}`));
       return;
     }
+    // Обкладинка майстра — як і раніше; без неї — згенерована картка гри.
+    const view = g.coverUrl ? null : await openGameView(deps, g.id, new Date());
+    const card = view ? cardOf(view, base) : null;
     sendHtml(
       res,
       renderOg({
@@ -276,7 +335,14 @@ export function ogRouter(deps: AppDeps): Router {
         url: `${base}/games/${g.id}`,
         type: 'website',
         description: truncateDescription(g.description) || undefined,
-        image: g.coverUrl,
+        ...(card
+          ? {
+              image: `${base}/api/og/games/${g.id}/image.png?v=${card.hash}`,
+              imageWidth: OG_WIDTH,
+              imageHeight: OG_HEIGHT,
+              imageAlt: `Оголошення про набір гравців: ${g.title}`,
+            }
+          : { image: g.coverUrl }),
         // «Мертва» чи прихована з пошуку гра: прев'ю посилання лишається, але без індексації.
         noindex: g.deadAt !== null || g.unlisted,
       }),

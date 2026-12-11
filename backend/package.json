@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@nri/shared": "*",
+    "@resvg/resvg-js": "2.6.2",
     "@socket.io/redis-adapter": "^8.3.0",
     "cookie": "^1.1.1",
     "cookie-parser": "^1.4.7",

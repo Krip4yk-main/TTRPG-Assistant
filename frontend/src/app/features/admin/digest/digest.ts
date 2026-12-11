@@ -1,6 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, type OnDestroy, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -27,7 +27,7 @@ interface Message {
   styleUrls: ['../admin-list.less', './digest.less'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AdminDigest {
+export class AdminDigest implements OnDestroy {
   private readonly api = inject(AdminApi);
   private readonly clipboard = inject(Clipboard);
   private readonly doc = inject(DOCUMENT);
@@ -35,6 +35,36 @@ export class AdminDigest {
   protected readonly digest = signal<WeeklyDigestDto | null>(null);
   protected readonly busy = signal(false);
   protected readonly message = signal<Message | null>(null);
+  /** Адреса картинки в пам'яті браузера (`blob:`) і ім'я файлу для завантаження. */
+  protected readonly image = signal<{ url: string; file: string } | null>(null);
+  protected readonly imageBusy = signal(false);
+
+  ngOnDestroy(): void {
+    this.dropImage();
+  }
+
+  /** Картинка «Відкриті ігри на тиждень» (до п'яти ігор): прев'ю й «Завантажити». */
+  protected async makeImage(): Promise<void> {
+    if (this.imageBusy()) return;
+    this.imageBusy.set(true);
+    this.message.set(null);
+    try {
+      const blob = await firstValueFrom(this.api.digestImage());
+      this.dropImage();
+      const day = new Date().toISOString().slice(0, 10);
+      this.image.set({ url: URL.createObjectURL(blob), file: `vidkryti-igry-${day}.png` });
+    } catch {
+      this.message.set({ kind: 'error', key: 'admin.digest.imageFailed' });
+    } finally {
+      this.imageBusy.set(false);
+    }
+  }
+
+  private dropImage(): void {
+    const old = this.image();
+    if (old) URL.revokeObjectURL(old.url);
+    this.image.set(null);
+  }
 
   protected async make(): Promise<void> {
     if (this.busy()) return;

@@ -95,3 +95,35 @@ describe('GET /api/admin/digest', () => {
     expect(res.body.text).toContain('відкритих ігор поки немає');
   });
 });
+
+describe('GET /api/admin/digest/image.png', () => {
+  it('лише адмін і власник; PNG 1080×1350 без кешу', async () => {
+    expect((await h.call('get', '/api/admin/digest/image.png')).status).toBe(401);
+    const user = await h.userWithAge(30, 'player_img');
+    expect((await h.call('get', '/api/admin/digest/image.png', user.cookie)).status).toBe(403);
+    const mod = await staff('moderator');
+    expect((await h.call('get', '/api/admin/digest/image.png', mod)).status).toBe(403);
+    const gm = await h.userWithAge(30, 'gm_img');
+    await h.createGame(
+      gm.cookie,
+      {
+        title: 'Ніч над Гаванню',
+        kind: 'oneshot',
+        recurrence: 'none',
+        weekdays: [],
+        startsAt: inDays(2),
+      },
+      true,
+    );
+    const res = await h
+      .call('get', '/api/admin/digest/image.png', await staff('owner'))
+      .buffer(true);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.headers['cache-control']).toBe('no-store');
+    const png = Buffer.from(res.body as Buffer);
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect(png.readUInt32BE(16)).toBe(1080);
+    expect(png.readUInt32BE(20)).toBe(1350);
+  });
+});

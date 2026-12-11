@@ -4,6 +4,16 @@
     <mat-icon aria-hidden="true">auto_awesome</mat-icon>
     {{ (digest() ? 'admin.digest.remake' : 'admin.digest.make') | translate }}
   </button>
+  <button
+    mat-stroked-button
+    type="button"
+    class="make-image"
+    [disabled]="imageBusy()"
+    (click)="makeImage()"
+  >
+    <mat-icon aria-hidden="true">image</mat-icon>
+    {{ (image() ? 'admin.digest.remakeImage' : 'admin.digest.makeImage') | translate }}
+  </button>
 </div>
 
 <div class="notice-area" aria-live="polite">
@@ -31,5 +41,18 @@
       'admin.digest.textLabel' | translate
     }}</label>
     <textarea id="digest-text" class="text" readonly [value]="d.text"></textarea>
+  </section>
+}
+
+@if (image(); as img) {
+  <section class="nri-card result" aria-labelledby="digest-image-title">
+    <div class="result-head">
+      <h2 id="digest-image-title">{{ 'admin.digest.imageTitle' | translate }}</h2>
+      <a mat-stroked-button class="download" [href]="img.url" [attr.download]="img.file">
+        <mat-icon aria-hidden="true">download</mat-icon>
+        {{ 'admin.digest.download' | translate }}
+      </a>
+    </div>
+    <img class="preview" [src]="img.url" [alt]="'admin.digest.imageAlt' | translate" />
   </section>
 }

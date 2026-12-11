@@ -115,7 +115,7 @@ function timePart(start: Date, windowMinutes: number | null, zone: string): stri
 }
 
 /** Регулярна гра — правило розкладу; інша — найближча сесія (немає — рядка немає). */
-function whenLine(g: PublicGameDto): string | null {
+export function whenLine(g: PublicGameDto): string | null {
   const zone = zoneOf(g.timezone);
   if (g.recurrence !== 'none') {
     if (g.startsAt === null) return null;

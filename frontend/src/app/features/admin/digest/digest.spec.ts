@@ -68,4 +68,34 @@ describe('AdminDigest', () => {
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('admin.digest.failed');
     expect(el.querySelector<HTMLButtonElement>('button.make')!.disabled).toBe(false);
   });
+  it('makes the image on its own button: preview and a download link; old blob URL is released', async () => {
+    const create = vi.fn().mockReturnValueOnce('blob:one').mockReturnValueOnce('blob:two');
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
+    expect(el.querySelector('img.preview')).toBeNull();
+    el.querySelector<HTMLButtonElement>('button.make-image')!.click();
+    http.expectOne('/api/admin/digest/image.png').flush(new Blob(['png'], { type: 'image/png' }));
+    await settle();
+    expect(el.querySelector<HTMLImageElement>('img.preview')!.src).toBe('blob:one');
+    const link = el.querySelector<HTMLAnchorElement>('a.download')!;
+    expect(link.getAttribute('href')).toBe('blob:one');
+    expect(link.getAttribute('download')).toMatch(/^vidkryti-igry-\d{4}-\d{2}-\d{2}\.png$/);
+    el.querySelector<HTMLButtonElement>('button.make-image')!.click();
+    http.expectOne('/api/admin/digest/image.png').flush(new Blob(['png2'], { type: 'image/png' }));
+    await settle();
+    expect(revoke).toHaveBeenCalledWith('blob:one');
+    expect(el.querySelector<HTMLImageElement>('img.preview')!.src).toBe('blob:two');
+    fixture.destroy();
+    expect(revoke).toHaveBeenCalledWith('blob:two');
+  });
+
+  it('says so when the image fails', async () => {
+    el.querySelector<HTMLButtonElement>('button.make-image')!.click();
+    http
+      .expectOne('/api/admin/digest/image.png')
+      .flush(new Blob([]), { status: 500, statusText: 'err' });
+    await settle();
+    expect(el.querySelector('.nri-alert')!.textContent).toContain('admin.digest.imageFailed');
+    expect(el.querySelector('img.preview')).toBeNull();
+  });
 });

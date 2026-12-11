@@ -78,6 +78,11 @@ export class AdminApi {
     return this.http.get<WeeklyDigestDto>('/api/admin/digest');
   }
 
+  /** Картинка дайджесту (PNG 1080×1350) для Instagram і Telegram. */
+  digestImage(): Observable<Blob> {
+    return this.http.get('/api/admin/digest/image.png', { responseType: 'blob' });
+  }
+
   removeGameContent(id: number, part: GameContentPart, reason: string): Observable<GameContentDto> {
     return this.http.post<GameContentDto>(`/api/admin/games/${id}/content/remove`, {
       part,

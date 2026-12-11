@@ -22,6 +22,8 @@ COPY backend/package.json backend/
 RUN npm ci --omit=dev --workspace shared --workspace backend --include-workspace-root=false --ignore-scripts
 COPY --from=build /app/shared/dist shared/dist
 COPY --from=build /app/backend/src backend/src
+# Шрифт картинок прев'ю (Fixel, OFL-1.1).
+COPY backend/assets backend/assets
 COPY backend/tsconfig.json backend/
 COPY tsconfig.base.json ./
 # Запасна версія (збірка без APP_VERSION): scripts/version.mjs читає VERSION.
