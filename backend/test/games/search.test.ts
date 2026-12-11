@@ -107,6 +107,10 @@ describe('POST /api/games/search — filters', () => {
     expect(ids(await search({ format: 'offline' })).sort()).toEqual([c, d].sort());
     expect(ids(await search({ city: 'кИЇв' }))).toEqual([c]);
     expect(ids(await search({})).sort()).toEqual([a, b, c, d].sort());
+    // Вид апострофа не важить: ' ʼ ’.
+    const k = await insertGame({ format: 'offline', city: "Кам'янець-Подільський" });
+    expect(ids(await search({ city: 'кам’янець-подільський' }))).toEqual([k]);
+    expect(ids(await search({ city: 'Камʼянець-Подільський' }))).toEqual([k]);
   });
 
   it('exclusions: systems, genres, «other system» (only / exclude), platform', async () => {

@@ -300,7 +300,11 @@ function sqlFilters(deps: AppDeps, f: SearchFilters, now: Date): SQL[] {
   if (f.playStyles?.length) {
     c.push(sql`json_overlaps(${games.playStyles}, ${JSON.stringify(f.playStyles)})`);
   }
-  if (f.city) c.push(sql`lower(${games.city}) = lower(${f.city})`);
+  // Місто — без урахування регістру й виду апострофа (' ʼ ’): «Кам'янець» = «Кам’янець».
+  if (f.city) {
+    const city = f.city.toLowerCase().replace(/['ʼ’]/g, '’');
+    c.push(sql`replace(replace(lower(${games.city}), '''', '’'), 'ʼ', '’') = ${city}`);
+  }
   if (f.platform) {
     c.push(
       f.excludePlatform
