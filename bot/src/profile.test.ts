@@ -6,7 +6,7 @@ import {
   commandReply,
   menuCommands,
   setupProfile,
-  withFrom,
+  withSource,
   type ProfileApi,
 } from './profile.js';
 
@@ -18,22 +18,22 @@ const buttons = (r: ReturnType<typeof commandReply>) =>
   r.other.reply_markup?.inline_keyboard.flat() ?? [];
 
 describe('посилання бота', () => {
-  it('сайт — з міткою from=bot, без подвійного «/»; канал — як задано', () => {
+  it('сайт — з міткою utm_source=bot, без подвійного «/»; канал — як задано', () => {
     expect(withChannel).toEqual({
-      site: 'https://nri.example/?from=bot',
-      games: 'https://nri.example/games?from=bot',
-      newcomers: 'https://nri.example/newcomers?from=bot',
-      time: 'https://nri.example/time?from=bot',
-      account: 'https://nri.example/account?from=bot',
-      notifications: 'https://nri.example/settings/notifications?from=bot',
+      site: 'https://nri.example/?utm_source=bot',
+      games: 'https://nri.example/games?utm_source=bot',
+      newcomers: 'https://nri.example/newcomers?utm_source=bot',
+      time: 'https://nri.example/time?utm_source=bot',
+      account: 'https://nri.example/account?utm_source=bot',
+      notifications: 'https://nri.example/settings/notifications?utm_source=bot',
       channel: 'https://t.me/nri_games',
     });
     expect(noChannel.channel).toBeNull();
   });
 
-  it('withFrom зберігає наявні параметри й замінює стару мітку', () => {
-    expect(withFrom('https://a.example/games?city=Lviv&from=x', 'bot')).toBe(
-      'https://a.example/games?city=Lviv&from=bot',
+  it('withSource зберігає наявні параметри й замінює стару мітку', () => {
+    expect(withSource('https://a.example/games?city=Lviv&utm_source=x', 'bot')).toBe(
+      'https://a.example/games?city=Lviv&utm_source=bot',
     );
   });
 });
@@ -45,9 +45,9 @@ describe('команди меню', () => {
   });
 
   it.each([
-    ['games', 'https://nri.example/games?from=bot'],
-    ['newcomers', 'https://nri.example/newcomers?from=bot'],
-    ['time', 'https://nri.example/time?from=bot'],
+    ['games', 'https://nri.example/games?utm_source=bot'],
+    ['newcomers', 'https://nri.example/newcomers?utm_source=bot'],
+    ['time', 'https://nri.example/time?utm_source=bot'],
     ['channel', 'https://t.me/nri_games'],
   ] as const)('/%s — речення й кнопка на %s, без прев’ю', (command, url) => {
     const r = commandReply(command, withChannel, t);
@@ -60,15 +60,15 @@ describe('команди меню', () => {
     expect(commandReply('help', withChannel, t).text).toContain('/channel');
     expect(commandReply('help', noChannel, t).text).not.toContain('/channel');
     expect(buttons(commandReply('help', noChannel, t)).map((b) => b.url)).toEqual([
-      'https://nri.example/?from=bot',
-      'https://nri.example/account?from=bot',
+      'https://nri.example/?utm_source=bot',
+      'https://nri.example/account?utm_source=bot',
     ]);
   });
 
   it('/channel без каналу (стара підказка в чаті) — веде на ігри', () => {
     const r = commandReply('channel', noChannel, t);
     expect(r.text).toBe(uk.commands.channel.none);
-    expect(buttons(r).map((b) => b.url)).toEqual(['https://nri.example/games?from=bot']);
+    expect(buttons(r).map((b) => b.url)).toEqual(['https://nri.example/games?utm_source=bot']);
   });
 
   it('усі тексти вкладаються в межі Telegram', () => {

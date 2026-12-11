@@ -2,7 +2,7 @@ import type { Translate } from './i18n/t.js';
 import { logger } from './lib/logger.js';
 
 /** Мітка джерела в посиланнях бота: аналітика сайту бачить переходи з Telegram. */
-export const FROM_BOT = 'bot';
+export const SOURCE_BOT = 'bot';
 
 /** Посилання, які бот дає людям (з міткою джерела). Каналу немає — команди й кнопки без нього. */
 export type BotLinks = {
@@ -16,15 +16,15 @@ export type BotLinks = {
 };
 
 /** Адреса сайту з міткою `from` (наявні параметри зберігаються). */
-export function withFrom(url: string, from: string): string {
+export function withSource(url: string, source: string): string {
   const u = new URL(url);
-  u.searchParams.set('from', from);
+  u.searchParams.set('utm_source', source);
   return u.toString();
 }
 
 export function botLinks(baseUrl: string, channelUrl: string | undefined): BotLinks {
   const base = baseUrl.replace(/\/+$/, '');
-  const at = (path: string) => withFrom(`${base}${path}`, FROM_BOT);
+  const at = (path: string) => withSource(`${base}${path}`, SOURCE_BOT);
   return {
     site: at('/'),
     games: at('/games'),

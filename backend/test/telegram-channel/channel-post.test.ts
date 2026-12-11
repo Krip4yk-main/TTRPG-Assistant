@@ -73,7 +73,7 @@ describe('channelPost — текст', () => {
       '',
       '#наживо #львів #dd_5e #ваншот',
       '',
-      'https://nri.example/games/7?from=tg',
+      'https://nri.example/games/7?utm_source=tg',
     ]);
     const { text } = post(game())!;
     for (const secret of ['Таємна', 'ТАЄМН', 'discord', 'ГеройМайстер', 'gm-public', 'illness']) {
@@ -194,7 +194,7 @@ describe('channelPost — текст', () => {
 });
 
 describe('channelPost — гіперпосилання', () => {
-  const url = 'https://nri.example/games/7?from=tg';
+  const url = 'https://nri.example/games/7?utm_source=tg';
   const anchor = (p: ReturnType<typeof post>) => {
     const { text, offset, length } = p!.linked!;
     return text.slice(offset, offset + length);
@@ -222,7 +222,7 @@ describe('channelPost — гіперпосилання', () => {
   it('не https (локально) — лише видима адреса; зміна адреси сайту — інший допис', () => {
     const local = channelPost(game(), 'http://localhost:4200', now)!;
     expect(local.linked).toBeUndefined();
-    expect(local.text).toContain('http://localhost:4200/games/7?from=tg');
+    expect(local.text).toContain('http://localhost:4200/games/7?utm_source=tg');
     const other = channelPost(game(), 'https://other.example', now)!;
     expect(other.linked!.text).toBe(post(game())!.linked!.text);
     expect(other.hash).not.toBe(post(game())!.hash);
@@ -250,7 +250,7 @@ describe('channelPost — вікова гра', () => {
       ageRating,
       'Деталі — на сайті, після входу',
       '',
-      'https://nri.example/games/7?from=tg',
+      'https://nri.example/games/7?utm_source=tg',
     ].join('\n');
     expect(post(aged({ ageRating }))).toMatchObject({ text, open: true });
     // Навіть якби гостю показали повний вид.

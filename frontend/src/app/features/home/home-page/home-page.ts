@@ -8,8 +8,20 @@ import { SearchPage } from '../../search/search-page/search-page';
 import { GuestLanding } from '../guest-landing/guest-landing';
 
 /**
+ * Мітки джерела переходу (`utm_*`: з Telegram, соцмереж): сайт їх не читає, тож вони не роблять
+ * посилання пошуком. Не `from`: це фільтр пошуку «з дати».
+ */
+const SOURCE_TAG = /^utm_[a-z_]+$/;
+
+/** Чи адреса головної — посилання на пошук: є хоч один параметр, крім міток джерела. */
+export function isSearchLink(keys: readonly string[]): boolean {
+  return keys.some((k) => !SOURCE_TAG.test(k));
+}
+
+/**
  * Головна за видом: майстер (активний) бачить «Мої ігри», гравець — пошук ігор. Гість — головну
- * для гостей; з параметрами пошуку в адресі (посилання з фільтрами) — теж пошук.
+ * для гостей; з параметрами пошуку в адресі (посилання з фільтрами) — теж пошук; мітка джерела
+ * (`?utm_source=tg`, `utm_*`) лишає головну для гостей.
  */
 @Component({
   selector: 'nri-home-page',
@@ -26,6 +38,6 @@ export class HomePage {
 
   protected readonly gmHome = computed(() => this.viewMode.mode() === 'gm' && this.auth.isActive());
   protected readonly landing = computed(
-    () => !this.auth.isAuthenticated() && (this.params()?.keys.length ?? 0) === 0,
+    () => !this.auth.isAuthenticated() && !isSearchLink(this.params()?.keys ?? []),
   );
 }

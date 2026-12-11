@@ -141,7 +141,7 @@ function closedLine(g: PublicGameDto, accepting: boolean): string | null {
 
 /** Мітка джерела: аналітика сайту бачить переходи з каналу; сайт параметр ігнорує. */
 const gameUrl = (baseUrl: string, id: number): string =>
-  `${baseUrl.replace(/\/+$/, '')}/games/${id}?from=tg`;
+  `${baseUrl.replace(/\/+$/, '')}/games/${id}?utm_source=tg`;
 
 const KIND_TAG: Record<GameKind, string> = {
   oneshot: '#ваншот',

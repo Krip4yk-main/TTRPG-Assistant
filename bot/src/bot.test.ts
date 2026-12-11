@@ -71,11 +71,11 @@ describe('handleStart', () => {
     expect(other).toMatchObject({
       reply_markup: {
         inline_keyboard: [
-          [{ text: 'Відкрити сайт', url: 'https://nri.example/?from=bot' }],
+          [{ text: 'Відкрити сайт', url: 'https://nri.example/?utm_source=bot' }],
           [
             {
               text: 'Налаштувати сповіщення',
-              url: 'https://nri.example/settings/notifications?from=bot',
+              url: 'https://nri.example/settings/notifications?utm_source=bot',
             },
           ],
           [{ text: 'Канал з іграми', url: 'https://t.me/nri_games' }],
@@ -110,8 +110,8 @@ describe('handleStart', () => {
     expect(reply).toHaveBeenCalledWith(uk.start.welcome, {
       reply_markup: {
         inline_keyboard: [
-          [{ text: 'Відкрити сайт', url: 'https://nri.example/?from=bot' }],
-          [{ text: 'Підключити Telegram', url: 'https://nri.example/account?from=bot' }],
+          [{ text: 'Відкрити сайт', url: 'https://nri.example/?utm_source=bot' }],
+          [{ text: 'Підключити Telegram', url: 'https://nri.example/account?utm_source=bot' }],
           [{ text: 'Канал з іграми', url: 'https://t.me/nri_games' }],
         ],
       },
