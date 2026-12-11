@@ -9,7 +9,9 @@
       }
     </ul>
     <p class="more">
-      <a mat-stroked-button [routerLink]="more()">{{ 'games.similar.more' | translate }}</a>
+      <a mat-stroked-button [routerLink]="more().link" [queryParams]="more().query">{{
+        'games.similar.more' | translate
+      }}</a>
     </p>
   </section>
 }

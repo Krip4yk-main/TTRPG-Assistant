@@ -102,4 +102,27 @@ describe('SimilarGames', () => {
     await settle();
     expect(el().querySelector('.similar')).toBeNull();
   });
+  it('an in-person game without a catalog system links to its city, or to the in-person search', async () => {
+    await open({
+      system: null,
+      systemOther: 'Своя',
+      format: 'offline',
+      city: 'Львів',
+    } as Partial<PublicGameDto>);
+    searches()[0]!.flush({ items: [card(1)], nextCursor: null });
+    await settle();
+    expect(el().querySelector('.more a')!.getAttribute('href')).toBe('/games/city/lviv');
+    TestBed.resetTestingModule();
+    await open({
+      system: null,
+      systemOther: 'Своя',
+      format: 'offline',
+      city: 'Бровари',
+    } as Partial<PublicGameDto>);
+    searches()[0]!.flush({ items: [card(1)], nextCursor: null });
+    await settle();
+    expect(el().querySelector('.more a')!.getAttribute('href')).toBe(
+      '/games?format=offline&city=%D0%91%D1%80%D0%BE%D0%B2%D0%B0%D1%80%D0%B8',
+    );
+  });
 });

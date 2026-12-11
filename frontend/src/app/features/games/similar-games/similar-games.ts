@@ -8,14 +8,15 @@ import {
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink } from '@angular/router';
+import { type Params, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type {
-  GameViewDto,
-  PublicGameDto,
-  RestrictedGameDto,
-  SearchFiltersInput,
-  SearchGameCardDto,
+import {
+  landingCityByName,
+  type GameViewDto,
+  type PublicGameDto,
+  type RestrictedGameDto,
+  type SearchFiltersInput,
+  type SearchGameCardDto,
 } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -48,13 +49,23 @@ export class SimilarGames implements OnInit {
   protected readonly signedIn = this.auth.isAuthenticated;
   protected readonly items = signal<(SearchGameCardDto | RestrictedGameDto)[]>([]);
 
-  /** Добірка, з якої «Усі схожі ігри»: система з каталогу або онлайн-ігри. */
-  protected readonly more = computed(() => {
+  /**
+   * Куди веде «Більше схожих ігор»: добірка системи з каталогу; без неї — добірка міста (наживо) чи
+   * онлайн-ігор; місто без добірки — пошук ігор наживо в цьому місті.
+   */
+  protected readonly more = computed<{ link: string[]; query: Params | null }>(() => {
     const g = this.game() as PublicGameDto;
     const slug = g.system
       ? this.catalog.catalog()?.systems.find((s) => s.id === g.system!.id)?.slug
       : undefined;
-    return slug ? ['/games/system', slug] : ['/games/online'];
+    if (slug) return { link: ['/games/system', slug], query: null };
+    if (g.format !== 'offline') return { link: ['/games/online'], query: null };
+    const city = g.city ? landingCityByName(g.city) : undefined;
+    if (city) return { link: ['/games/city', city.slug], query: null };
+    return {
+      link: ['/games'],
+      query: g.city ? { format: 'offline', city: g.city } : { format: 'offline' },
+    };
   });
 
   ngOnInit(): void {
