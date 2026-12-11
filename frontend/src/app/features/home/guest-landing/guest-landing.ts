@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LANDING_CITIES, type SearchGameCardDto } from '@nri/shared';
 import { GamesApi } from '../../../core/games/games.api';
+import { putJsonLd, websiteLd } from '../../../core/seo/json-ld';
 import { GameCard } from '../../search/game-card/game-card';
 
 /** Скільки ігор, що набирають гравців, показати на головній. */
@@ -42,6 +44,10 @@ export class GuestLanding {
   protected readonly games = signal<SearchGameCardDto[] | null>(null);
 
   constructor() {
+    // Назва сайту для пошуковиків (лише на головній для гостя).
+    const doc = inject(DOCUMENT);
+    const remove = putJsonLd(doc, 'nri-website-ld', websiteLd(doc.location.origin));
+    inject(DestroyRef).onDestroy(remove);
     this.api.search({ hasFreeSlots: true, sort: 'soonest', limit: 12 }).subscribe({
       next: (res) =>
         this.games.set(

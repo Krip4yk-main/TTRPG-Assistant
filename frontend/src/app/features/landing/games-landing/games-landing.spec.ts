@@ -88,6 +88,10 @@ describe('GamesLanding', () => {
     await settle();
     expect(el().querySelector('h1')!.textContent).toContain('Настільні рольові ігри онлайн');
     expect(el().querySelectorAll('nri-game-card')).toHaveLength(2);
+    const ld = JSON.parse(document.getElementById('nri-collection-ld')!.textContent!);
+    expect(ld['@type']).toBe('ItemList');
+    expect(ld.itemListElement).toHaveLength(2);
+
     const all = el().querySelector<HTMLAnchorElement>('a.search')!;
     expect(all.getAttribute('href')).toBe('/games?format=online');
     expect(all.textContent).toContain('Усі ігри добірки');
@@ -98,6 +102,8 @@ describe('GamesLanding', () => {
       a.getAttribute('href'),
     );
     expect(other).toEqual(['/games/newcomers', '/games/oneshots']);
+    fixture.destroy();
+    expect(document.getElementById('nri-collection-ld')).toBeNull();
   });
 
   it('city: games in person in that city; the text says where', async () => {

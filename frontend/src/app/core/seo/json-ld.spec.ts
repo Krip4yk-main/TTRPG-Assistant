@@ -1,5 +1,5 @@
 import type { PublicGameDto } from '@nri/shared';
-import { gameEventLd, jsonLdText, putJsonLd } from './json-ld';
+import { gameEventLd, gamesListLd, jsonLdText, putJsonLd, websiteLd } from './json-ld';
 
 const game = (patch: Partial<PublicGameDto> = {}) =>
   ({
@@ -77,5 +77,18 @@ describe('json-ld', () => {
       'https://x.example',
     )!;
     expect(ld['organizer']).toBeUndefined();
+  });
+
+  it('WebSite and ItemList', () => {
+    expect(websiteLd('https://x')).toMatchObject({ '@type': 'WebSite', url: 'https://x/' });
+    expect(gamesListLd('Онлайн', [5, 9], 'https://x')).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'Онлайн',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, url: 'https://x/games/5' },
+        { '@type': 'ListItem', position: 2, url: 'https://x/games/9' },
+      ],
+    });
   });
 });

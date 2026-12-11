@@ -1,7 +1,9 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -24,6 +26,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { GamesApi } from '../../../core/games/games.api';
+import { gamesListLd, putJsonLd } from '../../../core/seo/json-ld';
 import { SeoService } from '../../../core/seo/seo.service';
 import { NotFound } from '../../not-found/not-found';
 import { GameCard } from '../../search/game-card/game-card';
@@ -141,8 +144,11 @@ export class GamesLanding {
   /** У пошуку є ще ігри за цим фільтром. */
   protected readonly more = signal(false);
   private seq = 0;
+  private readonly doc = inject(DOCUMENT);
+  private removeListLd: (() => void) | null = null;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.removeListLd?.());
     void this.catalog.load();
     effect(() => {
       const spec = this.spec();
@@ -167,6 +173,19 @@ export class GamesLanding {
       );
       if (seq !== this.seq) return;
       this.items.set(res.items);
+      // Список ігор добірки для пошуковиків (schema.org ItemList).
+      this.removeListLd?.();
+      this.removeListLd = res.items.length
+        ? putJsonLd(
+            this.doc,
+            'nri-collection-ld',
+            gamesListLd(
+              this.translate.instant(`collections.${spec.key}.title`, spec.params) as string,
+              res.items.map((g) => g.id),
+              this.doc.location.origin,
+            ),
+          )
+        : null;
       this.more.set(res.nextCursor !== null);
       this.status.set('ready');
     } catch {

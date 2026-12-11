@@ -73,6 +73,9 @@ describe('GuestLanding', () => {
     expect(links.slice(0, 3)).toEqual(['/games/online', '/games/newcomers', '/games/oneshots']);
     expect(links).toContain('/games/city/kyiv');
     expect(links).toHaveLength(9);
+    expect(JSON.parse(document.getElementById('nri-website-ld')!.textContent!)['@type']).toBe(
+      'WebSite',
+    );
   });
 
   it('recruiting games: at most six, restricted ones left out', async () => {

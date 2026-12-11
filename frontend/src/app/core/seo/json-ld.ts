@@ -80,3 +80,33 @@ export function gameEventLd(g: PublicGameDto, origin: string): Record<string, un
     },
   };
 }
+
+/** schema.org `WebSite` для головної: назва сайту у видачі пошуковиків. */
+export function websiteLd(origin: string): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'НРІ Асистент',
+    alternateName: 'TTRPG Assistant',
+    url: `${origin}/`,
+    inLanguage: 'uk',
+  };
+}
+
+/** schema.org `ItemList` сторінки-добірки: посилання на ігри списку в їхньому порядку. */
+export function gamesListLd(
+  name: string,
+  ids: readonly number[],
+  origin: string,
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name,
+    itemListElement: ids.map((id, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: `${origin}/games/${id}`,
+    })),
+  };
+}
