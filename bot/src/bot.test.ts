@@ -4,12 +4,14 @@ import type { BackendClient, LinkResult } from './api/backend-client.js';
 import { handleStart, makeT } from './bot.js';
 import uk from './i18n/uk.json' with { type: 'json' };
 import { VOICES } from './i18n/voices.js';
+import { botLinks } from './profile.js';
 
 const t = makeT();
 const from = { id: 42, username: 'hero_tg', first_name: 'Hero' };
+const links = botLinks('https://nri.example', 'https://t.me/nri_games');
 
 function setup(match: string, result: LinkResult) {
-  const reply = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+  const reply = vi.fn<(text: string, other?: object) => Promise<void>>(async () => undefined);
   const client: Pick<BackendClient, 'linkTelegram'> = { linkTelegram: vi.fn(async () => result) };
   return { reply, client, ctx: { match, from, reply } };
 }
@@ -17,20 +19,25 @@ function setup(match: string, result: LinkResult) {
 describe('handleStart', () => {
   it('links with the token and replies link.success with nickname', async () => {
     const { ctx, client, reply } = setup('abc', { ok: true, nickname: 'Gandalf' });
-    await handleStart(ctx, client, t);
+    await handleStart(ctx, client, t, links);
     expect(client.linkTelegram).toHaveBeenCalledWith('abc', 42, 'hero_tg');
     expect(reply).toHaveBeenCalledWith(uk.link.success.replace('{nickname}', 'Gandalf'));
   });
 
   it('speaks in the voice of the linked account design', async () => {
     const { ctx, client, reply } = setup('abc', { ok: true, nickname: 'N', theme: 'dungeon' });
-    await handleStart(ctx, client, t);
+    await handleStart(ctx, client, t, links);
     expect(reply).toHaveBeenCalledWith(VOICES.dungeon.link.success.replace('{nickname}', 'N'));
   });
 
   it('falls back to first_name when there is no username', async () => {
     const { client, reply } = setup('abc', { ok: true, nickname: 'N' });
-    await handleStart({ match: 'abc', from: { id: 1, first_name: 'Bob' }, reply }, client, t);
+    await handleStart(
+      { match: 'abc', from: { id: 1, first_name: 'Bob' }, reply },
+      client,
+      t,
+      links,
+    );
     expect(client.linkTelegram).toHaveBeenCalledWith('abc', 1, 'Bob');
   });
 
@@ -38,16 +45,25 @@ describe('handleStart', () => {
     'maps %s',
     async (reason) => {
       const { ctx, client, reply } = setup('abc', { ok: false, reason });
-      await handleStart(ctx, client, t);
+      await handleStart(ctx, client, t, links);
       expect(reply).toHaveBeenCalledWith(uk.link[reason]);
     },
   );
 
   it('replies welcome without a token and does not call the backend', async () => {
     const { ctx, client, reply } = setup('', { ok: true, nickname: 'x' });
-    await handleStart(ctx, client, t);
+    await handleStart(ctx, client, t, links);
     expect(client.linkTelegram).not.toHaveBeenCalled();
-    expect(reply).toHaveBeenCalledWith(uk.start.welcome);
+    expect(reply).toHaveBeenCalledWith(uk.start.welcome, {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: 'Відкрити сайт', url: 'https://nri.example/?from=bot' }],
+          [{ text: 'Підключити Telegram', url: 'https://nri.example/account?from=bot' }],
+          [{ text: 'Канал з іграми', url: 'https://t.me/nri_games' }],
+        ],
+      },
+      link_preview_options: { is_disabled: true },
+    });
   });
 });
 

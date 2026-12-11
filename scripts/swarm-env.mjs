@@ -59,7 +59,13 @@ export const BACKEND = [
 ];
 
 /** bot/.env. */
-export const BOT = ['TELEGRAM_BOT_TOKEN', 'INTERNAL_API_KEY', 'PUBLIC_BASE_URL', 'LOG_LEVEL'];
+export const BOT = [
+  'TELEGRAM_BOT_TOKEN',
+  'INTERNAL_API_KEY',
+  'PUBLIC_BASE_URL',
+  'LOG_LEVEL',
+  'TELEGRAM_GAMES_CHANNEL_URL',
+];
 
 /** cloudflared/.env: токен тунелю сайту. */
 export const CLOUDFLARED = ['TUNNEL_TOKEN'];

@@ -3,6 +3,7 @@ import type { GameDto, PublicGameDto } from '@nri/shared';
 import {
   channelPost,
   channelTextProblem,
+  hashtag,
   type ChannelGame,
 } from '../../src/telegram-channel/channel-post.js';
 import { channelPostUrl, channelUrl } from '../../src/telegram-channel/channel-url.js';
@@ -70,7 +71,9 @@ describe('channelPost — текст', () => {
       'Вільних місць: 2 з 5',
       'Ціна: 200 грн за сесію',
       '',
-      'https://nri.example/games/7',
+      '#наживо #львів #dd_5e #ваншот',
+      '',
+      'https://nri.example/games/7?from=tg',
     ]);
     const { text } = post(game())!;
     for (const secret of ['Таємна', 'ТАЄМН', 'discord', 'ГеройМайстер', 'gm-public', 'illness']) {
@@ -129,6 +132,29 @@ describe('channelPost — текст', () => {
     ).toEqual(expect.arrayContaining(['Система: Своя', 'Онлайн', 'Безкоштовно']));
   });
 
+  it('для новачків — окремий рядок і хештег; безкоштовна онлайн-гра — свої хештеги', () => {
+    const l = lines({ experience: 'beginner' });
+    expect(l).toContain('Підходить новачкам');
+    expect(l).toContain('#наживо #львів #dd_5e #ваншот #новачкам');
+    expect(lines({ experience: 'experienced' })).not.toContain('Підходить новачкам');
+    const online = lines({ format: 'online', city: null, priceUah: null, kind: 'campaign' });
+    expect(online).toContain('#онлайн #dd_5e #кампанія #безкоштовно');
+  });
+
+  it('хештег системи — лише з каталогу; місто з апострофом і дефісом', () => {
+    const own = lines({ system: null, systemOther: 'Своя система' }).join('\n');
+    expect(own).not.toMatch(/#своя/);
+    expect(lines({ city: 'Кам’янець-Подільський' })).toContain(
+      '#наживо #камянець_подільський #dd_5e #ваншот',
+    );
+  });
+
+  it('хештег: без літер — немає; довгий обрізано без «_» у кінці', () => {
+    expect(hashtag('2024')).toBeNull();
+    expect(hashtag('Pathfinder 2e')).toBe('#pathfinder_2e');
+    expect(hashtag('a'.repeat(31) + ' bcd')).toBe('#' + 'a'.repeat(31));
+  });
+
   it('назва — один рядок, без знаків, що перевертають текст', () => {
     const rlo = String.fromCodePoint(0x202e);
     const zwsp = String.fromCodePoint(0x200b);
@@ -168,7 +194,7 @@ describe('channelPost — текст', () => {
 });
 
 describe('channelPost — гіперпосилання', () => {
-  const url = 'https://nri.example/games/7';
+  const url = 'https://nri.example/games/7?from=tg';
   const anchor = (p: ReturnType<typeof post>) => {
     const { text, offset, length } = p!.linked!;
     return text.slice(offset, offset + length);
@@ -196,7 +222,7 @@ describe('channelPost — гіперпосилання', () => {
   it('не https (локально) — лише видима адреса; зміна адреси сайту — інший допис', () => {
     const local = channelPost(game(), 'http://localhost:4200', now)!;
     expect(local.linked).toBeUndefined();
-    expect(local.text).toContain('http://localhost:4200/games/7');
+    expect(local.text).toContain('http://localhost:4200/games/7?from=tg');
     const other = channelPost(game(), 'https://other.example', now)!;
     expect(other.linked!.text).toBe(post(game())!.linked!.text);
     expect(other.hash).not.toBe(post(game())!.hash);
@@ -224,7 +250,7 @@ describe('channelPost — вікова гра', () => {
       ageRating,
       'Деталі — на сайті, після входу',
       '',
-      'https://nri.example/games/7',
+      'https://nri.example/games/7?from=tg',
     ].join('\n');
     expect(post(aged({ ageRating }))).toMatchObject({ text, open: true });
     // Навіть якби гостю показали повний вид.

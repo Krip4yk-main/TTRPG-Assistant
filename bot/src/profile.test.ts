@@ -1,0 +1,117 @@
+import { describe, expect, it, vi } from 'vitest';
+import { makeT } from './i18n/t.js';
+import uk from './i18n/uk.json' with { type: 'json' };
+import {
+  botLinks,
+  commandReply,
+  menuCommands,
+  setupProfile,
+  withFrom,
+  type ProfileApi,
+} from './profile.js';
+
+const t = makeT();
+const withChannel = botLinks('https://nri.example/', 'https://t.me/nri_games');
+const noChannel = botLinks('https://nri.example', undefined);
+
+const buttons = (r: ReturnType<typeof commandReply>) =>
+  r.other.reply_markup?.inline_keyboard.flat() ?? [];
+
+describe('посилання бота', () => {
+  it('сайт — з міткою from=bot, без подвійного «/»; канал — як задано', () => {
+    expect(withChannel).toEqual({
+      site: 'https://nri.example/?from=bot',
+      games: 'https://nri.example/games?from=bot',
+      newcomers: 'https://nri.example/newcomers?from=bot',
+      time: 'https://nri.example/time?from=bot',
+      account: 'https://nri.example/account?from=bot',
+      channel: 'https://t.me/nri_games',
+    });
+    expect(noChannel.channel).toBeNull();
+  });
+
+  it('withFrom зберігає наявні параметри й замінює стару мітку', () => {
+    expect(withFrom('https://a.example/games?city=Lviv&from=x', 'bot')).toBe(
+      'https://a.example/games?city=Lviv&from=bot',
+    );
+  });
+});
+
+describe('команди меню', () => {
+  it('без каналу — без /channel', () => {
+    expect(menuCommands(withChannel)).toEqual(['games', 'newcomers', 'time', 'channel', 'help']);
+    expect(menuCommands(noChannel)).toEqual(['games', 'newcomers', 'time', 'help']);
+  });
+
+  it.each([
+    ['games', 'https://nri.example/games?from=bot'],
+    ['newcomers', 'https://nri.example/newcomers?from=bot'],
+    ['time', 'https://nri.example/time?from=bot'],
+    ['channel', 'https://t.me/nri_games'],
+  ] as const)('/%s — речення й кнопка на %s, без прев’ю', (command, url) => {
+    const r = commandReply(command, withChannel, t);
+    expect(r.text).toBe(uk.commands[command].reply);
+    expect(buttons(r).map((b) => b.url)).toEqual([url]);
+    expect(r.other.link_preview_options).toEqual({ is_disabled: true });
+  });
+
+  it('/help згадує /channel лише тоді, коли канал є', () => {
+    expect(commandReply('help', withChannel, t).text).toContain('/channel');
+    expect(commandReply('help', noChannel, t).text).not.toContain('/channel');
+    expect(buttons(commandReply('help', noChannel, t)).map((b) => b.url)).toEqual([
+      'https://nri.example/?from=bot',
+      'https://nri.example/account?from=bot',
+    ]);
+  });
+
+  it('/channel без каналу (стара підказка в чаті) — веде на ігри', () => {
+    const r = commandReply('channel', noChannel, t);
+    expect(r.text).toBe(uk.commands.channel.none);
+    expect(buttons(r).map((b) => b.url)).toEqual(['https://nri.example/games?from=bot']);
+  });
+
+  it('усі тексти вкладаються в межі Telegram', () => {
+    const site = 'ttrpg-assistant.com';
+    expect(t('profile.description', { site }).length).toBeLessThanOrEqual(512);
+    expect(t('profile.short', { site }).length).toBeLessThanOrEqual(120);
+    for (const c of menuCommands(withChannel)) {
+      const d = t(`commands.${c}.menu`);
+      expect(d.length).toBeGreaterThanOrEqual(3);
+      expect(d.length).toBeLessThanOrEqual(256);
+    }
+  });
+});
+
+describe('setupProfile', () => {
+  const api = () => ({
+    setMyDescription: vi.fn(async () => true),
+    setMyShortDescription: vi.fn(async () => true),
+    setMyCommands: vi.fn(async () => true),
+  });
+
+  it('опис і короткий опис — з доменом сайту; меню — команди з підписами', async () => {
+    const a = api();
+    await setupProfile(a, withChannel, t);
+    expect(a.setMyDescription).toHaveBeenCalledWith(
+      uk.profile.description.replace('{site}', 'nri.example'),
+    );
+    expect(a.setMyShortDescription).toHaveBeenCalledWith(
+      uk.profile.short.replace('{site}', 'nri.example'),
+    );
+    expect(a.setMyCommands).toHaveBeenCalledWith([
+      { command: 'games', description: uk.commands.games.menu },
+      { command: 'newcomers', description: uk.commands.newcomers.menu },
+      { command: 'time', description: uk.commands.time.menu },
+      { command: 'channel', description: uk.commands.channel.menu },
+      { command: 'help', description: uk.commands.help.menu },
+    ]);
+  });
+
+  it('збій одного кроку не зупиняє решту й не кидає', async () => {
+    const a: ProfileApi & ReturnType<typeof api> = api();
+    a.setMyDescription.mockRejectedValueOnce(new Error('429'));
+    await expect(setupProfile(a, noChannel, t)).resolves.toBeUndefined();
+    expect(a.setMyShortDescription).toHaveBeenCalled();
+    expect(a.setMyCommands).toHaveBeenCalled();
+  });
+});

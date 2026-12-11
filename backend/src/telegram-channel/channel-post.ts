@@ -139,8 +139,47 @@ function closedLine(g: PublicGameDto, accepting: boolean): string | null {
   return accepting ? null : 'Набір закрито';
 }
 
+/** Мітка джерела: аналітика сайту бачить переходи з каналу; сайт параметр ігнорує. */
 const gameUrl = (baseUrl: string, id: number): string =>
-  `${baseUrl.replace(/\/+$/, '')}/games/${id}`;
+  `${baseUrl.replace(/\/+$/, '')}/games/${id}?from=tg`;
+
+const KIND_TAG: Record<GameKind, string> = {
+  oneshot: '#ваншот',
+  module: '#модуль',
+  campaign: '#кампанія',
+};
+
+/**
+ * Хештег із назви міста чи системи: малі літери, апострофи й «&» прибрано, решта розділювачів —
+ * «_» («D&D 5e» → `#dd_5e`, «Кам'янець-Подільський» → `#камянець_подільський`). Без жодної літери
+ * Telegram хештег не розпізнає — тоді `null`.
+ */
+export function hashtag(s: string): string | null {
+  const t = line(s)
+    .toLowerCase()
+    .replace(/['’ʼ&]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32)
+    .replace(/_+$/, '');
+  return /\p{L}/u.test(t) ? `#${t}` : null;
+}
+
+/**
+ * Хештеги допису — готові фільтри каналу (натиск на хештег показує всі такі дописи): формат і
+ * місто, система з каталогу (власну назву майстра не беремо), вид гри, «новачкам», «безкоштовно».
+ */
+function hashtags(g: PublicGameDto): string {
+  const tags = [
+    g.format === 'online' ? '#онлайн' : '#наживо',
+    g.format === 'offline' && g.city ? hashtag(g.city) : null,
+    g.system ? hashtag(g.system.name) : null,
+    KIND_TAG[g.kind],
+    g.experience === 'beginner' ? '#новачкам' : null,
+    g.priceUah ? null : '#безкоштовно',
+  ].filter((s): s is string => s !== null);
+  return [...new Set(tags)].join(' ');
+}
 
 /** Рядки допису й посилання на гру: видиме (`text`) і під написом `label` (`linked`). */
 function withLink(
@@ -190,8 +229,11 @@ export function channelPost(c: ChannelGame, baseUrl: string, now: Date): Channel
       system ? `Система: ${line(system)}` : null,
       g.format === 'online' ? 'Онлайн' : `Наживо${g.city ? `, ${line(g.city)}` : ''}`,
       whenLine(g),
+      g.experience === 'beginner' ? 'Підходить новачкам' : null,
       seats,
       g.priceUah ? `Ціна: ${g.priceUah} грн за сесію` : 'Безкоштовно',
+      '',
+      hashtags(g),
     ].filter((s) => s !== null);
     return withLink(lines, [], 'Деталі — на сайті', gameUrl(baseUrl, g.id));
   };

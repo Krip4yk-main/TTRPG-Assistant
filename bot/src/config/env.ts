@@ -11,6 +11,11 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
   // Адреса сайту для посилань у сповіщеннях; у production — обов'язкова (без localhost-заглушки).
   PUBLIC_BASE_URL: z.url().optional(),
+  /** Публічний канал нових ігор (як у бекенду): команда /channel і кнопка; не задано — без них. */
+  TELEGRAM_GAMES_CHANNEL_URL: z
+    .string()
+    .regex(/^https:\/\/t\.me\/[A-Za-z0-9_+/-]{1,64}$/)
+    .optional(),
 });
 export type BotEnv = Omit<z.infer<typeof schema>, 'PUBLIC_BASE_URL'> & { PUBLIC_BASE_URL: string };
 

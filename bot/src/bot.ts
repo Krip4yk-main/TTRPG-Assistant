@@ -12,6 +12,14 @@ import { startHeartbeat } from './heartbeat.js';
 import { makeT, type Translate } from './i18n/t.js';
 import { voiceT } from './i18n/voices.js';
 import { configureLogger, logger } from './lib/logger.js';
+import {
+  botLinks,
+  commandReply,
+  menuCommands,
+  setupProfile,
+  welcomeReply,
+  type BotLinks,
+} from './profile.js';
 
 export { makeT, type Translate };
 
@@ -19,7 +27,7 @@ export { makeT, type Translate };
 export type StartCtx = {
   match: string;
   from?: { id: number; username?: string; first_name: string };
-  reply(text: string): Promise<unknown>;
+  reply(text: string, other?: object): Promise<unknown>;
 };
 
 /**
@@ -30,10 +38,12 @@ export async function handleStart(
   ctx: StartCtx,
   client: Pick<BackendClient, 'linkTelegram'>,
   t: Translate,
+  links: BotLinks,
 ): Promise<void> {
   const token = ctx.match.trim();
   if (!token || !ctx.from) {
-    await ctx.reply(t('start.welcome'));
+    const welcome = welcomeReply(links, t);
+    await ctx.reply(welcome.text, welcome.other);
     return;
   }
   const result = await client.linkTelegram(
@@ -59,7 +69,15 @@ export async function main(): Promise<void> {
   const client = createBackendClient(env.BACKEND_INTERNAL_URL, env.INTERNAL_API_KEY);
   const t = makeT();
   const bot = new Bot(env.TELEGRAM_BOT_TOKEN);
-  bot.command('start', (ctx) => handleStart(ctx, client, t));
+  const links = botLinks(env.PUBLIC_BASE_URL, env.TELEGRAM_GAMES_CHANNEL_URL);
+  bot.command('start', (ctx) => handleStart(ctx, client, t, links));
+  // Меню команд: кожна — одне речення й кнопка-посилання на сайт чи канал.
+  for (const command of menuCommands(links)) {
+    bot.command(command, async (ctx) => {
+      const r = commandReply(command, links, t);
+      await ctx.reply(r.text, r.other);
+    });
+  }
   // Кнопки сповіщень (затвердити/відхилити заявку, RSVP); права перевіряє бекенд.
   bot.on('callback_query:data', (ctx) => handleCallback(ctx, client, t));
   bot.catch((err) => {
@@ -89,6 +107,8 @@ export async function main(): Promise<void> {
   process.once('SIGTERM', stop);
   await bot.start({
     onStart: (me) => {
+      // Опис, короткий опис і меню команд — при кожному старті; збій лише пишеться в лог.
+      void setupProfile(bot.api, links, t);
       logger.info({ bot: me.username }, `Бот @${me.username} запущено (long polling)`);
       // Сигнал життя для стану сервісів (План 25) — лише поки працює long polling.
       heartbeat = startHeartbeat({ client, isRunning: () => bot.isRunning() });

@@ -73,7 +73,7 @@ const shortText = (id: number, rating: string) =>
     rating,
     'Деталі — на сайті, після входу',
     '',
-    `${deps.env.PUBLIC_BASE_URL}/games/${id}`,
+    `${deps.env.PUBLIC_BASE_URL}/games/${id}?from=tg`,
   ].join('\n');
 
 /** Опубліковано в каналі з `messageId` 100 + id. */
@@ -168,7 +168,7 @@ describe('що публікується', () => {
     expect(await row(id)).toMatchObject({ state: 'pending', dirty: true, messageId: null });
     const [item] = await claim();
     expect(item!.text).toContain('Прокляття Страда');
-    expect(item!.text.endsWith(`${deps.env.PUBLIC_BASE_URL}/games/${id}`)).toBe(true);
+    expect(item!.text.endsWith(`${deps.env.PUBLIC_BASE_URL}/games/${id}?from=tg`)).toBe(true);
     for (const secret of ['Таємна', 'discord', 'Готичний жах']) {
       expect(item!.text).not.toContain(secret);
     }
@@ -229,7 +229,7 @@ describe('що публікується', () => {
 it('https-сайт: завдання публікації й правки несуть гіперпосилання, прибирання — ні', async () => {
   const site = { ...deps, env: { ...deps.env, PUBLIC_BASE_URL: 'https://nri.example' } };
   const { gm, id, messageId } = await posted();
-  const url = `https://nri.example/games/${id}`;
+  const url = `https://nri.example/games/${id}?from=tg`;
   await reconcileChannelPosts(site);
   const [edit] = await claimChannelPosts(site, {});
   expect(edit).toMatchObject({ action: 'edit', linked: { url } });
@@ -242,7 +242,7 @@ it('https-сайт: завдання публікації й правки нес
   const [send] = await claimChannelPosts(site, {});
   expect(send).toMatchObject({
     action: 'send',
-    linked: { url: `https://nri.example/games/${next.id}` },
+    linked: { url: `https://nri.example/games/${next.id}?from=tg` },
   });
 });
 
