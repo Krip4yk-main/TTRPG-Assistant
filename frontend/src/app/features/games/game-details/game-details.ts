@@ -91,6 +91,7 @@ import { ChangeWatcher, type ChangeHandle } from '../../../core/realtime/change-
 import { HIGHLIGHT_MS } from '../../../core/realtime/highlight';
 import { UpdateBanner } from '../../../shared/update-banner/update-banner';
 import { GameShare, type GameShareResult } from '../game-share/game-share';
+import { SimilarGames } from '../similar-games/similar-games';
 import { GmRating } from '../../ratings/gm-rating/gm-rating';
 import { BlockedBadge } from '../../../shared/blocked-badge/blocked-badge';
 import { NewcomersBadge } from '../../../shared/newcomers-badge/newcomers-badge';
@@ -162,6 +163,7 @@ type FullGame = PublicGameDto &
     PageDesignNote,
     InviteBanner,
     PlayAgain,
+    SimilarGames,
   ],
   templateUrl: './game-details.html',
   styleUrl: './game-details.less',
@@ -308,6 +310,16 @@ export class GameDetails {
   });
 
   protected readonly paused = computed(() => this.game()?.status === 'paused');
+  /**
+   * «Схожі відкриті ігри» (план кампанії, п. 20): опублікована гра, до якої сторонньому вже не
+   * потрапити — набір не йде, місць немає чи гру завершено або скасовано. Майстру й учасникам — ні.
+   */
+  protected readonly showSimilar = computed(() => {
+    const g = this.game();
+    if (!g || !this.canShare() || this.isGm()) return false;
+    if (this.relation() === 'member') return false;
+    return !this.accepting() || ('freeSlots' in g && g.freeSlots === 0);
+  });
   /** «Створити копію»: нова чернетка майстра → одразу її форма редагування. */
   protected async clone(): Promise<void> {
     const g = this.game();

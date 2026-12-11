@@ -1,0 +1,15 @@
+@if (items().length > 0) {
+  <section class="similar" aria-labelledby="similar-title">
+    <h2 id="similar-title">{{ 'games.similar.title' | translate }}</h2>
+    <ul class="cards nri-card-grid">
+      @for (game of items(); track game.id) {
+        <li>
+          <nri-game-card [game]="game" [guest]="!signedIn()" />
+        </li>
+      }
+    </ul>
+    <p class="more">
+      <a mat-stroked-button [routerLink]="more()">{{ 'games.similar.more' | translate }}</a>
+    </p>
+  </section>
+}

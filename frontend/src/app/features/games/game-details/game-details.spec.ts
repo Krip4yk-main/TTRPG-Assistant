@@ -609,6 +609,27 @@ describe('GameDetails', () => {
       });
     });
 
+    it.each([
+      ['a full game', { freeSlots: 0 }, true],
+      ['a finished game', { status: 'finished', finishedAt: '2026-11-20T10:00:00.000Z' }, true],
+      ['a cancelled game', { status: 'cancelled', cancelledAt: '2026-11-20T10:00:00.000Z' }, true],
+      ['a recruiting game with seats', {}, false],
+    ] as const)('«Similar open games» for a guest: %s → %s', async (_, patch, shown) => {
+      const guestView: PublicGameDto = { ...game, ...patch } as PublicGameDto;
+      delete guestView.viewer;
+      await open(null, (r) => r.flush(guestView));
+      expect(!!el().querySelector('.similar-placeholder')).toBe(shown);
+      http.match(() => true);
+    });
+
+    it('«Similar open games» are not for the GM or a member', async () => {
+      await open(me, (r) =>
+        r.flush({ ...game, freeSlots: 0, viewer: { relation: 'member', applicationId: null } }),
+      );
+      expect(el().querySelector('.similar-placeholder')).toBeNull();
+      http.match(() => true);
+    });
+
     it('«Поділитися» — and for a guest; the copy result is shown on the page', async () => {
       const guestView: PublicGameDto = { ...game };
       delete guestView.viewer;

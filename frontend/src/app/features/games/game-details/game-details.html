@@ -679,6 +679,13 @@
             </div>
           }
         </article>
+        @if (showSimilar()) {
+          @defer (on viewport) {
+            <nri-similar-games [game]="g" />
+          } @placeholder {
+            <div class="similar-placeholder"></div>
+          }
+        }
       }
     }
   }
