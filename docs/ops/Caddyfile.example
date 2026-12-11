@@ -93,6 +93,15 @@ example.com {
 		reverse_proxy 127.0.0.1:3000
 	}
 
+	@botTimePoll {
+		path_regexp poll ^/time/([A-Za-z0-9_-]{16})$
+		header_regexp User-Agent (?i)(TelegramBot|Discordbot|facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp)
+	}
+	handle @botTimePoll {
+		rewrite * /api/og/time/{re.poll.1}
+		reverse_proxy 127.0.0.1:3000
+	}
+
 	@botSiteTime {
 		path_regexp time ^/time(/[A-Za-z0-9_-]+)?$
 		header_regexp User-Agent (?i)(TelegramBot|Discordbot|facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp)

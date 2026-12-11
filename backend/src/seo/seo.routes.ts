@@ -16,6 +16,8 @@ import { loadGames, toGameDto } from '../games/games.service.js';
 import { toGameView } from '../games/games.visibility.js';
 import { getPublicProfile, getPublicProfileHead } from '../profiles/profiles.service.js';
 import { profileCard, profileCardSvg } from './profile-card.js';
+import { timeCard, timeCardSvg } from './time-card.js';
+import { getTimePoll } from '../time-polls/time-polls.js';
 import { truncateDescription } from './excerpt.js';
 import {
   type GameCard,
@@ -308,6 +310,27 @@ async function profileCardOf(
 }
 
 /**
+ * Картка опитування «Спільний час»: назва, дні, скільки відповіли, найкращий поки час (без
+ * імен). Невідоме чи стерте — `null`. Хеш — від тексту картки (нова відповідь — нова картинка).
+ */
+async function timeCardOf(
+  deps: AppDeps,
+  token: string,
+  base: string,
+): Promise<{ title: string; svg: () => string; hash: string } | null> {
+  if (!/^[A-Za-z0-9_-]{16}$/.test(token)) return null;
+  const poll = await getTimePoll(deps, token).catch(() => null);
+  if (!poll) return null;
+  const card = timeCard(poll);
+  const host = new URL(base).host;
+  const hash = createHash('sha256')
+    .update(JSON.stringify([card, host, token]))
+    .digest('hex')
+    .slice(0, 16);
+  return { title: card.title, svg: () => timeCardSvg(card, host), hash };
+}
+
+/**
  * Картинка прев'ю гри (`/api/og/games/:id/image.png`): без cookie, CSRF і сесії — щоб її могли
  * кешувати Cloudflare і боти; під загальним лімітом.
  */
@@ -361,6 +384,17 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
     }
     const png = await cachedPng('user', p.hash, p.svg);
     res.set('Cache-Control', CACHE).type('png').send(png);
+  });
+
+  // Картка опитування «Спільний час» (1200×630).
+  router.get('/api/og/time/:token/image.png', limit, async (req, res) => {
+    const t = await timeCardOf(deps, String(req.params.token), base);
+    if (!t) {
+      res.status(404).end();
+      return;
+    }
+    const png = await cachedPng('time', t.hash, t.svg);
+    res.set('Cache-Control', 'public, max-age=300').type('png').send(png);
   });
 
   // Картки сторінок (головна, «Спільний час», «Новачку»): статичні, у пам'яті процесу.
@@ -422,29 +456,59 @@ export function ogRouter(deps: AppDeps): Router {
     );
   });
 
+  // Опитування «Спільний час»: назва й стан у прев'ю чату (посилання й так у тих, хто в чаті);
+  // без індексації. Невідоме чи стерте — загальна картка «Спільного часу».
+  router.get('/time/:token', async (req, res) => {
+    const token = String(req.params.token);
+    const t = await timeCardOf(deps, token, base);
+    if (!t) {
+      res.set('Cache-Control', CACHE);
+      sendHtml(res, siteHtml('time'));
+      return;
+    }
+    res.set('Cache-Control', 'public, max-age=300');
+    sendHtml(
+      res,
+      renderOg({
+        title: `${t.title} — Спільний час`,
+        url: `${base}/time/${token}`,
+        type: 'website',
+        description:
+          'Відмітьте години, коли можете, — найкращий час для всієї компанії видно одразу. Без реєстрації.',
+        image: `${base}/api/og/time/${token}/image.png?v=${t.hash}`,
+        imageWidth: OG_WIDTH,
+        imageHeight: OG_HEIGHT,
+        imageAlt: `Опитування «${t.title}»: коли всім зручно`,
+        noindex: true,
+      }),
+    );
+  });
+
+  /** HTML картки сторінки (головна, «Спільний час», «Новачку»). */
+  const siteHtml = (kind: SiteCardKind): string => {
+    const t = SITE_CARD_TEXT[kind];
+    return renderOg({
+      title: t.title,
+      // Без og:url: картка стоїть і на /newcomers/<розділ>, /games/<добірка> — Facebook вважав би
+      // канонічною загальну сторінку й вів би туди.
+      type: 'website',
+      description: t.description,
+      image: `${base}/api/og/site/${kind}.png`,
+      imageWidth: OG_WIDTH,
+      imageHeight: OG_HEIGHT,
+      imageAlt: t.alt,
+      noindex: env.DEPLOY_ENV === 'dev',
+    });
+  };
+
   router.get('/site/:kind', (req, res) => {
     const kind = String(req.params.kind);
     if (!(SITE_CARDS as readonly string[]).includes(kind)) {
       sendHtml(res, neutral(`${base}/`), 404);
       return;
     }
-    const t = SITE_CARD_TEXT[kind as SiteCardKind];
     res.set('Cache-Control', CACHE);
-    sendHtml(
-      res,
-      renderOg({
-        title: t.title,
-        // Без og:url: картка стоїть і на /time/<токен>, /newcomers/<розділ> — Facebook вважав би
-        // канонічною загальну сторінку й вів би туди.
-        type: 'website',
-        description: t.description,
-        image: `${base}/api/og/site/${kind}.png`,
-        imageWidth: OG_WIDTH,
-        imageHeight: OG_HEIGHT,
-        imageAlt: t.alt,
-        noindex: env.DEPLOY_ENV === 'dev',
-      }),
-    );
+    sendHtml(res, siteHtml(kind as SiteCardKind));
   });
 
   router.get('/games/:id', async (req, res) => {

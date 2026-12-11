@@ -415,6 +415,46 @@ describe('og previews', () => {
       ).toBe(404);
   });
 
+  it('time poll preview: its title and image, noindex; unknown poll — the general card', async () => {
+    const prodApp = createApp({
+      ...deps,
+      env: { ...deps.env, DEPLOY_ENV: 'prod', PUBLIC_BASE_URL: 'https://nri.example/' },
+    });
+    const created = await request(prodApp)
+      .post('/api/time-polls')
+      .set('Cookie', 'nri_csrf=t')
+      .set('X-CSRF-Token', 't')
+      .send({
+        title: 'Сесія <5>',
+        timezone: 'Europe/Kyiv',
+        startDate: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+        days: 3,
+        fromHour: 18,
+        toHour: 22,
+      });
+    expect(created.status).toBe(201);
+    const token = created.body.token as string;
+    const res = await request(prodApp).get(`/api/og/time/${token}`);
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('og:title" content="Сесія &lt;5&gt; — Спільний час"');
+    expect(res.text).toContain(
+      `<meta property="og:url" content="https://nri.example/time/${token}">`,
+    );
+    expect(res.text).toMatch(
+      new RegExp(`og:image" content="https://nri\\.example/api/og/time/${token}/image\\.png\\?v=`),
+    );
+    expect(res.text).toContain('<meta name="robots" content="noindex">');
+    const img = await request(prodApp).get(`/api/og/time/${token}/image.png`).buffer(true);
+    expect(img.status).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    const unknown = await request(prodApp).get('/api/og/time/AAAAAAAAAAAAAAAA');
+    expect(unknown.status).toBe(200);
+    expect(unknown.text).toContain('/api/og/site/time.png');
+    expect((await request(prodApp).get('/api/og/time/AAAAAAAAAAAAAAAA/image.png')).status).toBe(
+      404,
+    );
+  });
+
   it('hidden bio is not exposed; non-https avatar skipped', async () => {
     const u = await createUser(db, { nickname: 'Shy', avatarUrl: 'http://x.example/a.png' });
     await db
