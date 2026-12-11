@@ -3,8 +3,9 @@ import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { linkIdentity } from '../auth/identity.service.js';
-import { eq } from 'drizzle-orm';
-import { users } from '../db/schema/index.js';
+import { and, eq } from 'drizzle-orm';
+import { resolveTheme } from '@nri/shared';
+import { authIdentities, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { hasValidInternalKey } from '../http/security.js';
 import { getMe } from '../users/users.service.js';
@@ -40,6 +41,10 @@ const linkBody = z.object({
   displayName: z.string().min(1).max(255),
 });
 
+const whoisBody = z.object({
+  telegramId: z.union([z.string().min(1).max(32), z.number().int()]),
+});
+
 /** Монтується на `/api/internal` (виклики бота, без cookie/CSRF). */
 export function internalRouter(deps: AppDeps): Router {
   const router = Router();
@@ -67,6 +72,32 @@ export function internalRouter(deps: AppDeps): Router {
     deps.realtime?.toUser(userId, 'identity.linked', { provider: 'telegram' });
     const me = await getMe(deps, userId);
     res.json({ ok: true, nickname: me.nickname, theme: me.uiTheme });
+  });
+
+  // Чи прив'язано цей Telegram (бот на `/start`: прив'язаним — привітання без інструкції
+  // прив'язки). Лише нікнейм і дизайн — те, що людина й так бачить у своєму акаунті.
+  router.post('/telegram/whois', async (req, res) => {
+    const { telegramId } = whoisBody.parse(req.body);
+    const [u] = await deps.db
+      .select({
+        nickname: users.nickname,
+        status: users.status,
+        uiTheme: users.uiTheme,
+        role: users.role,
+      })
+      .from(authIdentities)
+      .innerJoin(users, eq(users.id, authIdentities.userId))
+      .where(
+        and(
+          eq(authIdentities.provider, 'telegram'),
+          eq(authIdentities.subject, String(telegramId)),
+        ),
+      );
+    if (!u || u.status === 'deleted') {
+      res.json({ linked: false });
+      return;
+    }
+    res.json({ linked: true, nickname: u.nickname, theme: resolveTheme(u.uiTheme, u.role) });
   });
 
   // Сигнал життя бота (План 25): бот шле кожні 30 с, поки працює long polling.

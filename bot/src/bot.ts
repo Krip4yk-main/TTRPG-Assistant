@@ -15,6 +15,7 @@ import { configureLogger, logger } from './lib/logger.js';
 import {
   botLinks,
   commandReply,
+  linkedWelcomeReply,
   menuCommands,
   setupProfile,
   welcomeReply,
@@ -31,18 +32,22 @@ export type StartCtx = {
 };
 
 /**
- * `/start` без токена — привітання; `/start <token>` — прив'язка Telegram до акаунта (успіх —
- * голосом дизайну акаунта).
+ * `/start` без токена — привітання: кому Telegram уже прив'язано — «з поверненням» голосом дизайну
+ * акаунта, решті (і коли бекенд не відповів) — що це за бот і як прив'язати. `/start <token>` —
+ * прив'язка Telegram до акаунта (успіх — голосом дизайну акаунта).
  */
 export async function handleStart(
   ctx: StartCtx,
-  client: Pick<BackendClient, 'linkTelegram'>,
+  client: Pick<BackendClient, 'linkTelegram' | 'whois'>,
   t: Translate,
   links: BotLinks,
 ): Promise<void> {
   const token = ctx.match.trim();
   if (!token || !ctx.from) {
-    const welcome = welcomeReply(links, t);
+    const who = ctx.from ? await client.whois(ctx.from.id) : null;
+    const welcome = who?.linked
+      ? linkedWelcomeReply(links, voiceT(who.theme), who.nickname)
+      : welcomeReply(links, t);
     await ctx.reply(welcome.text, welcome.other);
     return;
   }

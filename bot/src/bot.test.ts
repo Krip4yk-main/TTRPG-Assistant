@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBackendClient } from './api/backend-client.js';
-import type { BackendClient, LinkResult } from './api/backend-client.js';
+import type { BackendClient, LinkResult, WhoisResult } from './api/backend-client.js';
 import { handleStart, makeT } from './bot.js';
 import uk from './i18n/uk.json' with { type: 'json' };
 import { VOICES } from './i18n/voices.js';
@@ -10,9 +10,12 @@ const t = makeT();
 const from = { id: 42, username: 'hero_tg', first_name: 'Hero' };
 const links = botLinks('https://nri.example', 'https://t.me/nri_games');
 
-function setup(match: string, result: LinkResult) {
+function setup(match: string, result: LinkResult, who: WhoisResult | null = { linked: false }) {
   const reply = vi.fn<(text: string, other?: object) => Promise<void>>(async () => undefined);
-  const client: Pick<BackendClient, 'linkTelegram'> = { linkTelegram: vi.fn(async () => result) };
+  const client: Pick<BackendClient, 'linkTelegram' | 'whois'> = {
+    linkTelegram: vi.fn(async () => result),
+    whois: vi.fn(async () => who),
+  };
   return { reply, client, ctx: { match, from, reply } };
 }
 
@@ -49,6 +52,56 @@ describe('handleStart', () => {
       expect(reply).toHaveBeenCalledWith(uk.link[reason]);
     },
   );
+
+  it('прив’язаний Telegram — «з поверненням» голосом дизайну, без інструкції прив’язки', async () => {
+    const { ctx, client, reply } = setup(
+      '',
+      { ok: true, nickname: 'x' },
+      {
+        linked: true,
+        nickname: 'Мандрівниця',
+      },
+    );
+    await handleStart(ctx, client, t, links);
+    expect(client.whois).toHaveBeenCalledWith(42);
+    expect(client.linkTelegram).not.toHaveBeenCalled();
+    const [text, other] = reply.mock.calls[0]!;
+    expect(text).toBe(uk.start.welcomeLinked.replace('{nickname}', 'Мандрівниця'));
+    expect(text).not.toContain('Підключити Telegram');
+    expect(other).toMatchObject({
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: 'Відкрити сайт', url: 'https://nri.example/?from=bot' }],
+          [
+            {
+              text: 'Налаштувати сповіщення',
+              url: 'https://nri.example/settings/notifications?from=bot',
+            },
+          ],
+          [{ text: 'Канал з іграми', url: 'https://t.me/nri_games' }],
+        ],
+      },
+    });
+  });
+
+  it('прив’язаний без нікнейма — без імені', async () => {
+    const { ctx, client, reply } = setup(
+      '',
+      { ok: true, nickname: 'x' },
+      {
+        linked: true,
+        nickname: null,
+      },
+    );
+    await handleStart(ctx, client, t, links);
+    expect(reply.mock.calls[0]![0]).toBe(uk.start.welcomeLinkedNoName);
+  });
+
+  it('бекенд не відповів — звичайне привітання з прив’язкою', async () => {
+    const { ctx, client, reply } = setup('', { ok: true, nickname: 'x' }, null);
+    await handleStart(ctx, client, t, links);
+    expect(reply.mock.calls[0]![0]).toBe(uk.start.welcome);
+  });
 
   it('replies welcome without a token and does not call the backend', async () => {
     const { ctx, client, reply } = setup('', { ok: true, nickname: 'x' });
@@ -237,5 +290,42 @@ describe('createBackendClient telegramAction', () => {
       ok: false,
       code: 'ERROR',
     });
+  });
+});
+
+describe('createBackendClient whois', () => {
+  const make = (res: Response | Error) => {
+    const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => {
+      if (res instanceof Error) throw res;
+      return res;
+    });
+    return {
+      f,
+      client: createBackendClient('http://x/api/internal', 'k', f as unknown as typeof fetch),
+    };
+  };
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  it('POSTs telegramId with the key; linked → nickname and design', async () => {
+    const { f, client } = make(json({ linked: true, nickname: 'N', theme: 'dungeon' }));
+    expect(await client.whois(42)).toEqual({ linked: true, nickname: 'N', theme: 'dungeon' });
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe('http://x/api/internal/telegram/whois');
+    expect((init.headers as Record<string, string>)['x-internal-key']).toBe('k');
+    expect(JSON.parse(init.body as string)).toEqual({ telegramId: 42 });
+  });
+
+  it('not linked; no nickname → null; design not a string → none', async () => {
+    expect(await make(json({ linked: false })).client.whois(1)).toEqual({ linked: false });
+    expect(await make(json({ linked: true, nickname: 5, theme: 7 })).client.whois(1)).toEqual({
+      linked: true,
+      nickname: null,
+    });
+  });
+
+  it('old backend (404), malformed answer or network failure → null', async () => {
+    expect(await make(json({ error: { code: 'NOT_FOUND' } }, 404)).client.whois(1)).toBeNull();
+    expect(await make(json({ nope: true })).client.whois(1)).toBeNull();
+    expect(await make(new Error('down')).client.whois(1)).toBeNull();
   });
 });

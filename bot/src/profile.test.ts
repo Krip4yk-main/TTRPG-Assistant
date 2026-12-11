@@ -25,6 +25,7 @@ describe('посилання бота', () => {
       newcomers: 'https://nri.example/newcomers?from=bot',
       time: 'https://nri.example/time?from=bot',
       account: 'https://nri.example/account?from=bot',
+      notifications: 'https://nri.example/settings/notifications?from=bot',
       channel: 'https://t.me/nri_games',
     });
     expect(noChannel.channel).toBeNull();

@@ -8,6 +8,10 @@ import type {
   TelegramOutboxItem,
 } from '@nri/shared';
 
+/** Чи прив'язано Telegram (`theme` — дизайн акаунта; немає — спільний голос). */
+export type WhoisResult =
+  { linked: true; nickname: string | null; theme?: string } | { linked: false };
+
 export type LinkResult =
   /** `theme` — дизайн акаунта (немає — старий бекенд, спільний голос). */
   | { ok: true; nickname: string; theme?: string }
@@ -36,6 +40,8 @@ export type BackendClient = {
     telegramId: number | string,
     displayName: string,
   ): Promise<LinkResult>;
+  /** Чи прив'язано цей Telegram до акаунта; `null` — не вдалося дізнатися (мережа, старий бекенд). Не кидає. */
+  whois(telegramId: number | string): Promise<WhoisResult | null>;
   /** Забирає пачку Telegram-повідомлень (лок на 2 хв). Кидає при збої. */
   claimOutbox(limit: number): Promise<TelegramOutboxItem[]>;
   /** Позначає повідомлення надісланим. Кидає при збої. */
@@ -145,6 +151,22 @@ export function createBackendClient(
     },
     async heartbeat() {
       await post('/bot/heartbeat', {});
+    },
+    async whois(telegramId) {
+      try {
+        const res = await post('/telegram/whois', { telegramId });
+        const data = (await res.json().catch(() => null)) as {
+          linked?: unknown;
+          nickname?: unknown;
+          theme?: unknown;
+        } | null;
+        if (!res.ok || typeof data?.linked !== 'boolean') return null;
+        if (!data.linked) return { linked: false };
+        const nickname = typeof data.nickname === 'string' ? data.nickname : null;
+        return { linked: true, nickname, ...themeOf(data) };
+      } catch {
+        return null;
+      }
     },
     async linkTelegram(token, telegramId, displayName) {
       try {

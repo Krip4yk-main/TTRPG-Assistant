@@ -11,6 +11,7 @@ export type BotLinks = {
   newcomers: string;
   time: string;
   account: string;
+  notifications: string;
   channel: string | null;
 };
 
@@ -30,6 +31,7 @@ export function botLinks(baseUrl: string, channelUrl: string | undefined): BotLi
     newcomers: at('/newcomers'),
     time: at('/time'),
     account: at('/account'),
+    notifications: at('/settings/notifications'),
     channel: channelUrl ?? null,
   };
 }
@@ -65,11 +67,21 @@ const reply = (text: string, buttons: (UrlButton | null)[]): Reply => {
 const channelButton = (links: BotLinks, t: Translate): UrlButton | null =>
   links.channel ? { text: t('buttons.channel'), url: links.channel } : null;
 
-/** Привітання без токена прив'язки: що це, і кнопки сайту, прив'язки й каналу. */
+/** Привітання того, чий Telegram не прив'язано (чи невідомо): що це, і кнопки сайту, прив'язки й каналу. */
 export function welcomeReply(links: BotLinks, t: Translate): Reply {
   return reply(t('start.welcome'), [
     { text: t('buttons.site'), url: links.site },
     { text: t('buttons.link'), url: links.account },
+    channelButton(links, t),
+  ]);
+}
+
+/** Привітання того, чий Telegram уже прив'язано: без інструкції прив'язки, з налаштуванням сповіщень. */
+export function linkedWelcomeReply(links: BotLinks, t: Translate, nickname: string | null): Reply {
+  const text = nickname ? t('start.welcomeLinked', { nickname }) : t('start.welcomeLinkedNoName');
+  return reply(text, [
+    { text: t('buttons.site'), url: links.site },
+    { text: t('buttons.notifications'), url: links.notifications },
     channelButton(links, t),
   ]);
 }
