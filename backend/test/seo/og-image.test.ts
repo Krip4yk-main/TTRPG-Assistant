@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicGameDto } from '@nri/shared';
-import { escapeXml, gameCard, gameCardSvg, renderPng, wrap } from '../../src/seo/og-image.js';
+import {
+  escapeXml,
+  fitLines,
+  type Font,
+  gameCard,
+  gameCardSvg,
+  renderPng,
+  textWidth,
+} from '../../src/seo/og-image.js';
+
+const F: Font = { family: 'Fixel Text', weight: 400, size: 30 };
 
 const game = (patch: Partial<PublicGameDto> = {}): PublicGameDto =>
   ({
@@ -25,14 +35,29 @@ const game = (patch: Partial<PublicGameDto> = {}): PublicGameDto =>
   }) as unknown as PublicGameDto;
 
 describe('og image: text', () => {
-  it('wraps by words and ends a cut text with an ellipsis', () => {
-    expect(wrap('один два три', 7, 3)).toEqual(['один', 'два три']);
-    expect(wrap('один два три чотири пʼять', 8, 2)).toEqual(['один два', 'три…']);
-    expect(wrap('надзвичайнодовгеслово', 8, 3)).toEqual(['надзвича', 'йнодовге', 'слово']);
+  it('measures text with the real font', () => {
+    expect(textWidth('', F)).toBe(0);
+    const one = textWidth('Безкоштовно', F);
+    expect(one).toBeGreaterThan(100);
+    expect(textWidth('Безкоштовно Безкоштовно', F)).toBeGreaterThan(one * 2);
+    expect(textWidth('Безкоштовно', { ...F, size: 60 })).toBeGreaterThan(one * 1.8);
+  });
+
+  it('wraps by words to the width; a cut text ends with an ellipsis; every line fits', () => {
+    const max = textWidth('один два', F);
+    expect(fitLines('один два три', max, F, 3)).toEqual(['один два', 'три']);
+    const cut = fitLines('один два три чотири пʼять шість', max, F, 2);
+    expect(cut).toHaveLength(2);
+    expect(cut[1]!.endsWith('…')).toBe(true);
+    const long = fitLines('Найдовшаназвабезпробілівщобперевіритиперенесення', 300, F, 4);
+    expect(long.length).toBeGreaterThan(1);
+    for (const l of cut) expect(textWidth(l, F)).toBeLessThanOrEqual(max);
+    for (const l of long) expect(textWidth(l, F)).toBeLessThanOrEqual(300);
+    expect(long.join('').replace('…', '')).toMatch(/^Найдовшаназва/);
   });
 
   it('drops control and bidi characters', () => {
-    expect(wrap('а‮б\u0007в', 20, 1)).toEqual(['аб в']);
+    expect(fitLines('а\u202Eб\u0007в', 1000, F, 1)).toEqual(['аб в']);
   });
 
   it('escapes markup so game text cannot become SVG elements', () => {
@@ -50,7 +75,7 @@ describe('og image: text', () => {
 
   it('card shows system, place, time, seats, beginners and price', () => {
     const c = gameCard(game({ experience: 'beginner', priceUah: 150 }));
-    expect(c.title).toEqual(['Прокляття Страда']);
+    expect(c.title).toBe('Прокляття Страда');
     expect(c.facts[0]).toBe('Система: D&D 5e');
     expect(c.facts[1]).toBe('Наживо, Київ');
     expect(c.facts[2]).toMatch(/^Коли: .*19:00/);

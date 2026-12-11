@@ -1,4 +1,4 @@
-import { escapeXml, OG_HEIGHT, OG_WIDTH, QB, QB_DEFS, renderPng } from './og-image.js';
+import { chipWidth, escapeXml, OG_HEIGHT, OG_WIDTH, QB, QB_DEFS, renderPng } from './og-image.js';
 
 /** Сторінки, які найчастіше кидають у чати, — з власною карткою прев'ю. */
 export const SITE_CARDS = ['home', 'time', 'newcomers'] as const;
@@ -71,7 +71,7 @@ export function siteCardSvg(kind: SiteCardKind, siteHost: string): string {
   let x = 118;
   const chips = t.chips
     .map((c, i) => {
-      const w = Math.round(c.length * 15.5 + 44);
+      const w = chipWidth(c);
       const out = `<rect x="${x}" y="470" width="${w}" height="52" rx="10" fill="${i === 0 ? QB.wax : QB.woodLight}"/><text x="${x + w / 2}" y="505" text-anchor="middle" font-family="Fixel Text" font-weight="600" font-size="28" fill="${QB.cream}">${escapeXml(c)}</text>`;
       x += w + 16;
       return out;

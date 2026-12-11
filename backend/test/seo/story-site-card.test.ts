@@ -16,7 +16,7 @@ describe('site cards', () => {
 describe('story card', () => {
   it('escapes game text and shows the game address', () => {
     const svg = gameStorySvg(
-      { title: ['<image href="file:///x"/>'], facts: ['Онлайн'], chips: ['Безкоштовно'] },
+      { title: '<image href="file:///x"/>', facts: ['Онлайн'], chips: ['Безкоштовно'] },
       'nri.example',
       '/games/7',
     );

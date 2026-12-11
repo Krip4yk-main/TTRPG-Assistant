@@ -96,6 +96,7 @@ hourglass_top
 how_to_reg
 how_to_vote
 https
+image
 info
 input
 iso
@@ -150,6 +151,7 @@ person_off
 person_remove
 person_search
 phone
+photo
 pin
 place
 play_arrow

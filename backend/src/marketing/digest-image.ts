@@ -1,5 +1,5 @@
 import { DEFAULT_TIMEZONE, type GameCardDto } from '@nri/shared';
-import { escapeXml, QB, QB_DEFS, wrap } from '../seo/og-image.js';
+import { escapeXml, fitLines, type Font, QB, QB_DEFS, textWidth } from '../seo/og-image.js';
 import { type DigestGames, digestRange, digestWhen } from './digest.js';
 
 /** Картинка дайджесту для Instagram і Telegram: портрет 4:5. */
@@ -13,6 +13,11 @@ const NOTE_W = DIGEST_WIDTH - NOTE_X * 2;
 const NOTE_H = 168;
 const NOTE_GAP = 18;
 const TOP = 232;
+/** Ширина тексту в оголошенні (від x+40 до правого краю з полем). */
+const TEXT_PX = NOTE_W - 70;
+const TITLE: Font = { family: 'Fixel Display', weight: 700, size: 38 };
+const BODY: Font = { family: 'Fixel Text', weight: 400, size: 27 };
+const PILL: Font = { family: 'Fixel Text', weight: 600, size: 24 };
 
 /** «1 гра», «2 гри», «5 ігор». */
 export function gamesWord(n: number): string {
@@ -26,10 +31,10 @@ export function gamesWord(n: number): string {
 function note(g: GameCardDto, beginner: boolean, i: number): string {
   const y = TOP + i * (NOTE_H + NOTE_GAP);
   const tilt = i % 2 === 0 ? -0.5 : 0.5;
-  const title = wrap(g.title, 40, 1)[0] ?? '';
+  const title = fitLines(g.title, TEXT_PX, TITLE, 1)[0] ?? '';
   const system = g.system?.name ?? g.systemOther;
   const place = g.format === 'online' ? 'Онлайн' : `Наживо${g.city ? `, ${g.city}` : ''}`;
-  const facts = wrap([system, place].filter(Boolean).join(', '), 58, 1)[0] ?? '';
+  const facts = fitLines([system, place].filter(Boolean).join(', '), TEXT_PX, BODY, 1)[0] ?? '';
   type Tag = { text: string; fill: string };
   const all: (Tag | null)[] = [
     { text: `Місць: ${g.freeSlots}`, fill: QB.wax },
@@ -37,12 +42,12 @@ function note(g: GameCardDto, beginner: boolean, i: number): string {
     { text: g.priceUah ? `${g.priceUah} грн` : 'Безкоштовно', fill: QB.woodLight },
   ];
   const tags = all.filter((t): t is Tag => t !== null);
-  // Бирки праворуч у рядку дати, справа наліво (ширина — оцінка: ≈13,5 px на символ при 24 px).
+  // Бирки праворуч у рядку дати, справа наліво.
   let right = NOTE_X + NOTE_W - 26;
   const pills = tags
     .reverse()
     .map((t) => {
-      const w = Math.round(t.text.length * 13.5 + 30);
+      const w = textWidth(t.text, PILL) + 30;
       right -= w;
       const out = `<rect x="${right}" y="${y + 110}" width="${w}" height="40" rx="8" fill="${t.fill}"/><text x="${right + w / 2}" y="${y + 138}" text-anchor="middle" font-family="Fixel Text" font-weight="600" font-size="24" fill="${QB.cream}">${escapeXml(t.text)}</text>`;
       right -= 10;
@@ -51,7 +56,7 @@ function note(g: GameCardDto, beginner: boolean, i: number): string {
     .join('');
   // Київський час — типовий, пояс не пишемо; дата обрізається до вільного місця перед бирками.
   const fullWhen = (digestWhen(g) ?? '').replace(` (${DEFAULT_TIMEZONE})`, '');
-  const when = wrap(fullWhen, Math.floor((right - (NOTE_X + 40)) / 14.5), 1)[0] ?? '';
+  const when = fitLines(fullWhen, right - (NOTE_X + 40) - 16, BODY, 1)[0] ?? '';
   return `<g transform="rotate(${tilt} ${DIGEST_WIDTH / 2} ${y + NOTE_H / 2})">
 <rect x="${NOTE_X + 6}" y="${y + 8}" width="${NOTE_W}" height="${NOTE_H}" rx="5" fill="#000" opacity=".3"/>
 <rect x="${NOTE_X}" y="${y}" width="${NOTE_W}" height="${NOTE_H}" rx="5" fill="url(#paper)"/>

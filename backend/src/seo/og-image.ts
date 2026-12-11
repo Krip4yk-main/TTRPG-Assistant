@@ -13,15 +13,15 @@ const FONT_FILES = ['FixelDisplay-Bold.ttf', 'FixelText-Regular.ttf', 'FixelText
   (f) => FONT_DIR + f,
 );
 
-/** Що написано на картці гри (лише те, що бачить гість на сторінці гри). */
+/** Що написано на картці гри (лише те, що бачить гість на сторінці гри); рядки розбиває малюнок. */
 export interface GameCard {
-  title: string[];
+  title: string;
   facts: string[];
   chips: string[];
 }
 
 /** Один рядок без керівних і невидимих символів (зокрема зміни напрямку тексту). */
-const clean = (s: string): string =>
+export const clean = (s: string): string =>
   s
     .replace(/\p{Cf}/gu, '')
     .replace(/\p{Cc}/gu, ' ')
@@ -38,59 +38,90 @@ const XML_ESCAPES: Record<string, string> = {
 /** Екранування тексту для SVG: текст майстра не може стати розміткою (а отже й посиланням на файл). */
 export const escapeXml = (s: string): string => s.replace(/[&<>"']/g, (c) => XML_ESCAPES[c]!);
 
+/** Шрифт тексту на картинці: Fixel Display Bold — заголовки, Fixel Text — решта. */
+export interface Font {
+  family: 'Fixel Display' | 'Fixel Text';
+  weight: 400 | 600 | 700;
+  size: number;
+}
+
+const widths = new Map<string, number>();
 /**
- * Розбиття на рядки до `maxChars` символів по словах; більше `maxLines` — останній з «…».
- * Ширину оцінюємо за кількістю символів із запасом (Fixel ≈ 0,55 em на літеру).
+ * Ширина тексту в пікселях — справжнім шрифтом (resvg малює текст і повертає рамку), з кешем.
+ * Порожній текст — 0.
  */
-export function wrap(text: string, maxChars: number, maxLines: number): string[] {
-  const words = clean(text).split(' ').filter(Boolean);
+export function textWidth(text: string, font: Font): number {
+  if (!text.trim()) return 0;
+  const key = `${font.family}|${font.weight}|${font.size}|${text}`;
+  let w = widths.get(key);
+  if (w === undefined) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="8000" height="${font.size * 2}"><text x="0" y="${font.size * 1.5}" font-family="${font.family}" font-weight="${font.weight}" font-size="${font.size}">${escapeXml(text)}</text></svg>`;
+    const box = new Resvg(svg, {
+      font: { fontFiles: FONT_FILES, loadSystemFonts: false },
+    }).innerBBox();
+    w = box ? Math.ceil(box.width) : 0;
+    if (widths.size > 5000) widths.clear();
+    widths.set(key, w);
+  }
+  return w;
+}
+
+/** Найдовший початок `s`, що вміщається в `maxPx` (хоча б один символ). */
+function fitPrefix(s: string, maxPx: number, font: Font, suffix = ''): string {
+  let lo = 1;
+  let hi = s.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (textWidth(s.slice(0, mid).trimEnd() + suffix, font) <= maxPx) lo = mid;
+    else hi = mid - 1;
+  }
+  return s.slice(0, lo).trimEnd();
+}
+
+/**
+ * Розбиття на рядки шириною до `maxPx` по словах; слово, довше за рядок, ріжеться; більше
+ * `maxLines` рядків — останній обрізається з «…».
+ */
+export function fitLines(text: string, maxPx: number, font: Font, maxLines: number): string[] {
   const lines: string[] = [];
   let cur = '';
-  for (const w0 of words) {
-    let w = w0;
-    while (w.length > maxChars) {
-      if (cur) {
-        lines.push(cur);
-        cur = '';
-      }
-      lines.push(w.slice(0, maxChars));
-      w = w.slice(maxChars);
+  for (const word of clean(text).split(' ').filter(Boolean)) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (textWidth(next, font) <= maxPx) {
+      cur = next;
+      continue;
     }
-    const next = cur ? `${cur} ${w}` : w;
-    if (next.length <= maxChars) cur = next;
-    else {
-      lines.push(cur);
-      cur = w;
+    if (cur) lines.push(cur);
+    let w = word;
+    while (textWidth(w, font) > maxPx) {
+      const head = fitPrefix(w, maxPx, font);
+      lines.push(head);
+      w = w.slice(head.length);
     }
+    cur = w;
   }
   if (cur) lines.push(cur);
   if (lines.length <= maxLines) return lines;
   const kept = lines.slice(0, maxLines);
   const last = kept[maxLines - 1]!;
-  kept[maxLines - 1] = `${last.length >= maxChars ? last.slice(0, maxChars - 1).trimEnd() : last}…`;
+  kept[maxLines - 1] = `${fitPrefix(last, maxPx, font, '…')}…`;
   return kept;
 }
-
-const TITLE_CHARS = 27;
-const FACT_CHARS = 52;
 
 /** Картка гри з публічного виду гри. */
 export function gameCard(g: PublicGameDto): GameCard {
   const system = g.system?.name ?? g.systemOther;
-  const when = whenLine(g);
   const facts = [
     system ? `Система: ${clean(system)}` : null,
     g.format === 'online' ? 'Онлайн' : `Наживо${g.city ? `, ${clean(g.city)}` : ''}`,
-    when,
-  ]
-    .filter((s): s is string => s !== null)
-    .flatMap((s) => wrap(s, FACT_CHARS, 2));
+    whenLine(g),
+  ].filter((s): s is string => s !== null);
   const chips = [
     g.freeSlots > 0 ? `Вільних місць: ${g.freeSlots} з ${g.maxPlayers}` : 'Місць немає',
     g.experience === 'beginner' ? 'Новачкам' : null,
     g.priceUah ? `${g.priceUah} грн за сесію` : 'Безкоштовно',
   ].filter((s): s is string => s !== null);
-  return { title: wrap(g.title, TITLE_CHARS, 2), facts: facts.slice(0, 4), chips };
+  return { title: clean(g.title), facts, chips };
 }
 
 // Палітра дизайну «Дошка оголошень» (frontend/.../quest-board.less).
@@ -130,22 +161,32 @@ export const QB_DEFS = `<defs>
 <radialGradient id="pin" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="${BRASS_LIGHT}"/><stop offset="1" stop-color="${BRASS}"/></radialGradient>
 </defs>`;
 
-/** Ширина бирки: оцінка за кількістю символів (Fixel SemiBold 28 px ≈ 15,5 px на символ). */
-const chipWidth = (s: string): number => Math.round(s.length * 15.5 + 44);
+const CHIP_FONT: Font = { family: 'Fixel Text', weight: 600, size: 28 };
+/** Ширина бирки 28 px: текст і поля по 22 px. */
+export const chipWidth = (s: string): number => textWidth(s, CHIP_FONT) + 44;
+/** Ширина тексту картки прев'ю (від x=118 до рамки). */
+const OG_TEXT_PX = 960;
 
 /** SVG картки 1200×630: дерев'яна дошка, приколотий пергамент, підпис сайту внизу. */
 export function gameCardSvg(card: GameCard, siteHost: string): string {
-  const titleSize = card.title.length > 1 ? 58 : 66;
+  const big: Font = { family: 'Fixel Display', weight: 700, size: 66 };
+  const oneLine = fitLines(card.title, OG_TEXT_PX, big, 1);
+  const titleFont: Font = oneLine[0] === card.title ? big : { ...big, size: 58 };
+  const titleLines =
+    oneLine[0] === card.title ? oneLine : fitLines(card.title, OG_TEXT_PX, titleFont, 2);
+  const titleSize = titleFont.size;
   const titleY0 = 178;
   const titleStep = titleSize + 8;
-  const title = card.title
+  const factFont: Font = { family: 'Fixel Text', weight: 400, size: 31 };
+  const factLines = card.facts.flatMap((f) => fitLines(f, OG_TEXT_PX, factFont, 2)).slice(0, 4);
+  const title = titleLines
     .map(
       (l, i) =>
         `<text x="118" y="${titleY0 + i * titleStep}" font-family="Fixel Display" font-weight="700" font-size="${titleSize}" fill="${INK}">${escapeXml(l)}</text>`,
     )
     .join('');
-  const factsY0 = titleY0 + (card.title.length - 1) * titleStep + 64;
-  const facts = card.facts
+  const factsY0 = titleY0 + (titleLines.length - 1) * titleStep + 64;
+  const facts = factLines
     .map(
       (l, i) =>
         `<text x="118" y="${factsY0 + i * 42}" font-family="Fixel Text" font-size="31" fill="${INK_SOFT}">${escapeXml(l)}</text>`,
