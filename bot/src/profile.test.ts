@@ -4,6 +4,7 @@ import uk from './i18n/uk.json' with { type: 'json' };
 import {
   botLinks,
   commandReply,
+  gamesReply,
   menuCommands,
   setupProfile,
   withSource,
@@ -114,5 +115,37 @@ describe('setupProfile', () => {
     await expect(setupProfile(a, noChannel, t)).resolves.toBeUndefined();
     expect(a.setMyShortDescription).toHaveBeenCalled();
     expect(a.setMyCommands).toHaveBeenCalled();
+  });
+});
+
+describe('/games', () => {
+  const g = (id: number, title: string) => ({
+    id,
+    title,
+    description: 'D&D 5e · Онлайн',
+    text: '',
+    url: `https://x.example/games/${id}?utm_source=tg_inline`,
+    thumbUrl: null,
+  });
+
+  it('nearest games: a line and a button each (at most five), then «Find a game»', () => {
+    const games = Array.from({ length: 7 }, (_, i) => g(i + 1, `Гра ${i + 1}`));
+    const r = gamesReply(games, withChannel, t);
+    expect(r.text.split('\n')[0]).toBe('Найближчі відкриті ігри з вільними місцями:');
+    expect(r.text).toContain('5. Гра 5\nD&D 5e · Онлайн');
+    expect(r.text).not.toContain('Гра 6');
+    const b = buttons(r);
+    expect(b).toHaveLength(6);
+    expect(b[0]).toEqual({
+      text: '1. Гра 1',
+      url: 'https://x.example/games/1?utm_source=tg_inline',
+    });
+    expect(b[5]!.url).toBe(withChannel.games);
+  });
+
+  it('a long title is cut in the button; no games — the plain reply', () => {
+    const r = gamesReply([g(1, 'Д'.repeat(60))], withChannel, t);
+    expect(buttons(r)[0]!.text).toBe(`1. ${'Д'.repeat(39)}…`);
+    expect(gamesReply([], withChannel, t)).toEqual(commandReply('games', withChannel, t));
   });
 });

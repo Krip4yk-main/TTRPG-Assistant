@@ -16,6 +16,7 @@ import { configureLogger, logger } from './lib/logger.js';
 import {
   botLinks,
   commandReply,
+  gamesReply,
   linkedWelcomeReply,
   menuCommands,
   setupProfile,
@@ -80,7 +81,11 @@ export async function main(): Promise<void> {
   // Меню команд: кожна — одне речення й кнопка-посилання на сайт чи канал.
   for (const command of menuCommands(links)) {
     bot.command(command, async (ctx) => {
-      const r = commandReply(command, links, t);
+      // /games — одразу найближчі відкриті ігри (немає чи збій — звичайна відповідь).
+      const r =
+        command === 'games'
+          ? gamesReply(await client.inlineGames(''), links, t)
+          : commandReply(command, links, t);
       await ctx.reply(r.text, r.other);
     });
   }

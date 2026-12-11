@@ -1,3 +1,4 @@
+import type { InlineGameDto } from '@nri/shared';
 import type { Translate } from './i18n/t.js';
 import { logger } from './lib/logger.js';
 
@@ -107,6 +108,27 @@ export function commandReply(command: MenuCommand, links: BotLinks, t: Translate
         { text: t('buttons.link'), url: links.account },
       ]);
   }
+}
+
+/** Скільки найближчих ігор показує /games. */
+export const GAMES_IN_REPLY = 5;
+
+/** Текст кнопки гри: назва, не довша за ~40 символів. */
+const short = (s: string): string => (s.length > 40 ? `${s.slice(0, 39).trimEnd()}…` : s);
+
+/**
+ * /games: найближчі відкриті ігри з місцями — кожна рядком (назва, система й місце, коли) і
+ * кнопкою на свою сторінку, а внизу «Знайти гру». Ігор немає чи бекенд не відповів — звичайна
+ * відповідь команди.
+ */
+export function gamesReply(games: readonly InlineGameDto[], links: BotLinks, t: Translate): Reply {
+  if (games.length === 0) return commandReply('games', links, t);
+  const shown = games.slice(0, GAMES_IN_REPLY);
+  const lines = shown.map((g, i) => `${i + 1}. ${g.title}\n${g.description}`);
+  return reply([t('commands.games.list'), '', lines.join('\n\n')].join('\n'), [
+    ...shown.map((g, i) => ({ text: `${i + 1}. ${short(g.title)}`, url: g.url })),
+    { text: t('buttons.games'), url: links.games },
+  ]);
 }
 
 /** Те з Bot API, що потрібно для профілю (спрощує тести). */
