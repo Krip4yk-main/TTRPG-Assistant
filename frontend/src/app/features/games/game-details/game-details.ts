@@ -928,6 +928,15 @@ export class GameDetails {
 
   /** «Скопіювати посилання» з меню «Поділитися»: не вдалося — саме посилання в повідомленні. */
   protected shared(r: GameShareResult): void {
+    if ('announcement' in r) {
+      const key = r.announcement ? 'games.share.announce.copied' : 'games.share.announce.failed';
+      this.notice.set({ kind: r.announcement ? 'info' : 'error', key, silent: true });
+      void this.announcer.announce(
+        this.translate.instant(key) as string,
+        r.announcement ? 'polite' : 'assertive',
+      );
+      return;
+    }
     if ('storyFailed' in r) {
       this.notice.set({ kind: 'error', key: 'games.share.storyFailed', silent: true });
       void this.announcer.announce(

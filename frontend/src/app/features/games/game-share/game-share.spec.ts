@@ -149,6 +149,35 @@ describe('GameShare', () => {
     expect(copy).toHaveBeenCalledExactlyOnceWith(`${location.origin}/games/7`);
     expect(results).toEqual([{ copied, url: `${location.origin}/games/7` }]);
   });
+  it('«Copy announcement»: a ready text for community posts, with a tagged link', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubNavigator('clipboard', { writeText });
+    await create({
+      ...campaign,
+      format: 'offline',
+      city: 'Київ',
+      maxPlayers: 5,
+      experience: 'beginner',
+      priceUah: 150,
+    } as PublicGameDto);
+    await click('button.share-announce');
+    const text = writeText.mock.calls[0]![0] as string;
+    const lines = text.split('\n');
+    expect(lines[0]).toBe('Туман над Дніпром');
+    expect(lines[1]).toBe('D&D 5e · Наживо, Київ');
+    expect(lines[2]).toMatch(/^Кампанія, найближча сесія /);
+    expect(text).toContain('Вільних місць: 2 з 5');
+    expect(text).toContain('Підходить новачкам');
+    expect(text).toContain('150 грн за сесію');
+    expect(lines.at(-1)).toBe(`Деталі й заявка: ${location.origin}/games/7?utm_source=announce`);
+    expect(results).toEqual([{ announcement: true }]);
+  });
+
+  it('no announcement button for a game that does not accept applications', async () => {
+    await create(campaign, false);
+    expect(el().querySelector('button.share-announce')).toBeNull();
+  });
+
   describe('story image', () => {
     const png = () => new Blob(['png'], { type: 'image/png' });
 

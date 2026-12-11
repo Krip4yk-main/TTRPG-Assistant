@@ -26,6 +26,10 @@
   </mat-menu>
 }
 @if (story()) {
+  <button mat-stroked-button type="button" class="share-announce" (click)="copyAnnouncement()">
+    <mat-icon aria-hidden="true">content_copy</mat-icon>
+    {{ 'games.share.announce.button' | translate }}
+  </button>
   <button
     mat-stroked-button
     type="button"

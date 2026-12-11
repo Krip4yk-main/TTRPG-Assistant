@@ -22,7 +22,8 @@ import { firstValueFrom } from 'rxjs';
 import { formatWindow } from '../../../core/i18n/dates';
 
 /** Що вийшло з копіюванням (чи з картинкою для сторіз): повідомлення показує сторінка. */
-export type GameShareResult = { copied: boolean; url: string } | { storyFailed: true };
+export type GameShareResult =
+  { copied: boolean; url: string } | { storyFailed: true } | { announcement: boolean };
 
 /** Системне меню закрили або воно вже відкрите — повідомляти нічого. */
 const QUIET_ERRORS = new Set(['AbortError', 'InvalidStateError']);
@@ -84,6 +85,55 @@ export class GameShare {
     const details = parts.filter(Boolean).join(' · ');
     return details ? `${g.title} — ${details}` : g.title;
   });
+  /**
+   * Готове оголошення для наборів у спільнотах (ІНРІУМ, Discord, чати клубів): назва, система й
+   * місце, коли, місця, «Для новачків», ціна й посилання з міткою джерела.
+   */
+  protected readonly announcement = computed(() => {
+    const g = this.game();
+    const t = (key: string, params?: object) => this.translate.instant(key, params) as string;
+    const place =
+      g.format === 'online'
+        ? t('games.share.announce.online')
+        : [t('games.share.announce.offline'), g.city].filter(Boolean).join(', ');
+    const when =
+      g.kind === 'oneshot'
+        ? g.nextSessionAt
+          ? formatWindow(g.nextSessionAt, g.nextSessionWindowMinutes, g.timezone, {
+              showZone: true,
+            })
+          : null
+        : [
+            t(`games.share.announce.${g.kind}`),
+            g.nextSessionAt
+              ? t('games.share.announce.next', {
+                  when: formatWindow(g.nextSessionAt, g.nextSessionWindowMinutes, g.timezone, {
+                    showZone: true,
+                  }),
+                })
+              : null,
+          ]
+            .filter(Boolean)
+            .join(', ');
+    const lines = [
+      g.title,
+      [g.system?.name ?? g.systemOther, place].filter(Boolean).join(' · '),
+      when,
+      t('games.share.announce.slots', { free: g.freeSlots, max: g.maxPlayers }),
+      g.experience === 'beginner' ? t('games.share.announce.newcomers') : null,
+      g.priceUah
+        ? t('games.share.announce.price', { price: g.priceUah })
+        : t('games.share.announce.free'),
+      '',
+      t('games.share.announce.link', { url: `${this.url()}?utm_source=announce` }),
+    ];
+    return lines.filter((l): l is string => l !== null).join('\n');
+  });
+
+  protected async copyAnnouncement(): Promise<void> {
+    this.result.emit({ announcement: await this.writeText(this.announcement()) });
+  }
+
   protected readonly telegramUrl = computed(
     () =>
       `https://t.me/share/url?url=${encodeURIComponent(this.url())}&text=${encodeURIComponent(this.text())}`,

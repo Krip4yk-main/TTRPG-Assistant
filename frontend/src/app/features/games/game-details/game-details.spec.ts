@@ -648,6 +648,12 @@ describe('GameDetails', () => {
       expect(el().querySelector('.notice-area .nri-alert')!.textContent).toContain(
         'games.share.copyFailed',
       );
+      // Оголошення скопійовано — підказка, куди його вставити.
+      share.result.emit({ announcement: true });
+      await settle();
+      expect(el().querySelector('.notice-area .nri-notice')!.textContent).toContain(
+        'games.share.announce.copied',
+      );
       // Картинка для сторіз не вдалася — помилка на сторінці.
       share.result.emit({ storyFailed: true });
       await settle();
@@ -671,12 +677,12 @@ describe('GameDetails', () => {
     });
 
     it.each([
-      ['pending', ['share', 'share-story', 'withdraw', 'complain']],
+      ['pending', ['share', 'share-announce', 'share-story', 'withdraw', 'complain']],
       // «Вийти з гри» — унизу сторінки, не серед дій під назвою.
-      ['member', ['share', 'share-story', 'complain']],
+      ['member', ['share', 'share-announce', 'share-story', 'complain']],
     ] as const)('%s: secondary, then dangerous, «complain» last', async (relation, expected) => {
       await open(me, (r) => r.flush({ ...game, viewer: { relation, applicationId: 5 } }));
-      const known = ['share', 'share-story', 'withdraw', 'leave', 'complain'];
+      const known = ['share', 'share-announce', 'share-story', 'withdraw', 'leave', 'complain'];
       const order = [...el().querySelectorAll('.actions button')].map((b) =>
         known.find((k) => b.classList.contains(k)),
       );
