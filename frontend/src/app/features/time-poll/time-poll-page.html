@@ -218,6 +218,19 @@
       }
       <p class="nri-muted small">{{ 'timePoll.expires' | translate }}</p>
     </div>
+
+    <!-- Той, хто відповів на чуже опитування, дізнається, що може зробити своє. -->
+    @if (!isAdmin() && myAnswerId() !== null) {
+      <div class="nri-card own-poll">
+        <p>
+          <strong>{{ 'timePoll.own.title' | translate }}</strong>
+          {{ 'timePoll.own.text' | translate }}
+        </p>
+        <a mat-stroked-button class="to-own" routerLink="/time">{{
+          'timePoll.own.create' | translate
+        }}</a>
+      </div>
+    }
   } @else {
     <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
   }

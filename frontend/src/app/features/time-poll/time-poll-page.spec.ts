@@ -91,6 +91,18 @@ describe('TimePollPage', () => {
     http.expectOne(`/api/time-polls/${TOKEN}`).flush(poll([{ id: 7, name: 'Юля', cells: [2] }]));
     await fixture.whenStable();
     expect(readTimePollKeys(TOKEN)).toEqual({ answerId: 7, answerKey: 'k'.repeat(32) });
+    // Хто відповів на чуже опитування — заклик зробити своє.
+    fixture.detectChanges();
+    expect(el.querySelector('a.to-own')!.getAttribute('href')).toBe('/time');
+  });
+
+  it('заклик «своє опитування» — не до відповіді й не творцю', async () => {
+    const { el } = await open(poll());
+    expect(el.querySelector('a.to-own')).toBeNull();
+    TestBed.resetTestingModule();
+    writeTimePollKeys(TOKEN, { adminKey: 'a'.repeat(32), answerId: 1, answerKey: 'b'.repeat(32) });
+    const again = await open(poll([{ id: 1, name: 'Я', cells: [0] }]));
+    expect(again.el.querySelector('a.to-own')).toBeNull();
   });
 
   it('без імені не зберігає; видаляти можна лише своє, творець — усе', async () => {
