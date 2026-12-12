@@ -139,6 +139,7 @@ export async function weeklyDigest(deps: AppDeps, now = new Date()): Promise<Wee
     to: d.to.toISOString(),
     count: d.cards.length,
     text: lines.join('\n'),
+    games: d.cards.map((g) => ({ id: g.id, title: g.title })),
   };
 }
 

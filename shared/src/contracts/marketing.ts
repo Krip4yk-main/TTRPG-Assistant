@@ -7,4 +7,6 @@ export interface WeeklyDigestDto {
   count: number;
   /** Готовий текст: заголовок, рядок гри й посилання окремим рядком, «Усі ігри». */
   text: string;
+  /** Ігри добірки, найближчі першими (для «Гри тижня»). */
+  games: { id: number; title: string }[];
 }

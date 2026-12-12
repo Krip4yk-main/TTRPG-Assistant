@@ -30,7 +30,7 @@ import {
 } from './og-image.js';
 import { SITE_CARD_TEXT, SITE_CARDS, type SiteCardKind, siteCardPng } from './site-card.js';
 import { SITEMAP_KEY } from './sitemap-cache.js';
-import { gameStorySvg } from './story-card.js';
+import { gameStorySvg, weekGameSvg } from './story-card.js';
 
 const SITE_NAME = 'НРІ Асистент';
 const NEUTRAL_TITLE = SITE_NAME;
@@ -387,6 +387,19 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
     }
     const { card, host, hash } = cardOf(view, base);
     const png = await cachedPng('story', hash, () => gameStorySvg(card, host, `/games/${view.id}`));
+    res.set('Cache-Control', CACHE).type('png').send(png);
+  });
+
+  // «Гра тижня» (1080×1350) для каналу й стрічки Instagram: кнопка на сторінці добірки в адмінці.
+  router.get('/api/og/games/:id/week.png', limit, async (req, res) => {
+    const id = gameId(req.params.id);
+    const view = Number.isSafeInteger(id) ? await openGameView(deps, id, new Date()) : null;
+    if (!view) {
+      res.status(404).end();
+      return;
+    }
+    const { card, host, hash } = cardOf(view, base);
+    const png = await cachedPng('week', hash, () => weekGameSvg(card, host, `/games/${view.id}`));
     res.set('Cache-Control', CACHE).type('png').send(png);
   });
 

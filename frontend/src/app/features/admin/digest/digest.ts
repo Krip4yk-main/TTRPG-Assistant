@@ -1,8 +1,17 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, type OnDestroy, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnDestroy,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { WeeklyDigestDto } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
@@ -22,7 +31,7 @@ interface Message {
  */
 @Component({
   selector: 'nri-admin-digest',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [MatButtonModule, MatFormFieldModule, MatIconModule, MatSelectModule, TranslatePipe],
   templateUrl: './digest.html',
   styleUrls: ['../admin-list.less', './digest.less'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,7 +48,27 @@ export class AdminDigest implements OnDestroy {
   protected readonly image = signal<{ url: string; file: string } | null>(null);
   protected readonly imageBusy = signal(false);
 
+  /** «Гра тижня»: вибрана гра добірки. */
+  protected readonly weekGame = signal<number | null>(null);
+  /** Картинка «Гра тижня» (1080×1350) — публічна, як і сторіз гри. */
+  protected readonly weekGameUrl = computed(() => {
+    const id = this.weekGame();
+    return id === null ? null : `/api/og/games/${id}/week.png`;
+  });
+
   private destroyed = false;
+
+  /** Підпис до «Гри тижня»: назва й посилання з міткою джерела. */
+  protected async copyCaption(): Promise<void> {
+    const id = this.weekGame();
+    const game = this.digest()?.games.find((g) => g.id === id);
+    if (!game) return;
+    const origin = this.doc.defaultView!.location.origin;
+    await this.copyText(
+      `Гра тижня: ${game.title}\n${origin}/games/${game.id}?utm_source=week`,
+      'admin.digest.weekGame.copied',
+    );
+  }
 
   ngOnDestroy(): void {
     this.destroyed = true;
@@ -76,7 +105,10 @@ export class AdminDigest implements OnDestroy {
     this.busy.set(true);
     this.message.set(null);
     try {
-      this.digest.set(await firstValueFrom(this.api.digest()));
+      const d = await firstValueFrom(this.api.digest());
+      this.digest.set(d);
+      // Вибрана гра могла випасти з нової добірки.
+      if (!d.games.some((g) => g.id === this.weekGame())) this.weekGame.set(null);
     } catch {
       this.message.set({ kind: 'error', key: 'admin.digest.failed' });
     } finally {
@@ -86,7 +118,10 @@ export class AdminDigest implements OnDestroy {
 
   protected async copy(): Promise<void> {
     const text = this.digest()?.text;
-    if (!text) return;
+    if (text) await this.copyText(text, 'admin.digest.copied');
+  }
+
+  private async copyText(text: string, done: string): Promise<void> {
     let copied: boolean;
     try {
       // Немає Clipboard API (http, старий браузер) — виняток, тож запасний спосіб.
@@ -96,9 +131,7 @@ export class AdminDigest implements OnDestroy {
       copied = this.clipboard.copy(text);
     }
     this.message.set(
-      copied
-        ? { kind: 'info', key: 'admin.digest.copied' }
-        : { kind: 'error', key: 'admin.digest.copyFailed' },
+      copied ? { kind: 'info', key: done } : { kind: 'error', key: 'admin.digest.copyFailed' },
     );
   }
 }

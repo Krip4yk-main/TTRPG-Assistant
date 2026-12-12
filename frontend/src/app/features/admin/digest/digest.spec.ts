@@ -10,6 +10,10 @@ const digest: WeeklyDigestDto = {
   to: '2026-12-18T10:00:00.000Z',
   count: 1,
   text: 'Відкриті ігри на тиждень\n\n• Гра — D&D 5e\nhttps://x.example/games/1?utm_source=digest',
+  games: [
+    { id: 1, title: 'Гра' },
+    { id: 7, title: 'Друга гра' },
+  ],
 };
 
 describe('AdminDigest', () => {
@@ -57,6 +61,43 @@ describe('AdminDigest', () => {
     await settle();
     expect(writeText).toHaveBeenCalledWith(digest.text);
     expect(el.querySelector('.nri-notice')!.textContent).toContain('admin.digest.copied');
+  });
+
+  it('game of the week: pick a game — its picture, a download link and a caption', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    el.querySelector<HTMLButtonElement>('button.make')!.click();
+    http.expectOne('/api/admin/digest').flush(digest);
+    await settle();
+    expect(el.querySelector('.week-game')).not.toBeNull();
+    expect(el.querySelector('.week-game img')).toBeNull();
+    (fixture.componentInstance as unknown as { weekGame: { set(v: number): void } }).weekGame.set(
+      7,
+    );
+    await settle();
+    expect(el.querySelector('.week-game img')!.getAttribute('src')).toBe(
+      '/api/og/games/7/week.png',
+    );
+    expect(el.querySelector('.week-game a.download')!.getAttribute('download')).toBe(
+      'gra-tyzhnia-7.png',
+    );
+    el.querySelector<HTMLButtonElement>('button.copy-caption')!.click();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith(
+      `Гра тижня: Друга гра\n${location.origin}/games/7?utm_source=week`,
+    );
+    // Нова добірка без цієї гри — вибір скинуто.
+    el.querySelector<HTMLButtonElement>('button.make')!.click();
+    http.expectOne('/api/admin/digest').flush({ ...digest, games: [{ id: 1, title: 'Гра' }] });
+    await settle();
+    expect(el.querySelector('.week-game img')).toBeNull();
+  });
+
+  it('no games — no game of the week block', async () => {
+    el.querySelector<HTMLButtonElement>('button.make')!.click();
+    http.expectOne('/api/admin/digest').flush({ ...digest, count: 0, games: [] });
+    await settle();
+    expect(el.querySelector('.week-game')).toBeNull();
   });
 
   it('a failed request says why and keeps the button', async () => {

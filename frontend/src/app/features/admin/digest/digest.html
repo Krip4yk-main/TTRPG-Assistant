@@ -42,6 +42,39 @@
     }}</label>
     <textarea id="digest-text" class="text" readonly [value]="d.text"></textarea>
   </section>
+
+  @if (d.games.length) {
+    <section class="nri-card result week-game" aria-labelledby="week-game-title">
+      <h2 id="week-game-title">{{ 'admin.digest.weekGame.title' | translate }}</h2>
+      <p class="nri-muted">{{ 'admin.digest.weekGame.intro' | translate }}</p>
+      <mat-form-field class="pick" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.digest.weekGame.pick' | translate }}</mat-label>
+        <mat-select [value]="weekGame()" (valueChange)="weekGame.set($event)">
+          @for (g of d.games; track g.id) {
+            <mat-option [value]="g.id">{{ g.title }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (weekGameUrl(); as url) {
+        <div class="result-head">
+          <a
+            mat-stroked-button
+            class="download"
+            [href]="url"
+            [attr.download]="'gra-tyzhnia-' + weekGame() + '.png'"
+          >
+            <mat-icon aria-hidden="true">download</mat-icon>
+            {{ 'admin.digest.download' | translate }}
+          </a>
+          <button mat-stroked-button type="button" class="copy-caption" (click)="copyCaption()">
+            <mat-icon aria-hidden="true">content_copy</mat-icon>
+            {{ 'admin.digest.weekGame.copy' | translate }}
+          </button>
+        </div>
+        <img class="preview" [src]="url" [alt]="'admin.digest.weekGame.alt' | translate" />
+      }
+    </section>
+  }
 }
 
 @if (image(); as img) {

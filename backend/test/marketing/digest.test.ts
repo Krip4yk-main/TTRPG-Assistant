@@ -87,6 +87,7 @@ describe('GET /api/admin/digest', () => {
       expect(res.body.text).not.toContain(`/games/${id}?`);
     }
     expect(lines.at(-1)).toBe(`Усі ігри: ${base}/games?utm_source=digest`);
+    expect(res.body.games).toEqual([{ id: soon, title: 'Ніч над Гаванню' }]);
   });
 
   it('немає ігор — так і пише', async () => {

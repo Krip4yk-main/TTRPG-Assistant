@@ -361,6 +361,22 @@ describe('og previews', () => {
     expect((await request(app).get(`/api/og/games/${adult}/story.png`)).status).toBe(404);
   });
 
+  it('game of the week 1080×1350 for a recruiting game only', async () => {
+    const id = await insertGame({
+      title: 'Гра тижня з дуже довгою назвою, що не влазить у два рядки',
+    });
+    const img = await request(app).get(`/api/og/games/${id}/week.png`).buffer(true);
+    expect(img.status).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(img.headers['set-cookie']).toBeUndefined();
+    const png = Buffer.from(img.body);
+    expect(png.readUInt32BE(16)).toBe(1080);
+    expect(png.readUInt32BE(20)).toBe(1350);
+    const adult = await insertGame({ ageRating: '18+' });
+    expect((await request(app).get(`/api/og/games/${adult}/week.png`)).status).toBe(404);
+    expect((await request(app).get('/api/og/games/abc/week.png')).status).toBe(404);
+  });
+
   it('unknown game → 404 noindex', async () => {
     const res = await request(app).get('/api/og/games/999999');
     expect(res.status).toBe(404);
