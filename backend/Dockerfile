@@ -24,6 +24,8 @@ COPY --from=build /app/shared/dist shared/dist
 COPY --from=build /app/backend/src backend/src
 # Шрифт картинок прев'ю (Fixel, OFL-1.1).
 COPY backend/assets backend/assets
+# Тексти сайту для сторінок пошукових ботів (/api/seo) — той самий файл, що й у фронтенду.
+COPY frontend/src/assets/i18n/uk.json frontend/src/assets/i18n/uk.json
 COPY backend/tsconfig.json backend/
 COPY tsconfig.base.json ./
 # Запасна версія (збірка без APP_VERSION): scripts/version.mjs читає VERSION.

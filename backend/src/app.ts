@@ -57,6 +57,7 @@ import type { HealthMonitor } from './health/monitor.js';
 import { gameNotesRouter, sessionNotesRouter } from './notes/notes.routes.js';
 import { notificationsRouter } from './notifications/notifications.routes.js';
 import { notificationPrefsRouter } from './notifications/prefs.routes.js';
+import { crawlerPagesRouter } from './seo/crawler-pages.js';
 import { ogImageRouter, ogRouter, seoRootRouter } from './seo/seo.routes.js';
 import { viewsRouter } from './views/views.routes.js';
 import { gameRatingsRouter, myRatingsRouter } from './ratings/ratings.routes.js';
@@ -144,6 +145,8 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(seoRootRouter(deps));
   // Картинка прев'ю гри: так само без cookie/CSRF/сесії (кешується), загальний ліміт.
   app.use(ogImageRouter(deps, limits.general));
+  // Готові сторінки для пошукових ботів (nginx скеровує їх сюди за user agent).
+  app.use('/api/seo', limits.general, crawlerPagesRouter(deps));
   // Публічний ICS-фід: без cookie/CSRF/сесії (секрет — у посиланні), під власними лімітами.
   app.use(calendarFeedPublicRouter(deps, { ip: limits.calFeedIp, token: limits.calFeedToken }));
   // Rate limiter — ДО парсерів тіла: клієнт поза лімітом не змусить розбирати 1 МБ.

@@ -122,7 +122,7 @@ location / {
 
 #### SEO і прев'ю посилань
 
-`/sitemap.xml` і `/robots.txt` віддає бекенд (без сесії; кеш 1 год) — проксіюйте їх на backend. Боти прев'ю посилань (Telegram, Discord, Facebook, Twitter, Slack, LinkedIn, WhatsApp) не виконують JS, тож для сторінок ігор і профілів їх варто перенаправляти на мінімальні HTML-документи з OG-метаданими (`/api/og/games/:id`, `/api/og/users/:publicId`, для сторінок спонсорів — `/api/og/sponsors` і `/api/og/sponsors-list` (список спонсорів `/sponsors/list`) з легкою прев'ю-картинкою `/assets/promo/nri-promo-og.jpg`, 1200×630). Googlebot рендерить JS і має отримувати SPA, тому в список ботів його не додавайте. Блоки нижче розмістіть **перед** `location /`; `map` — у контексті `http`:
+`/sitemap.xml` і `/robots.txt` віддає бекенд (без сесії; кеш 1 год) — проксіюйте їх на backend. Боти прев'ю посилань (Telegram, Discord, Facebook, Twitter, Slack, LinkedIn, WhatsApp) не виконують JS, тож для сторінок ігор і профілів їх варто перенаправляти на мінімальні HTML-документи з OG-метаданими (`/api/og/games/:id`, `/api/og/users/:publicId`, для сторінок спонсорів — `/api/og/sponsors` і `/api/og/sponsors-list` (список спонсорів `/sponsors/list`) з легкою прев'ю-картинкою `/assets/promo/nri-promo-og.jpg`, 1200×630). Пошукові боти (Googlebot, bingbot та інші) — окремим правилом на готові сторінки бекенду `/api/seo/…` (`/` → `/api/seo/home`, `/games/…` → `/api/seo/games/…`; див. `frontend/nginx.conf` і [cluster.md](docs/ops/cluster.md#превю-посилань-sitemap-robots)); у список ботів прев'ю їх не додавайте. Блоки нижче розмістіть **перед** `location /`; `map` — у контексті `http`:
 
 ```nginx
 map $http_user_agent $is_preview_bot {

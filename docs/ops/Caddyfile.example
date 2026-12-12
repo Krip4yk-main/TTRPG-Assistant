@@ -46,8 +46,33 @@ example.com {
 		reverse_proxy 127.0.0.1:3000
 	}
 
+	# Пошукові боти — готовий HTML від бекенду (/api/seo): той самий вміст, що бачать люди, без JS.
+	@crawlerHome {
+		path /
+		header_regexp User-Agent (?i)(Googlebot|bingbot|DuckDuckBot|Applebot|Qwantbot|Ecosia)
+	}
+	handle @crawlerHome {
+		rewrite * /api/seo/home
+		reverse_proxy 127.0.0.1:3000
+	}
+	@crawlerGame {
+		path_regexp cgame ^/games/(\d+)$
+		header_regexp User-Agent (?i)(Googlebot|bingbot|DuckDuckBot|Applebot|Qwantbot|Ecosia)
+	}
+	handle @crawlerGame {
+		rewrite * /api/seo/games/{re.cgame.1}
+		reverse_proxy 127.0.0.1:3000
+	}
+	@crawlerCollection {
+		path_regexp coll ^/games/(online|newcomers|oneshots|(system|city)/[a-z0-9-]+)$
+		header_regexp User-Agent (?i)(Googlebot|bingbot|DuckDuckBot|Applebot|Qwantbot|Ecosia)
+	}
+	handle @crawlerCollection {
+		rewrite * /api/seo/games/{re.coll.1}
+		reverse_proxy 127.0.0.1:3000
+	}
+
 	# Боти прев'ю посилань не виконують JS — для них мінімальні HTML з OG-метаданими.
-	# Googlebot сюди НЕ додавати: він рендерить SPA.
 	@botGame {
 		path_regexp game ^/games/(\d+)$
 		header_regexp User-Agent (?i)(TelegramBot|Discordbot|facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp)

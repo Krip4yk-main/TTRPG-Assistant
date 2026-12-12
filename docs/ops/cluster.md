@@ -115,7 +115,7 @@ backup: sha256:<64 hex>
 
 ### Прев'ю посилань, sitemap, robots
 
-Боти прев'ю (Telegram, Discord, Facebook, Twitter, Slack, LinkedIn, WhatsApp) не виконують JS: для сторінок ігор і профілів ingress має віддавати їм мінімальний HTML з OG-метаданими: `/games/<id>` → `/api/og/games/<id>`, `/users/<publicId>` → `/api/og/users/<publicId>`, сторінка спонсорів `/sponsors` → `/api/og/sponsors`, список спонсорів `/sponsors/list` → `/api/og/sponsors-list`. Googlebot отримує звичайний SPA. Готові правила для nginx (`map $http_user_agent`) — у [README, «SEO і прев'ю посилань»](../../README.md#seo-і-превю-посилань). `/sitemap.xml` і `/robots.txt` віддає бекенд (на беті — `Disallow: /`).
+Боти прев'ю (Telegram, Discord, Facebook, Twitter, Slack, LinkedIn, WhatsApp) не виконують JS: для сторінок ігор і профілів ingress має віддавати їм мінімальний HTML з OG-метаданими: `/games/<id>` → `/api/og/games/<id>`, `/users/<publicId>` → `/api/og/users/<publicId>`, сторінка спонсорів `/sponsors` → `/api/og/sponsors`, список спонсорів `/sponsors/list` → `/api/og/sponsors-list`. Пошукові боти (Googlebot, bingbot, DuckDuckBot, Applebot, Qwantbot, Ecosia) отримують готовий HTML від бекенду (`/api/seo/…`, див. нижче); решта відвідувачів — звичайний SPA. Готові правила для nginx (`map $http_user_agent`) — у [README, «SEO і прев'ю посилань»](../../README.md#seo-і-превю-посилань). `/sitemap.xml` і `/robots.txt` віддає бекенд (на беті — `Disallow: /`).
 
 У dev-кластері ingress, що розрізняє User-Agent, немає (зараз прев'ю не працює). Те саме робиться правилами Cloudflare → Rules → Transform Rules → Rewrite URL; маршрут тунелю `/api` веде на бекенд, змін у кластері не треба (**наживо не перевірено**). Умова в усіх — User-Agent містить одного з ботів, перелічених вище:
 
@@ -124,6 +124,15 @@ backup: sha256:<64 hex>
 | починається з `/games/` або `/users/` | динамічно `concat("/api/og", http.request.uri.path)` |
 | `/sponsors`                           | `/api/og/sponsors`                                   |
 | `/sponsors/list`                      | `/api/og/sponsors-list`                              |
+
+**Пошукові боти** — окремі правила (вище за правила прев'ю), умова — User-Agent містить `Googlebot`, `bingbot`, `DuckDuckBot`, `Applebot`, `Qwantbot` або `Ecosia`:
+
+| Шлях                    | Переписати на                                         |
+| ----------------------- | ----------------------------------------------------- |
+| `/` (рівно)             | `/api/seo/home`                                       |
+| починається з `/games/` | динамічно `concat("/api/seo", http.request.uri.path)` |
+
+Бекенд віддає готові сторінки гри (`/games/<id>`) і добірок (`/games/online`, `/games/newcomers`, `/games/oneshots`, `/games/city/<slug>`, `/games/system/<slug>`) з тим самим текстом, що бачать люди; інші адреси під `/games/` (`/games/new`, `/games/<id>/edit`) — 404, бо пошуковикам вони не потрібні. Перевірка: `curl -A Googlebot https://<сайт>/games/online` — у відповіді `<h1>` добірки й список ігор.
 
 ## Міграції
 
