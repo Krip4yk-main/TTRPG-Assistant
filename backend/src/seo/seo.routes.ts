@@ -393,7 +393,14 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
   // «Гра тижня» (1080×1350) для каналу й стрічки Instagram: кнопка на сторінці добірки в адмінці.
   router.get('/api/og/games/:id/week.png', limit, async (req, res) => {
     const id = gameId(req.params.id);
-    const view = Number.isSafeInteger(id) ? await openGameView(deps, id, new Date()) : null;
+    // Лише гра з публічних списків: приховану майстром із пошуку в добірки не беремо.
+    const [listed] = Number.isSafeInteger(id)
+      ? await deps.db
+          .select({ id: games.id })
+          .from(games)
+          .where(and(eq(games.id, id), listedGamePredicate(new Date())))
+      : [];
+    const view = listed ? await openGameView(deps, id, new Date()) : null;
     if (!view) {
       res.status(404).end();
       return;

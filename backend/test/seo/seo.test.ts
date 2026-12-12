@@ -375,6 +375,10 @@ describe('og previews', () => {
     const adult = await insertGame({ ageRating: '18+' });
     expect((await request(app).get(`/api/og/games/${adult}/week.png`)).status).toBe(404);
     expect((await request(app).get('/api/og/games/abc/week.png')).status).toBe(404);
+    // Приховану з пошуку гру в добірки не беремо — і картинки «Гра тижня» для неї немає.
+    const hidden = await insertGame({ unlisted: true });
+    expect((await request(app).get(`/api/og/games/${hidden}/week.png`)).status).toBe(404);
+    expect((await request(app).get(`/api/og/games/${hidden}/story.png`)).status).toBe(200);
   });
 
   it('unknown game → 404 noindex', async () => {

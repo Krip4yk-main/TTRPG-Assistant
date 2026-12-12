@@ -68,6 +68,21 @@ describe('weekly digest in the channel', () => {
 
   it('no games — nothing queued; with a game — one row per week, once', async () => {
     expect(await queueChannelDigest(deps, MONDAY)).toBe(false);
+    // Прихована майстром із пошуку гра добірку не створює.
+    const gm = await h.userWithAge(30, 'gm_hidden');
+    await h.createGame(
+      gm.cookie,
+      {
+        title: 'Для своїх',
+        kind: 'oneshot',
+        recurrence: 'none',
+        weekdays: [],
+        startsAt: new Date(MONDAY.getTime() + 86_400_000).toISOString(),
+        unlisted: true,
+      },
+      true,
+    );
+    expect(await queueChannelDigest(deps, MONDAY)).toBe(false);
     expect(await rows()).toEqual([]);
     await game('Ніч над Гаванню', new Date(MONDAY.getTime() + 86_400_000));
     expect(await queueChannelDigest(deps, new Date(MONDAY.getTime() - 3 * 3_600_000))).toBe(false);

@@ -72,6 +72,20 @@ describe('GET /api/admin/digest', () => {
       startsAt: inDays(3),
     });
 
+    // Прихована майстром із пошуку — не в добірці.
+    const hidden = await h.createGame(
+      gm.cookie,
+      {
+        title: 'Для своїх',
+        kind: 'oneshot',
+        recurrence: 'none',
+        weekdays: [],
+        startsAt: inDays(2),
+        unlisted: true,
+      },
+      true,
+    );
+
     const res = await h.call('get', '/api/admin/digest', await staff('admin'));
     expect(res.status).toBe(200);
     expect(res.body.count).toBe(1);
@@ -88,6 +102,7 @@ describe('GET /api/admin/digest', () => {
     }
     expect(lines.at(-1)).toBe(`Усі ігри: ${base}/games?utm_source=digest`);
     expect(res.body.games).toEqual([{ id: soon, title: 'Ніч над Гаванню' }]);
+    for (const id of [hidden]) expect(res.body.text).not.toContain(`/games/${id}?`);
   });
 
   it('немає ігор — так і пише', async () => {
