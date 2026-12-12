@@ -63,3 +63,4 @@ export * from './dice.js';
 export * from './dice-rules.js';
 export * from './support.js';
 export * from './landing.js';
+export * from './json-ld.js';

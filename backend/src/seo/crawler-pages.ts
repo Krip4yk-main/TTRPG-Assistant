@@ -7,7 +7,9 @@ import {
   isRestrictedGame,
   LANDING_CITIES,
   LANDING_FIXED,
+  gameEventLd,
   landingCity,
+  websiteLd,
   type PublicGameDto,
   type RestrictedGameDto,
   type SearchFiltersInput,
@@ -28,7 +30,8 @@ import { OG_HEIGHT, OG_WIDTH } from './og-image.js';
  * отримують звичайний застосунок. Тексти — з того самого `uk.json`, що й у фронтенду.
  */
 
-const PAGE_TTL_SEC = 300;
+/** Кеш готової сторінки: коротко, щоб модерація й закриття гри швидко доходили до пошуковиків. */
+const PAGE_TTL_SEC = 60;
 /** Скільки ігор показує добірка (як `LANDING_LIMIT` фронтенду). */
 const LANDING_LIMIT = 12;
 const SITE = 'НРІ Асистент';
@@ -51,6 +54,9 @@ function texts(): Dict {
   }
   return dict;
 }
+
+/** Тексти сайту на місці (інакше сторінки вийшли б порожніми — краще 503, ніж «тонкий» вміст). */
+export const textsReady = (): boolean => Object.keys(texts()).length > 0;
 
 /** Текст за ключем із підстановкою `{{name}}`; немає — порожньо. */
 export function t(key: string, params: Record<string, string | number> = {}): string {
@@ -77,8 +83,8 @@ const ld = (data: unknown) =>
 interface Page {
   title: string;
   description: string;
-  /** Шлях сторінки (канонічна адреса). */
-  path: string;
+  /** Шлях сторінки (канонічна адреса); `null` — без canonical (сторінка «немає»). */
+  path: string | null;
   body: string;
   jsonLd?: unknown[];
   image?: { url: string; alt: string };
@@ -86,18 +92,18 @@ interface Page {
 }
 
 function render(base: string, p: Page): string {
-  const url = `${base}${p.path}`;
+  const url = p.path === null ? null : `${base}${p.path}`;
   const head = [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${esc(p.title)}</title>`,
     `<meta name="description" content="${esc(p.description)}">`,
-    `<link rel="canonical" href="${esc(url)}">`,
+    ...(url ? [`<link rel="canonical" href="${esc(url)}">`] : []),
     `<meta property="og:site_name" content="${SITE}">`,
     '<meta property="og:type" content="website">',
     `<meta property="og:title" content="${esc(p.title)}">`,
     `<meta property="og:description" content="${esc(p.description)}">`,
-    `<meta property="og:url" content="${esc(url)}">`,
+    ...(url ? [`<meta property="og:url" content="${esc(url)}">`] : []),
     ...(p.image
       ? [
           `<meta property="og:image" content="${esc(p.image.url)}">`,
@@ -291,22 +297,14 @@ async function homePage(deps: AppDeps, base: string) {
 <p><a href="/games">${esc(t('landing.player.find'))}</a> · <a href="/newcomers">${esc(t('landing.player.firstTime'))}</a></p>
 ${items.length ? `<h2>${esc(t('collections.gamesHeading'))}</h2>\n${gamesList(items)}` : ''}
 ${otherCollections('')}`;
-  const description =
-    'НРІ Асистент — пошук настільних рольових ігор і організація своєї групи: спільний час, заявки, нагадування.';
+  // Той самий опис, що в `<meta name="description">` застосунку (frontend/src/index.html).
+  const description = 'НРІ Асистент — пошук настільних рольових ігор і організація своєї групи';
   return render(base, {
     title: `${SITE} — ${t('landing.title')}`,
     description,
     path: '',
     body,
-    jsonLd: [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'WebSite',
-        name: SITE,
-        url: base,
-        inLanguage: 'uk',
-      },
-    ],
+    jsonLd: [websiteLd(base)],
   });
 }
 
@@ -318,44 +316,6 @@ const paragraphs = (text: string) =>
     .filter(Boolean)
     .map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`)
     .join('\n');
-
-/** schema.org Event для відкритої гри (як `gameEventLd` фронтенду). */
-function eventLd(g: PublicGameDto, base: string) {
-  const url = `${base}/games/${g.id}`;
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Event',
-    name: g.title,
-    url,
-    ...(g.nextSessionAt ? { startDate: g.nextSessionAt } : {}),
-    eventStatus: 'https://schema.org/EventScheduled',
-    eventAttendanceMode:
-      g.format === 'online'
-        ? 'https://schema.org/OnlineEventAttendanceMode'
-        : 'https://schema.org/OfflineEventAttendanceMode',
-    location:
-      g.format === 'online'
-        ? { '@type': 'VirtualLocation', url }
-        : {
-            '@type': 'Place',
-            name: g.city ?? 'Україна',
-            address: {
-              '@type': 'PostalAddress',
-              addressLocality: g.city ?? '',
-              addressCountry: 'UA',
-            },
-          },
-    ...(g.description ? { description: g.description.slice(0, 500) } : {}),
-    organizer: { '@type': 'Person', name: g.gm.nickname ?? 'Майстер' },
-    offers: {
-      '@type': 'Offer',
-      url,
-      price: g.priceUah ?? 0,
-      priceCurrency: 'UAH',
-      availability: g.freeSlots > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
-    },
-  };
-}
 
 /**
  * Сторінка гри: повна — лише відкрита, не вікова й не прихована з пошуку; інша наявна — порожня з
@@ -387,6 +347,8 @@ async function gamePage(deps: AppDeps, base: string, id: number): Promise<string
   }
   const g = view as PublicGameDto;
   const { card, hash } = cardOf(g, base);
+  const recruiting = g.status === 'recruiting' || (g.status === 'started' && g.showWhenFull);
+  const event = recruiting ? gameEventLd(g, base) : null;
   const gmLink = g.gm.nickname
     ? `<a href="/users/${esc(g.gm.publicId)}">${esc(g.gm.nickname)}</a>`
     : 'Майстер';
@@ -396,7 +358,6 @@ async function gamePage(deps: AppDeps, base: string, id: number): Promise<string
 <p>${card.chips.map(esc).join(' · ')}</p>
 <p>Майстер: ${gmLink}</p>
 ${g.description ? `<h2>Про гру</h2>\n${paragraphs(g.description)}` : ''}
-<p>Заявку подаєте на цій сторінці після входу на сайт.</p>
 </article>
 <p><a href="/games">${esc(t('titles.games'))}</a></p>`;
   const lead = [card.facts.join(', '), g.description.replace(/\s+/g, ' ').trim()]
@@ -407,7 +368,8 @@ ${g.description ? `<h2>Про гру</h2>\n${paragraphs(g.description)}` : ''}
     description: lead.length > 200 ? `${lead.slice(0, 199).trimEnd()}…` : lead,
     path: `/games/${g.id}`,
     body,
-    jsonLd: [eventLd(g, base)],
+    // Event — як у застосунку: лише поки набір триває й відома найближча сесія.
+    ...(event ? { jsonLd: [event] } : {}),
     image: {
       url: `${base}/api/og/games/${g.id}/image.png?v=${hash}`,
       alt: `Оголошення про набір гравців: ${g.title}`,
@@ -431,6 +393,10 @@ export function crawlerPagesRouter(deps: AppDeps): Router {
     key: string,
     make: () => Promise<string | null>,
   ) => {
+    if (!textsReady()) {
+      res.status(503).set('Retry-After', '600').type('text/plain').send('Service unavailable');
+      return;
+    }
     const cacheKey = `seo:page:v1:${key}`;
     let html = await deps.redis.get(cacheKey).catch(() => null);
     if (!html) {
@@ -445,14 +411,19 @@ export function crawlerPagesRouter(deps: AppDeps): Router {
           render(base, {
             title: `Сторінку не знайдено — ${SITE}`,
             description: '',
-            path: '/games',
+            path: null,
             body: `<h1>Сторінку не знайдено</h1>\n<p><a href="/games">${esc(t('titles.games'))}</a></p>`,
             noindex: true,
           }),
         );
       return;
     }
-    res.set('Cache-Control', `public, max-age=${PAGE_TTL_SEC}`).type('html').send(html);
+    // Та сама адреса людям віддає застосунок: спільні кеші (Cloudflare, проксі) цю сторінку не
+    // зберігають, щоб людина не отримала сторінку бота, а бот — застосунок.
+    res
+      .set({ 'Cache-Control': `private, max-age=${PAGE_TTL_SEC}`, Vary: 'User-Agent' })
+      .type('html')
+      .send(html);
   };
 
   router.get('/home', (_req, res) => send(res, 'home', () => homePage(deps, base)));
@@ -472,7 +443,7 @@ export function crawlerPagesRouter(deps: AppDeps): Router {
       return;
     }
     const id = /^\d{1,15}$/.test(a) ? Number(a) : NaN;
-    await send(res, `g:${a}`, async () =>
+    await send(res, `g:${Number.isSafeInteger(id) ? id : 'x'}`, async () =>
       Number.isSafeInteger(id) ? gamePage(deps, base, id) : null,
     );
   });
@@ -480,10 +451,11 @@ export function crawlerPagesRouter(deps: AppDeps): Router {
   router.get('/games/:kind/:slug', async (req, res) => {
     const kind = String(req.params.kind);
     const slug = String(req.params.slug);
-    const c = kind === 'city' || kind === 'system' ? await collectionOf(deps, kind, slug) : null;
-    await send(res, `c:${kind}:${slug}`, async () =>
-      c ? collectionPage(deps, base, `/games/${kind}/${slug}`, c) : null,
-    );
+    const known = (kind === 'city' || kind === 'system') && /^[a-z0-9-]{1,80}$/.test(slug);
+    await send(res, `c:${known ? `${kind}:${slug}` : 'x'}`, async () => {
+      const c = known ? await collectionOf(deps, kind, slug) : null;
+      return c ? collectionPage(deps, base, `/games/${kind}/${slug}`, c) : null;
+    });
   });
 
   return router;

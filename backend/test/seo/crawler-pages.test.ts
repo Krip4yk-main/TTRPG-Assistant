@@ -65,6 +65,34 @@ describe('pages for search crawlers', () => {
       new RegExp(`og:image" content="https://nri.example/api/og/games/${id}/image.png\\?v=`),
     );
     expect(res.text).not.toContain('noindex');
+    expect(res.text).not.toContain('Заявку подаєте');
+  });
+
+  it('Event JSON-LD — as in the app: recruiting with a known next session; a started game without «show when full» — none', async () => {
+    const id = await game();
+    const ld = (html: string) =>
+      [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(
+        (m) => JSON.parse(m[1]!) as { '@type': string; startDate?: string; endDate?: string },
+      );
+    const [event] = ld((await get(`/games/${id}`)).text);
+    expect(event).toMatchObject({ '@type': 'Event' });
+    expect(event!.startDate).toBeDefined();
+    expect(event!.endDate).toBeDefined();
+    await db.update(games).set({ status: 'started', showWhenFull: false }).where(eq(games.id, id));
+    await redis.flushdb();
+    const started = await get(`/games/${id}`);
+    expect(started.status).toBe(200);
+    expect(ld(started.text)).toEqual([]);
+  });
+
+  it('a page that does not exist: 404 without canonical; leading zeros share one cache entry', async () => {
+    const res = await get('/games/999999');
+    expect(res.status).toBe(404);
+    expect(res.text).not.toContain('rel="canonical"');
+    const id = await game();
+    await get(`/games/${id}`);
+    await get(`/games/00${id}`);
+    expect((await redis.keys('seo:page:v1:g:*')).length).toBe(1);
   });
 
   it('hidden, age-restricted, draft — no details, noindex; unknown — 404', async () => {
@@ -109,11 +137,11 @@ describe('pages for search crawlers', () => {
     const [s] = await db.select().from(gameSystems).limit(1);
     const sys = await get(`/games/system/${s!.slug}`);
     expect(sys.status).toBe(200);
-    expect(sys.text).toContain(s!.name);
+    expect(sys.text).toContain(s!.name.replace(/&/g, '&amp;'));
     expect((await get('/games/system/no-such-system')).status).toBe(404);
   });
 
-  it('home: what the site is, both audiences, the nearest games; cached for 5 minutes', async () => {
+  it('home: what the site is, both audiences, the nearest games; cached for a minute, not in shared caches', async () => {
     const id = await game();
     const res = await get('/home');
     expect(res.status).toBe(200);
@@ -121,7 +149,9 @@ describe('pages for search crawlers', () => {
     expect(res.text).toContain(t('landing.gm.title'));
     expect(res.text).toContain(t('landing.player.title'));
     expect(res.text).toContain(`/games/${id}"`);
-    expect(res.headers['cache-control']).toBe('public, max-age=300');
+    // Та сама адреса людям — застосунок: спільні кеші сторінку бота не зберігають.
+    expect(res.headers['cache-control']).toBe('private, max-age=60');
+    expect(res.headers['vary']).toMatch(/User-Agent/);
     await db.update(games).set({ title: 'Інша назва' }).where(eq(games.id, id));
     expect((await get('/home')).text).not.toContain('Інша назва');
   });
