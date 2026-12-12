@@ -30,6 +30,10 @@ Rewrite URL з [cluster.md](cluster.md#превю-посилань-sitemap-robot
 веде на бекенд.
 Плюс «Always Use HTTPS».
 
+**Кеш статики.** Файли з хешем у назві (`.js`, `.css`, шрифти, зокрема тексти сайту — вони теж чанк) Cloudflare кешує на рік,
+а nginx віддає стисненими. JSON Cloudflare сам не кешує, тому нічого важкого, потрібного для першого екрана, не кладемо
+в `.json`. Радимо Caching → Tiered Cache → Smart: після релізу файл береться із сервера раз, а не для кожного дата-центру.
+
 **Мережі**: внутрішні `entry` (cloudflared → backend, frontend), `botnet`, `db`, `cache`; кожному, хто ходить
 назовні, — свій вихід (`backend-out`, `bot-out`, `backup-out`, `cloudflared-out`). У mysql, redis і frontend виходу
 немає. Кожен контейнер: корінь лише для читання, без capabilities, ліміти пам'яті, CPU й процесів.

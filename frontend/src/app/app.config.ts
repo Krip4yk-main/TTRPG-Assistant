@@ -7,12 +7,12 @@ import {
 import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
-import { provideTranslateService } from '@ngx-translate/core';
-import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
+import { provideTranslateLoader, provideTranslateService } from '@ngx-translate/core';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/api/auth.interceptor';
 import { AuthStore } from './core/auth/auth.store';
 import { PublicConfigStore } from './core/config/public-config.store';
+import { BundledTranslationsLoader } from './core/i18n/translations-loader';
 import { TranslatedTitleStrategy } from './core/i18n/translated-title.strategy';
 import { ViewModeRouting } from './core/view-mode/view-mode-routing';
 import { ScrollOnNavigate } from './core/navigation/scroll-on-navigate';
@@ -33,7 +33,7 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([authInterceptor]),
     ),
     provideTranslateService({
-      loader: provideTranslateHttpLoader({ prefix: '/assets/i18n/', suffix: '.json' }),
+      loader: provideTranslateLoader(BundledTranslationsLoader),
       fallbackLang: 'uk',
       lang: 'uk',
     }),
