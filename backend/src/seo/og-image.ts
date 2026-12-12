@@ -180,7 +180,32 @@ export const chipWidth = (s: string): number => textWidth(s, CHIP_FONT) + 44;
 const OG_TEXT_PX = 960;
 
 /** SVG картки 1200×630: дерев'яна дошка, приколотий пергамент, підпис сайту внизу. */
-export function gameCardSvg(card: GameCard, siteHost: string): string {
+/** Обкладинка гри для фону (тип і base64). */
+export interface CoverData {
+  mime: string;
+  base64: string;
+}
+
+/** Затемнення обкладинки: світлий надпис поверх будь-якої картинки лишається читабельним. */
+const COVER_SHADE = 0.62;
+
+/**
+ * Тло картки: дерев'яна дошка або обкладинка гри на всю площу (обрізана під формат) під темною
+ * вуаллю. Текст оголошення лежить на непрозорому папірці, тож від обкладинки не залежить.
+ */
+export function backdrop(w: number, h: number, cover?: CoverData | null): string {
+  const wood = `<rect width="${w}" height="${h}" fill="url(#wood)"/>`;
+  if (!cover) return wood;
+  return `${wood}<image href="data:${cover.mime};base64,${cover.base64}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/><rect width="${w}" height="${h}" fill="${WOOD_DARK}" opacity="${COVER_SHADE}"/>`;
+}
+
+/** Обведення світлого надпису поверх обкладинки (над деревом — без нього). */
+export const halo = (cover?: CoverData | null): string =>
+  cover
+    ? ` stroke="${WOOD_DARK}" stroke-width="6" stroke-linejoin="round" paint-order="stroke"`
+    : '';
+
+export function gameCardSvg(card: GameCard, siteHost: string, cover?: CoverData | null): string {
   const big: Font = { family: 'Fixel Display', weight: 700, size: 66 };
   const oneLine = fitLines(card.title, OG_TEXT_PX, big, 1);
   const titleFont: Font = oneLine[0] === card.title ? big : { ...big, size: 58 };
@@ -216,7 +241,7 @@ export function gameCardSvg(card: GameCard, siteHost: string): string {
     .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}">
 ${QB_DEFS}
-<rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="url(#wood)"/>
+${backdrop(OG_WIDTH, OG_HEIGHT, cover)}
 <g transform="rotate(-0.8 600 300)">
 <rect x="70" y="52" width="1060" height="512" rx="6" fill="#000" opacity=".35" transform="translate(8 10)"/>
 <rect x="70" y="52" width="1060" height="512" rx="6" fill="url(#paper)"/>
@@ -228,8 +253,8 @@ ${chips}
 </g>
 <circle cx="600" cy="62" r="15" fill="#000" opacity=".35" transform="translate(3 4)"/>
 <circle cx="600" cy="62" r="15" fill="url(#pin)"/>
-<text x="76" y="606" font-family="Fixel Text" font-weight="600" font-size="26" fill="${CREAM}">НРІ Асистент</text>
-<text x="1124" y="606" text-anchor="end" font-family="Fixel Text" font-size="26" fill="${BRASS_LIGHT}">${escapeXml(siteHost)}</text>
+<text x="76" y="606" font-family="Fixel Text" font-weight="600" font-size="26" fill="${CREAM}"${halo(cover)}>НРІ Асистент</text>
+<text x="1124" y="606" text-anchor="end" font-family="Fixel Text" font-size="26" fill="${BRASS_LIGHT}"${halo(cover)}>${escapeXml(siteHost)}</text>
 </svg>`;
 }
 

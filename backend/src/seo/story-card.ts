@@ -1,5 +1,8 @@
 import {
+  backdrop,
+  type CoverData,
   escapeXml,
+  halo,
   fitLines,
   type Font,
   type GameCard,
@@ -53,16 +56,32 @@ const WEEK_GAME: BoardLayout = {
  * великим планом на вертикальній дошці. Верх і низ лишаються вільними під інтерфейс сторіз
  * (≈250 px зверху й знизу), тож важливе — посередині.
  */
-export function gameStorySvg(card: GameCard, siteHost: string, gamePath: string): string {
-  return gameBoardSvg(card, siteHost, gamePath, STORY);
+export function gameStorySvg(
+  card: GameCard,
+  siteHost: string,
+  gamePath: string,
+  cover?: CoverData | null,
+): string {
+  return gameBoardSvg(card, siteHost, gamePath, STORY, cover);
 }
 
 /** «Гра тижня» (1080×1350) для каналу й Instagram: та сама дошка, що й сторіз, нижча. */
-export function weekGameSvg(card: GameCard, siteHost: string, gamePath: string): string {
-  return gameBoardSvg(card, siteHost, gamePath, WEEK_GAME);
+export function weekGameSvg(
+  card: GameCard,
+  siteHost: string,
+  gamePath: string,
+  cover?: CoverData | null,
+): string {
+  return gameBoardSvg(card, siteHost, gamePath, WEEK_GAME, cover);
 }
 
-function gameBoardSvg(card: GameCard, siteHost: string, gamePath: string, L: BoardLayout): string {
+function gameBoardSvg(
+  card: GameCard,
+  siteHost: string,
+  gamePath: string,
+  L: BoardLayout,
+  cover?: CoverData | null,
+): string {
   const noteX = 90;
   const noteW = STORY_WIDTH - noteX * 2;
   const textPx = noteW - 120;
@@ -115,9 +134,9 @@ function gameBoardSvg(card: GameCard, siteHost: string, gamePath: string, L: Boa
   const dy = Math.max(0, Math.round((H - noteH) / 2 - 30 - top));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${STORY_WIDTH}" height="${H}" viewBox="0 0 ${STORY_WIDTH} ${H}">
 ${QB_DEFS}
-<rect width="${STORY_WIDTH}" height="${H}" fill="url(#wood)"/>
-<text x="${STORY_WIDTH / 2}" y="${L.headingY}" text-anchor="middle" font-family="Fixel Display" font-weight="700" font-size="64" fill="${QB.cream}">${escapeXml(L.heading)}</text>
-<text x="${STORY_WIDTH / 2}" y="${L.headingY + 65}" text-anchor="middle" font-family="Fixel Text" font-size="36" fill="${QB.brassLight}">${escapeXml(L.sub)}</text>
+${backdrop(STORY_WIDTH, H, cover)}
+<text x="${STORY_WIDTH / 2}" y="${L.headingY}" text-anchor="middle" font-family="Fixel Display" font-weight="700" font-size="64" fill="${QB.cream}"${halo(cover)}>${escapeXml(L.heading)}</text>
+<text x="${STORY_WIDTH / 2}" y="${L.headingY + 65}" text-anchor="middle" font-family="Fixel Text" font-size="36" fill="${QB.brassLight}"${halo(cover)}>${escapeXml(L.sub)}</text>
 <g transform="translate(0 ${dy})">
 <g transform="rotate(-1 ${STORY_WIDTH / 2} ${top + noteH / 2})">
 <rect x="${noteX + 10}" y="${top + 14}" width="${noteW}" height="${noteH}" rx="8" fill="#000" opacity=".35"/>
@@ -130,7 +149,7 @@ ${chips}
 <circle cx="${STORY_WIDTH / 2 + 4}" cy="${top + 16}" r="22" fill="#000" opacity=".35"/>
 <circle cx="${STORY_WIDTH / 2}" cy="${top + 10}" r="22" fill="url(#pin)"/>
 </g>
-<text x="${STORY_WIDTH / 2}" y="${H - L.footer}" text-anchor="middle" font-family="Fixel Text" font-weight="600" font-size="40" fill="${QB.cream}">Деталі й заявка — на сайті</text>
-<text x="${STORY_WIDTH / 2}" y="${H - L.footer + 60}" text-anchor="middle" font-family="Fixel Text" font-size="40" fill="${QB.brassLight}">${escapeXml(siteHost + gamePath)}</text>
+<text x="${STORY_WIDTH / 2}" y="${H - L.footer}" text-anchor="middle" font-family="Fixel Text" font-weight="600" font-size="40" fill="${QB.cream}"${halo(cover)}>Деталі й заявка — на сайті</text>
+<text x="${STORY_WIDTH / 2}" y="${H - L.footer + 60}" text-anchor="middle" font-family="Fixel Text" font-size="40" fill="${QB.brassLight}"${halo(cover)}>${escapeXml(siteHost + gamePath)}</text>
 </svg>`;
 }

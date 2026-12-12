@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { NEWCOMERS_PATHS } from '../../src/seo/seo.routes.js';
+import { renderPng } from '../../src/seo/og-image.js';
 import { games, gameSystems, genres, sponsors, userProfiles } from '../../src/db/schema/index.js';
 import { closeDeps, createUser, resetDb, testDeps } from '../helpers.js';
 import { bornYearsAgo } from '../games/fixtures.js';
@@ -231,7 +232,6 @@ describe('og previews', () => {
     expect(res.text).toContain('og:type" content="website"');
     expect(res.text).toContain('twitter:card');
     expect(res.text).toContain('og:description');
-    expect(res.text).toContain('&quot;2&quot;');
     expect(res.text).not.toContain('noindex');
   });
 
@@ -296,11 +296,42 @@ describe('og previews', () => {
     expect((await request(app).get(`/api/og/games/${id}/story.png`)).status).toBe(200);
   });
 
-  it('a cover still wins over the generated card', async () => {
-    const id = await insertGame({ coverUrl: 'https://img.example/c.png' });
-    const res = await request(app).get(`/api/og/games/${id}`);
-    expect(res.text).toContain('og:image" content="https://img.example/c.png"');
-    expect(res.text).not.toContain('image.png');
+  it('a cover is the backdrop of the card: always our card in og tags; a failed cover — plain card, cached briefly', async () => {
+    const tiny = renderPng(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#3a7"/></svg>',
+    ).toString('base64');
+    const asked: string[] = [];
+    let ok = true;
+    const coverApp = createApp({
+      ...deps,
+      env: { ...deps.env, DEPLOY_ENV: 'prod', PUBLIC_BASE_URL: 'https://nri.example/' },
+      coverLoader: async (url) => {
+        asked.push(url);
+        return ok ? { mime: 'image/png', base64: tiny } : null;
+      },
+    });
+    const id = await insertGame({ title: 'З обкладинкою', coverUrl: 'https://img.example/c.png' });
+    const meta = await request(coverApp).get(`/api/og/games/${id}`);
+    expect(meta.text).toMatch(
+      new RegExp(`og:image" content="[^"]*/api/og/games/${id}/image\\.png\\?v=[0-9a-f]{16}"`),
+    );
+    expect(meta.text).not.toContain('img.example');
+    for (const kind of ['image', 'story', 'week']) {
+      const img = await request(coverApp).get(`/api/og/games/${id}/${kind}.png`).buffer(true);
+      expect(img.status).toBe(200);
+      expect(Buffer.from(img.body).subarray(1, 4).toString()).toBe('PNG');
+    }
+    expect(asked).toEqual(Array(3).fill('https://img.example/c.png'));
+    // Повтор — з кешу, без нового завантаження.
+    await request(coverApp).get(`/api/og/games/${id}/image.png`);
+    expect(asked).toHaveLength(3);
+
+    await redis.flushdb();
+    ok = false;
+    const plain = await request(coverApp).get(`/api/og/games/${id}/image.png`).buffer(true);
+    expect(plain.status).toBe(200);
+    const [key] = await redis.keys('og:img:v1:*');
+    expect(await redis.ttl(key!)).toBeLessThanOrEqual(600);
   });
 
   it('no card image for 18+, drafts, cancelled, unknown or malformed ids', async () => {

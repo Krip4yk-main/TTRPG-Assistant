@@ -21,6 +21,7 @@ import { getTimePoll } from '../time-polls/time-polls.js';
 import { AppError } from '../http/errors.js';
 import { truncateDescription } from './excerpt.js';
 import {
+  type CoverData,
   type GameCard,
   gameCard,
   gameCardSvg,
@@ -30,6 +31,7 @@ import {
 } from './og-image.js';
 import { SITE_CARD_TEXT, SITE_CARDS, type SiteCardKind, siteCardPng } from './site-card.js';
 import { SITEMAP_KEY } from './sitemap-cache.js';
+import { defaultCoverLoader } from './cover-image.js';
 import { gameStorySvg, weekGameSvg } from './story-card.js';
 
 const SITE_NAME = 'НРІ Асистент';
@@ -259,6 +261,8 @@ export function seoRootRouter(deps: AppDeps): Router {
 const NO_CATALOG_REFS = { contentWarningIds: [], lineWarningIds: [], veilWarningIds: [] };
 /** Готовий PNG картки гри в Redis: ключ — хеш SVG, тож зміна гри (і місць) дає нову картинку. */
 const OG_IMAGE_TTL_SEC = 86_400;
+/** Обкладинка не завантажилася — картка без неї тримається в кеші лише стільки. */
+const COVER_RETRY_TTL_SEC = 600;
 const ogImageKey = (hash: string) => `og:img:v1:${hash}`;
 
 /** Публічний вид гри, що набирає, для картинки прев'ю; інакше `null` (вікова, закрита, прихована). */
@@ -282,8 +286,9 @@ async function openGameView(deps: AppDeps, id: number, now: Date): Promise<Publi
 function cardOf(view: PublicGameDto, base: string): { card: GameCard; host: string; hash: string } {
   const card = gameCard(view);
   const host = new URL(base).host;
+  // Обкладинка — тло картки: нова обкладинка дає нову картинку.
   const hash = createHash('sha256')
-    .update(JSON.stringify([card, host, view.id]))
+    .update(JSON.stringify([card, host, view.id, view.coverUrl ?? null]))
     .digest('hex')
     .slice(0, 16);
   return { card, host, hash };
@@ -363,6 +368,33 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
     }
     return png;
   };
+  /**
+   * Картинка гри з кешу або щойно намальована з обкладинкою як тлом. Обкладинку не вдалося
+   * завантажити чи намалювати — картка на дошці, у кеші ненадовго (спробувати знову згодом).
+   */
+  const gamePng = async (
+    kind: string,
+    view: PublicGameDto,
+    draw: (card: GameCard, host: string, cover: CoverData | null) => string,
+  ): Promise<Buffer> => {
+    const { card, host, hash } = cardOf(view, base);
+    const key = ogImageKey(`${kind}:${hash}`);
+    const hit = await deps.redis.getBuffer(key);
+    if (hit) return hit;
+    let cover = view.coverUrl
+      ? await (deps.coverLoader ?? defaultCoverLoader)(view.coverUrl)
+      : null;
+    let png: Buffer;
+    try {
+      png = renderPng(draw(card, host, cover));
+    } catch {
+      cover = null;
+      png = renderPng(draw(card, host, null));
+    }
+    const ttl = view.coverUrl && !cover ? COVER_RETRY_TTL_SEC : OG_IMAGE_TTL_SEC;
+    await deps.redis.set(key, png, 'EX', ttl);
+    return png;
+  };
   const gameId = (raw: unknown): number => (/^\d{1,15}$/.test(String(raw)) ? Number(raw) : NaN);
 
   router.get('/api/og/games/:id/image.png', limit, async (req, res) => {
@@ -372,8 +404,7 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
       res.status(404).end();
       return;
     }
-    const { card, host, hash } = cardOf(view, base);
-    const png = await cachedPng('og', hash, () => gameCardSvg(card, host));
+    const png = await gamePng('og', view, (card, host, cover) => gameCardSvg(card, host, cover));
     res.set('Cache-Control', CACHE).type('png').send(png);
   });
 
@@ -385,8 +416,9 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
       res.status(404).end();
       return;
     }
-    const { card, host, hash } = cardOf(view, base);
-    const png = await cachedPng('story', hash, () => gameStorySvg(card, host, `/games/${view.id}`));
+    const png = await gamePng('story', view, (card, host, cover) =>
+      gameStorySvg(card, host, `/games/${view.id}`, cover),
+    );
     res.set('Cache-Control', CACHE).type('png').send(png);
   });
 
@@ -405,8 +437,9 @@ export function ogImageRouter(deps: AppDeps, limit: RequestHandler): Router {
       res.status(404).end();
       return;
     }
-    const { card, host, hash } = cardOf(view, base);
-    const png = await cachedPng('week', hash, () => weekGameSvg(card, host, `/games/${view.id}`));
+    const png = await gamePng('week', view, (card, host, cover) =>
+      weekGameSvg(card, host, `/games/${view.id}`, cover),
+    );
     res.set('Cache-Control', CACHE).type('png').send(png);
   });
 
@@ -563,8 +596,8 @@ export function ogRouter(deps: AppDeps): Router {
       sendHtml(res, neutral(`${base}/games/${g.id}`));
       return;
     }
-    // Обкладинка майстра — як і раніше; без неї — згенерована картка гри.
-    const view = g.coverUrl ? null : await openGameView(deps, g.id, new Date());
+    // Завжди наша картка гри; обкладинка майстра (якщо є) — її тло.
+    const view = await openGameView(deps, g.id, new Date());
     const card = view ? cardOf(view, base) : null;
     sendHtml(
       res,
@@ -580,7 +613,9 @@ export function ogRouter(deps: AppDeps): Router {
               imageHeight: OG_HEIGHT,
               imageAlt: `Оголошення про набір гравців: ${g.title}`,
             }
-          : { image: g.coverUrl }),
+          : g.coverUrl
+            ? { image: g.coverUrl }
+            : {}),
         // «Мертва» чи прихована з пошуку гра: прев'ю посилання лишається, але без індексації.
         noindex: g.deadAt !== null || g.unlisted,
       }),

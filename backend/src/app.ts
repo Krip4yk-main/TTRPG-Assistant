@@ -50,6 +50,7 @@ import { gameSchedulingRouter, pollsRouter } from './scheduling/scheduling.route
 import { calendarImportRouter } from './scheduling/ical/calendar-import.routes.js';
 import type { IcsFetcher } from './scheduling/ical/fetch.js';
 import type { IcsParser } from './scheduling/ical/parse-runner.js';
+import type { CoverLoader } from './seo/cover-image.js';
 import type { ImageUrlChecker } from './http/image-url.js';
 import type { HealthProbes } from './health/poller.js';
 import type { HealthMonitor } from './health/monitor.js';
@@ -104,6 +105,8 @@ export type AppDeps = {
   icsParser?: IcsParser;
   /** DI для тестів: перевірка посилань на картинки (за замовчуванням — безпечна реальна). */
   imageUrlChecker?: ImageUrlChecker;
+  /** DI для тестів: обкладинка гри для фону картки прев'ю (за замовчуванням — безпечна реальна). */
+  coverLoader?: CoverLoader;
   /** DI для тестів: мережа й TLS перевірок здоров'я сервісів (План 25). */
   healthProbes?: HealthProbes;
   /** Монітор змін стану сервісів (План 25): тригери позачергових перевірок; відсутній у тестах. */
