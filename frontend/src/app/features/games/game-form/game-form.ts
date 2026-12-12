@@ -327,6 +327,8 @@ function dateFromStored(x: unknown): Date | null | undefined {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GameForm {
+  /** Способи отримати посилання на обкладинку в підказці під полем. */
+  protected readonly coverHelpWays = ['imgur', 'dropbox', 'own'] as const;
   private readonly document = inject(DOCUMENT);
   private readonly api = inject(GamesApi);
   private readonly catalogStore = inject(CatalogStore);

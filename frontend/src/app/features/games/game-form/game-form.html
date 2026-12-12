@@ -152,6 +152,20 @@
           @if (apiError('coverUrl'); as key) {
             <p class="field-error" role="alert">{{ key | translate }}</p>
           }
+          <details class="cover-help">
+            <summary>{{ 'games.form.coverHelp.title' | translate }}</summary>
+            <p>{{ 'games.form.coverHelp.what' | translate }}</p>
+            <ul>
+              @for (k of coverHelpWays; track k) {
+                <li [attr.data-way]="k">
+                  <strong>{{ 'games.form.coverHelp.ways.' + k + '.name' | translate }}</strong>
+                  {{ 'games.form.coverHelp.ways.' + k + '.how' | translate }}
+                </li>
+              }
+            </ul>
+            <p>{{ 'games.form.coverHelp.check' | translate }}</p>
+            <p class="nri-muted">{{ 'games.form.coverHelp.not' | translate }}</p>
+          </details>
         </div>
 
         @if (designsKnown()) {

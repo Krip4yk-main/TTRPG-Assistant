@@ -206,3 +206,28 @@ mat-radio-group {
   margin: 0;
   font-weight: 600;
 }
+
+// Підказка «Де взяти посилання на картинку»: згорнута, під полем обкладинки.
+.cover-help {
+  margin-top: var(--nri-space-xs);
+  font-size: 0.95em;
+
+  summary {
+    cursor: pointer;
+    color: var(--nri-primary-text);
+    font-weight: 600;
+  }
+
+  p {
+    margin: var(--nri-space-xs) 0 0;
+  }
+
+  ul {
+    margin: var(--nri-space-xs) 0 0;
+    padding-left: var(--nri-space-lg);
+  }
+
+  li + li {
+    margin-top: var(--nri-space-xs);
+  }
+}

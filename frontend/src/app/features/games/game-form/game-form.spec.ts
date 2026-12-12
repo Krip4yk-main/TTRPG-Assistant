@@ -232,6 +232,20 @@ describe('GameForm', () => {
     vi.restoreAllMocks();
   });
 
+  it('cover: a folded guide where to host a picture — three ways, a check and what does not work', async () => {
+    await setup();
+    const help = q<HTMLDetailsElement>('details.cover-help');
+    expect(help.open).toBe(false);
+    expect(help.querySelector('summary')!.textContent).toContain('games.form.coverHelp.title');
+    expect([...help.querySelectorAll('li')].map((li) => li.dataset['way'])).toEqual([
+      'imgur',
+      'dropbox',
+      'own',
+    ]);
+    expect(help.textContent).toContain('games.form.coverHelp.check');
+    expect(help.textContent).toContain('games.form.coverHelp.not');
+  });
+
   it('weekdays: one row of seven equal segments on narrow screens (layout hook)', async () => {
     await setup(5, game({ id: 5, recurrence: 'weekly', weekdays: [1] }));
     const group = q<HTMLElement>('mat-button-toggle-group[formcontrolname="weekdays"]');
