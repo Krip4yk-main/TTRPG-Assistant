@@ -91,6 +91,8 @@ const REASONS: Record<string, 'taken' | 'expired' | 'banned' | 'already'> = {
 const themeOf = (data: { theme?: unknown }): { theme?: string } =>
   typeof data.theme === 'string' ? { theme: data.theme } : {};
 
+/** Таймаут видачі дописів каналу, мс (лок видачі на бекенді — 4 хв). */
+const CLAIM_TIMEOUT_MS = 30_000;
 /** Таймаут запиту оголошень (inline-режим, /games), мс. */
 const INLINE_TIMEOUT_MS = 3_000;
 
@@ -101,12 +103,12 @@ export function createBackendClient(
   timeoutMs = 10_000,
 ): BackendClient {
   const base = baseUrl.replace(/\/+$/, '');
-  const post = async (path: string, body: unknown): Promise<Response> => {
+  const post = async (path: string, body: unknown, ms = timeoutMs): Promise<Response> => {
     const res = await fetchImpl(`${base}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-internal-key': apiKey },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(ms),
     });
     if (!res.ok) throw new BackendError(res.status);
     return res;
@@ -156,7 +158,8 @@ export function createBackendClient(
       await post(`/telegram/outbox/${id}/failed`, input);
     },
     async claimChannel(limit) {
-      const res = await post('/telegram/channel/claim', { limit });
+      // Бекенд малює картки дописів (і чекає обкладинок) — довше за звичайний запит.
+      const res = await post('/telegram/channel/claim', { limit }, CLAIM_TIMEOUT_MS);
       const data = (await res.json()) as { items?: ChannelPostItem[] };
       return Array.isArray(data.items) ? data.items : [];
     },

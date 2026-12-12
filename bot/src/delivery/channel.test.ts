@@ -97,7 +97,6 @@ describe('channelOnce', () => {
     expect(client.channelSent).toHaveBeenCalledWith(1, {
       action: 'send',
       messageId: 77,
-      kind: 'text',
     });
     expect(client.channelFailed).not.toHaveBeenCalled();
   });
@@ -217,7 +216,6 @@ describe('channelOnce', () => {
     expect(client.channelSent).toHaveBeenCalledWith(2, {
       action: 'send',
       messageId: 77,
-      kind: 'text',
     });
     expect(client.channelFailed).toHaveBeenLastCalledWith(
       3,
@@ -280,7 +278,6 @@ describe('channelOnce', () => {
     expect(client.channelSent).toHaveBeenLastCalledWith(1, {
       action: 'send',
       messageId: 77,
-      kind: 'text',
     });
     expect(state.unreported.size).toBe(0);
   });
@@ -288,7 +285,7 @@ describe('channelOnce', () => {
   it('незвітована публікація важливіша за пропуск решти пачки', async () => {
     const { client, api, deps } = setup([edit(2), item(1)]);
     const state = newChannelState();
-    state.unreported.set(1, { sent: { action: 'send', messageId: 77, kind: 'text' } });
+    state.unreported.set(1, { sent: { action: 'send', messageId: 77 } });
     client.channelSent.mockRejectedValueOnce(new BackendError(500));
     api.editMessageText.mockRejectedValue(tgError(429, 'Too Many Requests', { retry_after: 5 }));
     await channelOnce(deps, state);
@@ -296,7 +293,6 @@ describe('channelOnce', () => {
     expect(client.channelSent).toHaveBeenLastCalledWith(1, {
       action: 'send',
       messageId: 77,
-      kind: 'text',
     });
     expect(api.sendMessage).not.toHaveBeenCalled();
   });
@@ -325,7 +321,6 @@ describe('channelOnce', () => {
     expect(client.channelSent).toHaveBeenLastCalledWith(1, {
       action: 'send',
       messageId: 77,
-      kind: 'text',
     });
     expect(state.unreported.size).toBe(0);
   });
@@ -346,7 +341,6 @@ describe('channelOnce', () => {
     expect(client.channelSent).toHaveBeenCalledWith(2, {
       action: 'send',
       messageId: 77,
-      kind: 'text',
     });
   });
 
@@ -562,7 +556,6 @@ describe('допис-картинка', () => {
     expect(client.channelSent).toHaveBeenCalledWith(1, {
       action: 'send',
       messageId: 77,
-      kind: 'text',
     });
   });
 
@@ -570,7 +563,7 @@ describe('допис-картинка', () => {
     const { api, deps } = setup([
       item(1, { action: 'edit', messageId: 501, kind: 'photo', image, linked }),
       item(2, { action: 'edit', messageId: 502, kind: 'photo', text: 'Набір закрито' }),
-      item(3, { action: 'edit', messageId: 503, kind: 'text' }),
+      item(3, { action: 'edit', messageId: 503 }),
     ]);
     await channelOnce(deps);
     const [chat, id, media] = api.editMessageMedia.mock.calls[0] as unknown as [

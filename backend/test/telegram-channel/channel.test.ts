@@ -1101,9 +1101,24 @@ describe('допис-картинка', () => {
     expect(item!.image).toBeUndefined();
   });
 
-  it('без кешу картинок (старий шлях) — текстом', async () => {
+  it('без кешу картинок — картка без обкладинки, усе одно картинкою', async () => {
     const { id } = await published();
     const [item] = await claimChannelPosts({ db: deps.db, env: deps.env }, { limit: 10 });
-    expect(item).toMatchObject({ gameId: id, kind: 'text' });
+    expect(item).toMatchObject({ gameId: id, kind: 'photo' });
+    expect(pngSize(item!.image!)).toEqual([1200, 630]);
+  });
+
+  it('повільна обкладинка не затримує видачу: за 3 с — картка без неї', async () => {
+    const { id } = await published();
+    await db
+      .update(games)
+      .set({ coverUrl: 'https://img.example/slow.png' })
+      .where(eq(games.id, id));
+    await reconcileChannelPosts(deps);
+    const slow = { ...deps, coverLoader: () => new Promise<null>(() => undefined) };
+    const started = Date.now();
+    const [item] = await claimChannelPosts(slow, { limit: 10 });
+    expect(Date.now() - started).toBeLessThan(6_000);
+    expect(item).toMatchObject({ gameId: id, kind: 'photo' });
   });
 });

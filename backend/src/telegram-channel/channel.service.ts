@@ -42,7 +42,7 @@ import { AppError } from '../http/errors.js';
 import { logger } from '../lib/logger.js';
 import { activeAt, isPaid } from '../moderation/sanctions.enforce.js';
 import { outboxBackoffMs } from '../notifications/telegram-outbox.js';
-import { gameImagePng, stampPng } from '../seo/game-images.js';
+import { gameImagePng, plainGamePng, stampPng } from '../seo/game-images.js';
 import { checkField, gameTexts } from '../text-guard/texts.js';
 import {
   CHANNEL_REMOVED_TEXT,
@@ -79,6 +79,8 @@ export const DAILY_LIMIT = 'daily limit';
 const LAST_ERROR_MAX = 255;
 
 type Deps = Pick<AppDeps, 'db' | 'env'>;
+/** Скільки видача чекає обкладинку для картки допису, мс. */
+const CHANNEL_COVER_BUDGET_MS = 3_000;
 /** Видача боту малює картки: потрібні кеш картинок і (у тестах) завантажувач обкладинок. */
 type ImageDeps = Deps & Partial<Pick<AppDeps, 'redis' | 'coverLoader'>>;
 type PostRow = typeof channelPosts.$inferSelect;
@@ -660,16 +662,22 @@ async function withImage(
   card: PublicGameDto | { stamp: string } | undefined,
 ): Promise<ChannelPostItem> {
   if (!card) return item;
+  if ('stamp' in card) return { ...item, image: stampPng(card.stamp).toString('base64') };
   const { redis } = deps;
-  // Без кешу картинок (вузькі тести) — як раніше, текстом.
-  if (!redis) return item.action === 'send' ? { ...item, kind: 'text' } : item;
   try {
-    const png =
-      'stamp' in card ? stampPng(card.stamp) : await gameImagePng({ ...deps, redis }, 'og', card);
+    // Обкладинка — щонайбільше 3 с: повільний хост майстра не затримає видачу боту.
+    const png = redis
+      ? await gameImagePng({ ...deps, redis }, 'og', card, CHANNEL_COVER_BUDGET_MS)
+      : plainGamePng(card, deps.env.PUBLIC_BASE_URL);
     return { ...item, image: png.toString('base64') };
   } catch (err) {
     logger.error({ err, gameId: item.gameId }, 'telegram channel: card image failed');
-    return item.action === 'send' ? { ...item, kind: 'text' } : item;
+    try {
+      // Стара картка не лишається: хоч без обкладинки, але нова.
+      return { ...item, image: plainGamePng(card, deps.env.PUBLIC_BASE_URL).toString('base64') };
+    } catch {
+      return item.action === 'send' ? { ...item, kind: 'text' } : item;
+    }
   }
 }
 

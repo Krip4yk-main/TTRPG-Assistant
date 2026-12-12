@@ -60,13 +60,18 @@ export async function gameImagePng(
   deps: Pick<AppDeps, 'redis' | 'env'> & Partial<Pick<AppDeps, 'coverLoader'>>,
   kind: GameImageKind,
   view: PublicGameDto,
+  /** Найдовше чекати обкладинку, мс; не встигла — картка без неї. */
+  coverBudgetMs?: number,
 ): Promise<Buffer> {
   const base = deps.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
   const { card, host, hash } = cardOf(view, base);
   const key = ogImageKey(`${kind}:${hash}`);
   const hit = await deps.redis.getBuffer(key);
   if (hit) return hit;
-  let cover = view.coverUrl ? await (deps.coverLoader ?? defaultCoverLoader)(view.coverUrl) : null;
+  const load = view.coverUrl ? (deps.coverLoader ?? defaultCoverLoader)(view.coverUrl) : null;
+  let cover = load
+    ? await (coverBudgetMs === undefined ? load : within(load, coverBudgetMs))
+    : null;
   const path = `/games/${view.id}`;
   let png: Buffer;
   try {
@@ -78,6 +83,23 @@ export async function gameImagePng(
   const ttl = view.coverUrl && !cover ? COVER_RETRY_TTL_SEC : OG_IMAGE_TTL_SEC;
   await deps.redis.set(key, png, 'EX', ttl);
   return png;
+}
+
+/** Чекає `p` не довше за `ms`; не встиг — `null`. */
+async function within<T>(p: Promise<T | null>, ms: number): Promise<T | null> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), ms)));
+  try {
+    return await Promise.race([p, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Картка гри без обкладинки й без кешу: запасний шлях, коли щось пішло не так. */
+export function plainGamePng(view: PublicGameDto, base: string): Buffer {
+  const { card, host } = cardOf(view, base.replace(/\/+$/, ''));
+  return renderPng(gameCardSvg(card, host, null));
 }
 
 const stamps = new Map<string, Buffer>();

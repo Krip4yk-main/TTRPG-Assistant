@@ -262,13 +262,13 @@ export async function channelOnce(
       await report(deps, state, gameId, { failed: failure }, log);
       continue;
     }
-    // Яким вийшов новий допис: картинкою лише тоді, коли була картинка.
-    const kind = item.kind === 'photo' && item.image ? 'photo' : 'text';
+    // Новий допис картинкою — так і звітуємо; текстовий — без поля (його приймає й старий бекенд).
+    const photo = action === 'send' && item.kind === 'photo' && !!item.image;
     await report(
       deps,
       state,
       gameId,
-      { sent: { action, messageId, ...(action === 'send' ? { kind } : {}) } },
+      { sent: { action, messageId, ...(photo ? { kind: 'photo' as const } : {}) } },
       log,
     );
   }

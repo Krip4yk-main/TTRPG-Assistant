@@ -51,6 +51,8 @@ export interface ChannelPost {
 
 /** Найдовший підпис до картинки в Telegram. */
 const CAPTION_MAX = 1024;
+/** Запас на рядок «Вільних місць: N з M» понад «Місць: M». */
+const SEATS_ROOM = 24;
 
 /** Чим замінюється допис, який не вдалося видалити. */
 export const CHANNEL_REMOVED_TEXT = 'Оголошення прибрано';
@@ -249,14 +251,18 @@ export function channelPost(c: ChannelGame, baseUrl: string, now: Date): Channel
   };
   const seats = g.freeSlots > 0 ? `Вільних місць: ${g.freeSlots} з ${g.maxPlayers}` : 'Місць немає';
   const post = body(accepting ? seats : null);
-  const caption = post.linked?.text ?? post.text;
-  const card = accepting && caption.length <= CAPTION_MAX ? (g as PublicGameDto) : undefined;
+  const base = body(accepting ? `Місць: ${g.maxPlayers}` : null);
+  // Картка чи ні — за підписом без поточних місць (із запасом на них): зміна лише місць не
+  // перемикає вигляд допису й не обходить рідшої правки.
+  const caption = base.linked?.text ?? base.text;
+  const card =
+    accepting && caption.length + SEATS_ROOM <= CAPTION_MAX ? (g as PublicGameDto) : undefined;
   // Картка й обкладинка (її тло) — частина допису: зміна обкладинки теж оновлює картинку.
   const withCard = (hash: string) => (card ? sha(`${hash}|card|${card.coverUrl ?? ''}`) : hash);
   return {
     ...post,
     hash: withCard(post.hash),
-    baseHash: withCard(body(accepting ? `Місць: ${g.maxPlayers}` : null).hash),
+    baseHash: withCard(base.hash),
     open: accepting && g.freeSlots > 0,
     ...(card ? { card } : { stamp: closedLine(g, accepting) ?? 'Деталі — на сайті' }),
   };
