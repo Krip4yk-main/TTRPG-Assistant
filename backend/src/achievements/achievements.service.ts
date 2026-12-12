@@ -24,6 +24,7 @@ import { assertCan, assertCanActOn, type Role } from '../moderation/permissions.
 import { actorRole } from '../moderation/sanctions.service.js';
 import { assertLiveUser } from '../users/live-account.js';
 import { loadFacts } from './facts.js';
+import { limitedTaken } from './pioneers.js';
 import { evaluate } from './rules.js';
 
 type ReadDeps = Pick<AppDeps, 'db' | 'redis'>;
@@ -201,7 +202,7 @@ export async function myAchievements(
   userId: number,
   now = new Date(),
 ): Promise<MyAchievementsDto> {
-  const [items, s, have, rows] = await Promise.all([
+  const [items, s, have, rows, taken] = await Promise.all([
     loadEarned(deps, userId, true),
     loadSettings(deps.db, userId),
     progressOf(deps, userId, now),
@@ -209,15 +210,26 @@ export async function myAchievements(
       .select({ key: userAchievements.key })
       .from(userAchievements)
       .where(eq(userAchievements.userId, userId)),
+    limitedTaken(deps.db),
   ]);
+  /** Обмежена: скільки місць лишилося; для решти — `undefined`. */
+  const left = (a: (typeof ACHIEVEMENTS)[number]) =>
+    a.limited ? Math.max(0, a.limited.places - (taken.get(a.key) ?? 0)) : undefined;
   // Відкликані не здобудуться знову — їх у прогресі немає.
   const done = new Set(rows.map((r) => r.key));
   const nextYear = ACHIEVEMENTS.find((a) => a.group === 'years' && !done.has(a.key))?.key;
   return {
     items,
     progress: ACHIEVEMENTS.filter(
-      (a) => !done.has(a.key) && !a.hidden && (!a.group || a.key === nextYear),
-    ).map((a) => ({ key: a.key, have: Math.min(have[a.key] ?? 0, a.target) })),
+      (a) => !done.has(a.key) && !a.hidden && (!a.group || a.key === nextYear) && left(a) !== 0,
+    ).map((a) => {
+      const l = left(a);
+      return {
+        key: a.key,
+        have: Math.min(have[a.key] ?? 0, a.target),
+        ...(l === undefined ? {} : { left: l }),
+      };
+    }),
     pins: validPins(s.pins, items).map((p) => p.key),
     frame: validFrame(s.frame, items),
     visible: s.visible,

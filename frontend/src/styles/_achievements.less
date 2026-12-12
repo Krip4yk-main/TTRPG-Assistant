@@ -57,6 +57,16 @@
   --frame-cut: repeating-conic-gradient(black 0 7deg, transparent 7deg 12deg);
 }
 
+// Перша десятка: десять зубців.
+.nri-avatar-frame[data-frame='pioneer_gm']::after {
+  --frame-cut: repeating-conic-gradient(black 0 30deg, transparent 30deg 36deg);
+}
+
+// Перші сорок: сорок дрібних засічок, як на компасі.
+.nri-avatar-frame[data-frame='pioneer_player']::after {
+  --frame-cut: repeating-conic-gradient(black 0 6deg, transparent 6deg 9deg);
+}
+
 // Зразок рамки в налаштуваннях — менший.
 .sample.nri-avatar-frame[data-frame]::after {
   inset: -4px;

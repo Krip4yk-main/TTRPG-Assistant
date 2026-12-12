@@ -32,6 +32,19 @@ describe('AchievementCard', () => {
     expect(card({ key: 'both_sides' }).querySelector('[role=progressbar]')).toBeNull();
   });
 
+  it('limited: places left instead of a bar; earned — no places line', () => {
+    const el = card({ key: 'pioneer_player', left: 7 });
+    expect(el.querySelector('.places')!.textContent).toContain('achievements.placesLeft');
+    expect(el.querySelector('[role=progressbar]')).toBeNull();
+    const got = card({
+      key: 'pioneer_player',
+      left: 7,
+      earned: { key: 'pioneer_player', earnedAt: '2026-12-01T10:00:00.000Z' },
+    });
+    expect(got.querySelector('.places')).toBeNull();
+    expect(card({ key: 'both_sides' }).querySelector('.places')).toBeNull();
+  });
+
   it('hidden: neither the name nor the picture', () => {
     const el = card({ key: null });
     expect(el.textContent).toContain('achievements.hiddenName');

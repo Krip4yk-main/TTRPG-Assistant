@@ -119,7 +119,7 @@
               }
               @for (p of s.ahead; track p.key) {
                 <li class="nri-card ahead">
-                  <nri-achievement-card [key]="p.key" [have]="p.have" />
+                  <nri-achievement-card [key]="p.key" [have]="p.have" [left]="p.left" />
                 </li>
               }
               @for (i of s.secrets; track i) {

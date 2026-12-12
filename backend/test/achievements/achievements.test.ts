@@ -7,6 +7,7 @@ import {
   runDailyAchievements,
   runRecentAchievements,
 } from '../../src/achievements/award.job.js';
+import { awardLimited } from '../../src/achievements/pioneers.js';
 import {
   achievementSettings,
   authIdentities,
@@ -459,5 +460,91 @@ describe('API', () => {
     await eraseAccount(deps, a.id);
     expect(await keysOf(a)).toEqual([]);
     expect(await db.select().from(achievementSettings)).toEqual([]);
+  });
+});
+
+describe('first on the site', () => {
+  /** Людина з рядком `key`, здобутим `days` діб тому. */
+  async function earned(nick: string, key: string, days: number) {
+    const p = await person(nick);
+    await db.insert(userAchievements).values({ userId: p.id, key, earnedAt: ago(days) });
+    return p;
+  }
+  const holders = async (key: string) =>
+    (await db.select().from(userAchievements).where(eq(userAchievements.key, key)))
+      .filter((r) => r.revokedAt === null)
+      .map((r) => r.userId)
+      .sort((x, y) => x - y);
+
+  it('the first session and the first place come in one notification', async () => {
+    const { gm, a } = await table(1);
+    await runDailyAchievements(deps, NOW);
+    expect(await keysOf(gm)).toEqual(expect.arrayContaining(['gm_first', 'pioneer_gm']));
+    expect(await keysOf(a)).toEqual(expect.arrayContaining(['first_session', 'pioneer_player']));
+    const notes = await noticesOf(a);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.payload.achievements).toEqual(
+      expect.arrayContaining(['first_session', 'pioneer_player']),
+    );
+    const [row] = await db
+      .select()
+      .from(userAchievements)
+      .where(and(eq(userAchievements.userId, gm.id), eq(userAchievements.key, 'pioneer_gm')));
+    // Мить здобуття — та сама, що й першої проведеної сесії.
+    const [first] = await db
+      .select()
+      .from(userAchievements)
+      .where(and(eq(userAchievements.userId, gm.id), eq(userAchievements.key, 'gm_first')));
+    expect(row!.earnedAt.getTime()).toBe(first!.earnedAt.getTime());
+  });
+
+  it('ten GMs by the time of the first session; banned skipped; a revoked place goes on', async () => {
+    // Пізніші за часом мають менші номери: черга — за часом, а не за номером.
+    const gms: User[] = [];
+    for (let i = 0; i < 12; i++) gms.push(await earned(`g${i}`, 'gm_first', 30 - i));
+    await db.update(users).set({ isBanned: true }).where(eq(users.id, gms[2]!.id));
+    const got = await awardLimited(deps, NOW);
+    expect(got.size).toBe(10);
+    const ten = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => gms[i]!.id).sort((x, y) => x - y);
+    expect(await holders('pioneer_gm')).toEqual(ten);
+    expect(await keysOf(gms[11]!)).not.toContain('pioneer_gm');
+    expect(await noticesOf(gms[0]!)).toHaveLength(1);
+    // Повтор нічого не дає.
+    expect((await awardLimited(deps, NOW)).size).toBe(0);
+    // Відкликали (накрутка) — місце переходить далі, а відкликаному не повертається.
+    await db
+      .update(userAchievements)
+      .set({ revokedAt: NOW })
+      .where(and(eq(userAchievements.userId, gms[0]!.id), eq(userAchievements.key, 'pioneer_gm')));
+    expect([...(await awardLimited(deps, NOW)).keys()]).toEqual([gms[11]!.id]);
+    expect(await holders('pioneer_gm')).not.toContain(gms[0]!.id);
+    // Гравцям — окремі місця.
+    expect(await holders('pioneer_player')).toEqual([]);
+  });
+
+  it('forty players; then it is gone from the progress of others', async () => {
+    const ps: User[] = [];
+    for (let i = 0; i < 41; i++) ps.push(await earned(`p${i}`, 'first_session', 60 - i));
+    const before = (await call('get', '/api/me/achievements', ps[40]!.cookie)).body;
+    expect(before.progress.find((p: { key: string }) => p.key === 'pioneer_gm')).toEqual({
+      key: 'pioneer_gm',
+      have: 0,
+      left: 10,
+    });
+    expect(before.progress.find((p: { key: string }) => p.key === 'pioneer_player')?.left).toBe(40);
+    expect((await awardLimited(deps, NOW)).size).toBe(40);
+    expect(await keysOf(ps[40]!)).not.toContain('pioneer_player');
+    const after = (await call('get', '/api/me/achievements', ps[40]!.cookie)).body;
+    expect(after.progress.some((p: { key: string }) => p.key === 'pioneer_player')).toBe(false);
+    // Звичайні ачівки місця не мають.
+    expect(after.progress.find((p: { key: string }) => p.key === 'sessions_10')).not.toHaveProperty(
+      'left',
+    );
+  });
+
+  it('parallel passes do not give more than the places', async () => {
+    for (let i = 0; i < 14; i++) await earned(`q${i}`, 'gm_first', 20 - i);
+    await Promise.all([1, 2, 3].map(() => awardLimited(deps, NOW)));
+    expect(await holders('pioneer_gm')).toHaveLength(10);
   });
 });

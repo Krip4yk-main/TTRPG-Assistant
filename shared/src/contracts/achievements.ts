@@ -33,8 +33,11 @@ export interface UserAchievementsDto {
 /** `GET /api/me/achievements`. */
 export interface MyAchievementsDto {
   items: AchievementDto[];
-  /** Прогрес ще не здобутих (без прихованих): скільки є з `target`. */
-  progress: { key: string; have: number }[];
+  /**
+   * Прогрес ще не здобутих (без прихованих): скільки є з `target`; для обмежених — скільки
+   * місць лишилося (усі зайняті — ачівки в прогресі немає).
+   */
+  progress: { key: string; have: number; left?: number }[];
   /** Вибрана вітрина; порожньо — останні здобуті. */
   pins: string[];
   frame: string | null;

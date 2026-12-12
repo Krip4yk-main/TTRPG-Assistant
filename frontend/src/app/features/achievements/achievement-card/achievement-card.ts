@@ -19,10 +19,13 @@ export class AchievementCard {
   readonly earned = input<AchievementDto | null>(null);
   /** Скільки вже є (для ще не здобутої). */
   readonly have = input(0);
+  /** Обмежена ачівка: скільки місць ще вільно (для ще не здобутої). */
+  readonly left = input<number | undefined>(undefined);
   /** Рівень заголовка картки для читачів екрана: 2 — коли картки йдуть одразу під h1 сторінки. */
   readonly level = input<2 | 3>(3);
 
   protected readonly text = computed(() => achievementText(this.key() ?? ''));
+  protected readonly places = computed(() => achievementDef(this.key() ?? '')?.limited?.places);
   protected readonly target = computed(() => achievementDef(this.key() ?? '')?.target ?? 1);
   protected readonly percent = computed(() => Math.min(100, (this.have() / this.target()) * 100));
   protected readonly rarity = computed(() => {

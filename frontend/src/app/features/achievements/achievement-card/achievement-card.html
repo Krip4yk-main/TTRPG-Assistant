@@ -20,6 +20,10 @@
         <span class="rarity">{{ 'achievements.rarity' | translate: { percent: r } }}</span>
       }
     </p>
+  } @else if (left() !== undefined && places()) {
+    <p class="meta nri-muted places">
+      {{ 'achievements.placesLeft' | translate: { left: left(), places: places() } }}
+    </p>
   } @else if (key() && target() > 1) {
     <div
       class="progress"

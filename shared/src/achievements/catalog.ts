@@ -18,7 +18,16 @@ export interface AchievementDef {
   frame?: true;
   /** Ступінь одного бейджа: показується лише найвищий здобутий. */
   group?: 'years';
+  /**
+   * Лише для перших `places` людей, що здобули `after` (за часом здобуття). Відкликана —
+   * звільняє місце; коли місць немає, у прогресі її не видно.
+   */
+  limited?: { after: string; places: number };
 }
+
+/** Скільки перших майстрів і гравців сайту отримують «першу» ачівку. */
+export const PIONEER_GM_PLACES = 10;
+export const PIONEER_PLAYER_PLACES = 40;
 
 /** Роки за столом: роки від реєстрації, у кожному з яких була хоч одна зарахована сесія. */
 export const ACHIEVEMENT_YEARS = [1, 2, 3, 5, 7, 9, 10, 15, 20] as const;
@@ -27,7 +36,7 @@ const def = (
   key: string,
   side: AchievementSide,
   target = 1,
-  extra: Pick<AchievementDef, 'hidden' | 'frame'> = {},
+  extra: Pick<AchievementDef, 'hidden' | 'frame' | 'limited'> = {},
 ): AchievementDef => ({ key, side, icon: key, target, ...extra });
 
 const CATALOG = [
@@ -71,6 +80,15 @@ const CATALOG = [
   def('dice_rise', 'community', 1, { hidden: true }),
   def('dice_fall', 'community', 1, { hidden: true }),
   def('dice_streak', 'community', 1, { hidden: true }),
+  // Перші на сайті: місць обмаль, роздаються за часом першої зарахованої сесії.
+  def('pioneer_gm', 'gm', 1, {
+    frame: true,
+    limited: { after: 'gm_first', places: PIONEER_GM_PLACES },
+  }),
+  def('pioneer_player', 'player', 1, {
+    frame: true,
+    limited: { after: 'first_session', places: PIONEER_PLAYER_PLACES },
+  }),
 ] as const;
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
@@ -86,6 +104,11 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
 
 const BY_KEY = new Map(ACHIEVEMENTS.map((a) => [a.key, a]));
 export const achievementDef = (key: string): AchievementDef | undefined => BY_KEY.get(key);
+
+/** Ачівки з обмеженою кількістю місць. */
+export const LIMITED_ACHIEVEMENTS: readonly AchievementDef[] = ACHIEVEMENTS.filter(
+  (a) => a.limited,
+);
 
 /** Рамки аватара (ключ ачівки, що її відкриває). */
 export const ACHIEVEMENT_FRAMES: readonly string[] = ACHIEVEMENTS.filter((a) => a.frame).map(

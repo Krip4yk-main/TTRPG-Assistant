@@ -8,6 +8,7 @@ import {
   type NotificationRow,
 } from '../notifications/notifications.service.js';
 import { loadFacts, touchedUsers } from './facts.js';
+import { awardLimited, claimLimited, LIMITED_AFTER } from './pioneers.js';
 import { evaluate } from './rules.js';
 
 export const ACHIEVEMENTS_JOB = 'achievements.recent';
@@ -74,6 +75,10 @@ export async function awardUsers(
             if (r.affectedRows > 0) keys.push(key);
           }
           if (keys.length === 0) return;
+          // Перша сесія може відкрити місце серед перших на сайті — одним сповіщенням із нею.
+          if (keys.some((k) => LIMITED_AFTER.has(k))) {
+            keys.push(...((await claimLimited(tx, now, userId)).get(userId) ?? []));
+          }
           const n = await createOptionalNotification(deps, tx, {
             userId,
             type: 'achievement.earned',
@@ -110,7 +115,12 @@ export async function awardNow(deps: Deps, userId: number, what: string): Promis
 /** Люди, зачеплені недавніми змінами (сесії, завершення ігор, опрацьовані відгуки). */
 export async function runRecentAchievements(deps: Deps, slot: Date, now = new Date()) {
   const since = new Date(slot.getTime() - ACHIEVEMENTS_EVERY_MS - OVERLAP_MS);
-  return awardUsers(deps, await touchedUsers(deps.db, since), now);
+  const added = await awardUsers(deps, await touchedUsers(deps.db, since), now);
+  // Перші місця — після звичайних: щойно здобута перша сесія вже в базі.
+  for (const [id, keys] of await awardLimited(deps, now)) {
+    added.set(id, [...(added.get(id) ?? []), ...keys]);
+  }
+  return added;
 }
 
 /** Повний прохід усіх активних людей. */
@@ -126,7 +136,7 @@ export async function runDailyAchievements(deps: Deps, now = new Date()): Promis
         .orderBy(asc(users.id))
         .limit(BATCH)
     ).map((u) => u.id);
-    if (ids.length === 0) return total;
+    if (ids.length === 0) return total + (await awardLimited(deps, now)).size;
     last = ids[ids.length - 1]!;
     total += (await awardUsers(deps, ids, now)).size;
   }
