@@ -82,6 +82,11 @@ import {
   SEARCH_DIGEST_JOB,
 } from '../saved-searches/search-digest.js';
 import {
+  CHANNEL_DIGEST_EVERY_MS,
+  CHANNEL_DIGEST_JOB,
+  queueChannelDigest,
+} from '../marketing/channel-digest.js';
+import {
   CHANNEL_RECONCILE_EVERY_MS,
   CHANNEL_RECONCILE_JOB,
   reconcileChannelPosts,
@@ -174,6 +179,12 @@ export function registerJobs(): void {
     await reconcileChannelPosts(deps);
   });
   registerRecurring(CHANNEL_RECONCILE_JOB, { everyMs: CHANNEL_RECONCILE_EVERY_MS });
+
+  // Добірка тижня в каналі: у понеділок з 10:00 за Києвом — у чергу боту; рядок на тиждень.
+  registerHandler(CHANNEL_DIGEST_JOB, async (deps) => {
+    await queueChannelDigest(deps);
+  });
+  registerRecurring(CHANNEL_DIGEST_JOB, { everyMs: CHANNEL_DIGEST_EVERY_MS });
 
   // Голосування за час: закриття за дедлайном / «всі проголосували»; ідемпотентно (умовний UPDATE).
   registerHandler(POLLS_CLOSE_JOB, async (deps, _payload, job) => {

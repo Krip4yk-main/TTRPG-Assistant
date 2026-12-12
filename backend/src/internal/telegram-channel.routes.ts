@@ -1,7 +1,16 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { ChannelClaimResult } from '@nri/shared';
+import {
+  type ChannelClaimResult,
+  type ChannelDigestClaimResult,
+  channelDigestWeekSchema,
+} from '@nri/shared';
 import type { AppDeps } from '../app.js';
+import {
+  claimChannelDigest,
+  markChannelDigestFailed,
+  markChannelDigestSent,
+} from '../marketing/channel-digest.js';
 import {
   claimChannelPosts,
   markChannelFailed,
@@ -13,6 +22,21 @@ const idParam = z.coerce.number().int().positive();
 /** Дописи Telegram-каналу для бота (за `requireInternalKey`); видача — POST, бо ставить лок. */
 export function telegramChannelRouter(deps: AppDeps): Router {
   const router = Router();
+
+  // Щотижнева добірка (картинка з підписом): одне завдання за раз.
+  router.post('/digest/claim', async (_req, res) => {
+    res.json({ item: await claimChannelDigest(deps) } satisfies ChannelDigestClaimResult);
+  });
+
+  router.post('/digest/:week/sent', async (req, res) => {
+    await markChannelDigestSent(deps, channelDigestWeekSchema.parse(req.params.week), req.body);
+    res.status(204).end();
+  });
+
+  router.post('/digest/:week/failed', async (req, res) => {
+    await markChannelDigestFailed(deps, channelDigestWeekSchema.parse(req.params.week), req.body);
+    res.status(204).end();
+  });
 
   router.post('/claim', async (req, res) => {
     const items = await claimChannelPosts(deps, req.body);

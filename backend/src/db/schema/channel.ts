@@ -6,6 +6,7 @@ import {
   datetime,
   index,
   int,
+  date,
   mysqlEnum,
   mysqlTable,
   varchar,
@@ -66,3 +67,27 @@ export const channelPosts = mysqlTable(
     index('channel_posts_checked_at_idx').on(t.checkedAt),
   ],
 );
+
+export const CHANNEL_DIGEST_STATES = ['pending', 'posted', 'failed'] as const;
+
+/**
+ * Щотижнева добірка в каналі: рядок на тиждень (`week` — понеділок за Києвом). `pending` — чекає
+ * бота (`next_try_at`, лок видачі), `posted` — у каналі, `failed` — спроби вичерпано чи відповідь
+ * Telegram неясна (повтор міг би дати дубль).
+ */
+export const channelDigests = mysqlTable('channel_digests', {
+  week: date('week', { mode: 'string' }).primaryKey(),
+  state: mysqlEnum('state', CHANNEL_DIGEST_STATES).notNull().default('pending'),
+  chatId: varchar('chat_id', { length: 64 }),
+  messageId: bigint('message_id', { mode: 'number' }),
+  attempts: int('attempts').notNull().default(0),
+  nextTryAt: datetime('next_try_at', { fsp: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP(3)`),
+  lockedUntil: datetime('locked_until', { fsp: 3 }),
+  lastError: varchar('last_error', { length: 255 }),
+  postedAt: datetime('posted_at', { fsp: 3 }),
+  createdAt: datetime('created_at', { fsp: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP(3)`),
+});

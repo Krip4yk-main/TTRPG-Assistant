@@ -12,6 +12,7 @@ import { games } from '../db/schema/index.js';
 import { searchGames } from '../games/games.search.js';
 import { requireStaff } from '../moderation/permissions.js';
 import { renderPng } from '../seo/og-image.js';
+import { channelDigestStatus } from './channel-digest.js';
 import { digestSvg } from './digest-image.js';
 
 /** Скільки днів наперед бере дайджест. */
@@ -148,7 +149,8 @@ export function adminDigestRouter(deps: AppDeps): Router {
   const router = Router();
   router.get('/', requireAuth(deps), requireActive, requireStaff('admin'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(await weeklyDigest(deps));
+    const [digest, autopost] = await Promise.all([weeklyDigest(deps), channelDigestStatus(deps)]);
+    res.json({ ...digest, autopost } satisfies WeeklyDigestDto);
   });
   // Картинка до тексту (1080×1350, «Дошка оголошень»): ті самі ігри, до п'яти на картинці.
   router.get(

@@ -128,6 +128,7 @@ const TABLES = [
   'game_staleness_log',
   'game_term_changes',
   'channel_posts',
+  'channel_digests',
   'games',
   'user_achievements',
   'achievement_settings',

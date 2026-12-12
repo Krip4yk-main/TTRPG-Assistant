@@ -27,7 +27,7 @@ interface Message {
  * Вкладка «Дайджест» (адмін і власник): готовий текст «Відкриті ігри на тиждень» для Telegram-каналу
  * й соцмереж — ті самі ігри, що бачить гість у пошуку, із сесією протягом 7 днів. Посилання — окремим
  * рядком (у соцмережах його кидають першим коментарем). Текст складає сервер на натиск, нічого не
- * публікується само.
+ * публікується само; автопост картинки в канал щопонеділка — окремо (`channel-digest.ts`).
  */
 @Component({
   selector: 'nri-admin-digest',
@@ -57,6 +57,15 @@ export class AdminDigest implements OnDestroy {
   });
 
   private destroyed = false;
+
+  /** «14 грудня» — понеділок тижня (`YYYY-MM-DD`). */
+  protected weekLabel(week: string): string {
+    return new Intl.DateTimeFormat('uk-UA', {
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(`${week}T12:00:00Z`));
+  }
 
   /** Підпис до «Гри тижня»: назва й посилання з міткою джерела. */
   protected async copyCaption(): Promise<void> {

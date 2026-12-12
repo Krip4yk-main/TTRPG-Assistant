@@ -3,6 +3,7 @@ account_circle
 ad
 add
 alarm
+announcement
 archive
 arrow_back
 arrow_downward
@@ -221,5 +222,6 @@ update
 visibility
 visibility_off
 warning
+watch
 waving_hand
 window

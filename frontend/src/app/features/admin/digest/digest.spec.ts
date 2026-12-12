@@ -93,6 +93,24 @@ describe('AdminDigest', () => {
     expect(el.querySelector('.week-game img')).toBeNull();
   });
 
+  it('autopost: on with the last week, or off', async () => {
+    el.querySelector<HTMLButtonElement>('button.make')!.click();
+    http.expectOne('/api/admin/digest').flush({
+      ...digest,
+      autopost: { enabled: true, last: { week: '2026-12-14', state: 'posted', postedAt: null } },
+    });
+    await settle();
+    const text = el.querySelector('.autopost')!.textContent!;
+    expect(text).toContain('admin.digest.autopost.on');
+    expect(text).toContain('admin.digest.autopost.last.posted');
+    el.querySelector<HTMLButtonElement>('button.make')!.click();
+    http
+      .expectOne('/api/admin/digest')
+      .flush({ ...digest, autopost: { enabled: false, last: null } });
+    await settle();
+    expect(el.querySelector('.autopost')!.textContent).toContain('admin.digest.autopost.off');
+  });
+
   it('no games — no game of the week block', async () => {
     el.querySelector<HTMLButtonElement>('button.make')!.click();
     http.expectOne('/api/admin/digest').flush({ ...digest, count: 0, games: [] });

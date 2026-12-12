@@ -28,6 +28,19 @@
   }
 </div>
 
+@if (digest()?.autopost; as auto) {
+  <p class="nri-muted autopost">
+    @if (auto.enabled) {
+      {{ 'admin.digest.autopost.on' | translate }}
+      @if (auto.last; as last) {
+        {{ 'admin.digest.autopost.last.' + last.state | translate: { week: weekLabel(last.week) } }}
+      }
+    } @else {
+      {{ 'admin.digest.autopost.off' | translate }}
+    }
+  </p>
+}
+
 @if (digest(); as d) {
   <section class="nri-card result" aria-labelledby="digest-title">
     <div class="result-head">

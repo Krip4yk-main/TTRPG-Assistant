@@ -1,4 +1,6 @@
 import type {
+  ChannelDigestFailedInput,
+  ChannelDigestItem,
   InlineGameDto,
   ChannelFailedInput,
   ChannelPostItem,
@@ -55,6 +57,12 @@ export type BackendClient = {
   channelSent(gameId: number, input: ChannelSentInput): Promise<void>;
   /** Дія з дописом не вдалася. Кидає при збої. */
   channelFailed(gameId: number, input: ChannelFailedInput): Promise<void>;
+  /** Добірка тижня для каналу (лок на 4 хв); немає — `null`. Кидає при збої; старий бекенд — 404. */
+  claimChannelDigest(): Promise<ChannelDigestItem | null>;
+  /** Добірку опубліковано. Кидає при збої. */
+  channelDigestSent(week: string, messageId: number): Promise<void>;
+  /** Добірку не вдалося опублікувати. Кидає при збої. */
+  channelDigestFailed(week: string, input: ChannelDigestFailedInput): Promise<void>;
   /** Сигнал життя бота для стану сервісів (План 25). Кидає при збої. */
   heartbeat(): Promise<void>;
   /**
@@ -157,6 +165,17 @@ export function createBackendClient(
     },
     async channelFailed(gameId, input) {
       await post(`/telegram/channel/${gameId}/failed`, input);
+    },
+    async claimChannelDigest() {
+      const res = await post('/telegram/channel/digest/claim', {});
+      const data = (await res.json()) as { item?: ChannelDigestItem | null };
+      return data.item ?? null;
+    },
+    async channelDigestSent(week, messageId) {
+      await post(`/telegram/channel/digest/${week}/sent`, { messageId });
+    },
+    async channelDigestFailed(week, input) {
+      await post(`/telegram/channel/digest/${week}/failed`, input);
     },
     async heartbeat() {
       await post('/bot/heartbeat', {});

@@ -64,3 +64,54 @@ export const channelFailedSchema = z
   })
   .strict();
 export type ChannelFailedInput = z.input<typeof channelFailedSchema>;
+
+/** Посилання в тексті допису: позиція — у кодових одиницях UTF-16. */
+export interface ChannelTextLink {
+  type: 'text_link';
+  offset: number;
+  length: number;
+  url: string;
+}
+
+/**
+ * Щотижнева добірка для каналу (`POST /api/internal/telegram/channel/digest/claim`): картинка з
+ * підписом. `week` — понеділок тижня за Києвом (`YYYY-MM-DD`).
+ */
+export interface ChannelDigestItem {
+  week: string;
+  chatId: string;
+  /** Підпис до картинки (≤ 1024 знаків), простий текст без `parse_mode`. */
+  caption: string;
+  /** Гіперпосилання в підписі (лише для https-сайту). */
+  entities?: ChannelTextLink[];
+  /** PNG 1080×1350 у base64. */
+  image: string;
+}
+
+export interface ChannelDigestClaimResult {
+  item: ChannelDigestItem | null;
+}
+
+/** Найдовший підпис до картинки в Telegram. */
+export const TELEGRAM_CAPTION_MAX = 1024;
+
+const digestWeek = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const channelDigestWeekSchema = digestWeek;
+
+/** Тіло `POST …/channel/digest/:week/sent`. */
+export const channelDigestSentSchema = z
+  .object({ messageId: z.number().int().positive() })
+  .strict();
+export type ChannelDigestSentInput = z.input<typeof channelDigestSentSchema>;
+
+/** Тіло `POST …/channel/digest/:week/failed`. */
+export const channelDigestFailedSchema = z
+  .object({
+    retryable: z.boolean(),
+    error: z.string().max(1000).optional(),
+    retryAfterSec: z.number().int().min(0).max(86_400).optional(),
+    /** Telegram не відповів ясно: допис міг з'явитися, тож повтору немає. */
+    uncertain: z.boolean().optional(),
+  })
+  .strict();
+export type ChannelDigestFailedInput = z.input<typeof channelDigestFailedSchema>;
