@@ -25,7 +25,20 @@ export interface ChannelPostItem {
   text: string;
   /** Той самий допис із гіперпосиланням; немає — надсилати `text` (у ньому видима адреса). */
   linked?: ChannelLinkedText;
+  /**
+   * Вигляд допису: `photo` — картинка з підписом (`text` — підпис), `text` — простий текст. Для
+   * `send` — яким його створити, для `edit`/`delete` — який він уже є. Немає — `text` (старий бекенд).
+   */
+  kind?: ChannelPostKind;
+  /**
+   * PNG у base64: картка гри (`send`, `edit` — разом із підписом) чи «Оголошення прибрано»
+   * (`delete` допису-картинки, якщо видалити не вдасться). Немає в `edit` — лише підпис.
+   */
+  image?: string;
 }
+
+export const CHANNEL_POST_KINDS = ['text', 'photo'] as const;
+export type ChannelPostKind = (typeof CHANNEL_POST_KINDS)[number];
 
 export interface ChannelClaimResult {
   items: ChannelPostItem[];
@@ -40,6 +53,8 @@ export const channelSentSchema = z
   .object({
     action: z.enum(CHANNEL_POST_ACTIONS),
     messageId: z.number().int().positive(),
+    /** Яким вийшов новий допис (`send`); немає — текст (старий бот). */
+    kind: z.enum(['text', 'photo']).optional(),
   })
   .strict();
 export type ChannelSentInput = z.input<typeof channelSentSchema>;

@@ -1,4 +1,4 @@
-import { GrammyError, HttpError } from 'grammy';
+import { GrammyError, HttpError, InputFile } from 'grammy';
 import type { ChannelFailedInput, ChannelPostItem, ChannelSentInput } from '@nri/shared';
 import { BackendError, type BackendClient } from '../api/backend-client.js';
 import { logger } from '../lib/logger.js';
@@ -29,8 +29,24 @@ type TextOptions = {
   entities?: { type: 'text_link'; offset: number; length: number; url: string }[];
 };
 
+/** Підпис до картинки: розмітка — лише позиціями, як і в тексті. */
+type CaptionOptions = {
+  caption: string;
+  caption_entities?: { type: 'text_link'; offset: number; length: number; url: string }[];
+};
+
+/** Нова картинка допису разом із підписом. */
+type PhotoMedia = { type: 'photo'; media: InputFile } & CaptionOptions;
+
 /** Мінімум від `Api` grammY, потрібний каналу (спрощує тести). */
 export type ChannelApi = {
+  sendPhoto(
+    chatId: string,
+    photo: InputFile,
+    other: CaptionOptions,
+  ): Promise<{ message_id: number }>;
+  editMessageMedia(chatId: string, messageId: number, media: PhotoMedia): Promise<unknown>;
+  editMessageCaption(chatId: string, messageId: number, other: CaptionOptions): Promise<unknown>;
   sendMessage(chatId: string, text: string, other: TextOptions): Promise<{ message_id: number }>;
   editMessageText(
     chatId: string,
@@ -246,7 +262,15 @@ export async function channelOnce(
       await report(deps, state, gameId, { failed: failure }, log);
       continue;
     }
-    await report(deps, state, gameId, { sent: { action, messageId } }, log);
+    // Яким вийшов новий допис: картинкою лише тоді, коли була картинка.
+    const kind = item.kind === 'photo' && item.image ? 'photo' : 'text';
+    await report(
+      deps,
+      state,
+      gameId,
+      { sent: { action, messageId, ...(action === 'send' ? { kind } : {}) } },
+      log,
+    );
   }
   return items.length;
 }
@@ -261,20 +285,53 @@ function content({ text, linked }: ChannelPostItem): [string, TextOptions] {
   return [linked.text, { ...PLAIN, entities: [{ type: 'text_link', offset, length, url }] }];
 }
 
+/** Підпис завдання (текст із гіперпосиланням, якщо бекенд його дав). */
+function caption(item: ChannelPostItem): CaptionOptions {
+  const [text, opts] = content(item);
+  return { caption: text, ...(opts.entities ? { caption_entities: opts.entities } : {}) };
+}
+
+const photoOf = (item: ChannelPostItem): InputFile =>
+  new InputFile(Buffer.from(item.image!, 'base64'), `game-${item.gameId}.png`);
+
+/**
+ * Дія з дописом. Допис-картинка (`kind: 'photo'`): публікація — картка з підписом; правка — нова
+ * картка й підпис разом (без картинки в завданні — лише підпис). Без `kind` — текст, як раніше.
+ */
 async function perform(api: ChannelApi, item: ChannelPostItem): Promise<number> {
+  const photo = item.kind === 'photo';
   if (item.action === 'send') {
+    if (photo && item.image) {
+      return (await api.sendPhoto(item.chatId, photoOf(item), caption(item))).message_id;
+    }
     return (await api.sendMessage(item.chatId, ...content(item))).message_id;
   }
   const messageId = item.messageId!;
-  if (item.action === 'edit') await api.editMessageText(item.chatId, messageId, ...content(item));
-  else await api.deleteMessage(item.chatId, messageId);
+  if (item.action === 'edit') {
+    if (!photo) await api.editMessageText(item.chatId, messageId, ...content(item));
+    else if (item.image) {
+      await api.editMessageMedia(item.chatId, messageId, {
+        type: 'photo',
+        media: photoOf(item),
+        ...caption(item),
+      });
+    } else await api.editMessageCaption(item.chatId, messageId, caption(item));
+  } else await api.deleteMessage(item.chatId, messageId);
   return messageId;
 }
 
-/** Заміна тексту допису, який не вдалося видалити; уже замінено чи зник — успіх. */
+/** Заміна допису, який не вдалося видалити; уже замінено чи зник — успіх. */
 async function replace(api: ChannelApi, item: ChannelPostItem, messageId: number): Promise<number> {
   try {
-    await api.editMessageText(item.chatId, messageId, item.text, PLAIN);
+    if (item.kind !== 'photo') await api.editMessageText(item.chatId, messageId, item.text, PLAIN);
+    else if (item.image) {
+      // Картка гри не лишається: на її місці — «Оголошення прибрано».
+      await api.editMessageMedia(item.chatId, messageId, {
+        type: 'photo',
+        media: photoOf(item),
+        caption: item.text,
+      });
+    } else await api.editMessageCaption(item.chatId, messageId, { caption: item.text });
   } catch (err) {
     const d = description(err);
     if (!NOT_MODIFIED.test(d) && !GONE.test(d)) throw err;

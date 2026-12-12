@@ -28,6 +28,7 @@ import {
   type GameChannelPostDto,
   type GameChannelPostReason,
   type GameTextField,
+  type PublicGameDto,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
@@ -41,6 +42,7 @@ import { AppError } from '../http/errors.js';
 import { logger } from '../lib/logger.js';
 import { activeAt, isPaid } from '../moderation/sanctions.enforce.js';
 import { outboxBackoffMs } from '../notifications/telegram-outbox.js';
+import { gameImagePng, stampPng } from '../seo/game-images.js';
 import { checkField, gameTexts } from '../text-guard/texts.js';
 import {
   CHANNEL_REMOVED_TEXT,
@@ -77,6 +79,8 @@ export const DAILY_LIMIT = 'daily limit';
 const LAST_ERROR_MAX = 255;
 
 type Deps = Pick<AppDeps, 'db' | 'env'>;
+/** Видача боту малює картки: потрібні кеш картинок і (у тестах) завантажувач обкладинок. */
+type ImageDeps = Deps & Partial<Pick<AppDeps, 'redis' | 'coverLoader'>>;
 type PostRow = typeof channelPosts.$inferSelect;
 type PostPatch = Partial<typeof channelPosts.$inferInsert>;
 
@@ -539,14 +543,16 @@ async function lockGms(tx: Tx, gameIds: number[]): Promise<void> {
  * майстра рахується під блокуванням його рядка. Канал вимкнено — нічого.
  */
 export async function claimChannelPosts(
-  deps: Deps,
+  deps: ImageDeps,
   body: unknown,
   now: Date = new Date(),
 ): Promise<ChannelPostItem[]> {
   const { limit } = channelClaimSchema.parse(body ?? {});
   const channelId = deps.env.TELEGRAM_GAMES_CHANNEL_ID;
   if (!channelId) return [];
-  return inReadCommitted(deps.db, async (tx) => {
+  /** Картки для завдань: малюються вже після транзакції (обкладинка — зовнішнє завантаження). */
+  const cards = new Map<ChannelPostItem, PublicGameDto | { stamp: string }>();
+  const items = await inReadCommitted(deps.db, async (tx) => {
     await releaseExpired(tx, now);
     const rows = await tx
       .select()
@@ -595,14 +601,21 @@ export async function claimChannelPosts(
           baseHash: post?.baseHash ?? null,
           attemptHash: post?.baseHash ?? null,
         });
-        items.push({
+        const item: ChannelPostItem = {
           gameId,
           chatId,
           action,
           messageId,
           text: post?.text ?? CHANNEL_REMOVED_TEXT,
           ...(post?.linked ? { linked: post.linked } : {}),
-        });
+          kind: row.kind,
+        };
+        items.push(item);
+        // Допис-картинка: нова картка гри, а без неї — нейтральний напис замість старої картки
+        // (деталі закритої чи вікової гри не мають лишатися на картинці).
+        if (row.kind === 'photo') {
+          cards.set(item, post?.card ?? { stamp: post?.stamp ?? CHANNEL_REMOVED_TEXT });
+        }
       } else if (d && post !== null) {
         const until = await dailyLimitUntil(tx, d.gmUserId, now);
         if (until) {
@@ -619,18 +632,45 @@ export async function claimChannelPosts(
           baseHash: post.baseHash,
           attemptHash: post.baseHash,
         });
-        items.push({
+        const item: ChannelPostItem = {
           gameId,
           chatId: channelId,
           action: 'send',
           messageId,
           text: post.text,
           ...(post.linked ? { linked: post.linked } : {}),
-        });
+          kind: post.card ? 'photo' : 'text',
+        };
+        items.push(item);
+        if (post.card) cards.set(item, post.card);
       }
     }
     return items;
   });
+  return Promise.all(items.map((item) => withImage(deps, item, cards.get(item))));
+}
+
+/**
+ * Картинка завдання: картка гри (з обкладинкою як тлом) чи нейтральний напис. Не вдалося
+ * намалювати — нова публікація йде текстом, правка — лише підписом.
+ */
+async function withImage(
+  deps: ImageDeps,
+  item: ChannelPostItem,
+  card: PublicGameDto | { stamp: string } | undefined,
+): Promise<ChannelPostItem> {
+  if (!card) return item;
+  const { redis } = deps;
+  // Без кешу картинок (вузькі тести) — як раніше, текстом.
+  if (!redis) return item.action === 'send' ? { ...item, kind: 'text' } : item;
+  try {
+    const png =
+      'stamp' in card ? stampPng(card.stamp) : await gameImagePng({ ...deps, redis }, 'og', card);
+    return { ...item, image: png.toString('base64') };
+  } catch (err) {
+    logger.error({ err, gameId: item.gameId }, 'telegram channel: card image failed');
+    return item.action === 'send' ? { ...item, kind: 'text' } : item;
+  }
 }
 
 /**
@@ -643,7 +683,7 @@ export async function markChannelSent(
   body: unknown,
   now: Date = new Date(),
 ): Promise<void> {
-  const { action, messageId } = channelSentSchema.parse(body);
+  const { action, messageId, kind } = channelSentSchema.parse(body);
   await deps.db.transaction(async (tx) => {
     const row = await lockRow(tx, gameId);
     if (!row) throw new AppError(404, 'NOT_FOUND');
@@ -658,7 +698,14 @@ export async function markChannelSent(
           'telegram channel: second post of the same game',
         );
       }
-      patch = { state: 'posted', messageId, postedAt: now, editedAt: now, ...done };
+      patch = {
+        state: 'posted',
+        messageId,
+        kind: kind ?? 'text',
+        postedAt: now,
+        editedAt: now,
+        ...done,
+      };
     } else if (row.messageId !== messageId) {
       return; // про допис, якого ми вже не ведемо
     } else if (action === 'edit') {

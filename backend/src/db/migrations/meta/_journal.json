@@ -708,6 +708,13 @@
       "when": 1797065654359,
       "tag": "0100_channel_digests",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "5",
+      "when": 1797068215235,
+      "tag": "0101_channel_post_kind",
+      "breakpoints": true
     }
   ]
 }

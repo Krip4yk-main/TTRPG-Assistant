@@ -1,0 +1,1 @@
+ALTER TABLE `channel_posts` ADD `kind` enum('text','photo') DEFAULT 'text' NOT NULL;

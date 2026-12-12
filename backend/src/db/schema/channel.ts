@@ -36,6 +36,8 @@ export const channelPosts = mysqlTable(
     chatId: varchar('chat_id', { length: 64 }),
     messageId: bigint('message_id', { mode: 'number' }),
     state: mysqlEnum('state', CHANNEL_POST_STATES).notNull().default('removed'),
+    /** Вигляд допису в каналі: `photo` — картка гри з підписом, `text` — простий текст. */
+    kind: mysqlEnum('kind', ['text', 'photo']).notNull().default('text'),
     /** Є що зробити боту. */
     dirty: boolean('dirty').notNull().default(false),
     contentHash: char('content_hash', { length: 64 }),

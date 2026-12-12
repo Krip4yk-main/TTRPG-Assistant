@@ -355,6 +355,8 @@ describe('прибирання', () => {
       action: 'delete',
       messageId: 100 + id,
       text: 'Оголошення прибрано',
+      // Допис звітовано без вигляду (старий бот) — текстовий.
+      kind: 'text',
     } satisfies ChannelPostItem);
     await markChannelSent(deps, id, { action: 'delete', messageId: 100 + id });
     expect(await row(id)).toMatchObject({ state: 'removed', messageId: null, dirty: false });
@@ -1027,4 +1029,81 @@ it('задачу звірення зареєстровано', () => {
   expect(getHandler(CHANNEL_RECONCILE_JOB)).toBeDefined();
   expect(getRecurring(CHANNEL_RECONCILE_JOB)).toEqual({ everyMs: CHANNEL_RECONCILE_EVERY_MS });
   resetRegistry();
+});
+
+describe('допис-картинка', () => {
+  const pngSize = (b64: string) => {
+    const png = Buffer.from(b64, 'base64');
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    return [png.readUInt32BE(16), png.readUInt32BE(20)];
+  };
+
+  it('нова гра — картка 1200×630 з підписом; звіт «photo» запам’ятовується', async () => {
+    const { id } = await published();
+    const [item] = await claim();
+    expect(item).toMatchObject({ gameId: id, action: 'send', kind: 'photo' });
+    expect(pngSize(item!.image!)).toEqual([1200, 630]);
+    await markChannelSent(deps, id, { action: 'send', messageId: 500, kind: 'photo' });
+    expect(await row(id)).toMatchObject({ state: 'posted', kind: 'photo', messageId: 500 });
+  });
+
+  it('обкладинка — тло картки; правка обкладинки оновлює картинку допису', async () => {
+    const asked: string[] = [];
+    const coverDeps = {
+      ...deps,
+      coverLoader: async (url: string) => {
+        asked.push(url);
+        return null;
+      },
+    };
+    const { id } = await published();
+    await db.update(games).set({ coverUrl: 'https://img.example/a.png' }).where(eq(games.id, id));
+    await reconcileChannelPosts(deps);
+    const [item] = await claimChannelPosts(coverDeps, { limit: 10 });
+    expect(item!.kind).toBe('photo');
+    expect(asked).toEqual(['https://img.example/a.png']);
+    await markChannelSent(deps, id, { action: 'send', messageId: 501, kind: 'photo' });
+    await db.update(games).set({ coverUrl: 'https://img.example/b.png' }).where(eq(games.id, id));
+    await reconcileChannelPosts(deps);
+    const [edit] = await claimChannelPosts(coverDeps, { limit: 10 });
+    expect(edit).toMatchObject({ action: 'edit', kind: 'photo', messageId: 501 });
+    expect(edit!.image).toBeDefined();
+    expect(asked.at(-1)).toBe('https://img.example/b.png');
+  });
+
+  it('набір закрито чи вік піднято — картинка допису стає нейтральним написом, а не старою карткою', async () => {
+    const { gm, id } = await published();
+    await claim();
+    await markChannelSent(deps, id, { action: 'send', messageId: 502, kind: 'photo' });
+    await call('patch', `/api/games/${id}`, gm.cookie, { ageRating: '18+' });
+    await reconcileChannelPosts(deps);
+    const [edit] = await claim();
+    expect(edit).toMatchObject({ action: 'edit', kind: 'photo' });
+    expect(edit!.text).toContain('Деталі — на сайті, після входу');
+    expect(pngSize(edit!.image!)).toEqual([1200, 630]);
+  });
+
+  it('прибирання допису-картинки — з картинкою «Оголошення прибрано» на випадок, якщо видалити не вдасться', async () => {
+    const { gm, id } = await published();
+    await claim();
+    await markChannelSent(deps, id, { action: 'send', messageId: 503, kind: 'photo' });
+    await call('patch', `/api/games/${id}`, gm.cookie, { showInChannel: false });
+    await reconcileChannelPosts(deps);
+    const [del] = await claim();
+    expect(del).toMatchObject({ action: 'delete', kind: 'photo', text: 'Оголошення прибрано' });
+    expect(pngSize(del!.image!)).toEqual([1200, 630]);
+  });
+
+  it('вікова гра з самого початку — текстом, без картки', async () => {
+    const { id } = await published({ ageRating: '18+', title: 'Прокляття Страда' });
+    const [item] = await claim();
+    expect(item).toMatchObject({ gameId: id, action: 'send', kind: 'text' });
+    expect(item!.image).toBeUndefined();
+  });
+
+  it('без кешу картинок (старий шлях) — текстом', async () => {
+    const { id } = await published();
+    const [item] = await claimChannelPosts({ db: deps.db, env: deps.env }, { limit: 10 });
+    expect(item).toMatchObject({ gameId: id, kind: 'text' });
+  });
 });

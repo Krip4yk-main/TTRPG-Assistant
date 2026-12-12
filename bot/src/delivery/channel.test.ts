@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GrammyError, HttpError } from 'grammy';
+import { GrammyError, InputFile, HttpError } from 'grammy';
 import type { ChannelPostItem } from '@nri/shared';
 import { BackendError, createBackendClient } from '../api/backend-client.js';
 import {
@@ -50,6 +50,9 @@ function setup(items: ChannelPostItem[]) {
     sendMessage: vi.fn(async () => ({ message_id: 77 })),
     editMessageText: vi.fn(async (): Promise<unknown> => ({})),
     deleteMessage: vi.fn(async (): Promise<unknown> => true),
+    sendPhoto: vi.fn(async () => ({ message_id: 88 })),
+    editMessageMedia: vi.fn(async (): Promise<unknown> => ({})),
+    editMessageCaption: vi.fn(async (): Promise<unknown> => ({})),
   };
   const log = vi.fn();
   const sleep = vi.fn(async (ms: number) => {
@@ -91,7 +94,11 @@ describe('channelOnce', () => {
     expect(api.sendMessage.mock.calls).toEqual([
       ['@nri_games', 'Гра <b>1</b>', { link_preview_options: { is_disabled: true } }],
     ]);
-    expect(client.channelSent).toHaveBeenCalledWith(1, { action: 'send', messageId: 77 });
+    expect(client.channelSent).toHaveBeenCalledWith(1, {
+      action: 'send',
+      messageId: 77,
+      kind: 'text',
+    });
     expect(client.channelFailed).not.toHaveBeenCalled();
   });
 
@@ -207,7 +214,11 @@ describe('channelOnce', () => {
     await channelOnce(deps);
     expect(api.sendMessage).toHaveBeenCalledTimes(1);
     expect(api.editMessageText).not.toHaveBeenCalled();
-    expect(client.channelSent).toHaveBeenCalledWith(2, { action: 'send', messageId: 77 });
+    expect(client.channelSent).toHaveBeenCalledWith(2, {
+      action: 'send',
+      messageId: 77,
+      kind: 'text',
+    });
     expect(client.channelFailed).toHaveBeenLastCalledWith(
       3,
       expect.objectContaining({ rateLimited: true, error: 'channel unreachable' }),
@@ -266,19 +277,27 @@ describe('channelOnce', () => {
     await channelOnce(deps, state); // видано знову (лок сплив), повтор звіту теж упав
     expect(api.sendMessage).toHaveBeenCalledTimes(1);
     expect(client.channelSent).toHaveBeenCalledTimes(3);
-    expect(client.channelSent).toHaveBeenLastCalledWith(1, { action: 'send', messageId: 77 });
+    expect(client.channelSent).toHaveBeenLastCalledWith(1, {
+      action: 'send',
+      messageId: 77,
+      kind: 'text',
+    });
     expect(state.unreported.size).toBe(0);
   });
 
   it('незвітована публікація важливіша за пропуск решти пачки', async () => {
     const { client, api, deps } = setup([edit(2), item(1)]);
     const state = newChannelState();
-    state.unreported.set(1, { sent: { action: 'send', messageId: 77 } });
+    state.unreported.set(1, { sent: { action: 'send', messageId: 77, kind: 'text' } });
     client.channelSent.mockRejectedValueOnce(new BackendError(500));
     api.editMessageText.mockRejectedValue(tgError(429, 'Too Many Requests', { retry_after: 5 }));
     await channelOnce(deps, state);
     expect(client.channelFailed.mock.calls.map((c) => (c as unknown[])[0])).toEqual([2]);
-    expect(client.channelSent).toHaveBeenLastCalledWith(1, { action: 'send', messageId: 77 });
+    expect(client.channelSent).toHaveBeenLastCalledWith(1, {
+      action: 'send',
+      messageId: 77,
+      kind: 'text',
+    });
     expect(api.sendMessage).not.toHaveBeenCalled();
   });
 
@@ -303,7 +322,11 @@ describe('channelOnce', () => {
     client.channelSent.mockRejectedValueOnce(new BackendError(500));
     await channelOnce(deps, state);
     expect(api.sendMessage).toHaveBeenCalledTimes(1);
-    expect(client.channelSent).toHaveBeenLastCalledWith(1, { action: 'send', messageId: 77 });
+    expect(client.channelSent).toHaveBeenLastCalledWith(1, {
+      action: 'send',
+      messageId: 77,
+      kind: 'text',
+    });
     expect(state.unreported.size).toBe(0);
   });
 
@@ -320,7 +343,11 @@ describe('channelOnce', () => {
     api.sendMessage.mockRejectedValueOnce(tgError(502, 'Bad Gateway'));
     client.channelFailed.mockRejectedValue(new BackendError(500));
     await channelOnce(deps);
-    expect(client.channelSent).toHaveBeenCalledWith(2, { action: 'send', messageId: 77 });
+    expect(client.channelSent).toHaveBeenCalledWith(2, {
+      action: 'send',
+      messageId: 77,
+      kind: 'text',
+    });
   });
 
   it('зупинка бота: решта пачки повертається без спроби', async () => {
@@ -496,5 +523,99 @@ describe('createBackendClient — канал', () => {
   it('404 → BackendError', async () => {
     const c = createBackendClient('http://b', 'k', (async () => ok({}, 404)) as typeof fetch);
     await expect(c.claimChannel(3)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('допис-картинка', () => {
+  const image = Buffer.from('png').toString('base64');
+  const linked = {
+    text: 'Гра\n\nДеталі — на сайті',
+    offset: 5,
+    length: 16,
+    url: 'https://x.example/g',
+  };
+  const entities = [{ type: 'text_link', offset: 5, length: 16, url: 'https://x.example/g' }];
+
+  it('публікація — картка з підписом і посиланням; звіт «photo»', async () => {
+    const { api, client, deps } = setup([item(1, { kind: 'photo', image, linked })]);
+    await channelOnce(deps);
+    expect(api.sendMessage).not.toHaveBeenCalled();
+    const [chat, photo, other] = api.sendPhoto.mock.calls[0] as unknown as [
+      string,
+      unknown,
+      unknown,
+    ];
+    expect(chat).toBe('@nri_games');
+    expect(photo).toBeInstanceOf(InputFile);
+    expect(other).toEqual({ caption: linked.text, caption_entities: entities });
+    expect(client.channelSent).toHaveBeenCalledWith(1, {
+      action: 'send',
+      messageId: 88,
+      kind: 'photo',
+    });
+  });
+
+  it('без картинки в завданні — текстом, звіт «text»', async () => {
+    const { api, client, deps } = setup([item(1, { kind: 'photo' })]);
+    await channelOnce(deps);
+    expect(api.sendPhoto).not.toHaveBeenCalled();
+    expect(client.channelSent).toHaveBeenCalledWith(1, {
+      action: 'send',
+      messageId: 77,
+      kind: 'text',
+    });
+  });
+
+  it('правка: нова картка разом із підписом; без картки — лише підпис; текстовий — як раніше', async () => {
+    const { api, deps } = setup([
+      item(1, { action: 'edit', messageId: 501, kind: 'photo', image, linked }),
+      item(2, { action: 'edit', messageId: 502, kind: 'photo', text: 'Набір закрито' }),
+      item(3, { action: 'edit', messageId: 503, kind: 'text' }),
+    ]);
+    await channelOnce(deps);
+    const [chat, id, media] = api.editMessageMedia.mock.calls[0] as unknown as [
+      string,
+      number,
+      { type: string; caption: string },
+    ];
+    expect([chat, id, media.type, media.caption]).toEqual([
+      '@nri_games',
+      501,
+      'photo',
+      linked.text,
+    ]);
+    expect(api.editMessageCaption).toHaveBeenCalledWith('@nri_games', 502, {
+      caption: 'Набір закрито',
+    });
+    expect(api.editMessageText).toHaveBeenCalledTimes(1);
+  });
+
+  it('видалити не вдалося — картинка «Оголошення прибрано» замість картки гри', async () => {
+    const { api, client, deps } = setup([
+      item(1, {
+        action: 'delete',
+        messageId: 501,
+        kind: 'photo',
+        image,
+        text: 'Оголошення прибрано',
+      }),
+    ]);
+    api.deleteMessage.mockRejectedValueOnce(
+      new GrammyError(
+        'x',
+        { ok: false, error_code: 400, description: "message can't be deleted" },
+        'deleteMessage',
+        {},
+      ),
+    );
+    await channelOnce(deps);
+    const [, , media] = api.editMessageMedia.mock.calls[0] as unknown as [
+      string,
+      number,
+      { caption: string },
+    ];
+    expect(media.caption).toBe('Оголошення прибрано');
+    expect(api.editMessageText).not.toHaveBeenCalled();
+    expect(client.channelSent).toHaveBeenCalledWith(1, { action: 'delete', messageId: 501 });
   });
 });

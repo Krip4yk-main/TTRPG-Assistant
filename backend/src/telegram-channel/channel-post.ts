@@ -40,7 +40,17 @@ export interface ChannelPost {
   baseHash: string;
   /** Набір триває й місця є: можна опублікувати новий допис (інакше лише змінити наявний). */
   open: boolean;
+  /**
+   * Гра для картки-картинки допису (набір триває, не вікова, підпис уміщається); немає — допис
+   * без нової картинки (текстом або лише підпис).
+   */
+  card?: PublicGameDto;
+  /** Без картки: напис для нейтральної картинки допису («Набір закрито», вікова гра тощо). */
+  stamp?: string;
 }
+
+/** Найдовший підпис до картинки в Telegram. */
+const CAPTION_MAX = 1024;
 
 /** Чим замінюється допис, який не вдалося видалити. */
 export const CHANNEL_REMOVED_TEXT = 'Оголошення прибрано';
@@ -203,7 +213,7 @@ function restrictedPost(g: GameDto, accepting: boolean, baseUrl: string): Channe
   if (!accepting) return null;
   const label = 'Деталі — на сайті, після входу';
   const post = withLink([line(g.title), g.ageRating], [label], label, gameUrl(baseUrl, g.id));
-  return { ...post, baseHash: post.hash, open: g.freeSlots > 0 };
+  return { ...post, baseHash: post.hash, open: g.freeSlots > 0, stamp: label };
 }
 
 /**
@@ -238,9 +248,16 @@ export function channelPost(c: ChannelGame, baseUrl: string, now: Date): Channel
     return withLink(lines, [], 'Деталі — на сайті', gameUrl(baseUrl, g.id));
   };
   const seats = g.freeSlots > 0 ? `Вільних місць: ${g.freeSlots} з ${g.maxPlayers}` : 'Місць немає';
+  const post = body(accepting ? seats : null);
+  const caption = post.linked?.text ?? post.text;
+  const card = accepting && caption.length <= CAPTION_MAX ? (g as PublicGameDto) : undefined;
+  // Картка й обкладинка (її тло) — частина допису: зміна обкладинки теж оновлює картинку.
+  const withCard = (hash: string) => (card ? sha(`${hash}|card|${card.coverUrl ?? ''}`) : hash);
   return {
-    ...body(accepting ? seats : null),
-    baseHash: body(accepting ? `Місць: ${g.maxPlayers}` : null).hash,
+    ...post,
+    hash: withCard(post.hash),
+    baseHash: withCard(body(accepting ? `Місць: ${g.maxPlayers}` : null).hash),
     open: accepting && g.freeSlots > 0,
+    ...(card ? { card } : { stamp: closedLine(g, accepting) ?? 'Деталі — на сайті' }),
   };
 }

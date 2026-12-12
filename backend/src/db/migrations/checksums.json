@@ -99,5 +99,6 @@
   "0097_co_gm_role.sql": "bd423ed2a3658bb21bbf4b72fc5687a905dedb5f3305b7ae3161adde3a2a3df6",
   "0098_replacement_calls.sql": "e3f0fef12c24ea16f387a5df0b589b9b88962f84234ac0b7ca002dbc84e58ace",
   "0099_replacements_category.sql": "5d736ff5fafd5158c560486b4f43dfaa4c196b4a64e4e4afa995d65477a17a55",
-  "0100_channel_digests.sql": "463cea1e52b765a5a1f779d8950da9ea97576380bb95114fd0e6f2a798e5817e"
+  "0100_channel_digests.sql": "463cea1e52b765a5a1f779d8950da9ea97576380bb95114fd0e6f2a798e5817e",
+  "0101_channel_post_kind.sql": "017b1889a0f7a112e97ca2fb0b123190e69150a736c79fff5eb69973a6722be3"
 }
