@@ -361,6 +361,8 @@ export class SearchPage {
     url.queryParams = { ...url.queryParams, view: 'player' };
     return returnToParams(this.router.serializeUrl(url));
   });
+  /** Гість із порожнього пошуку: після входу — одразу до запиту «Шукаю гру». */
+  protected readonly lookingLoginParams = returnToParams('/looking');
   /** Чанк діалогу вантажиться або діалог відкрито — друге натискання не діє. */
   private savedOpening = false;
   protected readonly savedFailed = signal(false);

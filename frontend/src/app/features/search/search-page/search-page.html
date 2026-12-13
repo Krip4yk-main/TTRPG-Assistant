@@ -139,6 +139,17 @@
                 {{ 'search.filters.reset' | translate }}
               </button>
             }
+            <!-- Ігор мало — людина лишає запит «Шукаю гру», а не йде ні з чим. -->
+            <p class="nri-muted">{{ 'search.empty.lookingHint' | translate }}</p>
+            <a
+              mat-stroked-button
+              class="empty-looking"
+              [routerLink]="signedIn() ? '/looking' : '/login'"
+              [queryParams]="signedIn() ? null : lookingLoginParams"
+            >
+              <mat-icon aria-hidden="true">waving_hand</mat-icon>
+              {{ 'looking.title' | translate }}
+            </a>
           </div>
         }
       </div>

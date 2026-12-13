@@ -636,6 +636,17 @@ describe('SearchPage', () => {
     await setup(null);
     await flush(expectSearch(), { items: [], nextCursor: null });
     expect(el().textContent).toContain('search.empty.title');
+    // Гість: вхід із поверненням до «Шукаю гру».
+    const link = el().querySelector<HTMLAnchorElement>('.empty-looking')!;
+    const url = new URL(link.href);
+    expect(url.pathname).toBe('/login');
+    expect([...url.searchParams.values()]).toContain('/looking');
+  });
+
+  it('the empty state leads a signed-in player straight to the request form', async () => {
+    await setup(me, '/', slots);
+    await flush(expectSearch(), { items: [], nextCursor: null });
+    expect(el().querySelector('.empty-looking')!.getAttribute('href')).toBe('/looking');
   });
 
   it('a network error shows a retry button that repeats the search', async () => {
