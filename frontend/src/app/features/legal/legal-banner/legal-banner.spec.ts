@@ -69,6 +69,33 @@ describe('LegalBanner', () => {
     expect(shown()).toBe(false);
   });
 
+  it('віддає свою висоту липким панелям сторінок і прибирає її за собою', async () => {
+    const observed: Element[] = [];
+    let measure = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          measure = cb;
+        }
+        observe = (e: Element) => observed.push(e);
+        disconnect = () => {};
+      },
+    );
+    try {
+      await load(null);
+      const height = () => document.documentElement.style.getPropertyValue('--nri-notice-height');
+      expect(observed).toContain(el());
+      Object.defineProperty(el(), 'offsetHeight', { value: 50 });
+      measure();
+      expect(height()).toBe('50px');
+      fixture.destroy();
+      expect(height()).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('гість: «Зрозуміло» ховає до нового відкриття сайту; переходи не повертають', async () => {
     await load(null);
     expect(text()).toContain('legal.banner.info');

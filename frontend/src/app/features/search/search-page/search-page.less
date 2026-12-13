@@ -11,14 +11,14 @@
 // прокручується всередині панелі, а не подовжує сторінку.
 .filters {
   position: sticky;
-  top: calc(var(--nri-header-height) + var(--nri-space-md));
+  top: calc(var(--nri-sticky-top) + var(--nri-space-md));
   // Верх — не вище місця «прилипання»: коли сторінка коротка і панель виїжджає вгору разом із нею,
   // панель не росте далі (інакше росла б і сторінка).
   max-height: calc(
     100dvh -
       max(
-        var(--nri-fit-top, calc(var(--nri-header-height) + var(--nri-space-md))),
-        calc(var(--nri-header-height) + var(--nri-space-md))
+        var(--nri-fit-top, calc(var(--nri-sticky-top) + var(--nri-space-md))),
+        calc(var(--nri-sticky-top) + var(--nri-space-md))
       ) -
       var(--nri-space-md)
   );
@@ -62,7 +62,7 @@
 // шапкою). Інакше, коли ігор немає, низ сторінки задає панель, а її висота росте з прокруткою:
 // сторінка подовжується під колесом, і прокрутка «в'язне» (кожен крок прокручує менше).
 .results {
-  min-height: calc(100dvh - var(--nri-header-height) - 2 * var(--nri-space-md));
+  min-height: calc(100dvh - var(--nri-sticky-top) - 2 * var(--nri-space-md));
 }
 
 .results-header {

@@ -32,13 +32,15 @@
 }
 
 // Типові значення токенів сітки; дизайн перевизначає їх під :root[data-theme='<id>'].
-// --nri-header-height — висота липкої шапки каркаса дизайну (з торцем/межею): під нею
-// «прилипають» панелі сторінок (фільтри пошуку).
+// --nri-header-height — висота липкої шапки каркаса дизайну (з торцем/межею).
+// --nri-notice-height — висота липкої плашки про умови під шапкою (LegalBanner; немає — 0).
+// --nri-sticky-top — звідси «прилипають» панелі сторінок (фільтри пошуку): нижче за обидві.
 :root {
   --nri-card-grid-min: 260px;
   --nri-card-grid-gap: var(--nri-space-md);
   --nri-card-grid-max: none;
   --nri-header-height: 64px;
+  --nri-sticky-top: calc(var(--nri-header-height) + var(--nri-notice-height, 0px));
 }
 
 // Сторінки-дошки — майже на всю ширину (сітка оголошень, фільтри), з бічними відступами 32 /

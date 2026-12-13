@@ -1,5 +1,9 @@
 // Смуга — як рядок-пропозиція навчання: токени `--nri-tour-offer-*`, гачок `.nri-tour-offer`.
 :host {
+  // Не прокручується: лишається під липкою шапкою, доки людина не відповіла. Нижче за шапку (10).
+  position: sticky;
+  top: var(--nri-header-height); // точніше — з висоти шапки (legal-banner.ts)
+  z-index: 9;
   display: block;
 }
 

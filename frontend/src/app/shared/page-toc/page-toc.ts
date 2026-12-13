@@ -129,11 +129,10 @@ export class PageToc {
     const reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const section = h.closest('section') ?? h;
     const rect = section.getBoundingClientRect();
-    // Зверху — липка шапка каркаса й (на телефоні) липка стрічка самого змісту.
-    const header =
-      parseFloat(
-        getComputedStyle(document.documentElement).getPropertyValue('--nri-header-height'),
-      ) || 64;
+    // Зверху — липкі шапка каркаса, плашка про умови й (на телефоні) стрічка самого змісту.
+    const rootStyle = getComputedStyle(document.documentElement);
+    const px = (name: string) => parseFloat(rootStyle.getPropertyValue(name));
+    const header = (px('--nri-header-height') || 64) + (px('--nri-notice-height') || 0);
     const strip = getComputedStyle(this.host).position === 'sticky' && innerWidth < 900;
     const inset = header + (strip ? this.host.offsetHeight : 0);
     scrollTo({

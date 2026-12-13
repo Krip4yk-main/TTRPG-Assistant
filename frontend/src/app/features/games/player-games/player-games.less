@@ -132,7 +132,7 @@
 // Швидкий перехід між групами: лишається під рукою під час прокрутки.
 .group-nav {
   position: sticky;
-  top: calc(var(--nri-header-height) + var(--nri-space-xs));
+  top: calc(var(--nri-sticky-top) + var(--nri-space-xs));
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -175,5 +175,5 @@
 }
 
 .block h2 {
-  scroll-margin-top: calc(var(--nri-header-height) + 72px);
+  scroll-margin-top: calc(var(--nri-sticky-top) + 72px);
 }

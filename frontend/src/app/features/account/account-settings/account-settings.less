@@ -30,8 +30,8 @@
 
 .settings-nav {
   position: sticky;
-  top: calc(var(--nri-header-height) + var(--nri-space-md));
-  max-height: calc(100dvh - var(--nri-header-height) - 2 * var(--nri-space-md));
+  top: calc(var(--nri-sticky-top) + var(--nri-space-md));
+  max-height: calc(100dvh - var(--nri-sticky-top) - 2 * var(--nri-space-md));
   overflow-y: auto;
 }
 
@@ -49,7 +49,7 @@
   }
 
   .settings-nav {
-    top: var(--nri-header-height);
+    top: var(--nri-sticky-top);
     z-index: 2;
     max-height: none;
     margin-inline: calc(-1 * var(--nri-space-sm));

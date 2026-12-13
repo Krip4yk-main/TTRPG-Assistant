@@ -460,7 +460,10 @@ export class TourCard {
     const header = this.doc.querySelector('header');
     if (header?.contains(el) || el.closest('.cdk-overlay-pane')) return;
     const sticky = header && this.win.getComputedStyle(header).position === 'sticky';
-    const from = (sticky ? header.getBoundingClientRect().bottom : 0) + REVEAL_MARGIN;
+    // Під шапкою може лишатися ще й липка плашка про умови.
+    const root = this.win.getComputedStyle(this.doc.documentElement);
+    const notice = parseFloat(root.getPropertyValue('--nri-notice-height')) || 0;
+    const from = (sticky ? header.getBoundingClientRect().bottom + notice : 0) + REVEAL_MARGIN;
     const top = scrollDelta(el.getBoundingClientRect(), from, to - REVEAL_MARGIN);
     if (top === 0) return;
     const calm = this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
