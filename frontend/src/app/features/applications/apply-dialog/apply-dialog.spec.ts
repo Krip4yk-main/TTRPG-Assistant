@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import type { ApplicationDto, MeDto } from '@nri/shared';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { Subject } from 'rxjs';
 import { SocketService } from '../../../core/realtime/socket.service';
 import { ThemeService } from '../../../theming/theme.service';
@@ -583,6 +584,119 @@ describe('ApplyDialog', () => {
     expect(el.querySelectorAll('input.constraint')).toHaveLength(10);
     expect(add.disabled).toBe(true);
   });
+
+  describe('список готових обмежень', () => {
+    const rows = () =>
+      [...el.querySelectorAll<HTMLInputElement>('input.constraint')].map((i) => i.value);
+    const openList = async () => {
+      el.querySelector<HTMLElement>('.constraint-picker .mat-mdc-select-trigger')!.click();
+      await settle();
+    };
+    const closeList = async () => {
+      document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+      await settle();
+    };
+    const options = () => [...document.querySelectorAll<HTMLElement>('mat-option')];
+    const pick = async (text: string) => {
+      options()
+        .find((o) => o.textContent!.trim() === text)!
+        .click();
+      await settle();
+    };
+    const org = (k: string) => `games.applications.apply.preset.${k}`;
+    const withCatalog = async () => {
+      await create();
+      const loaded = TestBed.inject(CatalogStore).load();
+      http.expectOne('/api/catalog').flush({
+        systems: [],
+        genres: [],
+        contentWarnings: [{ id: 1, slug: 'phobias' }],
+      });
+      await loaded;
+      TestBed.inject(TranslateService).setTranslation('uk', {
+        warnings: { phobias: { label: 'Фобії' } },
+        games: { applications: { apply: { presetAvoid: 'Уникати: {{topic}}' } } },
+      });
+      TestBed.inject(TranslateService).use('uk');
+      await settle();
+    };
+
+    it('тема стає рядком «Уникати: …», який можна дописати й надіслати', async () => {
+      await withCatalog();
+      await openList();
+      expect(document.querySelectorAll('mat-optgroup')).toHaveLength(2);
+      await pick('Фобії');
+      await pick(org('noCamera'));
+      // Поки список відкрито, діалог не змінює висоти.
+      expect(rows()).toEqual([]);
+      await closeList();
+      expect(rows()).toEqual(['Уникати: Фобії', org('noCamera')]);
+      await type('input.constraint', 'Уникати: Фобії, павуки');
+      await accept();
+      await type('textarea.answer', 'Багато');
+      await submit();
+      const req = http.expectOne('/api/games/7/applications');
+      expect((req.request.body as { constraints: string[] }).constraints).toEqual([
+        'Уникати: Фобії, павуки',
+        org('noCamera'),
+      ]);
+      req.flush(created);
+      await settle();
+    });
+
+    it('зняття позначки прибирає лише свій рядок, ✕ знімає позначку', async () => {
+      await create();
+      await openList();
+      await pick(org('noCamera'));
+      await pick(org('late'));
+      await closeList();
+      expect(rows()).toEqual([org('noCamera'), org('late')]);
+      await openList();
+      await pick(org('noCamera'));
+      await closeList();
+      expect(rows()).toEqual([org('late')]);
+      el.querySelector<HTMLButtonElement>('button.remove-constraint')!.click();
+      await settle();
+      expect(rows()).toEqual([]);
+      await openList();
+      expect(options().some((o) => o.getAttribute('aria-selected') === 'true')).toBe(false);
+    });
+
+    it('спершу заповнює порожній рядок і не дублює написане вручну', async () => {
+      await create();
+      const add = el.querySelector<HTMLButtonElement>('button.add-constraint')!;
+      add.click();
+      await settle();
+      await type('input.constraint', org('late'));
+      add.click();
+      await settle();
+      await openList();
+      await pick(org('late'));
+      await pick(org('breaks'));
+      await closeList();
+      expect(rows()).toEqual([org('late'), org('breaks')]);
+    });
+
+    it('за 10 рядків необрані пункти неактивні', async () => {
+      await create();
+      const add = el.querySelector<HTMLButtonElement>('button.add-constraint')!;
+      for (let i = 0; i < 9; i++) add.click();
+      await settle();
+      for (const [i, input] of el
+        .querySelectorAll<HTMLInputElement>('input.constraint')
+        .entries()) {
+        input.value = `Своє ${i}`;
+        input.dispatchEvent(new Event('input'));
+      }
+      await openList();
+      await pick(org('breaks'));
+      const disabled = options().filter((o) => o.getAttribute('aria-disabled') === 'true');
+      expect(disabled).toHaveLength(options().length - 1);
+      await closeList();
+      expect(rows()).toHaveLength(10);
+    });
+  });
+
   it('my limits: button is hidden without saved limits', async () => {
     await create();
     expect(el.querySelector('button.insert-my-limits')).toBeNull();

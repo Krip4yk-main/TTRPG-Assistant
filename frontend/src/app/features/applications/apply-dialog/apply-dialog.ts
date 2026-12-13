@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   Injector,
@@ -21,6 +22,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -39,6 +41,7 @@ import {
 import { catchError, firstValueFrom, throwError } from 'rxjs';
 import { isUnknownField, toApiError, type ApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
+import { CatalogStore } from '../../../core/catalog/catalog.store';
 import { formatDateTime, formatTime, viewerTimeZone } from '../../../core/i18n/dates';
 import { ApplicationsApi } from '../../../core/applications/applications.api';
 import { BlockMark } from '../../../shared/block-mark/block-mark';
@@ -64,6 +67,24 @@ export interface ApplyDialogData {
   minorPaid?: boolean;
   /** У грі є заблокований глядачем гравець (без імені). */
   blockedPlayer?: boolean;
+}
+
+/** Організаційні обмеження для вибору зі списку (тексти — `games.applications.apply.preset.*`). */
+const ORGANIZATIONAL_PRESETS = [
+  'noCamera',
+  'textOnly',
+  'endTime',
+  'late',
+  'skipSessions',
+  'breaks',
+] as const;
+
+/** Пункт списку готових обмежень. */
+interface ConstraintPreset {
+  key: string;
+  labelKey: string;
+  /** Тема попереджень: у заявку йде «Уникати: …», щоб майстер не сплутав її з побажанням. */
+  avoid: boolean;
 }
 
 /** Id попередження про заблокованого гравця (опис діалогу). */
@@ -124,6 +145,7 @@ const FIELD_CODES = new Set<ErrorCode>(['WARNINGS_NOT_ACCEPTED', 'ANSWERS_REQUIR
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     TranslatePipe,
     BlockMark,
     WarningChip,
@@ -145,6 +167,7 @@ export class ApplyDialog {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthStore);
+  private readonly catalog = inject(CatalogStore);
 
   protected readonly limits = {
     answer: APPLICATION_ANSWER_MAX,
@@ -173,6 +196,32 @@ export class ApplyDialog {
     }),
     constraints: new FormArray<FormControl<string>>([]),
   });
+
+  /** Готові обмеження: теми каталогу попереджень (сторінка гри вже завантажила його) й організаційні. */
+  protected readonly presetGroups = computed<{ labelKey: string; options: ConstraintPreset[] }[]>(
+    () => {
+      const topics = (this.catalog.catalog()?.contentWarnings ?? []).map((w) => ({
+        key: `topic:${w.slug}`,
+        labelKey: `warnings.${w.slug}.label`,
+        avoid: true,
+      }));
+      const organizational = ORGANIZATIONAL_PRESETS.map((p) => ({
+        key: `org:${p}`,
+        labelKey: `games.applications.apply.preset.${p}`,
+        avoid: false,
+      }));
+      return [
+        ...(topics.length
+          ? [{ labelKey: 'games.applications.apply.presetTopics', options: topics }]
+          : []),
+        { labelKey: 'games.applications.apply.presetOrganizational', options: organizational },
+      ];
+    },
+  );
+  /** Який пункт списку дав рядок (текст рядка людина може дописати — зв'язок лишається). */
+  private readonly presetOf = new Map<AbstractControl, string>();
+  /** Ключі обраних пунктів списку; поки список відкрито — ще без рядків (див. `applyPicked`). */
+  protected readonly picked = signal<string[]>([]);
 
   protected readonly submitting = signal(false);
   /** Загальна помилка API (ключ i18n). */
@@ -248,18 +297,89 @@ export class ApplyDialog {
     );
   }
 
+  private constraintControl(value: string): FormControl<string> {
+    return new FormControl(value, {
+      nonNullable: true,
+      validators: [
+        Validators.required,
+        Validators.pattern(/\S/),
+        Validators.maxLength(APPLICATION_CONSTRAINT_MAX),
+      ],
+    });
+  }
+
+  /** Досягнуто найбільшої кількості обмежень. */
+  protected get constraintsFull(): boolean {
+    return this.constraints.length >= APPLICATION_CONSTRAINTS_MAX;
+  }
+
+  private syncPicked(): void {
+    this.picked.set(
+      this.constraints.controls
+        .map((c) => this.presetOf.get(c))
+        .filter((k): k is string => k !== undefined),
+    );
+  }
+
+  /** Скільки пунктів списку вміщує форма поряд із написаним вручну. */
+  protected presetRoom(): number {
+    const own = this.constraints.controls.filter(
+      (c) => !this.presetOf.has(c) && c.value.trim() !== '',
+    );
+    return APPLICATION_CONSTRAINTS_MAX - own.length;
+  }
+
+  /** Вибір у списку, не більше вільного місця (Ctrl+A обирає все одразу). */
+  protected pickPresets(keys: string[]): void {
+    const before = this.picked();
+    const kept = before.filter((k) => keys.includes(k));
+    const added = keys.filter((k) => !before.includes(k));
+    this.picked.set([...kept, ...added].slice(0, this.presetRoom()));
+  }
+
+  /**
+   * Список закрито: новий пункт стає звичайним рядком (спершу заповнюється порожній; рядок із
+   * таким самим текстом не дублюється), знятий — забирає свій рядок. Не раніше: рядки міняють
+   * висоту діалогу, і відкритий список наїхав би на власне поле.
+   */
+  protected applyPicked(): void {
+    const keys = this.picked();
+    for (let i = this.constraints.length - 1; i >= 0; i--) {
+      const key = this.presetOf.get(this.constraints.at(i));
+      if (key !== undefined && !keys.includes(key)) {
+        this.presetOf.delete(this.constraints.at(i));
+        this.constraints.removeAt(i);
+      }
+    }
+    const presets = this.presetGroups().flatMap((g) => g.options);
+    for (const key of keys) {
+      if ([...this.presetOf.values()].includes(key)) continue;
+      const preset = presets.find((p) => p.key === key);
+      if (!preset) continue;
+      const label = this.translate.instant(preset.labelKey) as string;
+      const text = preset.avoid
+        ? (this.translate.instant('games.applications.apply.presetAvoid', {
+            topic: label,
+          }) as string)
+        : label;
+      const free = this.constraints.controls.filter((c) => !this.presetOf.has(c));
+      let row =
+        free.find((c) => c.value.trim() === text) ?? free.find((c) => c.value.trim() === '');
+      if (row) {
+        row.setValue(text);
+      } else {
+        if (this.constraintsFull) break;
+        row = this.constraintControl(text);
+        this.constraints.push(row);
+      }
+      this.presetOf.set(row, key);
+    }
+    this.syncPicked();
+  }
+
   protected addConstraint(): void {
     if (this.constraints.length >= APPLICATION_CONSTRAINTS_MAX) return;
-    this.constraints.push(
-      new FormControl('', {
-        nonNullable: true,
-        validators: [
-          Validators.required,
-          Validators.pattern(/\S/),
-          Validators.maxLength(APPLICATION_CONSTRAINT_MAX),
-        ],
-      }),
-    );
+    this.constraints.push(this.constraintControl(''));
     const index = this.constraints.length - 1;
     this.focus(`input.constraint[data-index="${index}"]`);
   }
@@ -283,24 +403,17 @@ export class ApplyDialog {
       if (present.has(limit)) continue;
       const blank = empty.shift();
       if (blank) {
+        this.presetOf.delete(blank);
         blank.setValue(limit);
       } else if (this.constraints.length < APPLICATION_CONSTRAINTS_MAX) {
-        this.constraints.push(
-          new FormControl(limit, {
-            nonNullable: true,
-            validators: [
-              Validators.required,
-              Validators.pattern(/\S/),
-              Validators.maxLength(APPLICATION_CONSTRAINT_MAX),
-            ],
-          }),
-        );
+        this.constraints.push(this.constraintControl(limit));
       } else {
         break;
       }
       present.add(limit);
       inserted++;
     }
+    this.syncPicked();
     void this.announcer.announce(
       this.translate.instant('myLimits.inserted', { count: inserted }) as string,
       'polite',
@@ -308,7 +421,9 @@ export class ApplyDialog {
   }
 
   protected removeConstraint(index: number): void {
+    this.presetOf.delete(this.constraints.at(index));
     this.constraints.removeAt(index);
+    this.syncPicked();
     this.focus('button.add-constraint');
   }
 

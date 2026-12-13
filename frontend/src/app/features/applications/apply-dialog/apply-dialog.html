@@ -123,6 +123,31 @@
             | translate: { max: limits.constraints, len: limits.constraint }
         }}
       </p>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="constraint-picker">
+        <mat-label>{{ 'games.applications.apply.constraintPick' | translate }}</mat-label>
+        <mat-select
+          multiple
+          [value]="picked()"
+          (selectionChange)="pickPresets($event.value)"
+          (openedChange)="!$event && applyPicked()"
+        >
+          <mat-select-trigger>{{
+            'games.applications.apply.constraintPicked' | translate: { n: picked().length }
+          }}</mat-select-trigger>
+          @for (g of presetGroups(); track g.labelKey) {
+            <mat-optgroup [label]="g.labelKey | translate">
+              @for (o of g.options; track o.key) {
+                <mat-option
+                  [value]="o.key"
+                  [disabled]="!picked().includes(o.key) && presetRoom() <= picked().length"
+                  >{{ o.labelKey | translate }}</mat-option
+                >
+              }
+            </mat-optgroup>
+          }
+        </mat-select>
+        <mat-hint>{{ 'games.applications.apply.constraintPickHint' | translate }}</mat-hint>
+      </mat-form-field>
       @for (c of constraints.controls; track c; let i = $index) {
         <div class="constraint-row">
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
@@ -159,7 +184,7 @@
         mat-stroked-button
         type="button"
         class="add-constraint"
-        [disabled]="constraints.length >= limits.constraints"
+        [disabled]="constraintsFull"
         (click)="addConstraint()"
       >
         <mat-icon aria-hidden="true">add</mat-icon>
@@ -170,7 +195,7 @@
           mat-button
           type="button"
           class="insert-my-limits"
-          [disabled]="constraints.length >= limits.constraints"
+          [disabled]="constraintsFull"
           (click)="insertMyLimits()"
         >
           {{ 'myLimits.insert' | translate }}
