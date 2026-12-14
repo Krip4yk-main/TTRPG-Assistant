@@ -1,0 +1,22 @@
+<section class="nri-page updates">
+  <h1>{{ 'updates.title' | translate }}</h1>
+  <p class="nri-muted">{{ 'updates.lead' | translate }}</p>
+  <div class="nri-card">
+    @for (u of updates; track u.version) {
+      <article [attr.aria-labelledby]="'update-' + u.version">
+        <p class="meta">
+          <strong>{{ 'about.version' | translate: { version: u.version } }}</strong>
+          <time class="nri-muted" [attr.datetime]="u.date">{{ u.dateText }}</time>
+        </p>
+        <div>
+          <h2 [id]="'update-' + u.version">{{ u.title }}</h2>
+          <ul>
+            @for (item of u.items; track $index) {
+              <li><nri-legal-line [line]="item" /></li>
+            }
+          </ul>
+        </div>
+      </article>
+    }
+  </div>
+</section>

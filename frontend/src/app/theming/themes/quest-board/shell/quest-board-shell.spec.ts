@@ -245,6 +245,7 @@ describe('QuestBoardShell (slot «shell»)', () => {
     expect(el.querySelector('a.skip-link[href="#main-content"]')).not.toBeNull();
     expect(el.querySelector('main#main-content')).not.toBeNull();
     expect(el.querySelector('footer a[href="/about"]')).not.toBeNull();
+    expect(el.querySelector('footer a[href="/updates"]')?.textContent).toContain('shell.updates');
     expect(el.querySelector('footer a[href="/sponsors"]')?.textContent).toContain('shell.sponsors');
     expect(el.querySelector('footer a[href="/sponsors/list"]')?.textContent).toContain(
       'shell.sponsorsList',

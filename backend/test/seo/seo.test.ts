@@ -61,7 +61,14 @@ describe('sitemap.xml / robots.txt', () => {
     const done = await insertGame({ status: 'finished' });
     const del = await createUser(db, { status: 'deleted' });
     const res = await request(app).get('/sitemap.xml');
-    for (const path of ['/terms', '/privacy', ...NEWCOMERS_PATHS, '/systems', '/time']) {
+    for (const path of [
+      '/updates',
+      '/terms',
+      '/privacy',
+      ...NEWCOMERS_PATHS,
+      '/systems',
+      '/time',
+    ]) {
       expect(res.text).toContain(`<loc>${BASE}${path}</loc>`);
     }
     expect(res.status).toBe(200);

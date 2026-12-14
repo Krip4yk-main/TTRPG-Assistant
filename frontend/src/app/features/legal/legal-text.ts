@@ -31,7 +31,7 @@ export interface LegalSpan {
   fragment?: string;
 }
 
-const MARK = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((\/[a-z/]*)(?:#([a-z-]+))?\)/g;
+const MARK = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((\/[a-z0-9/-]*)(?:#([a-z-]+))?\)/g;
 
 /** Розбирає `**виділене**` й внутрішні посилання `[текст](/шлях#якір)`; решта — текст як є. */
 export function legalSpans(line: string): LegalSpan[] {

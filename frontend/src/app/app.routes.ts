@@ -241,6 +241,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/about/about').then((m) => m.About),
   },
   {
+    // Оновлення сайту від 1.0 (тексти — `updates.uk.ts`, запис на кожну нову версію).
+    path: 'updates',
+    title: 'titles.updates',
+    data: { seo: { descriptionKey: 'updates.lead' } satisfies RouteSeo },
+    loadComponent: () => import('./features/updates/updates').then((m) => m.Updates),
+  },
+  {
     path: 'support',
     title: 'titles.support',
     // Доки немає сторінки «Бази» (`SUPPORT_URL` = null), маршрут не існує — «Сторінку не знайдено».

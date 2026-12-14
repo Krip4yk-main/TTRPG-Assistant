@@ -212,6 +212,7 @@ describe('SceneShell (slot «shell»): home by view mode', () => {
   it('footer links «About» and «Sponsors»', async () => {
     await settle();
     expect(el.querySelector('footer a[href="/about"]')).not.toBeNull();
+    expect(el.querySelector('footer a[href="/updates"]')?.textContent).toContain('shell.updates');
     expect(el.querySelector('footer a[href="/sponsors"]')?.textContent).toContain('shell.sponsors');
     expect(el.querySelector('footer a[href="/sponsors/list"]')?.textContent).toContain(
       'shell.sponsorsList',

@@ -213,6 +213,7 @@ export function seoRootRouter(deps: AppDeps): Router {
     const urls = [
       entry(''),
       entry('/about'),
+      entry('/updates'),
       entry('/terms'),
       entry('/privacy'),
       // «Підтримати» (План 71) — лише коли задано сторінку «Бази»; до того сторінки немає.
