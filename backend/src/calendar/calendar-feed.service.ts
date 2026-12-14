@@ -129,6 +129,7 @@ export async function renderCalendarFeed(
     .where(
       and(
         ne(games.status, 'draft'),
+        eq(gameSessions.historyOnly, false),
         gte(gameSessions.startsAt, new Date(now.getTime() - CALENDAR_FEED_PAST_DAYS * DAY)),
         lt(gameSessions.startsAt, new Date(now.getTime() + CALENDAR_FEED_FUTURE_DAYS * DAY)),
         or(

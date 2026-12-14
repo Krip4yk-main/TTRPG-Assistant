@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, lte, min, or, sql } from 'drizzle-orm';
-import { isSeriesKind, NOT_HELD_WINDOW_MS, isTourPassed, parseTour } from '@nri/shared';
+import { AUTO_SETTLE_MS, isSeriesKind, isTourPassed, parseTour } from '@nri/shared';
 import type { Db } from '../db/client.js';
 import {
   authIdentities,
@@ -85,8 +85,8 @@ export async function sessionsOfUser(db: Db, userId: number, now: Date, onlyGame
 
 /** Проведені сесії ігор із присутніми гравцями (фіксована кількість запитів). */
 /**
- * `settled` — лише остаточні: сесію, яку провела автоматика, майстер ще `NOT_HELD_WINDOW_MS` може
- * назвати такою, що не відбулася (План 80), — ачівки за неї чекають цього строку.
+ * `settled` — лише те, за що нараховують ачівки: сесія автоматики без підтвердження майстра чекає
+ * `AUTO_SETTLE_MS` (План 80), а додана вручну як минула (План 81) не рахується ніколи.
  */
 async function loadSessions(db: Db, gameIds: readonly number[], now: Date, settled = false) {
   const [gameRows, sessions, members] = await Promise.all([
@@ -119,10 +119,11 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date, settl
           inArray(gameSessions.gameId, [...gameIds]),
           eq(gameSessions.status, 'done'),
           lte(gameSessions.startsAt, now),
+          settled ? eq(gameSessions.historyOnly, false) : undefined,
           settled
             ? or(
                 eq(gameSessions.autoDone, false),
-                lte(gameSessions.doneAt, new Date(now.getTime() - NOT_HELD_WINDOW_MS)),
+                lte(gameSessions.doneAt, new Date(now.getTime() - AUTO_SETTLE_MS)),
               )
             : undefined,
         ),

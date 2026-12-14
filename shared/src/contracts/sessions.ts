@@ -141,19 +141,60 @@ export const cancelSessionInputSchema = z
   .strict();
 export type CancelSessionInput = z.input<typeof cancelSessionInputSchema>;
 
+const attendanceOf = (max: number) =>
+  z
+    .array(z.object({ publicId: z.string().min(1).max(10), present: z.boolean() }).strict())
+    .max(max)
+    .refine((a) => new Set(a.map((x) => x.publicId)).size === a.length, 'duplicate publicId');
+
 /** Тіло `POST /api/sessions/:id/finish`. */
 export const finishSessionInputSchema = z
   .object({
-    attendance: z
-      .array(z.object({ publicId: z.string().min(1).max(10), present: z.boolean() }).strict())
-      .max(50)
-      .refine((a) => new Set(a.map((x) => x.publicId)).size === a.length, 'duplicate publicId'),
+    attendance: attendanceOf(50),
     summary: summaryText,
     /** Одразу надіслати підсумок учасникам (як `POST /api/sessions/:id/summary/send`). */
     sendSummary: z.boolean().optional(),
   })
   .strict();
 export type FinishSessionInput = z.input<typeof finishSessionInputSchema>;
+
+/** Найраніша дата минулої сесії, яку можна додати чи вказати. */
+export const PAST_SESSION_MIN_DATE = '2000-01-01';
+/** Скільки минулих сесій можна додати в одну гру вручну. */
+export const PAST_SESSIONS_MAX = 500;
+
+const pastStart = startsAt.refine(
+  (s) => s >= `${PAST_SESSION_MIN_DATE}T00:00:00.000Z`,
+  'startsAt is too far in the past',
+);
+
+/**
+ * Історія без жорстких прив'язок (План 81): `PUT /api/sessions/:id/record` — виправити проведену
+ * сесію (коли була, скільки тривала, хто був). Час — у минулому (інакше 422 `SESSION_NOT_PAST`).
+ */
+export const sessionRecordInputSchema = z
+  // Усі, хто будь-коли був у грі, — їх буває значно більше, ніж місць.
+  .object({ startsAt: pastStart, durationMinutes, attendance: attendanceOf(1000) })
+  .strict();
+export type SessionRecordInput = z.input<typeof sessionRecordInputSchema>;
+
+/** `POST /api/games/:id/past-sessions` — додати сесію, яку зіграли поза сайтом. */
+export const pastSessionInputSchema = sessionRecordInputSchema
+  .extend({ summary: summaryText })
+  .strict();
+export type PastSessionInput = z.input<typeof pastSessionInputSchema>;
+
+/** `GET /api/games/:id/session-people[?session=]` — кого можна відмітити; лише майстру. */
+export interface SessionPeopleDto {
+  people: {
+    publicId: string;
+    nickname: string | null;
+    /** Зараз відмічено присутнім; для нової сесії — чи в грі тепер. */
+    present: boolean;
+    /** Уже не в грі (вийшов чи виключено), але міг бути на сесії. */
+    left: boolean;
+  }[];
+}
 
 /** Тіло `PUT /api/sessions/:id/summary` — підсумок проведеної сесії; порожній — прибрати. */
 export const sessionSummaryInputSchema = z.object({ summary: summaryText }).strict();
@@ -190,11 +231,10 @@ export interface SessionDto {
    * перевіряє клієнт за годинником.
    */
   xCard: boolean;
-  /**
-   * Лише майстру: сесію провела автоматика (План 80), і до цього часу (ISO UTC) можна сказати
-   * «Не відбулася»; інакше поля немає.
-   */
-  notHeldUntil?: string;
+  /** Лише майстру: сесію провела автоматика (План 80), він її ще не підтвердив; інакше поля немає. */
+  autoDone?: true;
+  /** Сесію додав майстер як минулу, зіграну поза сайтом (План 81); інакше поля немає. */
+  historyOnly?: true;
 }
 
 /** Раніші сесії гри: новіші першими; `nextCursor` — для `?cursor=`, `null` — кінець. */

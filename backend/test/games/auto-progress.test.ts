@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { NOT_HELD_WINDOW_MS } from '@nri/shared';
+import { AUTO_SETTLE_MS } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
   authIdentities,
@@ -264,9 +264,9 @@ describe('«Не відбулася»', () => {
     const { gm, id, sessionId, people } = await setup(at(-6 * HOUR));
     await run();
     const list = await h.call('get', `/api/games/${id}/sessions`, gm.cookie);
-    expect(list.body[0].notHeldUntil).toBeDefined();
+    expect(list.body[0].autoDone).toBe(true);
     const seen = await h.call('get', `/api/games/${id}/sessions`, people[0]!.cookie);
-    expect(seen.body[0].notHeldUntil).toBeUndefined();
+    expect(seen.body[0].autoDone).toBeUndefined();
 
     expect((await notHeld(sessionId, people[0]!.cookie)).status).toBe(403);
     const res = await notHeld(sessionId, gm.cookie);
@@ -307,7 +307,7 @@ describe('«Не відбулася»', () => {
     expect(await status()).toBe('pending');
   });
 
-  it('майстер підтверджує сесію автоматики: виправляє присутність, строк закінчується', async () => {
+  it('майстер підтверджує сесію автоматики: виправляє присутність', async () => {
     const { gm, sessionId, people } = await setup(at(-6 * HOUR), { players: 2 });
     await run();
     const ids = await db.select({ id: users.id, publicId: users.publicId }).from(users);
@@ -322,12 +322,11 @@ describe('«Не відбулася»', () => {
     const finish = () => h.call('post', `/api/sessions/${sessionId}/finish`, gm.cookie, body);
     const res = await finish();
     expect(res.status).toBe(200);
-    expect(res.body.notHeldUntil).toBeUndefined();
+    expect(res.body.autoDone).toBeUndefined();
     expect(await sessionOf(sessionId)).toMatchObject({ status: 'done', autoDone: false });
     const marks = await db.select().from(sessionAttendance);
     expect(marks.find((m) => m.userId === people[1]!.id)!.present).toBe(false);
     expect((await finish()).status).toBe(409);
-    expect((await notHeld(sessionId, gm.cookie)).status).toBe(409);
   });
 
   it('ваншот, який почала автоматика, перенесли: набір знову відкрито; почав майстер — ні', async () => {
@@ -344,49 +343,35 @@ describe('«Не відбулася»', () => {
     expect((await gameOf(id)).status).toBe('started');
   });
 
-  it('оцінки за сесію зникають; інші лишаються', async () => {
+  it('без строку й для ручних; оцінив гравець — гра була, оцінку майстер так не зітре', async () => {
     const { gm, id, sessionId, people } = await setup(at(-6 * HOUR), { kind: 'campaign' });
     await run();
-    const [other] = await db
-      .insert(gameSessions)
-      .values({
+    const old = new Date(Date.now() - 400 * DAY);
+    await db
+      .update(gameSessions)
+      .set({ doneAt: old, autoDone: false })
+      .where(eq(gameSessions.id, sessionId));
+    const rate = (raterId: number, rateeId: number, role: 'gm' | 'player_from_gm') =>
+      db.insert(ratings).values({
+        raterId,
+        rateeId,
         gameId: id,
-        origin: 'manual',
-        startsAt: at(-5 * DAY),
-        durationMinutes: 240,
-        status: 'done',
-        doneAt: at(-5 * DAY),
-      })
-      .$returningId();
-    for (const s of [sessionId, other!.id]) {
-      await db.insert(ratings).values({
-        raterId: people[0]!.id,
-        rateeId: gm.id,
-        gameId: id,
-        sessionId: s,
+        sessionId,
         kind: 'session',
-        role: 'gm',
+        role,
         overall: 1,
       });
-    }
+    await rate(people[0]!.id, gm.id, 'gm');
+    await rate(gm.id, people[0]!.id, 'player_from_gm');
+    const refused = await notHeld(sessionId, gm.cookie);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('SESSION_RATED');
+    expect(await db.select().from(ratings)).toHaveLength(2);
+    // Лишилась тільки оцінка самого майстра — вона зникає разом із сесією.
+    await db.delete(ratings).where(eq(ratings.raterId, people[0]!.id));
     expect((await notHeld(sessionId, gm.cookie)).status).toBe(200);
-    expect((await db.select().from(ratings)).map((r) => r.sessionId)).toEqual([other!.id]);
+    expect(await db.select().from(ratings)).toHaveLength(0);
     expect((await gameOf(id)).status).toBe('started');
-  });
-
-  it('лише для автоматики й лише 7 днів', async () => {
-    const { gm, sessionId } = await setup(at(-6 * HOUR), { kind: 'campaign' });
-    await run();
-    await db
-      .update(gameSessions)
-      .set({ doneAt: new Date(Date.now() - NOT_HELD_WINDOW_MS - 1000) })
-      .where(eq(gameSessions.id, sessionId));
-    expect((await notHeld(sessionId, gm.cookie)).status).toBe(409);
-    await db
-      .update(gameSessions)
-      .set({ doneAt: new Date(), autoDone: false })
-      .where(eq(gameSessions.id, sessionId));
-    expect((await notHeld(sessionId, gm.cookie)).status).toBe(409);
   });
 
   it('з Telegram — та сама дія', async () => {
@@ -416,7 +401,7 @@ describe('«Не відбулася»', () => {
     expect(await counted()).toBe(0);
     await db
       .update(gameSessions)
-      .set({ doneAt: new Date(Date.now() - NOT_HELD_WINDOW_MS - 1000), startsAt: at(-8 * DAY) })
+      .set({ doneAt: new Date(Date.now() - AUTO_SETTLE_MS - 1000), startsAt: at(-8 * DAY) })
       .where(eq(gameSessions.id, sessionId));
     expect(await counted()).toBe(1);
   });

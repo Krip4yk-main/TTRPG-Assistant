@@ -601,9 +601,10 @@
               [rateable]="g.kind !== 'oneshot'"
               [oneshot]="g.kind === 'oneshot'"
               [finished]="g.status === 'finished'"
+              [pastAddable]="pastAddable()"
               (cancelGame)="cancelGame()"
               (changed)="membersChanged()"
-              (mutated)="quiet(['sessions'])"
+              (mutated)="quiet(['sessions', 'details'])"
             />
             @defer (on idle) {
               <nri-polls-panel

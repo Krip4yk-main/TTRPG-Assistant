@@ -116,7 +116,7 @@ export function telegramActionsRouter(deps: AppDeps): Router {
       // Запрошення на заміну (План 74): `id` — запрошення; чуже — 404.
       result = await answerReplacement(deps, userId, input.id, input.value as ReplaceAnswer);
     } else if (input.action === 'not_held') {
-      // «Не відбулася» (План 80): лише майстер гри й лише поки діє строк.
+      // «Не відбулася» (Плани 80–81): лише майстер гри, поки ніхто з гравців не поставив оцінки.
       await markNotHeld(deps, userId, input.id);
       result = 'not_held';
     } else if (input.action === 'vote') {

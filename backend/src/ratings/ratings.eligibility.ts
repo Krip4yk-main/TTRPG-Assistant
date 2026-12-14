@@ -113,7 +113,14 @@ async function loadFacts(q: Q, list: RatingGame[]): Promise<Map<number, GameFact
         startsAt: gameSessions.startsAt,
       })
       .from(gameSessions)
-      .where(and(inArray(gameSessions.gameId, ids), eq(gameSessions.status, 'done'))),
+      .where(
+        and(
+          inArray(gameSessions.gameId, ids),
+          eq(gameSessions.status, 'done'),
+          // Зігране поза сайтом (План 81) — лише історія: оцінок за нього немає.
+          eq(gameSessions.historyOnly, false),
+        ),
+      ),
     q
       .select({
         gameId: gameMembers.gameId,
@@ -442,6 +449,7 @@ export async function pendingRatings(
       and(
         eq(gameSessions.gameId, games.id),
         eq(gameSessions.status, 'done'),
+        eq(gameSessions.historyOnly, false),
         // Як у `loadFacts`: без `done_at` (старі записи) — від початку сесії.
         gte(sessionDoneAt, sessionSince),
       ),

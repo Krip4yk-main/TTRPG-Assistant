@@ -53,6 +53,10 @@ export const gameSessions = mysqlTable(
     doneAt: datetime('done_at', { fsp: 3 }),
     /** Проведеною відмітила автоматика, а не майстер (План 80). */
     autoDone: boolean('auto_done').notNull().default(false),
+    /**
+     * Додано майстром як минулу, зіграну поза сайтом (План 81): лише для історії — без оцінок і ачівок.
+     */
+    historyOnly: boolean('history_only').notNull().default(false),
     createdAt: datetime('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),

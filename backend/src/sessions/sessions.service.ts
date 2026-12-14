@@ -61,7 +61,6 @@ import { sessionsChanged } from '../realtime/game-rooms.js';
 import { markGameSessionsViewed, markOwnChange, seenFor } from '../views/views.service.js';
 import { rsvpOf, rsvpViews, type RsvpView } from './rsvp.js';
 import { xCardFor } from './x-card.js';
-import { notHeldUntil } from './not-held.js';
 import { clearRsvpDeclines } from '../scheduling/reschedule.service.js';
 
 type GameRow = typeof games.$inferSelect;
@@ -78,7 +77,6 @@ export function toSessionDto(
   xCard = false,
   isGm = false,
 ): SessionDto {
-  const until = isGm ? notHeldUntil(s) : null;
   return {
     id: s.id,
     gameId: s.gameId,
@@ -96,7 +94,8 @@ export function toSessionDto(
     rsvpSummary: rsvp.rsvpSummary,
     seen,
     xCard,
-    ...(until ? { notHeldUntil: until.toISOString() } : {}),
+    ...(isGm && s.status === 'done' && s.autoDone ? { autoDone: true as const } : {}),
+    ...(s.historyOnly ? { historyOnly: true as const } : {}),
   };
 }
 
@@ -322,20 +321,15 @@ async function lockScheduled(
   return { game, session };
 }
 
-/** Сесія, яку провела автоматика і яку майстер ще може виправити, — під тими самими блокуваннями. */
-async function lockAutoDone(
-  tx: Tx,
-  gameId: number,
-  sessionId: number,
-  now: Date,
-): Promise<SessionRow | null> {
+/** Сесія, яку провела автоматика і якої майстер ще не підтвердив, — під тими самими блокуваннями. */
+async function lockAutoDone(tx: Tx, gameId: number, sessionId: number): Promise<SessionRow | null> {
   await tx.select({ id: games.id }).from(games).where(eq(games.id, gameId)).for('share');
   const [session] = await tx
     .select()
     .from(gameSessions)
     .where(eq(gameSessions.id, sessionId))
     .for('update');
-  return session && notHeldUntil(session, now) ? session : null;
+  return session?.status === 'done' && session.autoDone ? session : null;
 }
 
 /** Ваншот почала автоматика, а не майстер (остання подія старту — `auto`). */
@@ -619,8 +613,8 @@ export async function cancelSession(
  * колишній учасник у присутності → 400. Після завершення вікно матеріалізації зсувається.
  * Дозволено й на паузі кампейну: сесію зіграли до паузи (нових сесій пауза не створює).
  *
- * Сесію, яку вже провела автоматика (План 80), майстер так само підтверджує й виправляє, поки діє
- * `NOT_HELD_WINDOW_MS`: присутність замінюється його відміткою, порожній підсумок наявного не стирає,
+ * Сесію, яку вже провела автоматика (План 80), майстер так само підтверджує й виправляє:
+ * присутність замінюється його відміткою, порожній підсумок наявного не стирає,
  * а сесія стає проведеною ним самим (без нової події — учасників уже запрошено оцінити).
  */
 export async function finishSession(
@@ -636,7 +630,7 @@ export async function finishSession(
   let sent: NotificationRow[] = [];
   let corrected = false;
   const attendance = await deps.db.transaction(async (tx) => {
-    const auto = await lockAutoDone(tx, g.id, sessionId, now);
+    const auto = await lockAutoDone(tx, g.id, sessionId);
     corrected = auto !== null;
     const session =
       auto ?? (await lockScheduled(tx, g.id, sessionId, { startedOnPause: now })).session;
@@ -841,6 +835,8 @@ export async function sendSessionSummary(
   const g = await loadForGm(deps, userId, sessionId);
   const sent = await deps.db.transaction(async (tx) => {
     const session = await lockDone(tx, g.id, sessionId);
+    // Зігране поза сайтом — лише історія, без сповіщень (підсумок учасники бачать на сторінці гри).
+    if (session.historyOnly) throw new AppError(409, 'SESSION_INVALID_STATE');
     if (session.summarySentAt) throw new AppError(409, 'SUMMARY_ALREADY_SENT');
     if (!session.summary?.trim()) throw new AppError(422, 'SUMMARY_EMPTY');
     await tx

@@ -59,6 +59,12 @@ import {
   CancelSessionDialog,
   type CancelSessionDialogData,
 } from '../session-actions/cancel-session-dialog';
+import {
+  RECORD_NOT_HELD,
+  SessionRecordDialog,
+  type SessionRecordDialogData,
+  type SessionRecordResult,
+} from '../session-record-dialog/session-record-dialog';
 import { RescheduleDialog, type RescheduleDialogData } from '../session-actions/reschedule-dialog';
 import {
   SessionSummaryDialog,
@@ -78,7 +84,13 @@ export type SessionAction =
   | 'cancelGame'
   | 'finish'
   | 'confirmAuto'
+  | 'edit'
   | 'notHeld';
+
+/** Додану вручну минулу сесію прибрано: рядка більше немає. */
+const REMOVED = 'removed' as const;
+/** Скільки сесія автоматики без підтвердження лишається видимою у згорнутому списку. */
+const AUTO_REVIEW_MS = 7 * 86_400_000;
 
 /** Дія майстра над підсумком проведеної сесії. */
 export type SummaryAction = 'edit' | 'send';
@@ -168,6 +180,8 @@ export class SessionsList {
   readonly rateable = input(false);
   /** Ваншот: окрему сесію не скасовують — «Скасувати гру» (її підтвердження веде сторінка гри). */
   readonly oneshot = input(false);
+  /** Майстер може додати минулу сесію, зіграну поза сайтом (модуль чи кампанія, План 81). */
+  readonly pastAddable = input(false);
   /** Гра завершена: під списком — тихий рядок «Підтримати» (План 71). */
   readonly finished = input(false);
   /** Сесії змінились — сторінці варто оновити «найближчу сесію». */
@@ -300,7 +314,8 @@ export class SessionsList {
    * зробити (завершити, уточнити час).
    */
   private needsEye(s: SessionDto): boolean {
-    if (this.notHeldUntil(s)) return true;
+    // Автоматика відмітила щойно: майстру варто перевірити (давніші не заважають).
+    if (s.autoDone && this.now() - Date.parse(s.startsAt) < AUTO_REVIEW_MS) return true;
     if (s.status !== 'scheduled') return false;
     const end = Date.parse(s.startsAt) + s.durationMinutes * 60_000;
     return this.now() <= end || this.actions(s).length > 0;
@@ -430,7 +445,7 @@ export class SessionsList {
    */
   protected summaryActions(s: SessionDto): SummaryAction[] {
     if (!this.isGm() || s.status !== 'done') return [];
-    return s.summary && !s.summarySentAt ? ['edit', 'send'] : ['edit'];
+    return s.summary && !s.summarySentAt && !s.historyOnly ? ['edit', 'send'] : ['edit'];
   }
 
   /** «Надіслано <дата>» — майстру, після надсилання підсумку. */
@@ -588,7 +603,7 @@ export class SessionsList {
    * на кожну сесію тут.
    */
   protected canRate(s: SessionDto): boolean {
-    if (!this.rateable() || s.status !== 'done') return false;
+    if (!this.rateable() || s.status !== 'done' || s.historyOnly) return false;
     // Старі записи без `doneAt` — від початку сесії (сервер усе одно перевірить вікно).
     return this.now() - Date.parse(s.doneAt ?? s.startsAt) <= SESSION_RATING_WINDOW_MS;
   }
@@ -619,15 +634,11 @@ export class SessionsList {
     return left > 0 && left <= REPLACEMENT_WINDOW_HOURS * 3_600_000;
   }
 
-  /** Сесію провела автоматика (План 80): до якого часу майстер може сказати «Не відбулася». */
-  protected notHeldUntil(s: SessionDto): string | null {
-    return this.isGm() && s.notHeldUntil && Date.parse(s.notHeldUntil) > this.now()
-      ? formatDateTime(s.notHeldUntil, this.viewerZone())
-      : null;
-  }
-
   protected actions(s: SessionDto): { id: SessionAction; rank: ActionRank }[] {
-    if (this.notHeldUntil(s)) {
+    // Проведену сесію майстер виправляє будь-коли (План 81).
+    if (this.isGm() && s.status === 'done' && !s.autoDone)
+      return [{ id: 'edit', rank: 'secondary' }];
+    if (this.isGm() && s.status === 'done') {
       return [
         { id: 'confirmAuto', rank: 'secondary' },
         { id: 'notHeld', rank: 'secondary' },
@@ -728,7 +739,21 @@ export class SessionsList {
             ? await this.pin(s.id)
             : action === 'notHeld'
               ? await this.notHeld(s)
-              : await firstValueFrom(this.openDialog(s, action).afterClosed());
+              : action === 'edit' || action === 'confirmAuto'
+                ? await this.openRecord(s)
+                : await firstValueFrom(this.openDialog(s, action).afterClosed());
+      // «Не відбулася» з вікна правки — те саме підтвердження.
+      if (result === RECORD_NOT_HELD) {
+        result = await this.notHeld(s);
+        done = 'notHeld';
+      }
+      if (result === REMOVED) {
+        await this.load(this.gameId(), true);
+        this.message.set({ kind: 'info', key: 'sessions.done.removed' });
+        this.changed.emit();
+        this.focus('#sessions-title');
+        return;
+      }
       // «Завершити» відмовило (409 SESSION_TIME_APPROXIMATE): майстер обрав «Уточнити час».
       if (result === PIN_FIRST) {
         result = await this.pin(s.id);
@@ -738,7 +763,9 @@ export class SessionsList {
       if (!result) return;
       // Завершення зсуває вікно матеріалізації — беремо список із сервера. Стара сесія після
       // завершення переходить до раніших — дозавантажуємо до неї, щоб рядок не зник.
-      if (!(await this.load(this.gameId(), true, s))) this.keepRow(result);
+      // Дату могли змінити — шукаємо рядок уже на новому місці.
+      const at = action === 'edit' || action === 'confirmAuto' ? result : s;
+      if (!(await this.load(this.gameId(), true, at))) this.keepRow(result);
       this.message.set({ kind: 'info', key: `sessions.done.${done}` });
       this.changed.emit();
       this.focus(`[data-session-id="${s.id}"]`);
@@ -751,13 +778,57 @@ export class SessionsList {
     await this.load(this.gameId());
   }
 
+  private openRecord(s: SessionDto | null): Promise<SessionRecordResult | undefined> {
+    return firstValueFrom(
+      this.dialog
+        .open<SessionRecordDialog, SessionRecordDialogData, SessionRecordResult>(
+          SessionRecordDialog,
+          {
+            ...DIALOG_OPTIONS,
+            data: {
+              gameId: this.gameId(),
+              session: s,
+              timezone: this.timezone(),
+              viewerTimezone: this.viewerZone(),
+              durationMinutes: this.sessions()?.at(-1)?.durationMinutes,
+              beforeRequest: () => this.mutated.emit(),
+            },
+          },
+        )
+        .afterClosed(),
+    );
+  }
+
+  /** «Додати минулу сесію», зіграну поза сайтом (План 81). */
+  protected async addPast(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.message.set(null);
+    try {
+      const added = await this.openRecord(null);
+      if (!added || added === RECORD_NOT_HELD) return;
+      this.keep(added.id);
+      if (!(await this.load(this.gameId(), true, added))) this.keepRow(added);
+      this.message.set({ kind: 'info', key: 'sessions.done.past' });
+      this.changed.emit();
+      this.focus(`[data-session-id="${added.id}"]`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   /** Підтвердження й запит; відмова сервера — повідомленням, сесія лишається як була. */
-  private async notHeld(s: SessionDto): Promise<SessionDto | null> {
+  private async notHeld(s: SessionDto): Promise<SessionDto | typeof REMOVED | null> {
+    const remove = s.historyOnly === true;
     const data: ConfirmDialogData = {
-      title: 'sessions.notHeld.title',
-      text: this.oneshot() ? 'sessions.notHeld.textOneshot' : 'sessions.notHeld.text',
+      title: remove ? 'sessions.notHeld.removeTitle' : 'sessions.notHeld.title',
+      text: remove
+        ? 'sessions.notHeld.removeText'
+        : this.oneshot()
+          ? 'sessions.notHeld.textOneshot'
+          : 'sessions.notHeld.text',
       params: { when: this.when(s) },
-      confirm: 'sessions.notHeld.confirm',
+      confirm: remove ? 'sessions.notHeld.removeConfirm' : 'sessions.notHeld.confirm',
       danger: true,
     };
     const ref = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
@@ -768,7 +839,7 @@ export class SessionsList {
     if (!(await firstValueFrom(ref.afterClosed()))) return null;
     this.mutated.emit();
     try {
-      return await firstValueFrom(this.api.notHeld(s.id));
+      return (await firstValueFrom(this.api.notHeld(s.id))) ?? REMOVED;
     } catch (err) {
       const { code } = toApiError(err);
       if (code !== 'UNAUTHENTICATED') this.message.set({ kind: 'error', key: `errors.${code}` });
@@ -786,7 +857,10 @@ export class SessionsList {
 
   private openDialog(
     s: SessionDto,
-    action: Exclude<SessionAction, 'alternatives' | 'pin' | 'cancelGame' | 'notHeld'>,
+    action: Exclude<
+      SessionAction,
+      'alternatives' | 'pin' | 'cancelGame' | 'notHeld' | 'edit' | 'confirmAuto'
+    >,
   ) {
     const when = this.when(s);
     switch (action) {
@@ -803,8 +877,6 @@ export class SessionsList {
           CancelSessionDialog,
           { ...DIALOG_OPTIONS, data: { sessionId: s.id, when } },
         );
-      // Підтвердити сесію автоматики — той самий діалог: хто був і підсумок.
-      case 'confirmAuto':
       case 'finish':
         return this.dialog.open<FinishSessionDialog, FinishSessionDialogData, FinishSessionResult>(
           FinishSessionDialog,
@@ -814,14 +886,6 @@ export class SessionsList {
               sessionId: s.id,
               gameId: this.gameId(),
               when,
-              // Автоматика вже врахувала відповіді «Не зможу» — починаємо з того самого.
-              ...(action === 'confirmAuto'
-                ? {
-                    absent: (s.rsvpSummary?.members ?? [])
-                      .filter((m) => m.status === 'not_going')
-                      .map((m) => m.publicId),
-                  }
-                : {}),
             },
           },
         );

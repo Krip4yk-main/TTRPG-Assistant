@@ -18,8 +18,6 @@ export interface FinishSessionDialogData {
   gameId: number;
   /** Дата й час сесії для заголовка (уже відформатовані). */
   when: string;
-  /** Кого спершу не відмічати присутнім (publicId); немає — присутні всі. */
-  absent?: readonly string[];
 }
 
 /** Результат діалогу «спершу уточнити час»: сесія ще має приблизний час (409). */
@@ -87,10 +85,7 @@ export class FinishSessionDialog {
       const list = await firstValueFrom(this.membersApi.list(this.data.gameId));
       const present = this.form.controls.present;
       present.clear();
-      const absent = new Set(this.data.absent);
-      list.forEach((m) =>
-        present.push(new FormControl(!absent.has(m.publicId), { nonNullable: true })),
-      );
+      list.forEach(() => present.push(new FormControl(true, { nonNullable: true })));
       this.members.set(list);
     } catch (err) {
       if (toApiError(err).code !== 'UNAUTHENTICATED') this.loadFailed.set(true);

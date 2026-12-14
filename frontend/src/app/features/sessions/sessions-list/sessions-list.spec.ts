@@ -537,7 +537,7 @@ describe('SessionsList', () => {
       // До цілі включно; давніше — за кнопкою.
       expect(past()).toEqual([1, 21, 22]);
       expect(button()).not.toBeNull();
-      expect(buttons(22)).toEqual([]);
+      expect(buttons(22)).toEqual(['edit']);
       expect(document.activeElement).toBe(row(22));
     });
 
@@ -600,7 +600,7 @@ describe('SessionsList', () => {
       http.expectOne(URL).flush({ error: { code: 'INTERNAL' } }, { status: 500, statusText: 'x' });
       await settle();
       await settle();
-      expect(buttons(22)).toEqual([]);
+      expect(buttons(22)).toEqual(['edit']);
     });
 
     it('a successful reload clears the error of «show earlier»; a failed refetch does not', async () => {
@@ -628,7 +628,7 @@ describe('SessionsList', () => {
 
     it('earlier rows follow the same action rules; a summary edit updates the row', async () => {
       await showFirstPage(true);
-      expect(buttons(21)).toEqual([]);
+      expect(buttons(21)).toEqual(['edit']);
       dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ ...e1, summary: 'Дописано' }) });
       row(21)!.querySelector<HTMLButtonElement>('[data-summary-action="edit"]')!.click();
       await settle();
@@ -691,7 +691,8 @@ describe('SessionsList', () => {
       ['danger', true],
     ]);
     expect(buttons(3)).toEqual(['alternatives', 'reschedule', 'cancel']);
-    expect(buttons(1)).toEqual([]);
+    // Проведену — лише виправити (План 81).
+    expect(buttons(1)).toEqual(['edit']);
     expect(buttons(4)).toEqual([]);
   });
 
@@ -740,9 +741,9 @@ describe('SessionsList', () => {
     });
   });
 
-  it('a finished or cancelled game offers no session actions', async () => {
+  it('a finished or cancelled game: only the held sessions can be corrected', async () => {
     await create(true, false);
-    expect(el.querySelector('button[data-action]')).toBeNull();
+    expect([1, 2, 3, 4].map((id) => buttons(id))).toEqual([['edit'], [], [], []]);
     // Незавершена минула сесія вже не «очікує завершення».
     expect(row(2)!.querySelector('.status')!.textContent).toContain('sessions.status.unfinished');
   });
@@ -1364,69 +1365,102 @@ describe('SessionsList', () => {
     });
   });
 
-  describe('«Не відбулася» (План 80)', () => {
-    const auto = (): SessionDto => ({
-      ...done,
-      id: 9,
-      notHeldUntil: new Date(Date.now() + 86_400_000).toISOString(),
-    });
-    const button = () => el.querySelector<HTMLButtonElement>('[data-action="notHeld"]');
+  describe('історія без прив’язок (Плани 80–81)', () => {
+    const auto: SessionDto = { ...done, id: 9, autoDone: true };
+    const action = (id: string) => el.querySelector<HTMLButtonElement>(`[data-action="${id}"]`);
+    const click = async (id: string) => {
+      action(id)!.click();
+      await settle();
+    };
+    const closes = (value: unknown) => ({ afterClosed: () => of(value) });
 
-    it('GM: note and button; confirm → request, the list reloads', async () => {
-      await create(true, true, [auto()]);
+    it('automation: a note, «confirm» and «not held»; own sessions — only «edit»', async () => {
+      await create(true, true, [auto, { ...done, id: 8 }]);
       expect(el.querySelector('.auto-done')!.textContent).toContain('sessions.notHeld.auto');
-      dialogOpen.mockReturnValue({ afterClosed: () => of(true) });
-      button()!.click();
-      await settle();
-      http
-        .expectOne((r) => r.method === 'POST' && r.url === '/api/sessions/9/not-held')
-        .flush({ ...auto(), status: 'cancelled', cancelReason: 'not_held' });
-      await settle();
+      const ids = (id: number) =>
+        [...el.querySelectorAll<HTMLElement>(`[data-session-id="${id}"] [data-action]`)].map(
+          (b) => b.dataset['action'],
+        );
+      expect(ids(9)).toEqual(['confirmAuto', 'notHeld']);
+      expect(ids(8)).toEqual(['edit']);
+    });
+
+    it('players see no actions', async () => {
+      await create(false, true, [auto]);
+      expect(action('confirmAuto')).toBeNull();
+      expect(action('edit')).toBeNull();
+      expect(el.querySelector('.auto-done')).toBeNull();
+    });
+
+    it('not held: confirm → request, the list reloads', async () => {
+      await create(true, true, [auto]);
+      dialogOpen.mockReturnValue(closes(true));
+      await click('notHeld');
       const off: SessionDto = { ...done, id: 9, status: 'cancelled', cancelReason: 'not_held' };
+      http.expectOne((r) => r.method === 'POST' && r.url === '/api/sessions/9/not-held').flush(off);
+      await settle();
       http.expectOne('/api/games/3/sessions').flush([off]);
       await settle();
       await settle();
-      expect(button()).toBeNull();
+      expect(action('notHeld')).toBeNull();
       expect(el.textContent).toContain('sessions.systemReason.not_held');
       expect(el.textContent).toContain('sessions.done.notHeld');
       expect(changed).toHaveBeenCalled();
     });
 
-    it('confirm: the finish dialog opens with «not going» players unmarked', async () => {
-      const members = [
-        { publicId: 'aa', nickname: 'А', status: 'going' as const },
-        { publicId: 'bb', nickname: 'Б', status: 'not_going' as const },
-      ];
-      await create(true, true, [{ ...auto(), rsvpSummary: { going: 1, notGoing: 1, members } }]);
-      dialogOpen.mockReturnValue({ afterClosed: () => of(undefined) });
-      el.querySelector<HTMLButtonElement>('[data-action="confirmAuto"]')!.click();
-      await settle();
-      expect(dialogOpen.mock.calls[0]![1].data).toMatchObject({ sessionId: 9, absent: ['bb'] });
-    });
-
-    it('declined — nothing is sent; refused by the server — an error', async () => {
-      await create(true, true, [auto()]);
-      dialogOpen.mockReturnValue({ afterClosed: () => of(false) });
-      button()!.click();
-      await settle();
+    it('declined — nothing is sent; rated by a player — the reason', async () => {
+      await create(true, true, [auto]);
+      dialogOpen.mockReturnValue(closes(false));
+      await click('notHeld');
       http.expectNone('/api/sessions/9/not-held');
       await settle();
-      dialogOpen.mockReturnValue({ afterClosed: () => of(true) });
-      button()!.click();
-      await settle();
+      dialogOpen.mockReturnValue(closes(true));
+      await click('notHeld');
       http
         .expectOne('/api/sessions/9/not-held')
-        .flush({ error: { code: 'SESSION_INVALID_STATE' } }, { status: 409, statusText: 'C' });
+        .flush({ error: { code: 'SESSION_RATED' } }, { status: 409, statusText: 'C' });
       await settle();
-      expect(el.textContent).toContain('errors.SESSION_INVALID_STATE');
+      expect(el.textContent).toContain('errors.SESSION_RATED');
     });
 
-    it('players and an expired term: no button', async () => {
-      await create(false, true, [auto()]);
+    it('edit: the record dialog; «remove» from it deletes a past session added by hand', async () => {
+      const past: SessionDto = { ...done, id: 8, historyOnly: true };
+      await create(true, true, [past]);
+      expect(el.querySelector('.history-only')).not.toBeNull();
+      dialogOpen.mockReturnValueOnce(closes('not-held')).mockReturnValueOnce(closes(true));
+      await click('edit');
+      await settle();
+      expect(dialogOpen.mock.calls[0]![1].data).toMatchObject({ gameId: 3, session: past });
+      expect(dialogOpen.mock.calls[1]![1].data.title).toBe('sessions.notHeld.removeTitle');
+      http.expectOne('/api/sessions/8/not-held').flush(null);
+      await settle();
+      http.expectOne('/api/games/3/sessions').flush([]);
+      await settle();
+      await settle();
+      expect(el.textContent).toContain('sessions.done.removed');
+    });
+
+    it('add a past session: only where the page allows it', async () => {
+      await create(true, true, [upcoming]);
+      const button = () => el.querySelector<HTMLButtonElement>('.add-past button');
       expect(button()).toBeNull();
-      TestBed.resetTestingModule();
-      await create(true, true, [{ ...auto(), notHeldUntil: '2026-01-01T00:00:00.000Z' }]);
-      expect(button()).toBeNull();
+      fixture.componentRef.setInput('pastAddable', true);
+      await settle();
+      const past: SessionDto = { ...done, id: 8, historyOnly: true };
+      dialogOpen.mockReturnValueOnce(closes(past));
+      button()!.click();
+      await settle();
+      expect(dialogOpen.mock.calls[0]![1].data).toMatchObject({ gameId: 3, session: null });
+      http.expectOne('/api/games/3/sessions').flush([past, upcoming]);
+      await settle();
+      await settle();
+      expect(el.querySelector('[data-session-id="8"]')).not.toBeNull();
+      expect(el.textContent).toContain('sessions.done.past');
+    });
+
+    it('a past session added by hand cannot be rated', async () => {
+      await create(false, true, [{ ...done, historyOnly: true, doneAt: null }], true);
+      expect(el.querySelector('.rate-link')).toBeNull();
     });
   });
 });

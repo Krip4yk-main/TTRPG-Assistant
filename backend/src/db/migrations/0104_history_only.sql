@@ -1,0 +1,1 @@
+ALTER TABLE `game_sessions` ADD `history_only` boolean DEFAULT false NOT NULL;

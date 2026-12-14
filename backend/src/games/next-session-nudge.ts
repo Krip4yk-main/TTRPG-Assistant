@@ -28,6 +28,8 @@ function due(now: Date) {
   const live = and(
     eq(gameSessions.gameId, games.id),
     inArray(gameSessions.status, ['scheduled', 'done']),
+    // Додане вручну зі старої історії (План 81) про розклад нічого не каже.
+    eq(gameSessions.historyOnly, false),
   );
   return and(
     inArray(games.kind, [...SERIES_KINDS]),

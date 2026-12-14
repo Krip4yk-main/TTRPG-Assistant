@@ -44,6 +44,7 @@ export async function isCountedRoll(db: Db, game: Game, at: Date): Promise<boole
       and(
         eq(gameSessions.gameId, game.id),
         ne(gameSessions.status, 'cancelled'),
+        eq(gameSessions.historyOnly, false),
         lte(gameSessions.startsAt, new Date(at.getTime() + DICE_SESSION_MARGIN_MS)),
         gte(
           sql`DATE_ADD(${gameSessions.startsAt}, INTERVAL ${gameSessions.durationMinutes} MINUTE)`,

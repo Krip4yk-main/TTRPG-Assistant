@@ -110,6 +110,7 @@ async function abandoned(q: Exec, game: GameRow): Promise<boolean> {
       and(
         eq(gameSessions.gameId, game.id),
         eq(gameSessions.status, 'done'),
+        eq(gameSessions.historyOnly, false),
         gte(gameSessions.startsAt, game.autoProgressSince!),
       ),
     )

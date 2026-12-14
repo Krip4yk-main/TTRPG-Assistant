@@ -14,6 +14,7 @@ import {
   setSessionSummary,
 } from './sessions.service.js';
 import { markNotHeld } from './not-held.service.js';
+import { addPastSession, sessionPeople, updateSessionRecord } from './record.service.js';
 import { setRsvp } from './rsvp.js';
 import { raiseXCard } from './x-card.js';
 import { getSessionAlternatives } from '../scheduling/reschedule.service.js';
@@ -34,6 +35,16 @@ export function gameSessionsRouter(deps: AppDeps): Router {
     const id = numericId((req.params as { id?: string }).id);
     res.json(await listEarlierSessions(deps, req.user!.userId, id, req.query));
   });
+  // Минулі сесії, зіграні поза сайтом, і кого в них відмітити (План 81, лише майстер).
+  router.get('/session-people', auth, requireActive, async (req, res) => {
+    const id = numericId((req.params as { id?: string }).id);
+    const session = req.query.session === undefined ? null : numericId(req.query.session);
+    res.json(await sessionPeople(deps, req.user!.userId, id, session));
+  });
+  router.post('/past-sessions', auth, requireActive, async (req, res) => {
+    const id = numericId((req.params as { id?: string }).id);
+    res.status(201).json(await addPastSession(deps, req.user!.userId, id, req.body));
+  });
   return router;
 }
 
@@ -51,7 +62,11 @@ export function sessionsRouter(deps: AppDeps): Router {
       res.json(await run(deps, req.user!.userId, numericId(req.params.id), req.body));
     });
   }
-  // «Не відбулася»: виправити автоматику (План 80, лише майстер).
+  // Проведена сесія: коли була, скільки тривала, хто був — будь-коли (План 81, лише майстер).
+  router.put('/:id/record', auth, requireActive, async (req, res) => {
+    res.json(await updateSessionRecord(deps, req.user!.userId, numericId(req.params.id), req.body));
+  });
+  // «Не відбулася» (Плани 80–81, лише майстер); додану вручну минулу сесію видалено — `null`.
   router.post('/:id/not-held', auth, requireActive, async (req, res) => {
     res.json(await markNotHeld(deps, req.user!.userId, numericId(req.params.id)));
   });

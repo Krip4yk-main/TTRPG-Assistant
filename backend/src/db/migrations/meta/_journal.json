@@ -729,6 +729,13 @@
       "when": 1797245692082,
       "tag": "0103_auto_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "5",
+      "when": 1797248060863,
+      "tag": "0104_history_only",
+      "breakpoints": true
     }
   ]
 }

@@ -57,6 +57,14 @@
         </button>
       </div>
     }
+    @if (pastAddable()) {
+      <div class="add-past">
+        <button mat-button type="button" [disabled]="busy()" (click)="addPast()">
+          <mat-icon aria-hidden="true">add</mat-icon>
+          {{ 'sessions.record.add' | translate }}
+        </button>
+      </div>
+    }
     @if (collapsible()) {
       @let label = expandLabel();
       <div class="expand">
@@ -104,6 +112,12 @@
       @if (badge(s); as b) {
         <span class="nri-seen-badge" [attr.data-seen]="b">{{ 'live.badge.' + b | translate }}</span>
       }
+      @if (s.historyOnly) {
+        <span class="history-only nri-muted">
+          <mat-icon aria-hidden="true">history_edu</mat-icon>
+          {{ 'sessions.historyOnly' | translate }}
+        </span>
+      }
       @if (s.rescheduled) {
         <span class="rescheduled">
           <mat-icon aria-hidden="true">update</mat-icon>
@@ -121,10 +135,10 @@
         }
       </p>
     }
-    @if (notHeldUntil(s); as until) {
+    @if (isGm() && s.autoDone) {
       <p class="nri-muted auto-done">
         <mat-icon aria-hidden="true">smart_toy</mat-icon>
-        {{ 'sessions.notHeld.auto' | translate: { until } }}
+        {{ 'sessions.notHeld.auto' | translate }}
       </p>
     }
     @if (s.summary) {

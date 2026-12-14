@@ -6,9 +6,12 @@ import {
   type CancelSessionInput,
   type EarlierSessionsDto,
   type FinishSessionInput,
+  type PastSessionInput,
   type RescheduleSessionInput,
   type RsvpStatus,
   type SessionDto,
+  type SessionPeopleDto,
+  type SessionRecordInput,
   type SessionSummaryInput,
   type SessionWindowSlotsDto,
 } from '@nri/shared';
@@ -72,9 +75,26 @@ export class SessionsApi {
     return this.http.put<SessionDto>(`/api/sessions/${id}/rsvp`, { status });
   }
 
-  /** «Не відбулася»: сесію провела автоматика, а гри не було (лише майстер, 7 днів). */
-  notHeld(id: number): Observable<SessionDto> {
-    return this.http.post<SessionDto>(`/api/sessions/${id}/not-held`, {});
+  /** Виправити проведену сесію: коли була, скільки тривала, хто був (лише майстер). */
+  record(id: number, input: SessionRecordInput): Observable<SessionDto> {
+    return this.http.put<SessionDto>(`/api/sessions/${id}/record`, input);
+  }
+
+  /** Додати минулу сесію, зіграну поза сайтом (лише майстер модуля чи кампанії). */
+  addPast(gameId: number, input: PastSessionInput): Observable<SessionDto> {
+    return this.http.post<SessionDto>(`/api/games/${gameId}/past-sessions`, input);
+  }
+
+  /** Кого можна відмітити на сесії; `null` — нова минула сесія. */
+  people(gameId: number, sessionId: number | null): Observable<SessionPeopleDto> {
+    return this.http.get<SessionPeopleDto>(`/api/games/${gameId}/session-people`, {
+      params: sessionId === null ? {} : { session: sessionId },
+    });
+  }
+
+  /** «Не відбулася» (лише майстер); `null` — додану вручну минулу сесію прибрано. */
+  notHeld(id: number): Observable<SessionDto | null> {
+    return this.http.post<SessionDto | null>(`/api/sessions/${id}/not-held`, {});
   }
 
   /** X-Card: анонімний сигнал майстру під час сесії (лише активний учасник; 204). */

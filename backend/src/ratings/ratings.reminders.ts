@@ -41,6 +41,7 @@ function closingGames(q: Q, runAt: Date): SQL | undefined {
       and(
         eq(gameSessions.gameId, games.id),
         eq(gameSessions.status, 'done'),
+        eq(gameSessions.historyOnly, false),
         gt(sessionDoneAt, s.from),
         lte(sessionDoneAt, s.to),
       ),

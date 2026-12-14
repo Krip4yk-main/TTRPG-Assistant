@@ -84,7 +84,8 @@ type Anchors = { lastDoneAt: Date | null; firstSessionAt: Date | null };
  * Агрегати сесій гри: остання проведена (`done_at`) і перша сесія (`starts_at`). Скасовані
  * сесії в майбутньому не рахуються (гра ще не почалась), а в минулому — рахуються: інакше
  * скасування всіх минулих сесій зсунуло б відлік на наступну заплановану і гра ніколи не
- * стала б «мертвою».
+ * стала б «мертвою». Додані вручну минулі сесії (План 81) не рахуються: старе, зігране поза
+ * сайтом, не має робити нову гру «мертвою» чи оживляти покинуту.
  */
 const anchorColumns = (now: Date) => ({
   gameId: gameSessions.gameId,
@@ -116,7 +117,7 @@ export async function sessionAnchors(
   const rows = await db
     .select(anchorColumns(now))
     .from(gameSessions)
-    .where(inArray(gameSessions.gameId, gameIds))
+    .where(and(inArray(gameSessions.gameId, gameIds), eq(gameSessions.historyOnly, false)))
     .groupBy(gameSessions.gameId);
   return toAnchorMap(rows);
 }
@@ -127,7 +128,7 @@ export async function checkedSessionAnchors(db: DbLike, now: Date): Promise<Map<
     .select(anchorColumns(now))
     .from(gameSessions)
     .innerJoin(games, eq(games.id, gameSessions.gameId))
-    .where(inArray(games.status, CHECKED_STATUSES))
+    .where(and(inArray(games.status, CHECKED_STATUSES), eq(gameSessions.historyOnly, false)))
     .groupBy(gameSessions.gameId);
   return toAnchorMap(rows);
 }
@@ -230,6 +231,7 @@ export async function overlapRule(db: DbLike, gmId: number, now: Date): Promise<
         eq(games.gmUserId, gmId),
         inArray(games.status, CHECKED_STATUSES),
         inArray(gameSessions.status, ['scheduled', 'done']),
+        eq(gameSessions.historyOnly, false),
         gte(gameSessions.startsAt, from),
         lt(gameSessions.startsAt, now),
       ),
