@@ -16,7 +16,10 @@
       } @else {
         <h2 [id]="uid + '-week'">{{ 'calendar.week' | translate }}</h2>
       }
-      <p class="nri-muted hint" [id]="uid + '-help'">{{ 'calendar.help' | translate }}</p>
+      <p class="nri-muted hint" [id]="uid + '-help'">
+        {{ 'calendar.help' | translate }}
+        <span class="nri-for-mouse">{{ 'calendar.helpKeys' | translate }}</span>
+      </p>
       @if (!custom) {
         <p class="nri-notice gm-sees">
           {{ 'calendar.gmSees' | translate }}
@@ -52,6 +55,8 @@
         @if (paintMode()) {
           <p class="nri-muted hint paint-hint" [id]="uid + '-hint'">
             {{ 'calendar.paint.hint' | translate }}
+            <span class="nri-for-mouse">{{ 'calendar.paint.hintMouse' | translate }}</span>
+            <span class="nri-for-touch">{{ 'calendar.paint.hintTouch' | translate }}</span>
           </p>
           <mat-button-toggle-group
             class="brushes"

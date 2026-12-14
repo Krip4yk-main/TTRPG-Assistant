@@ -48,12 +48,23 @@ h2 {
   gap: var(--nri-space-sm);
 }
 
-// Вузький екран: шаблони й «Очистити» — стовпчиком на всю ширину, однаково в усіх дизайнах
-// (у рядку з переносом розклад залежав від ширини шрифту: то 1+2, то 2+1).
+// Вузький екран: шаблони — по два в ряд, «Очистити» — на всю ширину, однаково в усіх дизайнах
+// (у рядку з переносом розклад залежав від ширини шрифту). Не стовпчиком: сітка має бути поруч.
 @media (max-width: 599.98px) {
   .templates {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 1fr 1fr;
+
+    .mat-mdc-button-base {
+      height: auto;
+      padding: 4px;
+      line-height: 1.2;
+      white-space: normal;
+    }
+
+    .clear {
+      grid-column: 1 / -1;
+    }
   }
 }
 

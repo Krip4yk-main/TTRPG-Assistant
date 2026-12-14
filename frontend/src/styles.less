@@ -271,6 +271,19 @@ html .mat-mdc-dialog-surface.mdc-dialog__surface {
   }
 }
 
+// Підказки — лише про те, чим людина користується: на телефоні без миші й клавіатури.
+@media (pointer: coarse) {
+  .nri-for-mouse {
+    display: none;
+  }
+}
+
+@media not all and (any-pointer: coarse) {
+  .nri-for-touch {
+    display: none;
+  }
+}
+
 // Текстова кнопка Material у ряду інших кнопок: внутрішній відступ компенсовано, щоб значок
 // стояв на краю ряду (перенесена — під сусідами, у ряду — на звичайному проміжку).
 .nri-text-button-flush {
