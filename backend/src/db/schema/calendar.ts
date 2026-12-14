@@ -12,6 +12,8 @@ export const userSettings = mysqlTable('user_settings', {
     .references(() => users.id, { onDelete: 'cascade' }),
   /** Сесії моїх ігор автоматично займають час у календарі. */
   calendarAutoBusy: boolean('calendar_autobusy').notNull().default(true),
+  /** Нові ігри — з автопочатком і автозавершенням (План 80). */
+  gameAutoProgress: boolean('game_auto_progress').notNull().default(true),
 });
 
 /** Ігри, додані в календар вручну (коли автозайнятість вимкнено). */

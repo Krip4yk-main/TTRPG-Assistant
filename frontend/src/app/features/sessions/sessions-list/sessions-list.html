@@ -121,6 +121,12 @@
         }
       </p>
     }
+    @if (notHeldUntil(s); as until) {
+      <p class="nri-muted auto-done">
+        <mat-icon aria-hidden="true">smart_toy</mat-icon>
+        {{ 'sessions.notHeld.auto' | translate: { until } }}
+      </p>
+    }
     @if (s.summary) {
       @let fullSummary = openSummaryTexts().has(s.id);
       @let longSummary = isLongSummary(s);

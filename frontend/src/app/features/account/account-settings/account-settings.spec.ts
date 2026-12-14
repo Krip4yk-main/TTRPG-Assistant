@@ -212,6 +212,23 @@ describe('AccountSettings nickname', () => {
       expect(el.querySelector('.auto-busy')!.textContent).toContain('account.calendar.saved');
     });
 
+    it('automation for new games: hidden without the key, otherwise PATCHes only itself', async () => {
+      fixture.detectChanges();
+      const auto = () => el.querySelector<HTMLButtonElement>('.game-auto button[role=switch]');
+      expect(auto()).toBeNull();
+      fixture.componentInstance['gameAuto'].set(true);
+      fixture.detectChanges();
+      auto()!.click();
+      fixture.detectChanges();
+      const req = http.expectOne('/api/me/settings');
+      expect(req.request.body).toEqual({ gameAutoProgress: false });
+      req.flush({ calendarAutoBusy: true, gameAutoProgress: false });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(auto()!.getAttribute('aria-checked')).toBe('false');
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+    });
+
     it('a failed PATCH reverts the toggle and shows the error', async () => {
       fixture.detectChanges();
       toggle().click();

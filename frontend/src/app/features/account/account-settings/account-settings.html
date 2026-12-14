@@ -102,6 +102,19 @@
           <p id="auto-busy-hint" class="nri-muted hint">
             {{ 'account.calendar.autoBusyHint' | translate }}
           </p>
+          @if (gameAuto() !== null) {
+            <mat-slide-toggle
+              class="game-auto"
+              [checked]="!!gameAuto()"
+              [disabled]="autoBusyBusy()"
+              aria-describedby="game-auto-hint"
+              (change)="setGameAuto($event.checked)"
+              >{{ 'account.calendar.autoProgress' | translate }}</mat-slide-toggle
+            >
+            <p id="game-auto-hint" class="nri-muted hint">
+              {{ 'account.calendar.autoProgressHint' | translate }}
+            </p>
+          }
         } @else if (!autoBusyMessage()) {
           <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
         }

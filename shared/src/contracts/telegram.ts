@@ -14,7 +14,9 @@ export type TelegramButton =
   | { action: 'rsvp'; sessionId: number; value: 'going' | 'not_going' }
   | { action: 'vote'; optionId: number; n: number; value: PollVoteValue }
   /** Запрошення на заміну (План 74): «Хочу» / «Ні, дякую» / «Більше не кликати». */
-  | { action: 'replace'; inviteId: number; value: ReplaceAnswer };
+  | { action: 'replace'; inviteId: number; value: ReplaceAnswer }
+  /** Автоматика відмітила сесію проведеною (План 80): «Не відбулася». */
+  | { action: 'not_held'; sessionId: number };
 
 /** Відповідь на запрошення «на заміну». */
 export const REPLACE_ANSWERS = ['want', 'no', 'stop'] as const;
@@ -78,7 +80,14 @@ export const telegramOutboxFailedSchema = z
 export type TelegramOutboxFailedInput = z.input<typeof telegramOutboxFailedSchema>;
 
 /** Дії з кнопок Telegram-сповіщень. */
-export const TELEGRAM_ACTIONS = ['approve', 'reject', 'rsvp', 'vote', 'replace'] as const;
+export const TELEGRAM_ACTIONS = [
+  'approve',
+  'reject',
+  'rsvp',
+  'vote',
+  'replace',
+  'not_held',
+] as const;
 export type TelegramAction = (typeof TELEGRAM_ACTIONS)[number];
 
 /** Тіло `POST /api/internal/telegram/action` (бот → бекенд). */
@@ -120,7 +129,9 @@ export interface TelegramActionResult {
     | 'replace_site'
     | 'replace_declined'
     | 'replace_stopped'
-    | 'replace_taken';
+    | 'replace_taken'
+    // «Не відбулася» (План 80): сесію скасовано.
+    | 'not_held';
   /** Лише після `approved`, коли активних гравців більше за максимум гри (межі немає — лише факт). */
   overMax?: { count: number; max: number };
   /** Дизайн того, хто натиснув, — голос відповіді бота; немає — спільний. */

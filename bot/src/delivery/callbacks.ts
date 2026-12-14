@@ -2,7 +2,7 @@ import type { TelegramActionResult } from '@nri/shared';
 import type { BackendClient } from '../api/backend-client.js';
 import type { Translate } from '../i18n/t.js';
 import { allTexts, voiceT } from '../i18n/voices.js';
-import { parseCallback } from './callback-data.js';
+import { notHeldData, parseCallback } from './callback-data.js';
 import type { InlineKeyboardMarkup } from 'grammy/types';
 import { TELEGRAM_TEXT_MAX } from './render.js';
 import { logger } from '../lib/logger.js';
@@ -22,6 +22,7 @@ export type CallbackCtx = {
     text: string,
     other: { reply_markup?: Keyboard; link_preview_options?: { is_disabled: boolean } },
   ): Promise<unknown>;
+  editMessageReplyMarkup(other: { reply_markup: Keyboard }): Promise<unknown>;
 };
 
 const RESULTS: TelegramActionResult['result'][] = ['approved', 'rejected', 'going', 'not_going'];
@@ -63,6 +64,11 @@ export async function handleCallback(
     await ctx.answerCallbackQuery();
     return;
   }
+  // «Не відбулася»: спершу перепитати — одним випадковим натиском сесію не скасувати.
+  if (parsed.action === 'not_held' && parsed.step !== 'confirm') {
+    await askNotHeld(ctx, parsed.id, parsed.step, t, log);
+    return;
+  }
   const outcome = await client.telegramAction({
     telegramId: q.from.id,
     action: parsed.action,
@@ -72,7 +78,11 @@ export async function handleCallback(
       : {}),
   });
   if (!outcome.ok) {
-    const key = `actions.errors.${outcome.code}`;
+    const code =
+      parsed.action === 'not_held' && outcome.code === 'SESSION_INVALID_STATE'
+        ? 'NOT_HELD_LATE'
+        : outcome.code;
+    const key = `actions.errors.${code}`;
     const msg = t(key);
     await ctx.answerCallbackQuery({ text: msg === key ? t('actions.errors.default') : msg });
     return;
@@ -103,6 +113,34 @@ export async function handleCallback(
     });
   } catch (err) {
     // Дію виконано; невдале редагування (повідомлення видалено тощо) — не помилка для користувача.
+    log(`callback edit failed (${err instanceof Error ? err.name : 'unknown'})`);
+  }
+}
+
+/** Клавіатура «Не відбулася»: питання з «Так / Ні» чи знову сама кнопка. Дія — лише після «Так». */
+async function askNotHeld(
+  ctx: CallbackCtx,
+  sessionId: number,
+  step: 'ask' | 'back',
+  t: Translate,
+  log: (msg: string) => void,
+): Promise<void> {
+  await ctx.answerCallbackQuery(step === 'ask' ? { text: t('actions.notHeldAsk') } : undefined);
+  const button = (key: string, to: 'ask' | 'confirm' | 'back') => ({
+    text: t(`notify.buttons.${key}`),
+    callback_data: notHeldData(sessionId, to),
+  });
+  try {
+    // Лише клавіатура: текст старого повідомлення Telegram може й не дати.
+    await ctx.editMessageReplyMarkup({
+      reply_markup: {
+        inline_keyboard:
+          step === 'ask'
+            ? [[button('notHeldYes', 'confirm'), button('notHeldBack', 'back')]]
+            : [[button('notHeld', 'ask')]],
+      },
+    });
+  } catch (err) {
     log(`callback edit failed (${err instanceof Error ? err.name : 'unknown'})`);
   }
 }

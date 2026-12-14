@@ -64,6 +64,11 @@ describe('notification contracts', () => {
       'year.recap',
       // Заміна (План 74): кличе майстер, кому — вирішує сервіс; подія в журналі не потрібна.
       'session.replacement_call',
+      // Автоматика (План 80): майстру, у транзакції переходу.
+      'game.auto_started',
+      'game.auto_finished',
+      'session.auto_done',
+      'game.auto_off',
       'game.invited',
       'game.dice_suspicious',
     ];

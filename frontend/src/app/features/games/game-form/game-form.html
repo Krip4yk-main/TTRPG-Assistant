@@ -443,6 +443,25 @@
             </div>
           }
         }
+
+        @if (value().autoProgress !== null) {
+          <div class="auto-progress">
+            <mat-checkbox formControlName="autoProgress" aria-describedby="auto-progress-hint">{{
+              'games.form.autoProgress.label' | translate
+            }}</mat-checkbox>
+            <div id="auto-progress-hint" class="nri-muted hint">
+              @if (value().kind === 'oneshot') {
+                <p>{{ 'games.form.autoProgress.hintOneshot' | translate }}</p>
+              } @else {
+                <p>{{ 'games.form.autoProgress.hint' | translate }}</p>
+                <p>{{ 'games.form.autoProgress.series' | translate }}</p>
+              }
+              @if (value().autoProgress && value().startWindowMinutes !== null) {
+                <p role="status">{{ 'games.form.autoProgress.window' | translate }}</p>
+              }
+            </div>
+          </div>
+        }
       </fieldset>
 
       <!-- Гравці й умови -->

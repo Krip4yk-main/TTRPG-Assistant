@@ -141,6 +141,8 @@ const open = vi.fn();
 const channelOn = signal(false);
 /** Сервер знає «Приховати із загального пошуку». */
 const unlistedOn = signal(false);
+/** Налаштування майстра (`GET /api/me/settings`). */
+let settings: object = { calendarAutoBusy: true };
 const loadConfig = vi.fn(() => Promise.resolve());
 
 describe('GameForm', () => {
@@ -208,6 +210,8 @@ describe('GameForm', () => {
     el = fixture.nativeElement as HTMLElement;
     await settle();
     http.expectOne('/api/catalog').flush(catalog);
+    // Нова гра питає типове значення автоматики; без ключа (старий сервер) галочки немає.
+    if (id === undefined) http.expectOne('/api/me/settings').flush(settings);
     if (id !== undefined) http.expectOne(`/api/games/${id}`).flush(dto ?? game({ id }));
     await settle();
   }
@@ -223,6 +227,7 @@ describe('GameForm', () => {
     open.mockReset();
     channelOn.set(false);
     unlistedOn.set(false);
+    settings = { calendarAutoBusy: true };
     loadConfig.mockClear();
     localStorage.clear();
   });
@@ -1249,6 +1254,7 @@ describe('GameForm', () => {
       open.mockReturnValueOnce({ afterClosed: () => of(true) });
       discardButton()!.click();
       await settle();
+      http.expectOne('/api/me/settings').flush(settings);
       expect(titleInput().value).toBe('');
       expect(localStorage.getItem(NEW_KEY)).toBeNull();
       await debounce();
@@ -1564,6 +1570,39 @@ describe('GameForm', () => {
         }),
       );
       await setup();
+      expect(box()!.checked).toBe(true);
+    });
+  });
+
+  describe('автопочаток і автозавершення (План 80)', () => {
+    const box = () => el.querySelector<HTMLInputElement>('.auto-progress input[type="checkbox"]');
+
+    it('a new game takes the GM default and sends it; the default is not an unsaved change', async () => {
+      settings = { calendarAutoBusy: true, gameAutoProgress: false };
+      await setup();
+      expect(box()!.checked).toBe(false);
+      expect(fixture.componentInstance['hasChanges']()).toBe(false);
+      await fillValid();
+      box()!.click();
+      await settle();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect(req.request.body).toMatchObject({ autoProgress: true });
+      req.flush(game());
+    });
+
+    it('an old server without the setting: no box and no field', async () => {
+      await setup();
+      expect(box()).toBeNull();
+      await fillValid();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect('autoProgress' in (req.request.body as object)).toBe(false);
+      req.flush(game());
+    });
+
+    it('an existing game shows its own value', async () => {
+      await setup(5, game({ id: 5, autoProgress: true }));
       expect(box()!.checked).toBe(true);
     });
   });

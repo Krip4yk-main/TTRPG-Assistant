@@ -1,4 +1,11 @@
-import { dayNumber, fromDayNumber, toZoned, zonedToUtc, type QuietHours } from '@nri/shared';
+import {
+  dayNumber,
+  fromDayNumber,
+  isUnmutable,
+  toZoned,
+  zonedToUtc,
+  type QuietHours,
+} from '@nri/shared';
 
 const HOUR_MS = 3_600_000;
 /** Сесія, що починається (стара чи нова дата) не далі ніж за стільки, — термінове. */
@@ -70,7 +77,8 @@ export function isUrgent(
   now: Date,
   quietEnd: Date | null = null,
 ): boolean {
-  if (isAlwaysUrgent(type)) return true;
+  // Автоматика (План 80): одразу, але в тихі години без звуку (не `isAlwaysUrgent`).
+  if (isAlwaysUrgent(type) || isUnmutable(type)) return true;
   if (!URGENT_TYPES.has(type)) return false;
   const nowMs = now.getTime();
   const horizon = Math.max(nowMs + URGENT_WITHIN_MS, quietEnd?.getTime() ?? 0);

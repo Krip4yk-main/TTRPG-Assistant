@@ -1,5 +1,5 @@
-import { and, asc, eq, gt, gte, inArray, isNotNull, lte, min, sql } from 'drizzle-orm';
-import { isSeriesKind, isTourPassed, parseTour } from '@nri/shared';
+import { and, asc, eq, gt, gte, inArray, isNotNull, lte, min, or, sql } from 'drizzle-orm';
+import { isSeriesKind, NOT_HELD_WINDOW_MS, isTourPassed, parseTour } from '@nri/shared';
 import type { Db } from '../db/client.js';
 import {
   authIdentities,
@@ -48,6 +48,8 @@ interface GameSessionRow {
   /** Справжній кінець: запланований або раніший, якщо майстер завершив раніше. */
   endsAt: Date;
   hasSummary: boolean;
+  /** Відмітила автоматика (План 80), а не майстер. */
+  autoDone: boolean;
   doneAt: Date;
   plannedEnd: Date;
 }
@@ -82,7 +84,11 @@ export async function sessionsOfUser(db: Db, userId: number, now: Date, onlyGame
 }
 
 /** Проведені сесії ігор із присутніми гравцями (фіксована кількість запитів). */
-async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
+/**
+ * `settled` — лише остаточні: сесію, яку провела автоматика, майстер ще `NOT_HELD_WINDOW_MS` може
+ * назвати такою, що не відбулася (План 80), — ачівки за неї чекають цього строку.
+ */
+async function loadSessions(db: Db, gameIds: readonly number[], now: Date, settled = false) {
   const [gameRows, sessions, members] = await Promise.all([
     db
       .select({
@@ -104,6 +110,7 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
         startsAt: gameSessions.startsAt,
         durationMinutes: gameSessions.durationMinutes,
         doneAt: gameSessions.doneAt,
+        autoDone: gameSessions.autoDone,
         hasSummary: sql<number>`(${gameSessions.summary} is not null and ${gameSessions.summary} <> '')`,
       })
       .from(gameSessions)
@@ -112,6 +119,12 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
           inArray(gameSessions.gameId, [...gameIds]),
           eq(gameSessions.status, 'done'),
           lte(gameSessions.startsAt, now),
+          settled
+            ? or(
+                eq(gameSessions.autoDone, false),
+                lte(gameSessions.doneAt, new Date(now.getTime() - NOT_HELD_WINDOW_MS)),
+              )
+            : undefined,
         ),
       )
       .orderBy(asc(gameSessions.startsAt), asc(gameSessions.id)),
@@ -135,6 +148,7 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
         startsAt: s.startsAt,
         endsAt: doneAt < plannedEnd ? doneAt : plannedEnd,
         hasSummary: Boolean(Number(s.hasSummary)),
+        autoDone: s.autoDone,
         doneAt,
         plannedEnd,
       };
@@ -183,9 +197,9 @@ async function loadSessions(db: Db, gameIds: readonly number[], now: Date) {
     const players = atTable.filter(
       (u) => marked.get(key(s.id, u)) ?? answers.get(key(s.id, u)) !== 'not_going',
     );
-    // «Прийшли всі» — лише за явними позначками (мовчання — не підтвердження).
+    // «Прийшли всі» — лише за явними позначками майстра (мовчання й автоматика — не підтвердження).
     const allPresent =
-      atTable.length > 0 && atTable.every((u) => marked.get(key(s.id, u)) === true);
+      !s.autoDone && atTable.length > 0 && atTable.every((u) => marked.get(key(s.id, u)) === true);
     return { ...s, players, allPresent };
   });
   return {
@@ -210,7 +224,7 @@ export async function loadFacts(
   const ids = [...new Set(userIds)];
   if (ids.length === 0) return { facts: new Map(), qualified: () => false };
   const gameIds = await gameIdsOf(db, ids);
-  const data = gameIds.length ? await loadSessions(db, gameIds, now) : null;
+  const data = gameIds.length ? await loadSessions(db, gameIds, now, true) : null;
 
   const around = new Set(ids);
   for (const g of data?.games.values() ?? []) around.add(g.gmId);
@@ -408,7 +422,7 @@ async function loadNewcomers(
   }
   const out = new Map<number, number[]>();
   if (players.size === 0) return out;
-  const all = await loadSessions(db, await gameIdsOf(db, [...players]), now);
+  const all = await loadSessions(db, await gameIdsOf(db, [...players]), now, true);
   const tz = new Map(
     (
       await db

@@ -54,6 +54,20 @@ describe('notificationView', () => {
     expect(lookup(m.key)).toContain('модулем');
   });
 
+  it('automation (План 80): own texts, recruiting variant, «not held» instead of a raw code', () => {
+    for (const type of ['game.auto_started', 'game.auto_finished', 'session.auto_done'] as const) {
+      const v = notificationView(dto(type, { startsAt: '2026-12-14T17:00:00.000Z' }), 'UTC');
+      expect(v.key).toBe(`notifications.${type}`);
+      expect(lookup(v.key)).toContain('{{when}}');
+      expect(v.icon).toBe('smart_toy');
+    }
+    const open = notificationView(dto('game.auto_started', { recruit: true }), 'UTC');
+    expect(open.key).toBe('notifications.game.auto_started_recruit');
+    const off = notificationView(dto('session.cancelled', { reason: 'not_held' }), 'UTC');
+    expect(off.key).toBe('notifications.session.not_held');
+    expect(off.reason).toBeNull();
+  });
+
   it('game.no_next_session (План 68): own text and a calendar icon', () => {
     const v = notificationView(dto('game.no_next_session'), 'UTC');
     expect(v.key).toBe('notifications.game.no_next_session');

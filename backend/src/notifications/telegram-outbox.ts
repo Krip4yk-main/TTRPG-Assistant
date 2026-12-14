@@ -3,6 +3,7 @@ import {
   DEFAULT_THEME,
   defaultNotificationPrefs,
   defaultQuietHours,
+  isUnmutable,
   POLL_VOTE_VALUES,
   resolveTheme,
   SITE_ONLY_TYPES,
@@ -93,6 +94,10 @@ export function buttonsFor(
       inviteId,
       value,
     }));
+  }
+  // Автоматика відмітила сесію проведеною (План 80): майстру — «Не відбулася».
+  if ((n.type === 'game.auto_finished' || n.type === 'session.auto_done') && p.sessionId) {
+    return [{ action: 'not_held', sessionId: p.sessionId }];
   }
   const rsvpTypes = ['session.reminder', 'session.created', 'session.first_rsvp'];
   if (rsvpTypes.includes(n.type) && p.sessionId !== undefined && !recipientIsGm) {
@@ -208,7 +213,9 @@ export async function enqueueTelegram(
     const chatId = chatOf.get(r.userId);
     if (chatId === undefined) return [];
     const on = (prefsOf.get(r.userId) ?? defaults)[r.category] !== false;
-    if (!on && !isWipeNotice(r.payload) && !isEraseNotice(r.type)) return [];
+    if (!on && !isWipeNotice(r.payload) && !isEraseNotice(r.type) && !isUnmutable(r.type)) {
+      return [];
+    }
     const quietEnd = quietEndOf.get(r.userId) ?? null;
     const urgent = quietEnd !== null && isUrgent(r.type, r.payload, now, quietEnd);
     return [

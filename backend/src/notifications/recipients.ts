@@ -252,7 +252,8 @@ async function planEventNotifications(db: DbLike, batch: EventRow[]): Promise<Ne
         break;
     }
     // Гру закрила адміністрація: майстер отримує окреме `game.closed_by_admin`, не `game.*`.
-    const skipGm = p.closedByAdmin === true;
+    // Автоматика (План 80): майстру — окреме `game.auto_*` з поясненням.
+    const skipGm = p.closedByAdmin === true || p.auto === true;
     const recipients = [...new Set(to)].filter(
       (u) => u !== actorId && !(skipGm && u === game.gmUserId),
     );

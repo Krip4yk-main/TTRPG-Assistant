@@ -1,4 +1,5 @@
 import {
+  NOT_HELD_REASON,
   NOTIFICATION_TYPES,
   notificationLink,
   SUPPORT_URL,
@@ -181,6 +182,14 @@ export function renderNotification(
     }
     // Відновлення кампейну з донабором — окремий текст.
     if (kind === 'game.resumed' && params.recruit === true) key = 'notify.game.resumed_recruit';
+    // Автоматика почала серію з вільними місцями — набір триває (План 80).
+    if (kind === 'game.auto_started' && params.recruit === true) {
+      key = 'notify.game.auto_started_recruit';
+    }
+    // Сесію скасовано заднім числом: насправді не відбулася.
+    if (kind === 'session.cancelled' && params.reason === NOT_HELD_REASON) {
+      key = 'notify.session.not_held';
+    }
     // Нагадування про дедлайн сесійного набору — з датою сесії.
     if (kind === 'rating.deadline' && params.sessionId !== undefined && params.startsAt) {
       key = 'notify.rating.deadline_session';
@@ -284,7 +293,7 @@ export function renderNotification(
       'appeal.decided',
       'game.content_removed',
     ];
-    if (withReason.includes(kind) && params.reason) {
+    if (withReason.includes(kind) && params.reason && params.reason !== NOT_HELD_REASON) {
       parts.push(t('notify.reason', { reason: params.reason }));
     }
     // Постійний бан: коли дані акаунта буде стерто (у відмові за апеляцією — нова дата).
@@ -381,5 +390,7 @@ function buttonText(b: TelegramButton, t: Translate): string {
       return t(`notify.buttons.vote.${b.value}`, { n: String(b.n) });
     case 'replace':
       return t(`notify.buttons.replace.${b.value}`);
+    case 'not_held':
+      return t('notify.buttons.notHeld');
   }
 }

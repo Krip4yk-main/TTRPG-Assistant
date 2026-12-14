@@ -31,6 +31,7 @@ import {
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import {
+  events,
   gameBans,
   gameMembers,
   games,
@@ -60,6 +61,7 @@ import { sessionsChanged } from '../realtime/game-rooms.js';
 import { markGameSessionsViewed, markOwnChange, seenFor } from '../views/views.service.js';
 import { rsvpOf, rsvpViews, type RsvpView } from './rsvp.js';
 import { xCardFor } from './x-card.js';
+import { notHeldUntil } from './not-held.js';
 import { clearRsvpDeclines } from '../scheduling/reschedule.service.js';
 
 type GameRow = typeof games.$inferSelect;
@@ -74,7 +76,9 @@ export function toSessionDto(
   seen: SeenState,
   rsvp: RsvpView = NO_RSVP,
   xCard = false,
+  isGm = false,
 ): SessionDto {
+  const until = isGm ? notHeldUntil(s) : null;
   return {
     id: s.id,
     gameId: s.gameId,
@@ -92,6 +96,7 @@ export function toSessionDto(
     rsvpSummary: rsvp.rsvpSummary,
     seen,
     xCard,
+    ...(until ? { notHeldUntil: until.toISOString() } : {}),
   };
 }
 
@@ -156,7 +161,7 @@ async function viewerDtos(
     const state = seen.get(r.id) ?? 'new';
     // Сесія, що була до вступу, для нового учасника не «нова».
     const old = state === 'new' && joinedAt !== null && r.startsAt < joinedAt;
-    return toSessionDto(r, old ? 'seen' : state, rsvpOf(views, r.id), xCard);
+    return toSessionDto(r, old ? 'seen' : state, rsvpOf(views, r.id), xCard, g.gmUserId === userId);
   });
 }
 
@@ -256,7 +261,7 @@ export async function listEarlierSessions(
 // ---------- дії майстра над сесією ----------
 
 /** Сесія й гра без блокувань — для перевірки доступу до транзакції. */
-async function loadForGm(
+export async function loadForGm(
   deps: AppDeps,
   userId: number,
   sessionId: number,
@@ -317,6 +322,39 @@ async function lockScheduled(
   return { game, session };
 }
 
+/** Сесія, яку провела автоматика і яку майстер ще може виправити, — під тими самими блокуваннями. */
+async function lockAutoDone(
+  tx: Tx,
+  gameId: number,
+  sessionId: number,
+  now: Date,
+): Promise<SessionRow | null> {
+  await tx.select({ id: games.id }).from(games).where(eq(games.id, gameId)).for('share');
+  const [session] = await tx
+    .select()
+    .from(gameSessions)
+    .where(eq(gameSessions.id, sessionId))
+    .for('update');
+  return session && notHeldUntil(session, now) ? session : null;
+}
+
+/** Ваншот почала автоматика, а не майстер (остання подія старту — `auto`). */
+async function startedByAutomation(tx: Tx, gameId: number): Promise<boolean> {
+  const [ev] = await tx
+    .select({ payload: events.payload })
+    .from(events)
+    .where(
+      and(
+        eq(events.type, 'game.started'),
+        eq(events.entityType, 'game'),
+        eq(events.entityId, gameId),
+      ),
+    )
+    .orderBy(desc(events.id))
+    .limit(1);
+  return (ev?.payload as { auto?: unknown } | null | undefined)?.auto === true;
+}
+
 /**
  * Сесія з RSVP-частиною для глядача (`userId`), без перевірки доступу — викликати лише після
  * неї (дії майстра, RSVP учасника).
@@ -341,6 +379,7 @@ export async function reload(
     seen.get(sessionId) ?? 'new',
     rsvpOf(views, sessionId),
     xCardFor(r, userId),
+    r.gmUserId === userId,
   );
 }
 
@@ -437,11 +476,27 @@ export async function rescheduleSession(
         ...next,
         rescheduled: true,
         unpinnedRemindedAt: null,
-        ...(reviving ? { status: 'scheduled' as const, cancelReason: null } : {}),
+        // Підсумок скасованої сесії — не про нову гру.
+        ...(reviving
+          ? {
+              status: 'scheduled' as const,
+              cancelReason: null,
+              summary: null,
+              summarySentAt: null,
+            }
+          : {}),
         ...(oneshot ? { ruleStartsAt: startsAt } : {}),
       })
       .where(eq(gameSessions.id, sessionId));
-    if (oneshot) await tx.update(games).set(next).where(eq(games.id, g.id));
+    if (oneshot) {
+      // Гру, яку щойно почала автоматика (План 80), перенесли: вона ще не почалась — набір триває.
+      const reopen =
+        game.status === 'started' && startsAt > now && (await startedByAutomation(tx, g.id));
+      await tx
+        .update(games)
+        .set({ ...next, ...(reopen ? { status: 'recruiting' as const, startedAt: null } : {}) })
+        .where(eq(games.id, g.id));
+    }
     // RSVP відповідали на старий час — після перенесення учасники відповідають наново.
     // Уточнення часу всередині вікна (майбутнього чи минулого) лише звужує вже погоджене
     // вікно — RSVP лишаються.
@@ -563,6 +618,10 @@ export async function cancelSession(
  * учасникам (як `sendSessionSummary`; без підсумку → 422 `SUMMARY_EMPTY`). Невідомий чи
  * колишній учасник у присутності → 400. Після завершення вікно матеріалізації зсувається.
  * Дозволено й на паузі кампейну: сесію зіграли до паузи (нових сесій пауза не створює).
+ *
+ * Сесію, яку вже провела автоматика (План 80), майстер так само підтверджує й виправляє, поки діє
+ * `NOT_HELD_WINDOW_MS`: присутність замінюється його відміткою, порожній підсумок наявного не стирає,
+ * а сесія стає проведеною ним самим (без нової події — учасників уже запрошено оцінити).
  */
 export async function finishSession(
   deps: AppDeps,
@@ -575,8 +634,12 @@ export async function finishSession(
   if (input.sendSummary && !input.summary) throw new AppError(422, 'SUMMARY_EMPTY');
   const now = new Date();
   let sent: NotificationRow[] = [];
+  let corrected = false;
   const attendance = await deps.db.transaction(async (tx) => {
-    const { session } = await lockScheduled(tx, g.id, sessionId, { startedOnPause: now });
+    const auto = await lockAutoDone(tx, g.id, sessionId, now);
+    corrected = auto !== null;
+    const session =
+      auto ?? (await lockScheduled(tx, g.id, sessionId, { startedOnPause: now })).session;
     // Сесію з приблизним часом спершу треба уточнити (перенесенням на точний час).
     if (session.startWindowMinutes !== null) {
       throw new AppError(409, 'SESSION_TIME_APPROXIMATE', { sessionId });
@@ -608,17 +671,23 @@ export async function finishSession(
       userId: byPublicId.get(a.publicId)!,
       present: a.present,
     }));
+    if (auto) {
+      await tx.delete(sessionAttendance).where(eq(sessionAttendance.sessionId, sessionId));
+    }
     if (rows.length) await tx.insert(sessionAttendance).values(rows);
+    const alreadySent = auto?.summarySentAt != null;
+    const send = input.sendSummary && !alreadySent;
     await tx
       .update(gameSessions)
       .set({
         status: 'done',
-        summary: input.summary,
-        doneAt: now,
-        ...(input.sendSummary ? { summarySentAt: now } : {}),
+        ...(auto
+          ? { autoDone: false, ...(input.summary ? { summary: input.summary } : {}) }
+          : { summary: input.summary, doneAt: now }),
+        ...(send ? { summarySentAt: now } : {}),
       })
       .where(eq(gameSessions.id, sessionId));
-    if (input.sendSummary) {
+    if (send) {
       sent = await notifySummary(deps, tx, g, { ...session, summary: input.summary });
     }
     // Проведена сесія одразу знімає «мертвість» і адмінське звільнення (до наступної сесії).
@@ -633,6 +702,11 @@ export async function finishSession(
       );
     return rows;
   });
+  if (corrected) {
+    await afterGmSessionChange(deps, userId, g.id, sessionId);
+    emitNotificationsNew(deps, sent);
+    return reload(deps, userId, sessionId);
+  }
   await logEvent(deps.db, {
     type: 'session.done',
     userId,

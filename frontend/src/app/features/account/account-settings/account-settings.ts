@@ -34,6 +34,7 @@ import {
   changeTimezoneSchema,
   isBlockedTimezone,
   normalizeTimezone,
+  type CalendarSettingsDto,
   type ErrorCode,
   type IdentityProvider,
   VIEW_MODES,
@@ -206,6 +207,8 @@ export class AccountSettings {
   protected readonly timezoneSaved = signal(false);
   /** Сесії ігор автоматично займають календар; `null` — налаштування ще не завантажено. */
   protected readonly autoBusy = signal<boolean | null>(null);
+  /** Нові ігри майстра — з автоматикою (План 80); `null` — не завантажено чи старий сервер. */
+  protected readonly gameAuto = signal<boolean | null>(null);
   protected readonly autoBusyBusy = signal(false);
   protected readonly autoBusyMessage = signal<Message | null>(null);
   /** «Вид за замовчуванням»: показуємо обране одразу, при помилці — повертаємо збережене. */
@@ -454,18 +457,29 @@ export class AccountSettings {
 
   /** Перемикач автозайнятості: оптимістично, з поверненням стану при помилці. */
   protected async setAutoBusy(value: boolean): Promise<void> {
+    await this.saveSetting('calendarAutoBusy', this.autoBusy, value);
+  }
+
+  /** Типове значення автоматики для нових ігор майстра. */
+  protected async setGameAuto(value: boolean): Promise<void> {
+    await this.saveSetting('gameAutoProgress', this.gameAuto, value);
+  }
+
+  private async saveSetting(
+    key: keyof CalendarSettingsDto,
+    target: WritableSignal<boolean | null>,
+    value: boolean,
+  ): Promise<void> {
     if (this.autoBusyBusy()) return;
     this.autoBusyBusy.set(true);
     this.autoBusyMessage.set(null);
-    this.autoBusy.set(value);
+    target.set(value);
     try {
-      const saved = await firstValueFrom(
-        this.calendarApi.updateSettings({ calendarAutoBusy: value }),
-      );
-      this.autoBusy.set(saved.calendarAutoBusy);
+      const saved = await firstValueFrom(this.calendarApi.updateSettings({ [key]: value }));
+      target.set(saved[key]);
       this.autoBusyMessage.set({ kind: 'info', key: 'account.calendar.saved' });
     } catch (err) {
-      this.autoBusy.set(!value);
+      target.set(!value);
       const { code } = toApiError(err);
       if (code !== 'UNAUTHENTICATED') {
         this.autoBusyMessage.set({ kind: 'error', key: `errors.${code}` });
@@ -497,8 +511,9 @@ export class AccountSettings {
 
   private async loadCalendarSettings(): Promise<void> {
     try {
-      const { calendarAutoBusy } = await firstValueFrom(this.calendarApi.settings());
-      this.autoBusy.set(calendarAutoBusy);
+      const saved = await firstValueFrom(this.calendarApi.settings());
+      this.autoBusy.set(saved.calendarAutoBusy);
+      this.gameAuto.set(saved.gameAutoProgress ?? null);
     } catch (err) {
       const { code } = toApiError(err);
       if (code !== 'UNAUTHENTICATED') {

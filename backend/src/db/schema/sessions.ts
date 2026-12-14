@@ -51,6 +51,8 @@ export const gameSessions = mysqlTable(
     /** Коли підсумок надіслано учасникам (`session.summary`, один раз); `NULL` — ще ні. */
     summarySentAt: datetime('summary_sent_at', { fsp: 3 }),
     doneAt: datetime('done_at', { fsp: 3 }),
+    /** Проведеною відмітила автоматика, а не майстер (План 80). */
+    autoDone: boolean('auto_done').notNull().default(false),
     createdAt: datetime('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),

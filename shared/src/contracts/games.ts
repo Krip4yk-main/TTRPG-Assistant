@@ -275,6 +275,11 @@ const shape = {
   unlisted: z.boolean(),
   /** Дизайн сторінки гри, який задав майстер; `null` — як у глядача. */
   uiTheme: z.enum(THEME_IDS).nullable(),
+  /**
+   * Гра сама починається й завершується за розкладом (План 80). Без поля: нова гра — за
+   * налаштуванням майстра, наявна — без змін.
+   */
+  autoProgress: z.boolean().optional(),
 };
 
 const gameObject = z.object(shape).strict();
@@ -648,7 +653,7 @@ export interface GameDto extends Omit<GameInput, 'systemId'> {
 }
 
 /** Поля гри лише для майстра. */
-export const GAME_GM_FIELDS = ['showInChannel', 'channelPost'] as const;
+export const GAME_GM_FIELDS = ['showInChannel', 'channelPost', 'autoProgress'] as const;
 
 /** Приватні поля гри: лише майстру й учасникам. */
 export const GAME_PRIVATE_FIELDS = ['address', 'channelLinks', 'pauseReason', 'pauseNote'] as const;

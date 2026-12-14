@@ -14,6 +14,7 @@ import { AppError } from '../http/errors.js';
 import { logger } from '../lib/logger.js';
 import { pollIdOfOption, vote } from '../scheduling/polls.service.js';
 import { answerReplacement } from '../replacements/replacements.service.js';
+import { markNotHeld } from '../sessions/not-held.service.js';
 import { setRsvp } from '../sessions/rsvp.js';
 
 type Decision = 'approved' | 'rejected';
@@ -114,6 +115,10 @@ export function telegramActionsRouter(deps: AppDeps): Router {
     } else if (input.action === 'replace') {
       // Запрошення на заміну (План 74): `id` — запрошення; чуже — 404.
       result = await answerReplacement(deps, userId, input.id, input.value as ReplaceAnswer);
+    } else if (input.action === 'not_held') {
+      // «Не відбулася» (План 80): лише майстер гри й лише поки діє строк.
+      await markNotHeld(deps, userId, input.id);
+      result = 'not_held';
     } else if (input.action === 'vote') {
       // `id` — варіант голосування; членство, відкритість і належність варіанта перевіряє `vote`.
       const value = input.value as 'yes' | 'no' | 'maybe';

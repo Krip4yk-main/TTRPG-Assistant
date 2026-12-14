@@ -216,9 +216,16 @@ export interface CalendarSettingsDto {
    * календарі. Вимкнено — лише ігри, додані вручну («Додати в мій календар»).
    */
   calendarAutoBusy: boolean;
+  /** Нові ігри майстра створюються з автопочатком і автозавершенням (План 80). */
+  gameAutoProgress: boolean;
 }
 
-export const calendarSettingsPatchSchema = z.object({ calendarAutoBusy: z.boolean() }).strict();
+/** Лише те, що змінюється; порожній запит — помилка. */
+export const calendarSettingsPatchSchema = z
+  .object({ calendarAutoBusy: z.boolean(), gameAutoProgress: z.boolean() })
+  .partial()
+  .strict()
+  .refine((p) => Object.values(p).some((v) => v !== undefined), 'Nothing to change');
 export type CalendarSettingsPatch = z.output<typeof calendarSettingsPatchSchema>;
 
 /** `GET /api/me/calendar/pinned-games` — ігри, додані в календар вручну. */

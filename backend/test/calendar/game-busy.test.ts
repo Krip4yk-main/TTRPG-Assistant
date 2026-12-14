@@ -79,12 +79,14 @@ describe('settings', () => {
     const u = await userWithAge(25);
     expect((await call('get', '/api/me/settings', u.cookie)).body).toEqual({
       calendarAutoBusy: true,
+      gameAutoProgress: true,
     });
     const p = await call('patch', '/api/me/settings', u.cookie, { calendarAutoBusy: false });
     expect(p.status).toBe(200);
-    expect(p.body).toEqual({ calendarAutoBusy: false });
+    expect(p.body).toEqual({ calendarAutoBusy: false, gameAutoProgress: true });
     expect((await call('get', '/api/me/settings', u.cookie)).body).toEqual({
       calendarAutoBusy: false,
+      gameAutoProgress: true,
     });
     expect((await call('patch', '/api/me/settings', u.cookie, { x: 1 })).status).toBe(400);
     expect((await call('get', '/api/me/settings')).status).toBe(401);

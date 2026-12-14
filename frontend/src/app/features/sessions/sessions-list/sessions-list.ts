@@ -71,7 +71,14 @@ import { RANK_APPEARANCE, byRank, type ActionRank } from '../../../shared/action
 
 /** Дія майстра над сесією; `pin` — «Уточнити час» сесії з приблизним часом. */
 export type SessionAction =
-  'pin' | 'alternatives' | 'reschedule' | 'cancel' | 'cancelGame' | 'finish';
+  | 'pin'
+  | 'alternatives'
+  | 'reschedule'
+  | 'cancel'
+  | 'cancelGame'
+  | 'finish'
+  | 'confirmAuto'
+  | 'notHeld';
 
 /** Дія майстра над підсумком проведеної сесії. */
 export type SummaryAction = 'edit' | 'send';
@@ -293,6 +300,7 @@ export class SessionsList {
    * зробити (завершити, уточнити час).
    */
   private needsEye(s: SessionDto): boolean {
+    if (this.notHeldUntil(s)) return true;
     if (s.status !== 'scheduled') return false;
     const end = Date.parse(s.startsAt) + s.durationMinutes * 60_000;
     return this.now() <= end || this.actions(s).length > 0;
@@ -611,7 +619,20 @@ export class SessionsList {
     return left > 0 && left <= REPLACEMENT_WINDOW_HOURS * 3_600_000;
   }
 
+  /** Сесію провела автоматика (План 80): до якого часу майстер може сказати «Не відбулася». */
+  protected notHeldUntil(s: SessionDto): string | null {
+    return this.isGm() && s.notHeldUntil && Date.parse(s.notHeldUntil) > this.now()
+      ? formatDateTime(s.notHeldUntil, this.viewerZone())
+      : null;
+  }
+
   protected actions(s: SessionDto): { id: SessionAction; rank: ActionRank }[] {
+    if (this.notHeldUntil(s)) {
+      return [
+        { id: 'confirmAuto', rank: 'secondary' },
+        { id: 'notHeld', rank: 'secondary' },
+      ];
+    }
     if (
       this.isGm() &&
       this.oneshot() &&
@@ -705,7 +726,9 @@ export class SessionsList {
             })
           : action === 'pin'
             ? await this.pin(s.id)
-            : await firstValueFrom(this.openDialog(s, action).afterClosed());
+            : action === 'notHeld'
+              ? await this.notHeld(s)
+              : await firstValueFrom(this.openDialog(s, action).afterClosed());
       // «Завершити» відмовило (409 SESSION_TIME_APPROXIMATE): майстер обрав «Уточнити час».
       if (result === PIN_FIRST) {
         result = await this.pin(s.id);
@@ -728,6 +751,31 @@ export class SessionsList {
     await this.load(this.gameId());
   }
 
+  /** Підтвердження й запит; відмова сервера — повідомленням, сесія лишається як була. */
+  private async notHeld(s: SessionDto): Promise<SessionDto | null> {
+    const data: ConfirmDialogData = {
+      title: 'sessions.notHeld.title',
+      text: this.oneshot() ? 'sessions.notHeld.textOneshot' : 'sessions.notHeld.text',
+      params: { when: this.when(s) },
+      confirm: 'sessions.notHeld.confirm',
+      danger: true,
+    };
+    const ref = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+      data,
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+    });
+    if (!(await firstValueFrom(ref.afterClosed()))) return null;
+    this.mutated.emit();
+    try {
+      return await firstValueFrom(this.api.notHeld(s.id));
+    } catch (err) {
+      const { code } = toApiError(err);
+      if (code !== 'UNAUTHENTICATED') this.message.set({ kind: 'error', key: `errors.${code}` });
+      return null;
+    }
+  }
+
   private pin(sessionId: number): Promise<SessionDto | null> {
     return openPinTime(this.dialog, {
       sessionId,
@@ -738,7 +786,7 @@ export class SessionsList {
 
   private openDialog(
     s: SessionDto,
-    action: Exclude<SessionAction, 'alternatives' | 'pin' | 'cancelGame'>,
+    action: Exclude<SessionAction, 'alternatives' | 'pin' | 'cancelGame' | 'notHeld'>,
   ) {
     const when = this.when(s);
     switch (action) {
@@ -755,10 +803,27 @@ export class SessionsList {
           CancelSessionDialog,
           { ...DIALOG_OPTIONS, data: { sessionId: s.id, when } },
         );
+      // Підтвердити сесію автоматики — той самий діалог: хто був і підсумок.
+      case 'confirmAuto':
       case 'finish':
         return this.dialog.open<FinishSessionDialog, FinishSessionDialogData, FinishSessionResult>(
           FinishSessionDialog,
-          { ...DIALOG_OPTIONS, data: { sessionId: s.id, gameId: this.gameId(), when } },
+          {
+            ...DIALOG_OPTIONS,
+            data: {
+              sessionId: s.id,
+              gameId: this.gameId(),
+              when,
+              // Автоматика вже врахувала відповіді «Не зможу» — починаємо з того самого.
+              ...(action === 'confirmAuto'
+                ? {
+                    absent: (s.rsvpSummary?.members ?? [])
+                      .filter((m) => m.status === 'not_going')
+                      .map((m) => m.publicId),
+                  }
+                : {}),
+            },
+          },
         );
     }
   }

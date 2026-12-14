@@ -147,6 +147,13 @@ export const games = mysqlTable(
     unlisted: boolean('unlisted').notNull().default(false),
     /** Дизайн сторінки гри (`ThemeId`); NULL — як у глядача. */
     uiTheme: varchar('ui_theme', { length: 32 }).$type<ThemeId>(),
+    /**
+     * Автопочаток і автозавершення (План 80): відколи діють; NULL — вимкнено. Сесії, що почались
+     * раніше, автоматика не чіпає.
+     */
+    autoProgressSince: datetime('auto_progress_since', { fsp: 3 }).default(
+      sql`CURRENT_TIMESTAMP(3)`,
+    ),
     /** Копія якої гри («Зіграти ще» сповіщає тих, хто цього хотів). */
     clonedFrom: id('cloned_from'),
     publishedAt: datetime('published_at'),

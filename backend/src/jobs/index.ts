@@ -98,6 +98,11 @@ import {
 } from '../tour/tour-reminder.job.js';
 import { announcePlayAgain, PLAY_AGAIN_JOB } from '../chronicle/play-again.service.js';
 import { runYearRecap, YEAR_RECAP_EVERY_MS, YEAR_RECAP_JOB } from '../chronicle/year-recap.job.js';
+import {
+  AUTO_PROGRESS_EVERY_MS,
+  AUTO_PROGRESS_JOB,
+  runAutoProgress,
+} from '../games/auto-progress.js';
 import { DAILY_AT_UTC, DAILY_JOB, runDaily } from './daily.js';
 import { registerHandler, registerRecurring } from './registry.js';
 
@@ -155,6 +160,12 @@ export function registerJobs(): void {
     await runLongPauseReminders(deps, job.runAt);
   });
   registerRecurring(LONG_PAUSE_JOB, { dailyAtUtc: LONG_PAUSE_AT_UTC });
+
+  // Автопочаток і автозавершення ігор за розкладом (План 80): ідемпотентно (умовні переходи).
+  registerHandler(AUTO_PROGRESS_JOB, async (deps, _payload, job) => {
+    await runAutoProgress(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
+  });
+  registerRecurring(AUTO_PROGRESS_JOB, { everyMs: AUTO_PROGRESS_EVERY_MS });
 
   // «Наступної сесії ще немає» (План 68): щогодини, майстру — не частіше ніж раз на 7 днів.
   registerHandler(NEXT_SESSION_NUDGE_JOB, async (deps, _payload, job) => {

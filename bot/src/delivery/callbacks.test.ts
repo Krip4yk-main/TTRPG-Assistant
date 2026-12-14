@@ -33,6 +33,7 @@ function setup(
     callbackQuery: { data, from: { id: 777 }, message },
     answerCallbackQuery: vi.fn(async () => true),
     editMessageText: vi.fn(async () => true),
+    editMessageReplyMarkup: vi.fn(async () => true),
   };
   const client = { telegramAction: vi.fn(async () => outcome) };
   return { ctx, client };

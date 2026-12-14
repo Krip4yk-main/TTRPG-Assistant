@@ -133,7 +133,10 @@ export async function exportMyData(
       .from(hiddenProfileGames)
       .where(eq(hiddenProfileGames.userId, userId)),
     settings: await db
-      .select({ calendarAutoBusy: userSettings.calendarAutoBusy })
+      .select({
+        calendarAutoBusy: userSettings.calendarAutoBusy,
+        gameAutoProgress: userSettings.gameAutoProgress,
+      })
       .from(userSettings)
       .where(eq(userSettings.userId, userId)),
     notificationSettings: await db
@@ -241,6 +244,7 @@ export async function exportMyData(
         status: games.status,
         unlisted: games.unlisted,
         showInChannel: games.showInChannel,
+        autoProgressSince: games.autoProgressSince,
         createdAt: games.createdAt,
       })
       .from(games)

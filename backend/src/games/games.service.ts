@@ -55,6 +55,7 @@ import {
   toZoned,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
+import { getCalendarSettings } from '../availability/availability.service.js';
 import type { Db } from '../db/client.js';
 import type { SessionUser } from '../auth/session.service.js';
 import {
@@ -428,6 +429,7 @@ export function toInput(row: GameRow, refs: CatalogRefs): GameInput {
     showInChannel: row.showInChannel,
     unlisted: row.unlisted,
     uiTheme: THEME_IDS.find((t) => t === row.uiTheme) ?? null,
+    autoProgress: row.autoProgressSince !== null,
   };
 }
 
@@ -583,7 +585,7 @@ export async function loadOwned(deps: AppDeps, userId: number, id: number): Prom
 
 function columns(g: GameInput) {
   return {
-    ...omit(g, 'contentWarningIds', 'lines', 'veils'),
+    ...omit(g, 'contentWarningIds', 'lines', 'veils', 'autoProgress'),
     linesCustom: g.lines.custom,
     veilsCustom: g.veils.custom,
     startsAt: g.startsAt === null ? null : new Date(g.startsAt),
@@ -607,10 +609,18 @@ export async function createGame(deps: AppDeps, userId: number, body: unknown): 
   if (isPaid(input.priceUah)) await assertNoSanction(db, userId, 'no_paid_create', now);
   // Мережевий запит — до транзакції (не тримаємо її відкритою під час завантаження).
   if (input.coverUrl !== null) await assertImageUrl(deps, 'coverUrl', input.coverUrl);
+  const autoProgress =
+    input.autoProgress ?? (await getCalendarSettings(deps, userId)).gameAutoProgress;
   const id = await db.transaction(async (tx) => {
     const [res] = await tx
       .insert(games)
-      .values({ ...columns(input), gmUserId: userId, timezone: gm.timezone, status: 'draft' })
+      .values({
+        ...columns(input),
+        gmUserId: userId,
+        timezone: gm.timezone,
+        status: 'draft',
+        autoProgressSince: autoProgress ? now : null,
+      })
       .$returningId();
     const gameId = res!.id;
     await writeCatalogRefs(tx, gameId, input);
@@ -664,6 +674,7 @@ export async function cloneGame(deps: AppDeps, userId: number, id: number): Prom
         gmUserId: userId,
         timezone: tz,
         status: 'draft',
+        autoProgressSince: input.autoProgress ? now : null,
         // Копія неопублікованої копії — від того самого джерела.
         clonedFrom: source.publishedAt === null ? (source.clonedFrom ?? id) : id,
       })
@@ -750,13 +761,23 @@ export async function updateGame(
     const changedTexts = row.status === 'draft' ? [] : changedGameFields(columns(next), row);
     if (row.status !== 'draft') assertGameTexts(columns(next), row);
     await assertNotTakenDown(tx, id, next);
-    // Змінився лише дизайн сторінки чи показ у пошуку — для учасників гра не «оновлена».
+    // Увімкнена знову автоматика діє лише для сесій від цієї миті (минулі не чіпає).
+    const autoChanged = next.autoProgress !== current.autoProgress;
+    // Змінився лише дизайн сторінки, автоматика чи показ у пошуку — для учасників гра не «оновлена».
     const quietOnly = (Object.keys(next) as (keyof GameInput)[]).every(
-      (k) => k === 'uiTheme' || k === 'unlisted' || isDeepStrictEqual(next[k], current[k]),
+      (k) =>
+        k === 'uiTheme' ||
+        k === 'unlisted' ||
+        k === 'autoProgress' ||
+        isDeepStrictEqual(next[k], current[k]),
     );
     await tx
       .update(games)
-      .set({ ...columns(next), ...(quietOnly ? keepUpdatedAt : {}) })
+      .set({
+        ...columns(next),
+        ...(autoChanged ? { autoProgressSince: next.autoProgress ? now : null } : {}),
+        ...(quietOnly ? keepUpdatedAt : {}),
+      })
       .where(eq(games.id, id));
     // Під X-блокуванням гри (затвердження бере FOR SHARE) кількість учасників не зміниться.
     if (next.maxPlayers < current.maxPlayers && next.maxPlayers < (await activeCount(tx, id))) {
@@ -1253,6 +1274,12 @@ export interface TransitionOptions {
    * `SESSION_TIME_APPROXIMATE`. Без нього (закриття «мертвої» гри) вікно розв'язується саме.
    */
   strictWindow?: boolean;
+  /**
+   * Автоматика за розкладом (План 80, `auto-progress.ts`): подія — без автора й з `auto`, майстер
+   * отримує окреме сповіщення. `inTx` — у транзакції переходу, коли рядок гри вже заблоковано:
+   * перевірка за свіжими даними (виняток скасовує все) і сповіщення.
+   */
+  auto?: { inTx: (tx: Tx, now: Date, doneSessionIds: number[]) => Promise<void> };
 }
 
 /**
@@ -1265,7 +1292,7 @@ export async function applyTransition(
   actorId: number,
   row: GameRow,
   action: PlainAction,
-  { admin, strictWindow = false }: TransitionOptions = {},
+  { admin, auto, strictWindow = false }: TransitionOptions = {},
 ): Promise<GameTransitionDto> {
   const { db } = deps;
   const id = row.id;
@@ -1295,6 +1322,8 @@ export async function applyTransition(
             eq(games.status, row.status),
             // Паралельний PATCH міг прибрати дату чернетки — тоді не публікуємо.
             action === 'publish' ? isNotNull(games.startsAt) : undefined,
+            // Майстер міг щойно вимкнути автоматику.
+            auto ? isNotNull(games.autoProgressSince) : undefined,
           ),
         );
       if (res.affectedRows === 0) throw new AppError(409, 'GAME_INVALID_TRANSITION');
@@ -1309,7 +1338,8 @@ export async function applyTransition(
         await materializeForRow(tx, { ...row, status: t.to }, now);
       }
       // Почати гру можна лише з точним часом найближчої сесії (майстер спершу уточнює час).
-      if (action === 'start') await assertNearestSessionPinned(tx, id, now);
+      // Автоматика починає гру саме тоді, коли точний час уже настав (перевіряє `auto.inTx`).
+      if (action === 'start' && !auto) await assertNearestSessionPinned(tx, id, now);
       const doneSessionIds =
         action === 'finish' && row.kind === 'oneshot'
           ? await finishOneshotSession(tx, row, now, strictWindow)
@@ -1324,12 +1354,13 @@ export async function applyTransition(
         ? await cancelFutureSessions(tx, [id], now, endReason)
         : [];
       if (admin) await admin.inTx(tx, now);
+      if (auto) await auto.inTx(tx, now, doneSessionIds);
       return { cancelled, belowMin, doneSessionIds, cancelledSessions };
     },
   );
   // Закриття адміністрацією: подія без автора (учасники не бачать, хто з персоналу закрив),
   // майстер отримує окреме `game.closed_by_admin` замість `game.*` з події.
-  const eventUserId = admin ? null : userId;
+  const eventUserId = admin || auto ? null : userId;
   await logEvent(db, {
     type: EVENT[action],
     userId: eventUserId,
@@ -1339,6 +1370,7 @@ export async function applyTransition(
       from: row.status,
       to: t.to,
       ...(admin ? { closedByAdmin: true } : {}),
+      ...(auto ? { auto: true } : {}),
       ...(action === 'cancel' ? cancelledGameTime(id, cancelledSessions) : {}),
     },
   });
@@ -1354,7 +1386,7 @@ export async function applyTransition(
     });
   }
   if (endReason) await logSessionsCancelled(db, eventUserId, cancelledSessions, endReason);
-  if (!admin) {
+  if (!admin && !auto) {
     await markOwnChange(deps, userId, 'game', [id]);
     await markGameSessionsViewed(deps, userId, id);
   }

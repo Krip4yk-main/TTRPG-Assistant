@@ -192,12 +192,14 @@ settings
 share
 shield
 shield_person
+smart_toy
 sort
 source
 sports_esports
 star
 stars
 start
+steps
 stop
 stop_circle
 storage

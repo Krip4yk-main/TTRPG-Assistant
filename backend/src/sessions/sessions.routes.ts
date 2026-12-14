@@ -13,6 +13,7 @@ import {
   sendSessionSummary,
   setSessionSummary,
 } from './sessions.service.js';
+import { markNotHeld } from './not-held.service.js';
 import { setRsvp } from './rsvp.js';
 import { raiseXCard } from './x-card.js';
 import { getSessionAlternatives } from '../scheduling/reschedule.service.js';
@@ -50,6 +51,10 @@ export function sessionsRouter(deps: AppDeps): Router {
       res.json(await run(deps, req.user!.userId, numericId(req.params.id), req.body));
     });
   }
+  // «Не відбулася»: виправити автоматику (План 80, лише майстер).
+  router.post('/:id/not-held', auth, requireActive, async (req, res) => {
+    res.json(await markNotHeld(deps, req.user!.userId, numericId(req.params.id)));
+  });
   // Підсумок проведеної сесії: змінити й один раз надіслати учасникам (лише майстер).
   router.put('/:id/summary', auth, requireActive, async (req, res) => {
     res.json(await setSessionSummary(deps, req.user!.userId, numericId(req.params.id), req.body));

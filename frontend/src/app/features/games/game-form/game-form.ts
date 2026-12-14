@@ -80,6 +80,7 @@ import { firstValueFrom, fromEvent, merge } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { CatalogStore } from '../../../core/catalog/catalog.store';
+import { CalendarApi } from '../../../core/calendar/calendar.api';
 import { GamesApi } from '../../../core/games/games.api';
 import { fromIsoDate, provideUkDates } from '../../../core/i18n/dates';
 import { PublicConfigStore } from '../../../core/config/public-config.store';
@@ -221,6 +222,7 @@ const CONTROL_SECTION: Record<string, Section> = {
   recurrence: 'schedule',
   weekdays: 'schedule',
   sessionsEstimate: 'schedule',
+  autoProgress: 'schedule',
   minPlayers: 'players',
   maxPlayers: 'players',
   priceUah: 'players',
@@ -340,6 +342,7 @@ export class GameForm {
   private readonly dialog = inject(MatDialog);
   private readonly textAlerts = inject(TextAlertsBus);
   private readonly publicConfig = inject(PublicConfigStore);
+  private readonly calendarApi = inject(CalendarApi);
 
   /** Параметр маршруту `/games/:id/edit`; немає — нова гра. */
   readonly id = input<string>();
@@ -490,6 +493,11 @@ export class GameForm {
     >([]),
     applicationQuestions: new FormArray<FormControl<string>>([]),
     showWhenFull: new FormControl(false, { nonNullable: true }),
+    /**
+     * Автопочаток і автозавершення (План 80). `null` — ще невідомо (нова гра чекає налаштування
+     * майстра) або сервер цього не знає: галочки немає, поле не шлемо.
+     */
+    autoProgress: new FormControl<boolean | null>(null),
     /** Лише за посиланням: гри немає в пошуку, каналі й пошукових системах. */
     unlisted: new FormControl(false, { nonNullable: true }),
     /** Згода показати гру в Telegram-каналі (План 34); із віковою позначкою не дозволена. */
@@ -616,6 +624,7 @@ export class GameForm {
     if (raw === undefined) {
       this.startDraft();
       this.prefillStart();
+      void this.loadAutoDefault(seq);
       return;
     }
     if (!/^\d{1,15}$/.test(raw)) {
@@ -893,6 +902,22 @@ export class GameForm {
     this.apiErrors.set(Object.fromEntries(kept.map((n) => [n, current[n]!])));
   }
 
+  /** Нова гра: типове значення автоматики — з налаштувань майстра. Не завантажилось — вирішить сервер. */
+  private async loadAutoDefault(seq: number): Promise<void> {
+    try {
+      const { gameAutoProgress } = await firstValueFrom(this.calendarApi.settings());
+      const untouched = this.gameId() === null && this.c.autoProgress.value === null;
+      if (seq !== this.loadSeq || !untouched || typeof gameAutoProgress !== 'boolean') return;
+      const clean = !this.hasChanges();
+      // Не зміна людини: локальної копії форми не створює.
+      this.c.autoProgress.setValue(gameAutoProgress, { emitEvent: false });
+      if (clean) this.baseline = this.snapshotValues();
+      this.validate();
+    } catch {
+      // Без налаштування форма працює, як і раніше.
+    }
+  }
+
   // ---------- валідація ----------
 
   /**
@@ -1037,6 +1062,7 @@ export class GameForm {
       veils: v.veils,
       showWhenFull: v.showWhenFull,
       ...(this.unlistedKnown() ? { unlisted: v.unlisted } : {}),
+      ...(v.autoProgress !== null ? { autoProgress: v.autoProgress } : {}),
       // Лише коли канал є: старий бекенд поля не знає (строга схема відхилила б його).
       ...(this.channelEnabled() ? { showInChannel: v.showInChannel } : {}),
     };
@@ -1127,6 +1153,7 @@ export class GameForm {
       veils: { warningIds: [...g.veils.warningIds], custom: [...g.veils.custom] },
       showWhenFull: g.showWhenFull,
       unlisted: g.unlisted === true,
+      autoProgress: g.autoProgress ?? null,
       showInChannel: g.showInChannel === true,
     });
     this.c.customWarnings.clear();
@@ -1253,6 +1280,7 @@ export class GameForm {
     set(c.uiTheme, values['uiTheme'], (x) => x === null || THEME_IDS.some((t) => t === x));
     set(c.showWhenFull, values['showWhenFull'], (x) => typeof x === 'boolean');
     set(c.unlisted, values['unlisted'], (x) => typeof x === 'boolean');
+    set(c.autoProgress, values['autoProgress'], (x) => typeof x === 'boolean');
     // Чернетки, збережені до Плану 34, цього ключа не мають — лишається типове значення.
     set(c.showInChannel, values['showInChannel'], (x) => typeof x === 'boolean');
     set(c.safetyTools, values['safetyTools'], isSafetyTools);

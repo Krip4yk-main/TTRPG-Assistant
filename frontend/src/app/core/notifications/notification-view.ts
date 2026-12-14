@@ -1,5 +1,7 @@
 import {
   GAME_TERM_FIELDS,
+  isUnmutable,
+  NOT_HELD_REASON,
   NOTIFICATION_TYPES,
   REMINDER_OFFSETS,
   type NotificationCategory,
@@ -209,6 +211,9 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     } else {
       view.reason = { code: reason, text: null };
     }
+  } else if (reason === NOT_HELD_REASON) {
+    // Сесію скасовано заднім числом: насправді не відбулася (План 80).
+    view.key = 'notifications.session.not_held';
   } else if (reason && n.type === 'session.cancelled') {
     // Текст майстра (його й так бачать учасники в сесії) — показується як є.
     view.reason = { code: null, text: reason };
@@ -346,6 +351,12 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   // Відновлення з донабором — окремий текст (як у боті).
   if (n.type === 'game.resumed' && p.recruit === true) {
     view.key = 'notifications.game.resumed_recruit';
+  }
+
+  // Автоматика (План 80): у серії з вільними місцями набір триває.
+  if (isUnmutable(n.type)) view.icon = 'smart_toy';
+  if (n.type === 'game.auto_started' && p.recruit === true) {
+    view.key = 'notifications.game.auto_started_recruit';
   }
 
   // «Наступної сесії ще немає» (План 68) — значок календаря без вільного дня.

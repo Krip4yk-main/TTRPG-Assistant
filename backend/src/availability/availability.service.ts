@@ -175,10 +175,16 @@ export async function getCalendarSettings(
   userId: number,
 ): Promise<CalendarSettingsDto> {
   const [row] = await deps.db
-    .select({ calendarAutoBusy: userSettings.calendarAutoBusy })
+    .select({
+      calendarAutoBusy: userSettings.calendarAutoBusy,
+      gameAutoProgress: userSettings.gameAutoProgress,
+    })
     .from(userSettings)
     .where(eq(userSettings.userId, userId));
-  return { calendarAutoBusy: row?.calendarAutoBusy ?? true };
+  return {
+    calendarAutoBusy: row?.calendarAutoBusy ?? true,
+    gameAutoProgress: row?.gameAutoProgress ?? true,
+  };
 }
 
 export async function updateCalendarSettings(
@@ -190,8 +196,8 @@ export async function updateCalendarSettings(
     await assertLiveUser(tx, userId);
     await tx
       .insert(userSettings)
-      .values({ userId, calendarAutoBusy: patch.calendarAutoBusy })
-      .onDuplicateKeyUpdate({ set: { calendarAutoBusy: patch.calendarAutoBusy } });
+      .values({ userId, ...patch })
+      .onDuplicateKeyUpdate({ set: patch });
   });
   return getCalendarSettings(deps, userId);
 }

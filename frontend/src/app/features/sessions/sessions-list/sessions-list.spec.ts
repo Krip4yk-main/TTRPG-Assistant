@@ -1363,4 +1363,70 @@ describe('SessionsList', () => {
       expect(xButton(14)!.getAttribute('aria-disabled')).not.toBe('true');
     });
   });
+
+  describe('«Не відбулася» (План 80)', () => {
+    const auto = (): SessionDto => ({
+      ...done,
+      id: 9,
+      notHeldUntil: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    const button = () => el.querySelector<HTMLButtonElement>('[data-action="notHeld"]');
+
+    it('GM: note and button; confirm → request, the list reloads', async () => {
+      await create(true, true, [auto()]);
+      expect(el.querySelector('.auto-done')!.textContent).toContain('sessions.notHeld.auto');
+      dialogOpen.mockReturnValue({ afterClosed: () => of(true) });
+      button()!.click();
+      await settle();
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/sessions/9/not-held')
+        .flush({ ...auto(), status: 'cancelled', cancelReason: 'not_held' });
+      await settle();
+      const off: SessionDto = { ...done, id: 9, status: 'cancelled', cancelReason: 'not_held' };
+      http.expectOne('/api/games/3/sessions').flush([off]);
+      await settle();
+      await settle();
+      expect(button()).toBeNull();
+      expect(el.textContent).toContain('sessions.systemReason.not_held');
+      expect(el.textContent).toContain('sessions.done.notHeld');
+      expect(changed).toHaveBeenCalled();
+    });
+
+    it('confirm: the finish dialog opens with «not going» players unmarked', async () => {
+      const members = [
+        { publicId: 'aa', nickname: 'А', status: 'going' as const },
+        { publicId: 'bb', nickname: 'Б', status: 'not_going' as const },
+      ];
+      await create(true, true, [{ ...auto(), rsvpSummary: { going: 1, notGoing: 1, members } }]);
+      dialogOpen.mockReturnValue({ afterClosed: () => of(undefined) });
+      el.querySelector<HTMLButtonElement>('[data-action="confirmAuto"]')!.click();
+      await settle();
+      expect(dialogOpen.mock.calls[0]![1].data).toMatchObject({ sessionId: 9, absent: ['bb'] });
+    });
+
+    it('declined — nothing is sent; refused by the server — an error', async () => {
+      await create(true, true, [auto()]);
+      dialogOpen.mockReturnValue({ afterClosed: () => of(false) });
+      button()!.click();
+      await settle();
+      http.expectNone('/api/sessions/9/not-held');
+      await settle();
+      dialogOpen.mockReturnValue({ afterClosed: () => of(true) });
+      button()!.click();
+      await settle();
+      http
+        .expectOne('/api/sessions/9/not-held')
+        .flush({ error: { code: 'SESSION_INVALID_STATE' } }, { status: 409, statusText: 'C' });
+      await settle();
+      expect(el.textContent).toContain('errors.SESSION_INVALID_STATE');
+    });
+
+    it('players and an expired term: no button', async () => {
+      await create(false, true, [auto()]);
+      expect(button()).toBeNull();
+      TestBed.resetTestingModule();
+      await create(true, true, [{ ...auto(), notHeldUntil: '2026-01-01T00:00:00.000Z' }]);
+      expect(button()).toBeNull();
+    });
+  });
 });

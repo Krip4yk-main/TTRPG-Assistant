@@ -722,6 +722,13 @@
       "when": 1797239784449,
       "tag": "0102_traffic_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "5",
+      "when": 1797245692082,
+      "tag": "0103_auto_progress",
+      "breakpoints": true
     }
   ]
 }

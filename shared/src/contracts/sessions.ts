@@ -125,6 +125,7 @@ export const SYSTEM_CANCEL_REASONS = [
   'game_cancelled',
   'rule_changed',
   'campaign_paused',
+  'not_held',
 ] as const;
 
 /** Тіло `POST /api/sessions/:id/cancel`. Код системної причини — не текст: його не приймаємо. */
@@ -189,6 +190,11 @@ export interface SessionDto {
    * перевіряє клієнт за годинником.
    */
   xCard: boolean;
+  /**
+   * Лише майстру: сесію провела автоматика (План 80), і до цього часу (ISO UTC) можна сказати
+   * «Не відбулася»; інакше поля немає.
+   */
+  notHeldUntil?: string;
 }
 
 /** Раніші сесії гри: новіші першими; `nextCursor` — для `?cursor=`, `null` — кінець. */

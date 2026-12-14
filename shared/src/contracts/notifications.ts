@@ -116,7 +116,10 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * термінова скарга; `report.guest` — звернення без акаунта. `game.content_removed` /
  * `game.content_restored` — майстру: персонал прибрав чи повернув `part` (`reason`).
  * `game.dice_suspicious` (не з подій, лише на сайті) — адміну й власнику: кидки в грі схожі на
- * накрутку (`diceReason`, `count`); людині нічого не кажемо. Текст — `notifications.<type>`.
+ * накрутку (`diceReason`, `count`); людині нічого не кажемо. Автоматика (План 80, не з подій,
+ * `games`, майстру; не вимикаються — `UNMUTABLE_TYPES`): `game.auto_started` (`recruit` — набір
+ * триває), `game.auto_finished` (ваншот) і `session.auto_done` (серія) з `sessionId` — для «Не
+ * відбулася»; `game.auto_off` — автоматика вимкнулась: кілька сесій поспіль ніхто не озивався. Текст — `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
   'application.created',
@@ -185,6 +188,10 @@ export const NOTIFICATION_TYPES = [
   'game.content_restored',
   'game.dice_suspicious',
   'session.replacement_call',
+  'game.auto_started',
+  'game.auto_finished',
+  'session.auto_done',
+  'game.auto_off',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -527,6 +534,8 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
     case 'session.rsvp_declined':
     case 'session.time_unpinned':
     case 'session.x_card':
+    case 'session.auto_done':
+    case 'game.auto_finished':
       return p.sessionId !== undefined
         ? `/games/${p.gameId}?session=${p.sessionId}`
         : `/games/${p.gameId}`;
