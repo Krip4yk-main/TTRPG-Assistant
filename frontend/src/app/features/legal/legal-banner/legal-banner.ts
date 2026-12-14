@@ -14,13 +14,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import { toApiError } from '../../../core/api/api-error';
 import { LegalNoticeStore } from '../../../core/legal/legal-notice.store';
+import { UpdateNoticeStore } from '../../../core/updates/update-notice.store';
 
 const NOTICE_HEIGHT = '--nri-notice-height';
 
 /**
  * Плашка про умови й політику під шапкою: у потоці сторінки, тож нічого не заступає, а під час
  * прокрутки лишається під шапкою. Свою висоту віддає в `--nri-notice-height`, щоб липкі панелі
- * сторінок ставали нижче. Коли показувати — `LegalNoticeStore`.
+ * сторінок ставали нижче. Коли показувати — `LegalNoticeStore`. Умов немає — на тому самому місці
+ * плашка про оновлення сайту (`UpdateNoticeStore`): завжди щонайбільше одна.
  */
 @Component({
   selector: 'nri-legal-banner',
@@ -28,13 +30,15 @@ const NOTICE_HEIGHT = '--nri-notice-height';
   templateUrl: './legal-banner.html',
   styleUrl: './legal-banner.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.empty]': '!notice()' },
+  host: { '[class.empty]': '!notice() && !update()' },
 })
 export class LegalBanner {
   private readonly store = inject(LegalNoticeStore);
+  private readonly updates = inject(UpdateNoticeStore);
   private readonly doc = inject(DOCUMENT);
 
   protected readonly notice = this.store.notice;
+  protected readonly update = this.updates.version;
   protected readonly docs = computed(() => {
     const n = this.notice();
     return n?.kind === 'accept' ? n.docs : null;
@@ -79,6 +83,11 @@ export class LegalBanner {
   protected dismiss(): void {
     this.error.set(null);
     this.store.dismiss();
+    this.focusPage();
+  }
+
+  protected dismissUpdate(): void {
+    this.updates.markSeen();
     this.focusPage();
   }
 

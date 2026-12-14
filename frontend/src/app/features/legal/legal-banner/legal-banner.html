@@ -33,4 +33,19 @@
       <p class="error" role="alert">{{ key | translate }}</p>
     }
   </section>
+} @else if (update(); as version) {
+  <section
+    class="banner update nri-tour-offer"
+    [attr.aria-label]="'updates.banner.label' | translate"
+  >
+    <p class="text">
+      {{ 'updates.banner.text' | translate: { version } }}
+      <a routerLink="/updates">{{ 'updates.banner.link' | translate }}</a>
+    </p>
+    <div class="actions">
+      <button mat-stroked-button type="button" class="dismiss" (click)="dismissUpdate()">
+        {{ 'legal.banner.ok' | translate }}
+      </button>
+    </div>
+  </section>
 }

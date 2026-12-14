@@ -65,3 +65,19 @@
     flex: 1 1 100%;
   }
 }
+
+// Про оновлення — коротко: на телефоні кнопка поруч із текстом, плашка нижча.
+@media (max-width: 599px) {
+  .update {
+    flex-wrap: nowrap;
+
+    .text,
+    .actions {
+      flex: 0 1 auto;
+    }
+
+    .actions {
+      flex-shrink: 0;
+    }
+  }
+}

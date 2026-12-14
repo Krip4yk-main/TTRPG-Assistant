@@ -16,7 +16,8 @@ describe('LegalBanner', () => {
   let fixture: ComponentFixture<LegalBanner>;
   let http: HttpTestingController;
   const el = () => fixture.nativeElement as HTMLElement;
-  const shown = () => el().querySelector('.banner') !== null;
+  const shown = () => el().querySelector('.banner:not(.update)') !== null;
+  const update = () => el().querySelector('.banner.update');
   const text = () => el().querySelector('.text')!.textContent!.trim();
   const settle = async () => {
     fixture.detectChanges();
@@ -157,6 +158,21 @@ describe('LegalBanner', () => {
   it('старий бекенд (без legalPending) — просто нагадування', async () => {
     await load(me({ legalPending: undefined }));
     expect(text()).toContain('legal.banner.info');
+  });
+
+  it('плашка про оновлення — лише після плашки про умови, із посиланням; закривається окремо', async () => {
+    await load(me());
+    expect(shown()).toBe(true);
+    expect(update()).toBeNull();
+    await click('dismiss');
+    expect(shown()).toBe(false);
+    expect(update()!.querySelector('a')!.getAttribute('href')).toBe('/updates');
+    expect(el().classList).not.toContain('empty');
+    await click('dismiss');
+    expect(update()).toBeNull();
+    expect(el().classList).toContain('empty');
+    await load(me());
+    expect(update()).toBeNull();
   });
 
   it('реєстрація ще триває — немає', async () => {

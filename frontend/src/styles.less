@@ -245,7 +245,12 @@ html .mat-mdc-dialog-surface.mdc-dialog__surface {
 }
 
 // Малий екран: гортається весь діалог разом із заголовком і діями, а не щілина між ними.
+// Убік — ніколи: невидимий хвіст довгої мітки поля (вона зменшена `transform`) ширший за вікно.
 @media (max-width: 599.98px), (max-height: 640px) {
+  html .mat-mdc-dialog-surface.mdc-dialog__surface {
+    overflow-x: hidden;
+  }
+
   html .mat-mdc-dialog-container .mat-mdc-dialog-content {
     flex-shrink: 0;
     max-height: none;
