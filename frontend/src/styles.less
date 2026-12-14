@@ -234,6 +234,25 @@ a,
   row-gap: var(--nri-space-sm);
 }
 
+// Діалог ніколи не вищий за видиму частину екрана: що не вмістилося, прокручується. Сам Material
+// обмежує лише вміст (65vh), а заголовок і дії додає зверху — на телефоні «Надіслати» опинялася за
+// краєм, і докрутити до неї було неможливо. `dvh` — без панелей браузера. `html` — стилі Material
+// підключаються пізніше.
+html .mat-mdc-dialog-surface.mdc-dialog__surface {
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overscroll-behavior: contain;
+}
+
+// Малий екран: гортається весь діалог разом із заголовком і діями, а не щілина між ними.
+@media (max-width: 599.98px), (max-height: 640px) {
+  html .mat-mdc-dialog-container .mat-mdc-dialog-content {
+    flex-shrink: 0;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
 // Вузький екран: кнопки будь-якого діалогу — одна під одною на всю ширину (порядок той самий), а
 // не «як вийде» за шириною шрифту дизайну. `html` — стилі Material підключаються пізніше.
 @media (max-width: 479.98px) {
