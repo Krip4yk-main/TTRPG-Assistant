@@ -9,14 +9,33 @@
         <a routerLink="/support">{{ 'about.supportLink' | translate }}</a>
       </p>
     }
-    @if (channelUrl(); as url) {
-      <p>
-        {{ 'about.channel' | translate }}
-        <a [href]="url" target="_blank" rel="noopener noreferrer">{{
-          'about.channelLink' | translate
-        }}</a>
-      </p>
-    }
+  </div>
+
+  <h2>{{ 'about.social.title' | translate }}</h2>
+  <div class="nri-card social">
+    <p>{{ 'about.social.text' | translate }}</p>
+    <dl class="credits">
+      @if (channelUrl(); as url) {
+        <dt>Telegram</dt>
+        <dd>
+          <a [href]="url" target="_blank" rel="noopener noreferrer">{{
+            'about.channelLink' | translate
+          }}</a>
+        </dd>
+      }
+      @for (link of socialLinks; track link.name) {
+        <dt>{{ link.name }}</dt>
+        <dd>
+          <a
+            [href]="link.href"
+            target="_blank"
+            rel="noopener noreferrer"
+            [attr.aria-label]="link.name + ': @ttrpg_assistant'"
+            >&#64;ttrpg_assistant</a
+          >
+        </dd>
+      }
+    </dl>
   </div>
 
   <h2>{{ 'about.data.title' | translate }}</h2>

@@ -35,6 +35,19 @@ describe('About', () => {
     expect(last.textContent!.trim()).toBe(`Версія ${runtimeConfig.version}`);
   });
 
+  it('lists the project pages in social networks', async () => {
+    const el = (await render()).nativeElement as HTMLElement;
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('.social a')];
+    expect(links.map((a) => a.href)).toEqual([
+      'https://www.instagram.com/ttrpg_assistant',
+      'https://www.threads.com/@ttrpg_assistant',
+      'https://www.tiktok.com/@ttrpg_assistant',
+      'https://www.youtube.com/@ttrpg_assistant',
+    ]);
+    expect(links.every((a) => a.target === '_blank' && a.rel.includes('noopener'))).toBe(true);
+    expect(el.textContent).not.toMatch(/about\./);
+  });
+
   it('has no channel link until the config provides one', async () => {
     const fixture = await render();
     expect(

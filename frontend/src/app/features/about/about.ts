@@ -5,6 +5,14 @@ import { PublicConfigStore } from '../../core/config/public-config.store';
 import { SUPPORT_PAGE_URL } from '../../core/support/support';
 import { runtimeConfig } from '../../../environments/runtime-config';
 
+/** Сторінки проєкту в соцмережах; Telegram-канал — окремо, з налаштувань сервера. */
+const SOCIAL_LINKS = [
+  { name: 'Instagram', href: 'https://www.instagram.com/ttrpg_assistant' },
+  { name: 'Threads', href: 'https://www.threads.com/@ttrpg_assistant' },
+  { name: 'TikTok', href: 'https://www.tiktok.com/@ttrpg_assistant' },
+  { name: 'YouTube', href: 'https://www.youtube.com/@ttrpg_assistant' },
+] as const;
+
 /** Публічні контакти автора. `label` — відображуваний текст, `href` — посилання. */
 const AUTHOR_LINKS = [
   { key: 'about.author.github', label: 'Krip4yk-main', href: 'https://github.com/Krip4yk-main' },
@@ -29,6 +37,7 @@ const AUTHOR_LINKS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class About {
+  protected readonly socialLinks = SOCIAL_LINKS;
   protected readonly authorLinks = AUTHOR_LINKS;
   protected readonly version = runtimeConfig.version;
   protected readonly channelUrl = inject(PublicConfigStore).gamesChannelUrl;
