@@ -95,6 +95,8 @@ export const TEXT_CHECK_WINDOW_SEC = 300;
 
 export const GUEST_REPORTS_PER_HOUR = 5;
 export const TIME_POLLS_PER_HOUR = 10;
+/** Відкриття сайту з міткою джерела (`POST /api/visits`): ≤ 60 на годину з однієї IP (оператори ділять адресу). */
+export const VISITS_PER_HOUR = 60;
 export const TIME_POLL_ANSWERS_PER_HOUR = 30;
 export const DATA_EXPORTS_PER_HOUR = 5;
 
@@ -182,6 +184,7 @@ export function rateLimiters(env: Env, redis: Redis) {
     ),
     /** «Спільний час»: створити ≤ 10 на годину, відповісти чи змінити ≤ 30 на годину з однієї IP. */
     timePollCreate: limiter(redis, 'tpcreate', 3600, TIME_POLLS_PER_HOUR),
+    visit: limiter(redis, 'visit', 3600, VISITS_PER_HOUR),
     timePollAnswer: limiter(
       redis,
       'tpanswer',

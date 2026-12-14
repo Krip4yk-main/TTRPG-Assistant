@@ -33,6 +33,12 @@
         <li>{{ item }}</li>
       }
     </ul>
+  } @else if (s.kind === 'steps') {
+    <ol>
+      @for (item of key + '.items' | translate; track $index) {
+        <li>{{ item }}</li>
+      }
+    </ol>
   } @else {
     <p>{{ key + '.text' | translate }}</p>
   }

@@ -13,6 +13,7 @@ import {
   updateUiPrefsSchema,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
+import { countAction } from '../marketing/traffic.js';
 import { myComplaintsPage, myRequests, myTesterReportsPage } from './my-requests.service.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { clearSessionCookie } from '../auth/session.service.js';
@@ -84,6 +85,7 @@ export function usersRouter(deps: AppDeps): Router {
       clearSessionCookie(res);
       throw new AppError(422, 'AGE_TOO_LOW');
     }
+    await countAction(deps, req, 'signup');
     res.json(await getMe(deps, req.user!.userId));
   });
 

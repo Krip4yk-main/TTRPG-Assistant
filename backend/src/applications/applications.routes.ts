@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { AppDeps } from '../app.js';
+import { countAction } from '../marketing/traffic.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import {
@@ -23,7 +24,9 @@ export function gameApplicationsRouter(deps: AppDeps): Router {
   const auth = requireAuth(deps);
   router.post('/', auth, requireActive, async (req, res) => {
     const id = numericId((req.params as { id?: string }).id);
-    res.status(201).json(await createApplication(deps, req.user!.userId, id, req.body));
+    const application = await createApplication(deps, req.user!.userId, id, req.body);
+    await countAction(deps, req, 'application');
+    res.status(201).json(application);
   });
   router.get('/', auth, requireActive, async (req, res) => {
     const id = numericId((req.params as { id?: string }).id);

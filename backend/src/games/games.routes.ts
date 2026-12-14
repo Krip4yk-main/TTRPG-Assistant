@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { GAME_ACTIONS } from '@nri/shared';
 import type { AppDeps } from '../app.js';
+import { countAction } from '../marketing/traffic.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { AppError } from '../http/errors.js';
 import { searchGames } from './games.search.js';
@@ -77,7 +78,9 @@ export function gamesRouter(deps: AppDeps): Router {
     router.post(`/:id/${action}`, auth, requireActive, async (req, res) => {
       const id = gameId(req.params.id);
       // Тіло потрібне лише `pause` (`{ reason, note? }`) і `resume` (`{ startsAt, recruit }`).
-      res.json(await transitionGame(deps, req.user!.userId, id, action, req.body));
+      const game = await transitionGame(deps, req.user!.userId, id, action, req.body);
+      if (action === 'publish') await countAction(deps, req, 'game');
+      res.json(game);
     });
   }
   return router;

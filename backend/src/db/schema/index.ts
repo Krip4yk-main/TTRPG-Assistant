@@ -24,6 +24,7 @@ import * as sessions from './sessions.js';
 import * as sponsors from './sponsors.js';
 import * as testerReports from './tester-reports.js';
 import * as timePolls from './time-polls.js';
+import * as traffic from './traffic.js';
 import * as gameRolls from './game-rolls.js';
 import * as diceStats from './dice-stats.js';
 import * as textAlerts from './text-alerts.js';
@@ -57,6 +58,7 @@ export * from './sessions.js';
 export * from './sponsors.js';
 export * from './tester-reports.js';
 export * from './time-polls.js';
+export * from './traffic.js';
 export * from './game-rolls.js';
 export * from './dice-stats.js';
 export * from './text-alerts.js';
@@ -89,6 +91,7 @@ export const schema = {
   ...calendarFeed,
   ...testerReports,
   ...timePolls,
+  ...traffic,
   ...gameRolls,
   ...diceStats,
   ...textAlerts,

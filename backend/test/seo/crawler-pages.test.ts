@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { createApp } from '../../src/app.js';
 import { games, gameSystems } from '../../src/db/schema/index.js';
 import { t } from '../../src/seo/crawler-pages.js';
+import { NEWCOMERS_PATHS } from '../../src/seo/seo.routes.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
@@ -83,6 +84,24 @@ describe('pages for search crawlers', () => {
     const started = await get(`/games/${id}`);
     expect(started.status).toBe(200);
     expect(ld(started.text)).toEqual([]);
+  });
+
+  it('«Новачку»: every chapter from the sitemap is a full article; unknown — 404', async () => {
+    for (const path of NEWCOMERS_PATHS) {
+      const res = await get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.text).toContain(`<link rel="canonical" href="https://nri.example${path}">`);
+      expect(res.text).toMatch(/<h1>[^<]{5,}<\/h1>/);
+      expect(res.text.match(/<h2>[^<]+<\/h2>/g)!.length).toBeGreaterThan(2);
+      expect(res.text).not.toMatch(/<h2><\/h2>|undefined|\[object|newcomers\.guide/);
+    }
+    const bg3 = (await get('/newcomers/after-bg3')).text;
+    expect(bg3).toContain('<title>Після Baldur&#39;s Gate 3: як спробувати D&amp;D за столом');
+    expect(bg3).toContain('Звички з гри, які не спрацюють');
+    expect((await get('/newcomers/first-game')).text).toContain('Приходьте вчасно');
+    const missing = await get('/newcomers/constructor');
+    expect(missing.status).toBe(404);
+    expect(missing.text).toContain('noindex');
   });
 
   it('a page that does not exist: 404 without canonical; leading zeros share one cache entry', async () => {

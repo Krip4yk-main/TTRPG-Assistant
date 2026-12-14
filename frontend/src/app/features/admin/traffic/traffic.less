@@ -1,0 +1,61 @@
+.intro {
+  margin: 0 0 var(--nri-space-md);
+}
+
+.block {
+  display: grid;
+  gap: var(--nri-space-sm);
+  margin-bottom: var(--nri-space-md);
+
+  // Таблиця ширша за телефон прокручується всередині картки, а не розпирає сторінку.
+  grid-template-columns: minmax(0, 1fr);
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+}
+
+.block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--nri-space-sm);
+  border-bottom: 1px solid var(--nri-border);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+tbody th {
+  font-weight: 400;
+}
+
+tfoot th,
+tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0;
+}

@@ -28,11 +28,11 @@ export interface ChapterLink {
   query?: Readonly<Record<string, string>>;
 }
 
-/** Частина розділу: текст чи список; `more` — згорнута «Детальніше». */
+/** Частина розділу: текст, список чи кроки по порядку; `more` — згорнута «Детальніше». */
 export interface ChapterSection {
   key: string;
   icon: string;
-  kind: 'text' | 'list';
+  kind: 'text' | 'list' | 'steps';
   more?: boolean;
   links?: readonly ChapterLink[];
 }
@@ -59,12 +59,25 @@ export const CHAPTER_SECTIONS: Readonly<
   afterBg3: [
     { key: 'know', icon: 'check_circle', kind: 'list' },
     { key: 'differ', icon: 'swap_horiz', kind: 'list' },
+    { key: 'example', icon: 'forum', kind: 'list' },
+    { key: 'habits', icon: 'block', kind: 'list' },
+    { key: 'character', icon: 'person', kind: 'text' },
+    { key: 'edition', icon: 'menu_book', kind: 'text', more: true },
+    { key: 'evening', icon: 'checklist', kind: 'steps' },
+    {
+      key: 'friends',
+      icon: 'group_add',
+      kind: 'text',
+      links: [{ key: 'link', route: '/time' }],
+    },
     {
       key: 'start',
       icon: 'flag',
       kind: 'text',
       links: [
         { key: 'find', route: '/games', query: NEWCOMER_GAMES },
+        { key: 'dnd2014', route: '/games/system/dnd5e-2014' },
+        { key: 'dnd2024', route: '/games/system/dnd5e-2024' },
         { key: 'systems', route: '/systems' },
       ],
     },

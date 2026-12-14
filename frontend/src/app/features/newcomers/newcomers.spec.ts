@@ -98,7 +98,7 @@ describe('«Новачку» (План 73)', () => {
       ).toEqual(CHAPTER_SECTIONS[chapter].map((s) => s.key));
       for (const s of CHAPTER_SECTIONS[chapter]) {
         const part = el.querySelector(`[data-part="${s.key}"]`)!;
-        if (s.kind === 'list') expect(part.querySelectorAll('li').length).toBeGreaterThan(1);
+        if (s.kind !== 'text') expect(part.querySelectorAll('li').length).toBeGreaterThan(1);
         expect(!!part.querySelector('details:not([open])')).toBe(!!s.more);
         expect(part.querySelectorAll('.links a').length).toBe(s.links?.length ?? 0);
       }

@@ -214,6 +214,7 @@ toc
 today
 toolbar
 tour
+traffic
 travel_explore
 tune
 unpublished

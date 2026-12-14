@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { devLoginMode } from '../../../environments/runtime-config';
 import { throwError, type Observable } from 'rxjs';
+import { TrafficOrigin } from '../traffic/traffic-origin';
 import { withReturnTo } from './return-to';
 import type {
   ChangeTimezoneInput,
@@ -26,6 +27,7 @@ export type OAuthMode = 'login' | 'link';
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
   private readonly http = inject(HttpClient);
+  private readonly origin = inject(TrafficOrigin);
 
   me(): Observable<MeDto> {
     return this.http.get<MeDto>('/api/me');
@@ -147,19 +149,19 @@ export class AuthApi {
 
   /** URL для повної навігації браузера (OAuth-редирект, не XHR). */
   googleStartUrl(mode: OAuthMode, returnTo: string): string {
-    const q = new URLSearchParams({ mode, returnTo });
+    const q = new URLSearchParams({ mode, returnTo: this.origin.withVia(returnTo) });
     return `/api/auth/google/start?${q.toString()}`;
   }
 
   /** Те саме для Telegram (вмикається `telegramOidc`; інакше — віджет). */
   telegramStartUrl(mode: OAuthMode, returnTo: string): string {
-    const q = new URLSearchParams({ mode, returnTo });
+    const q = new URLSearchParams({ mode, returnTo: this.origin.withVia(returnTo) });
     return `/api/auth/telegram/start?${q.toString()}`;
   }
 
   /** Те саме для Discord (вмикається `providers.discord` з `/api/public-config`). */
   discordStartUrl(mode: OAuthMode, returnTo: string): string {
-    const q = new URLSearchParams({ mode, returnTo });
+    const q = new URLSearchParams({ mode, returnTo: this.origin.withVia(returnTo) });
     return `/api/auth/discord/start?${q.toString()}`;
   }
 }

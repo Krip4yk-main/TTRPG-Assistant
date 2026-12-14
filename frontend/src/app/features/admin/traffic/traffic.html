@@ -1,0 +1,101 @@
+<p class="nri-muted intro">{{ 'admin.traffic.intro' | translate }}</p>
+
+<div class="toolbar">
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ 'admin.traffic.period' | translate }}</mat-label>
+    <mat-select class="period" [value]="days()" (valueChange)="pick($event)">
+      @for (p of periods; track p) {
+        <mat-option [value]="p">{{ 'admin.traffic.days.' + p | translate }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
+@if (failed()) {
+  <div class="nri-alert load-error" role="alert">
+    <span>{{ 'admin.traffic.failed' | translate }}</span>
+    <button mat-stroked-button type="button" (click)="load()">
+      {{ 'common.retry' | translate }}
+    </button>
+  </div>
+}
+
+@if (data(); as d) {
+  @if (d.sources.length) {
+    <section class="nri-card block by-source" aria-labelledby="traffic-sources">
+      <h2 id="traffic-sources">{{ 'admin.traffic.bySource' | translate }}</h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="traffic-sources">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'admin.traffic.source' | translate }}</th>
+              @for (m of metrics; track m) {
+                <th scope="col" class="num">{{ 'admin.traffic.metrics.' + m | translate }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of d.sources; track s.source) {
+              <tr [attr.data-source]="s.source">
+                <th scope="row">{{ 'admin.traffic.sources.' + s.source | translate }}</th>
+                @for (m of metrics; track m) {
+                  <td class="num">{{ s.source === 'none' && m === 'visit' ? '—' : s[m] }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">{{ 'admin.traffic.total' | translate }}</th>
+              @for (m of metrics; track m) {
+                <td class="num">{{ total()[m] }}</td>
+              }
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="nri-muted note">{{ 'admin.traffic.note' | translate }}</p>
+    </section>
+
+    <section class="nri-card block by-day" aria-labelledby="traffic-days">
+      <div class="block-head">
+        <h2 id="traffic-days">{{ 'admin.traffic.byDay' | translate }}</h2>
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>{{ 'admin.traffic.source' | translate }}</mat-label>
+          <mat-select class="only" [value]="only()" (valueChange)="only.set($event)">
+            <mat-option value="">{{ 'admin.traffic.all' | translate }}</mat-option>
+            @for (s of d.sources; track s.source) {
+              <mat-option [value]="s.source">{{
+                'admin.traffic.sources.' + s.source | translate
+              }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="traffic-days">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'admin.traffic.day' | translate }}</th>
+              @for (m of metrics; track m) {
+                <th scope="col" class="num">{{ 'admin.traffic.metrics.' + m | translate }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of byDay(); track r.day) {
+              <tr [attr.data-day]="r.day">
+                <th scope="row">{{ dayLabel(r.day) }}</th>
+                @for (m of metrics; track m) {
+                  <td class="num">{{ r[m] }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  } @else {
+    <p class="nri-card empty">{{ 'admin.traffic.empty' | translate }}</p>
+  }
+}

@@ -10,6 +10,8 @@ import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { provideTranslateLoader, provideTranslateService } from '@ngx-translate/core';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/api/auth.interceptor';
+import { trafficInterceptor } from './core/traffic/traffic.interceptor';
+import { TrafficVisit } from './core/traffic/traffic-visit';
 import { AuthStore } from './core/auth/auth.store';
 import { PublicConfigStore } from './core/config/public-config.store';
 import { BundledTranslationsLoader } from './core/i18n/translations-loader';
@@ -30,7 +32,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(
       withXsrfConfiguration({ cookieName: 'nri_csrf', headerName: 'X-CSRF-Token' }),
       // 401 посеред сесії → очищення стану й перехід на /login?returnTo=…
-      withInterceptors([authInterceptor]),
+      withInterceptors([authInterceptor, trafficInterceptor]),
     ),
     provideTranslateService({
       loader: provideTranslateLoader(BundledTranslationsLoader),
@@ -48,9 +50,11 @@ export const appConfig: ApplicationConfig = {
       void inject(PublicConfigStore).ensureLoaded();
       const auth = inject(AuthStore);
       const theme = inject(ThemeService);
+      const visit = inject(TrafficVisit);
       inject(ViewModeRouting);
       inject(ScrollOnNavigate);
       await auth.load();
+      visit.report();
       await theme.init();
     }),
     // Екран завантаження з index.html ховається, коли перша сторінка готова (не блокує старт).

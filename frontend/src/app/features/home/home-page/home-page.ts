@@ -8,8 +8,8 @@ import { SearchPage } from '../../search/search-page/search-page';
 import { GuestLanding } from '../guest-landing/guest-landing';
 
 /**
- * Мітки джерела переходу (`utm_*`: з Telegram, соцмереж): сайт їх не читає, тож вони не роблять
- * посилання пошуком. Не `from`: це фільтр пошуку «з дати».
+ * Мітки джерела переходу (`utm_*`: з Telegram, соцмереж): вони потрібні лише обліку переходів
+ * (`TrafficOrigin`), тож не роблять посилання пошуком. Не `from`: це фільтр пошуку «з дати».
  */
 const SOURCE_TAG = /^utm_[a-z_]+$/;
 

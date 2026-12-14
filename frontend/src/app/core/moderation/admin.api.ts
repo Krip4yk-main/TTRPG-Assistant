@@ -35,6 +35,8 @@ import type {
   SanctionDto,
   SanctionInput,
   TextAlertAction,
+  TrafficDays,
+  TrafficDto,
   WeeklyDigestDto,
 } from '@nri/shared';
 
@@ -76,6 +78,11 @@ export class AdminApi {
   /** Дайджест тижня для каналу й соцмереж (адмін і власник). */
   digest(): Observable<WeeklyDigestDto> {
     return this.http.get<WeeklyDigestDto>('/api/admin/digest');
+  }
+
+  /** Звідки приходять люди (адмін і власник). */
+  traffic(days: TrafficDays): Observable<TrafficDto> {
+    return this.http.get<TrafficDto>('/api/admin/traffic', { params: params({ days }) });
   }
 
   /** Картинка дайджесту (PNG 1080×1350) для Instagram і Telegram. */

@@ -308,6 +308,105 @@ ${otherCollections('')}`;
   });
 }
 
+// ---------- «Новачку» ----------
+
+/** Розділи «Новачку»: адреса під `/newcomers` → ключ текстів (як `NEWCOMER_CHAPTERS` фронтенду). */
+const GUIDE: Readonly<Record<string, string>> = {
+  '': 'overview',
+  'what-is': 'whatIs',
+  'after-bg3': 'afterBg3',
+  'first-game': 'firstGame',
+  'on-site': 'onSite',
+  faq: 'faq',
+};
+/** Підписи кнопок у розділах «Першої гри»: не вміст. */
+const BUTTONS = new Set(['find', 'systems']);
+
+/** Група текстів за ключем; немає — порожня. */
+function group(key: string): Dict {
+  let v: unknown = texts();
+  for (const part of key.split('.')) v = (v as Dict | undefined)?.[part];
+  return v && typeof v === 'object' ? (v as Dict) : {};
+}
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const list = (v: unknown, tag: 'ul' | 'ol' = 'ul'): string => {
+  const items = Array.isArray(v) ? v.map(str).filter(Boolean) : [];
+  return items.length ? `<${tag}>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</${tag}>` : '';
+};
+const section = (title: unknown, ...body: string[]): string =>
+  [`<h2>${esc(str(title))}</h2>`, ...body.filter(Boolean)].join('\n');
+const para = (v: unknown): string => (str(v) ? `<p>${esc(str(v))}</p>` : '');
+
+/** Посилання на всі розділи, крім відкритого, з коротким описом. */
+const guideLinks = (current: string): string =>
+  `<nav>
+<h2>${esc(t('newcomers.guide.overview.chaptersTitle'))}</h2>
+<ul>${Object.entries(GUIDE)
+    .filter(([path]) => path !== current)
+    .map(([path, key]) => {
+      const about = t(`newcomers.guide.overview.about.${key}`);
+      const href = path ? `/newcomers/${path}` : '/newcomers';
+      return `<li><a href="${href}">${esc(t(`newcomers.guide.chapters.${key}`))}</a>${about ? ` — ${esc(about)}` : ''}</li>`;
+    })
+    .join('')}</ul>
+<p><a href="/games/newcomers">${esc(t('newcomers.guide.overview.find'))}</a> · <a href="/time">${esc(t('landing.findTime'))}</a> · <a href="/systems">${esc(t('titles.systems'))}</a></p>
+</nav>`;
+
+/** Тіло розділу: ті самі частини й порядок, що на сайті (зокрема згорнуті «Детальніше»). */
+function guideBody(key: string, guide: Dict): string {
+  switch (key) {
+    case 'overview':
+      return [
+        section(
+          guide['pathsTitle'],
+          ...Object.values(guide['paths'] as Dict).map((p) => para((p as Dict)['text'])),
+        ),
+        section(guide['quickTitle'], list(guide['quick'], 'ol')),
+      ].join('\n');
+    case 'faq':
+      return Object.values(guide['items'] as Dict)
+        .map((x) => section((x as Dict)['q'], para((x as Dict)['a'])))
+        .join('\n');
+    case 'firstGame':
+      return Object.values(guide)
+        .filter((x): x is Dict => !!x && typeof x === 'object')
+        .map(({ title, text, ...rest }) =>
+          section(
+            title,
+            para(text),
+            list(Object.entries(rest).flatMap(([k, v]) => (BUTTONS.has(k) ? [] : [v]))),
+          ),
+        )
+        .join('\n');
+    default:
+      return Object.values(guide['sections'] as Dict)
+        .map((x) => x as Dict)
+        .map((x) => section(x['title'], para(x['text']), list(x['items'])))
+        .join('\n');
+  }
+}
+
+/** Сторінка розділу «Новачку»; невідомий розділ — `null` (404). */
+function guidePage(base: string, path: string): string | null {
+  const key = Object.hasOwn(GUIDE, path) ? GUIDE[path]! : null;
+  if (!key) return null;
+  const guide = group(key === 'firstGame' ? 'firstGame' : `newcomers.guide.${key}`);
+  const title = str(guide['title']);
+  const lead = str(guide['lead']);
+  return render(base, {
+    title: `${title} — ${SITE}`,
+    description: lead,
+    path: path ? `/newcomers/${path}` : '/newcomers',
+    body: `<article>
+<h1>${esc(title)}</h1>
+<p>${esc(lead)}</p>
+${guideBody(key, guide)}
+</article>
+${guideLinks(path)}`,
+    image: { url: `${base}/api/og/site/newcomers.png`, alt: t('newcomers.guide.name') },
+  });
+}
+
 /** Кілька абзаців опису майстра: порожні рядки — межі абзаців. */
 const paragraphs = (text: string) =>
   text
@@ -446,6 +545,13 @@ export function crawlerPagesRouter(deps: AppDeps): Router {
     await send(res, `g:${Number.isSafeInteger(id) ? id : 'x'}`, async () =>
       Number.isSafeInteger(id) ? gamePage(deps, base, id) : null,
     );
+  });
+
+  // «Новачку» та її розділи: статті, які шукають у Google.
+  router.get(['/newcomers', '/newcomers/:path'], async (req, res) => {
+    const path = String(req.params.path ?? '');
+    const known = Object.hasOwn(GUIDE, path);
+    await send(res, `n:${known ? path : 'x'}`, async () => guidePage(base, path));
   });
 
   router.get('/games/:kind/:slug', async (req, res) => {

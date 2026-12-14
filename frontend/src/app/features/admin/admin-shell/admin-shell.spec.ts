@@ -86,6 +86,7 @@ describe('AdminShell', () => {
         'catalog',
         'sponsors',
         'digest',
+        'traffic',
         'log',
         'health',
         'tester-reports',

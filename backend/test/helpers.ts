@@ -129,6 +129,7 @@ const TABLES = [
   'game_term_changes',
   'channel_posts',
   'channel_digests',
+  'traffic_stats',
   'games',
   'user_achievements',
   'achievement_settings',

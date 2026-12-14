@@ -266,7 +266,11 @@ export const routes: Routes = [
       },
       ...(['whatIs', 'afterBg3', 'onSite'] as const).map((chapter) => ({
         path: NEWCOMER_CHAPTERS.find((c) => c.key === chapter)!.path,
-        title: `newcomers.guide.chapters.${chapter}`,
+        // «Після Baldur's Gate 3» шукають у Google — у заголовку вкладки повна назва статті.
+        title:
+          chapter === 'afterBg3'
+            ? 'newcomers.guide.afterBg3.title'
+            : `newcomers.guide.chapters.${chapter}`,
         data: {
           chapter,
           seo: { descriptionKey: `newcomers.guide.${chapter}.lead` } satisfies RouteSeo,

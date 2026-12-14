@@ -17,6 +17,7 @@ import {
   type TimePollDto,
 } from '@nri/shared';
 import type { AppDeps } from '../app.js';
+import { countAction } from '../marketing/traffic.js';
 import { timePollAnswers, timePolls } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { assertNickname, assertPublicText } from '../text-guard/texts.js';
@@ -218,7 +219,9 @@ const answerId = (raw: unknown): number => {
 export function timePollsRouter(deps: AppDeps): Router {
   const router = Router();
   router.post('/', async (req, res) => {
-    res.status(201).json(await createTimePoll(deps, req.body));
+    const poll = await createTimePoll(deps, req.body);
+    await countAction(deps, req, 'poll');
+    res.status(201).json(poll);
   });
   router.get('/:token', async (req, res) => {
     res.set('Cache-Control', 'no-store');
