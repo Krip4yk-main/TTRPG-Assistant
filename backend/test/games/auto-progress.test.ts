@@ -325,7 +325,12 @@ describe('«Не відбулася»', () => {
     expect(res.body.autoDone).toBeUndefined();
     expect(await sessionOf(sessionId)).toMatchObject({ status: 'done', autoDone: false });
     const marks = await db.select().from(sessionAttendance);
-    expect(marks.find((m) => m.userId === people[1]!.id)!.present).toBe(false);
+    // Автоматика відмітила його присутнім — право оцінити сесію лишається.
+    expect(marks.find((m) => m.userId === people[1]!.id)).toMatchObject({
+      present: false,
+      ratingKept: true,
+    });
+    expect(marks.find((m) => m.userId === people[0]!.id)).toMatchObject({ ratingKept: false });
     expect((await finish()).status).toBe(409);
   });
 

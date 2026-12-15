@@ -70,25 +70,31 @@ describe('computeRating (pure)', () => {
     });
   });
 
-  it('from regulars: 10+ units, 90 % of them from people in two or more games', () => {
+  it('from regulars: 50+ units, 90 % of them from people in two or more games', () => {
     const regulars = (rows: AggregateRow[]) => computeRating(rows).regulars;
     /** `people` осіб, кожна в `games` іграх. */
     const of = (people: number, games: number, from = 0) =>
       Array.from({ length: people * games }, (_, i) =>
         row(from + (i % people), 1 + Math.floor(i / people), 5),
       );
-    expect(regulars(of(3, 4))).toBe(true);
-    expect(regulars(of(3, 3))).toBe(false); // 9 одиниць
+    expect(regulars(of(10, 5))).toBe(true);
+    expect(regulars(of(12, 4))).toBe(false); // 48 одиниць
     // Одна довга кампанія: багато людей по одній одиниці.
-    expect(regulars(of(12, 1))).toBe(false);
-    expect(regulars([...of(3, 3), ...of(1, 1, 50)])).toBe(true); // 9 з 10
-    expect(regulars([...of(4, 4), ...of(2, 1, 50)])).toBe(false); // 16 з 18
+    expect(regulars(of(60, 1))).toBe(false);
+    expect(regulars([...of(9, 5), ...of(5, 1, 100)])).toBe(true); // 45 з 50
+    expect(regulars([...of(12, 4), ...of(6, 1, 100)])).toBe(false); // 48 з 54
     // Кілька оцінок в одній грі — одна одиниця.
-    expect(regulars(Array.from({ length: 20 }, () => row(1, 1, 5)))).toBe(false);
+    expect(regulars(Array.from({ length: 60 }, () => row(1, 1, 5)))).toBe(false);
   });
 });
 
 describe('toPublishedDto', () => {
+  it('the «from regulars» mark needs 50 units even in an older snapshot', () => {
+    const r = { overall: 4.5, criteria: null, regulars: true };
+    expect(toPublishedDto({ ...r, units: 10 })).not.toHaveProperty('regulars');
+    expect(toPublishedDto({ ...r, units: 50 })).toMatchObject({ regulars: true });
+  });
+
   it('null below 5 units; criteria shown only with ≥5 units; 1 decimal', () => {
     expect(toPublishedDto(undefined)).toBeNull();
     expect(toPublishedDto({ overall: null, units: 0, criteria: null })).toBeNull();
@@ -188,16 +194,16 @@ describe('publication in batches (Review Focus 1)', () => {
 
   it('the «from regulars» mark comes with the snapshot: same people in several games', async () => {
     const gm = await createUser(db);
-    const people = [await createUser(db), await createUser(db), await createUser(db)];
-    for (let i = 0; i < 4; i++) {
+    const people = await Promise.all(Array.from({ length: 10 }, () => createUser(db)));
+    for (let i = 0; i < 5; i++) {
       const g = await fx.game(gm.id);
       for (const p of people) {
         await insertRating(p.id, gm.id, g);
         await publish(gm.id);
       }
     }
-    // Зріз 5 одиниць, далі 10: на 10 — уже всі з двох і більше ігор.
-    expect((await userRatings(deps, gm.id)).gm).toMatchObject({ units: 10, regulars: true });
+    // 50 одиниць, усі — від людей із двох і більше ігор.
+    expect((await userRatings(deps, gm.id)).gm).toMatchObject({ units: 50, regulars: true });
     const { gm: other, list } = await raters(10);
     for (const r of list) {
       await insertRating(r.id, other.id, r.gameId);

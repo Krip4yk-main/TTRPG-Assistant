@@ -23,6 +23,7 @@ import { loadOwned } from '../games/games.service.js';
 import { AppError } from '../http/errors.js';
 import { sessionsChanged } from '../realtime/game-rooms.js';
 import { markOwnChange } from '../views/views.service.js';
+import { withKeptRatings } from './rating-kept.js';
 import { loadForGm, reload } from './sessions.service.js';
 
 /**
@@ -160,7 +161,9 @@ export async function updateSessionRecord(
         .for('update');
       if (!session) throw new AppError(404, 'NOT_FOUND');
       if (session.status !== 'done') throw new AppError(409, 'SESSION_INVALID_STATE');
-      const { ids, rows } = await attendanceRows(tx, g.id, input);
+      const { ids, rows: marked } = await attendanceRows(tx, g.id, input);
+      // Зняти «був» можна, але право на оцінку сесії лишається.
+      const rows = await withKeptRatings(tx, session, ids, marked);
       // Позначки тих, кого в списку немає (видалений акаунт), лишаються.
       if (ids.length) {
         await tx

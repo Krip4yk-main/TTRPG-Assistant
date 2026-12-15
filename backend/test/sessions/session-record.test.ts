@@ -206,4 +206,42 @@ describe('PUT /api/sessions/:id/record', () => {
     await db.update(gameSessions).set({ status: 'scheduled' }).where(eq(gameSessions.id, s!.id));
     expect((await put(gm.cookie)).status).toBe(409);
   });
+
+  it('зняти «був» можна, але право оцінити сесію в гравця лишається', async () => {
+    const { gm, id, now, pub } = await setup();
+    const [s] = await db.select().from(gameSessions).where(eq(gameSessions.gameId, id));
+    const startsAt = at(-1);
+    await db
+      .update(gameSessions)
+      .set({ status: 'done', startsAt: new Date(startsAt), doneAt: new Date(), autoDone: true })
+      .where(eq(gameSessions.id, s!.id));
+    await db.insert(sessionAttendance).values({ sessionId: s!.id, userId: now.id, present: true });
+    const sessionSet = async () =>
+      (await openRatingSets(db, [id], new Date())).find(
+        (r) => r.raterId === now.id && r.sessionId === s!.id,
+      );
+    expect(await sessionSet()).toMatchObject({ openRateeIds: [gm.id] });
+    const put = (present: boolean) =>
+      h.call('put', `/api/sessions/${s!.id}/record`, gm.cookie, {
+        startsAt,
+        durationMinutes: 180,
+        attendance: [{ publicId: pub(now), present }],
+      });
+    expect((await put(false)).status).toBe(200);
+    const [row] = await db
+      .select()
+      .from(sessionAttendance)
+      .where(eq(sessionAttendance.sessionId, s!.id));
+    expect(row).toMatchObject({ userId: now.id, present: false, ratingKept: true });
+    // Майстер бачить «не був», а оцінити гравець усе ще може.
+    const list = await people(id, gm.cookie, `?session=${s!.id}`);
+    expect(
+      list.body.people.find((p: { publicId: string }) => p.publicId === pub(now)).present,
+    ).toBe(false);
+    expect(await sessionSet()).toMatchObject({ openRateeIds: [gm.id] });
+    // Повернути й знову зняти — право так само лишається.
+    expect((await put(true)).status).toBe(200);
+    expect((await put(false)).status).toBe(200);
+    expect(await sessionSet()).toMatchObject({ openRateeIds: [gm.id] });
+  });
 });

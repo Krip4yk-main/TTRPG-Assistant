@@ -24,8 +24,11 @@ export interface ComputedRating {
   regulars: boolean;
 }
 
-/** Від скількох одиниць і з якою часткою рейтинг — «від постійних гравців». */
-const REGULARS_MIN_UNITS = 10;
+/**
+ * Від скількох одиниць і з якою часткою рейтинг — «від постійних гравців». 50 — рішення власника
+ * (2026-12-15): на малій кількості оцінок позначка нічого не каже.
+ */
+export const REGULARS_MIN_UNITS = 50;
 const REGULARS_SHARE = 0.9;
 
 /**
@@ -124,7 +127,8 @@ export function toPublishedDto(row: PublishedRow | undefined | null): PublishedR
     overall: round1(row.overall),
     units: row.units,
     criteria,
-    ...(row.regulars ? { regulars: true as const } : {}),
+    // Зрізи, опубліковані за старого порогу (10), теж не показують позначку раніше 50.
+    ...(row.regulars && row.units >= REGULARS_MIN_UNITS ? { regulars: true as const } : {}),
   };
 }
 

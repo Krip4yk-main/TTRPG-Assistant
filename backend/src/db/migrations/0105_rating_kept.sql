@@ -1,0 +1,1 @@
+ALTER TABLE `session_attendance` ADD `rating_kept` boolean DEFAULT false NOT NULL;

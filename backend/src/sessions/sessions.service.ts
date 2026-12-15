@@ -42,6 +42,7 @@ import {
 } from '../db/schema/index.js';
 import { logEvent } from '../events/events.service.js';
 import { keepUpdatedAt } from '../games/dead-games/rules.js';
+import { withKeptRatings } from './rating-kept.js';
 import { isHiddenFromNonGm } from '../games/games.visibility.js';
 import { assertCanSchedule, canSchedule } from '../members/co-gm.js';
 import { AppError } from '../http/errors.js';
@@ -665,10 +666,30 @@ export async function finishSession(
       userId: byPublicId.get(a.publicId)!,
       present: a.present,
     }));
-    if (auto) {
-      await tx.delete(sessionAttendance).where(eq(sessionAttendance.sessionId, sessionId));
+    // Виправлення автоматики: зняти «був» можна, але право на оцінку лишається
+    // (`withKeptRatings`); позначки тих, кого в списку немає (вийшли), не чіпаємо.
+    const toWrite = auto
+      ? await withKeptRatings(
+          tx,
+          auto,
+          rows.map((r) => r.userId),
+          rows,
+        )
+      : rows;
+    if (auto && rows.length) {
+      await tx.delete(sessionAttendance).where(
+        and(
+          eq(sessionAttendance.sessionId, sessionId),
+          inArray(
+            sessionAttendance.userId,
+            rows.map((r) => r.userId),
+          ),
+        ),
+      );
     }
-    if (rows.length) await tx.insert(sessionAttendance).values(rows);
+    if (toWrite.length) {
+      await tx.insert(sessionAttendance).values(toWrite.map((r) => ({ ...r, sessionId })));
+    }
     const alreadySent = auto?.summarySentAt != null;
     const send = input.sendSummary && !alreadySent;
     await tx

@@ -137,6 +137,7 @@ async function loadFacts(q: Q, list: RatingGame[]): Promise<Map<number, GameFact
           sessionId: sessionAttendance.sessionId,
           userId: sessionAttendance.userId,
           present: sessionAttendance.present,
+          ratingKept: sessionAttendance.ratingKept,
         })
         .from(sessionAttendance)
         .where(
@@ -166,7 +167,9 @@ async function loadFacts(q: Q, list: RatingGame[]): Promise<Map<number, GameFact
   }
   for (const a of attendance) {
     recorded.add(a.sessionId);
-    if (a.present) out.get(sessionGame.get(a.sessionId)!)!.present.get(a.sessionId)!.add(a.userId);
+    // Зняту пізніше позначку («був» → «не був») для оцінок не враховуємо: право лишається.
+    if (a.present || a.ratingKept)
+      out.get(sessionGame.get(a.sessionId)!)!.present.get(a.sessionId)!.add(a.userId);
   }
   for (const s of sessions) {
     const f = out.get(s.gameId)!;

@@ -84,6 +84,11 @@ export const sessionAttendance = mysqlTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     present: boolean('present').notNull(),
+    /**
+     * Позначку «був» з проведеної сесії зняли пізніше — право оцінити сесію в людини лишається:
+     * інакше майстер міг би так прибрати небажану оцінку. Раз поставлене, не знімається.
+     */
+    ratingKept: boolean('rating_kept').notNull().default(false),
   },
   (t) => [
     primaryKey({ columns: [t.sessionId, t.userId] }),

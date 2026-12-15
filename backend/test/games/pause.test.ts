@@ -248,7 +248,7 @@ describe('sessions played before the pause (CODE-04)', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ status: 'done', summary: 'Зіграли до паузи' });
     expect(await db.select().from(sessionAttendance)).toEqual([
-      { sessionId, userId: member.id, present: true },
+      { sessionId, userId: member.id, present: true, ratingKept: false },
     ]);
     // Пауза лишається: нових сесій немає, скасовані не воскресли.
     const after = await sessionsOf(id);
