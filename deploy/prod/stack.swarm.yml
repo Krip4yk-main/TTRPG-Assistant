@@ -46,6 +46,15 @@ services:
     logging: *logging
     networks: [db]
     # двійковий журнал MySQL лишаємо типовим (рішення власника, звіт Кейна F1)
+    # Пам'ять (звіт Кейна 2026-12-15, п. 3): база ~10 МБ, а типові налаштування тримали ~670 МіБ. Без
+    # performance_schema (~247 МіБ; застосунок її не читає), буфер InnoDB 64 МіБ (уся база вміщається кілька разів —
+    # збільшити, коли дані підростуть), буфер журналу 32 МіБ. Повернути статистику запитів, коли знадобиться:
+    # --performance-schema=ON --performance-schema-digests-size=1000
+    # --performance-schema-events-statements-history-long-size=1000 --max-connections=50
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=64M
+      - --innodb-log-buffer-size=32M
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in the root .env}
       MYSQL_USER: ${MYSQL_USER:?set MYSQL_USER in the root .env}
@@ -157,8 +166,9 @@ services:
       <<: *stop-first
       resources: { limits: { memory: 256m, cpus: '0.25', pids: 512 } }
 
-  # Статика сайту. /api, /socket.io, sitemap і robots тунель веде прямо на бекенд, тож BACKEND_URL не задано
-  # (nginx їх не передає); прев'ю для ботів — правила переписування Cloudflare (docs/ops/swarm.md).
+  # Статика сайту. /api, /socket.io, sitemap і robots тунель веде прямо на бекенд. BACKEND_URL — для ботів:
+  # пошуковики (Googlebot, Bing…) і прев'ю в чатах отримують від nginx готові сторінки бекенду (/api/seo, /api/og)
+  # замість порожнього застосунку — без правил переписування в Cloudflare. Бекенд — у мережі entry.
   frontend:
     image: ghcr.io/krip4yk-main/ttrpg-frontend
     cap_drop: [ALL]
@@ -167,6 +177,7 @@ services:
     networks: [entry]
     environment:
       DEPLOY_ENV: prod
+      BACKEND_URL: http://backend:3000
     volumes:
       - { type: tmpfs, target: /tmp, tmpfs: { size: 67108864 } }
       # том, а не tmpfs: Swarm не задає власника tmpfs, а nginx (101) пише сюди конфіг із шаблону при кожному старті
