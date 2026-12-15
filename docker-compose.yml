@@ -34,6 +34,43 @@ services:
       timeout: 5s
       retries: 20
 
+  # MySQL лише для тестів бекенду (профіль test): дані в пам'яті (tmpfs), без fsync і binlog, тож
+  # повний прогін не впирається в диск. Після перезапуску контейнера він порожній — тести самі
+  # створюють і мігрують бази. Запуск: docker compose --profile test up -d mysql-test;
+  # DATABASE_URL_TEST — на 127.0.0.1:3307. Ніколи не для справжніх даних.
+  mysql-test:
+    <<: *logging
+    image: mysql:8.4
+    restart: unless-stopped
+    profiles: [test]
+    ports:
+      - '127.0.0.1:3307:3306'
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: nri_test
+    command:
+      - --innodb-flush-log-at-trx-commit=0
+      - --sync-binlog=0
+      - --skip-log-bin
+      - --innodb-doublewrite=OFF
+      - --innodb-flush-method=O_DIRECT_NO_FSYNC
+      - --innodb-buffer-pool-size=512M
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - ./docker/mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -uroot --silent',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
   redis:
     <<: *logging
     image: redis:8

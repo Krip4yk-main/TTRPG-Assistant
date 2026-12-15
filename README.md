@@ -26,7 +26,9 @@ npm run dev -w bot
 
 Корисні команди: `npm run lint`, `npm run typecheck`, `npm test`.
 
-Тести бекенду йдуть паралельно (4 воркери): кожен воркер створює й мігрує власну БД `nri_test_<N>`, тож тестовому користувачу MySQL потрібні права на `nri\_test\_%` (див. `docker/mysql-init.sql`). Якщо том MySQL створено раніше, виконайте один раз від root: ``GRANT ALL PRIVILEGES ON `nri\_test\_%`.* TO 'nri'@'%';``
+Тести бекенду йдуть паралельно (`TEST_WORKERS`, за замовчуванням 4): кожен воркер створює й мігрує власну БД `nri_test_<N>`, тож тестовому користувачу MySQL потрібні права на `nri\_test\_%` (див. `docker/mysql-init.sql`). Якщо том MySQL створено раніше, виконайте один раз від root: ``GRANT ALL PRIVILEGES ON `nri\_test\_%`.* TO 'nri'@'%';``
+
+Локально швидше на окремій MySQL у пам'яті: `docker compose --profile test up -d mysql-test` (порт 3307, без fsync і binlog, дані зникають із перезапуском), у `backend/.env` — `DATABASE_URL_TEST=mysql://nri:<password>@localhost:3307/nri_test` і `TEST_WORKERS=8`. Повний прогін — ~2 хв замість ~8.
 
 **Час у тестах константний.** У всіх воркспейсах тести бачать один «зараз» — `TEST_NOW` = пн 23.11.2026 10:00 UTC (`shared/test/test-now.ts`, `bot/test/test-now.ts`, `backend/test/test-now.ts`, `frontend/src/testing/test-now.ts`; значення однакове). Глобальний setup-файл (vitest `setupFiles`; у фронтенді — `setupFiles` білдера `@angular/build:unit-test` в `angular.json`) підмінює лише `Date`: годинник стартує з `TEST_NOW` на початку кожного файлу й іде вперед у реальному темпі, таймери справжні; перед і після кожного тесту годинник відновлюється. У бекенді час MySQL іде за тим самим годинником: тестовий пул (`syncDbClock` у `backend/test/helpers.ts`) перед кожним запитом/транзакцією ставить `SET TIMESTAMP`, тож `NOW()`/`CURRENT_TIMESTAMP` збігаються з `Date.now()` (і з `vi.setSystemTime` тесту). Два відступи від проду: у межах однієї транзакції час БД застигає на її початку (кілька `CURRENT_TIMESTAMP`/`created_at` у транзакції однакові, тож упорядкування за ними може давати нічию там, де в проді її не було б); `SYSDATE()` на `SET TIMESTAMP` не зважає (у коді не вживається). Правила:
 
