@@ -37,6 +37,8 @@ TARGET="$BACKUP_DIR/$NAME"
 PARTIAL="$BACKUP_DIR/.$NAME.partial"
 
 log "backup started: $NAME"
+# Кількість рядків на мить бекапу (просто перед знімком) — для restore-check; не вийшло — бекап однаково робимо.
+COUNTS="$(table_counts "$BACKUP_DB_NAME")" || { COUNTS=""; log "WARN: row counts not saved"; }
 mysqldump --defaults-extra-file="$MYSQL_CNF" \
   --single-transaction --routines --triggers \
   --no-tablespaces --set-gtid-purged=OFF \
@@ -54,6 +56,7 @@ openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in "$PARTIAL" |
 mv -- "$PARTIAL" "$TARGET"
 PARTIAL=""
 log "backup written: $TARGET ($(wc -c <"$TARGET") bytes)"
+[ -n "$COUNTS" ] && printf '%s\n' "$COUNTS" >"$TARGET.counts"
 
 local_monthly_copy "$NAME"
 

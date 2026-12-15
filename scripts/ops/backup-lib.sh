@@ -55,6 +55,19 @@ cleanup_work_dir() {
 }
 
 # Останній локальний щоденний бекап (імена з UTC-часом сортуються лексикографічно).
+# Таблиці, кількість рядків яких перевіряє restore-check. Бекап зберігає їхні кількості поруч
+# (`<бекап>.counts`): порівнюємо з ними, а не з живою БД, що за години після бекапу виросте.
+CHECK_TABLES="users games game_members game_sessions notifications"
+
+# Рядки `таблиця кількість` для $CHECK_TABLES у БД $1 (потрібні make_mysql_cnf).
+table_counts() {
+  local db="$1" t n
+  for t in $CHECK_TABLES; do
+    n="$(mysql --defaults-extra-file="$MYSQL_CNF" -N -B -e "SELECT COUNT(*) FROM \`$db\`.\`$t\`")" || return 1
+    printf '%s %s\n' "$t" "$n"
+  done
+}
+
 latest_backup() {
   find "$BACKUP_DIR" -maxdepth 1 -type f -name 'nri-*.sql.gz.enc' | sort | tail -n 1
 }
@@ -88,7 +101,7 @@ rotate_dir() {
   local dir="$1" keep="$2" old
   find "$dir" -maxdepth 1 -type f -name 'nri-*.sql.gz.enc' | sort -r | tail -n +"$((keep + 1))" \
     | while IFS= read -r old; do
-      rm -f -- "$old"
+      rm -f -- "$old" "$old.counts"
       log "rotated: ${old#"$BACKUP_DIR"/}"
     done
 }

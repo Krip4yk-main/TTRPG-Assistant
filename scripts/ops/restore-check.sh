@@ -1,6 +1,7 @@
 #!/bin/bash
 # Перевірка відновлення: останній локальний бекап → тимчасова БД nri_restore_check на тому ж MySQL,
-# порівняння кількості рядків ключових таблиць із живою БД, друк OK/FAIL.
+# порівняння кількості рядків ключових таблиць із тими, що бекап зберіг на мить створення (`<бекап>.counts`;
+# старі бекапи без нього — з живою БД), друк OK/FAIL.
 # Тимчасова БД видаляється на виході (trap). Ненульовий код при FAIL.
 # Документація: docs/ops/backups.md. `set -x` тут заборонено.
 set -euo pipefail
@@ -10,7 +11,6 @@ set -euo pipefail
 
 # Назва фіксована навмисно: скрипт видаляє цю БД, тож її не можна перевизначити ззовні.
 RESTORE_DB=nri_restore_check
-TABLES="users games game_members game_sessions notifications"
 
 require_passphrase
 make_mysql_cnf
@@ -50,14 +50,25 @@ openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in "$BACKUP_FIL
   || { log "restore-check FAIL: could not decrypt or restore $(basename "$BACKUP_FILE")"; exit 1; }
 log "restored into $RESTORE_DB"
 
-# Допуск: ±1 % від живої кількості, але щонайменше ±5 рядків (для малих таблиць).
-# Жива БД змінюється після бекапу, тому точного збігу не вимагаємо.
+# З чим порівнюємо: кількості на мить бекапу. Без них (бекап до цієї зміни) — жива БД, яка за години після
+# бекапу могла вирости: тоді FAIL ще не означає зіпсований бекап.
+SAVED="${BACKUP_FILE}.counts"
+if [ -f "$SAVED" ]; then
+  log "comparing with row counts saved at backup time"
+  expected() { awk -v t="$1" '$1 == t { print $2 }' "$SAVED"; }
+else
+  log "no saved row counts for this backup: comparing with the live database"
+  expected() { sql "SELECT COUNT(*) FROM \`$BACKUP_DB_NAME\`.\`$1\`"; }
+fi
+
+# Допуск: ±1 %, але щонайменше ±5 рядків (для малих таблиць): кількості рахуються просто перед знімком,
+# а не в ньому самому, тож між ними могли з'явитися кілька рядків.
 status=OK
-for t in $TABLES; do
-  live="$(sql "SELECT COUNT(*) FROM \`$BACKUP_DB_NAME\`.\`$t\`")" || { live=""; }
+for t in $CHECK_TABLES; do
+  live="$(expected "$t")" || { live=""; }
   restored="$(sql "SELECT COUNT(*) FROM \`$RESTORE_DB\`.\`$t\`")" || { restored=""; }
   if [ -z "$live" ] || [ -z "$restored" ]; then
-    log "  $t: FAIL (table missing: live='${live}' restored='${restored}')"
+    log "  $t: FAIL (table missing: expected='${live}' restored='${restored}')"
     status=FAIL
     continue
   fi
@@ -66,9 +77,9 @@ for t in $TABLES; do
   diff=$((live - restored))
   [ "$diff" -lt 0 ] && diff=$((-diff))
   if [ "$diff" -le "$tol" ]; then
-    log "  $t: OK (live=$live restored=$restored tolerance=$tol)"
+    log "  $t: OK (expected=$live restored=$restored tolerance=$tol)"
   else
-    log "  $t: FAIL (live=$live restored=$restored tolerance=$tol)"
+    log "  $t: FAIL (expected=$live restored=$restored tolerance=$tol)"
     status=FAIL
   fi
 done

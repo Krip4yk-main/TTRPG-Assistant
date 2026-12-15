@@ -25,9 +25,9 @@
 
 **Вхід** — лише тунель Cloudflare. Маршрути тунелю (по порядку): `/api/internal` → 404; `/api`, `/socket.io`,
 `/sitemap.xml`, `/robots.txt` → `http://backend:3000`; решта → `http://frontend:8080`. Між клієнтом і бекендом один
-проксі, тому `TRUST_PROXY=1`. Прев'ю посилань для ботів і готові сторінки для пошуковиків — правила Cloudflare → Rules → Transform Rules →
-Rewrite URL з [cluster.md](cluster.md#превю-посилань-sitemap-robots): переписані шляхи `/api/og/…` і `/api/seo/…` тунель
-веде на бекенд.
+проксі, тому `TRUST_PROXY=1`. Прев'ю посилань для ботів і готові сторінки для пошуковиків віддає nginx фронтенду
+(`BACKEND_URL=http://backend:3000` у стеку): за user agent він переписує шлях на `/api/og/…` чи `/api/seo/…` і передає
+бекенду з адресою клієнта з `CF-Connecting-IP`. Правила переписування в Cloudflare для цього не потрібні.
 Плюс «Always Use HTTPS».
 
 **Кеш статики.** Файли з хешем у назві (`.js`, `.css`, шрифти, зокрема тексти сайту — вони теж чанк) Cloudflare кешує на рік,
