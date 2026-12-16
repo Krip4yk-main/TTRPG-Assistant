@@ -14,7 +14,7 @@ export const ROLE_RANK: Record<Role, number> = { user: 0, moderator: 1, admin: 2
  *   зняти позначку, План 7) — модератор+;
  * - `sanctions.ban` (глобальний бан/розбан), `appeals.decide_ban`, `roles.moderator`
  *   (призначити/зняти модератора), `log.view`, `catalog.edit` (каталог систем, План 7),
- *   `sponsors.edit` (спонсори, План 24) — адмін+;
+ *   `sponsors.edit` (спонсори, План 24), `partners.edit` (партнери, План 82) — адмін+;
  * - `roles.admin` (призначити/зняти адміна), `owner.transfer` — лише власник.
  */
 export type StaffAction =
@@ -31,6 +31,7 @@ export type StaffAction =
   | 'log.view'
   | 'catalog.edit'
   | 'sponsors.edit'
+  | 'partners.edit'
   | 'owner.transfer';
 
 /** Мінімальна роль для кожної дії. */
@@ -47,6 +48,7 @@ export const ACTION_MIN_ROLE: Record<StaffAction, Role> = {
   'log.view': 'admin',
   'catalog.edit': 'admin',
   'sponsors.edit': 'admin',
+  'partners.edit': 'admin',
   'roles.admin': 'owner',
   'owner.transfer': 'owner',
 };

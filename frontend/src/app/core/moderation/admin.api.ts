@@ -2,6 +2,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type {
+  AdminPartnerCreateInput,
+  AdminPartnerDto,
+  AdminPartnerPatchInput,
+  AdminPartnershipCreateInput,
+  AdminPartnershipPatchInput,
   AdminAchievementDto,
   AdminCatalogSystemCreateInput,
   AdminCatalogSystemDto,
@@ -272,6 +277,40 @@ export class AdminApi {
 
   deleteSponsor(id: number): Observable<void> {
     return this.http.delete<void>(`/api/admin/sponsors/${id}`);
+  }
+
+  /** Партнери (адмін+, План 82): усі, зі співпрацею й приватними полями. */
+  partners(): Observable<{ items: AdminPartnerDto[] }> {
+    return this.http.get<{ items: AdminPartnerDto[] }>('/api/admin/partners');
+  }
+
+  createPartner(input: AdminPartnerCreateInput): Observable<AdminPartnerDto> {
+    return this.http.post<AdminPartnerDto>('/api/admin/partners', input);
+  }
+
+  /** Лише змінені поля: кожен новий `logoUrl` — перевірка картинки (ліміт 20 на годину). */
+  updatePartner(id: number, patch: AdminPartnerPatchInput): Observable<AdminPartnerDto> {
+    return this.http.patch<AdminPartnerDto>(`/api/admin/partners/${id}`, patch);
+  }
+
+  deletePartner(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/admin/partners/${id}`);
+  }
+
+  /** Відповідь співпраці — увесь партнер (зі свіжими позначками «показується зараз»). */
+  createPartnership(
+    partnerId: number,
+    input: AdminPartnershipCreateInput,
+  ): Observable<AdminPartnerDto> {
+    return this.http.post<AdminPartnerDto>(`/api/admin/partners/${partnerId}/partnerships`, input);
+  }
+
+  updatePartnership(id: number, patch: AdminPartnershipPatchInput): Observable<AdminPartnerDto> {
+    return this.http.patch<AdminPartnerDto>(`/api/admin/partnerships/${id}`, patch);
+  }
+
+  deletePartnership(id: number): Observable<AdminPartnerDto> {
+    return this.http.delete<AdminPartnerDto>(`/api/admin/partnerships/${id}`);
   }
 
   /** Ачівки людини (з відкликаними). */

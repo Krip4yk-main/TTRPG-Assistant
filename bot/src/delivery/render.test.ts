@@ -47,8 +47,16 @@ describe('renderNotification', () => {
     // Без гри: здобуті ачівки.
     'achievement.earned',
     'year.recap',
+    // Без гри: співпраця з партнером (План 82).
+    'partnership.ending',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
+
+  it('partnership.ending: partner name and the last day as ДД.ММ.РРРР (Plan 82)', () => {
+    const text = render('partnership.ending', { partnerName: 'Клуб', endsOn: '2026-12-31' }).text;
+    expect(text).toContain('«Клуб»');
+    expect(text).toContain('31.12.2026');
+  });
 
   it('game.converted_to_campaign: campaign by default, module with gameKind', () => {
     const first = (p: NotificationParams) =>

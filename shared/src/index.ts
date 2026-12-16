@@ -52,6 +52,7 @@ export * from './contracts/my-requests.js';
 export * from './contracts/public-config.js';
 export * from './log-redact.js';
 export * from './contracts/sponsors.js';
+export * from './contracts/partners.js';
 export * from './contracts/health.js';
 export * from './contracts/marketing.js';
 export * from './contracts/app-version.js';

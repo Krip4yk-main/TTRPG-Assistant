@@ -82,6 +82,8 @@ const TABLES = [
   'text_alerts',
   'saved_searches',
   'sponsors',
+  'partnerships',
+  'partners',
   'tester_reports',
   'guest_reports',
   'game_rolls',

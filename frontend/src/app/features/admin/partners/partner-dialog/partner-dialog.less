@@ -1,0 +1,50 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+}
+
+// Попередній перегляд логотипа — поруч із полем посилання; на вузьких екранах — над ним.
+.logo-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nri-space-md);
+}
+
+.preview {
+  --nri-sponsor-logo-size: 72px;
+}
+
+.logo-field {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// Контакт і нотатка — окремою групою: на сайті не показуються.
+.private {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+  margin: 0;
+  padding: var(--nri-space-md);
+  border: 1px dashed var(--nri-border);
+  border-radius: var(--nri-radius-md);
+
+  legend {
+    padding: 0 var(--nri-space-xs);
+    color: var(--nri-text-muted);
+    font-size: 0.85rem;
+  }
+}
+
+.nri-alert {
+  margin: 0;
+}
+
+@media (max-width: 420px) {
+  .logo-row {
+    flex-direction: column;
+  }
+}

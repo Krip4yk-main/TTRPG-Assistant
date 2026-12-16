@@ -1,0 +1,88 @@
+:host {
+  display: block;
+}
+
+.head {
+  max-width: 62ch;
+  margin: 0 0 var(--nri-space-lg);
+}
+
+.head h1 {
+  margin-bottom: var(--nri-space-xs);
+}
+
+.intro {
+  margin: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--nri-space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Картка: велика світла табличка з логотипом зверху (логотипи брендів зазвичай малюють під
+// світлий фон, тож у темних дизайнах вони не губляться), далі назва й опис, кнопка сайту — внизу,
+// щоб у ряду кнопки стояли на одній лінії.
+.partner {
+  --nri-sponsor-logo-size: 132px;
+  --nri-sponsor-logo-width: 100%;
+  --nri-sponsor-logo-bg: rgb(251 250 247);
+  --nri-sponsor-logo-fg: rgb(74 74 74);
+  --nri-sponsor-logo-pad: 18px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+  min-width: 0;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ad {
+  margin: 0;
+  padding: 0 var(--nri-space-xs);
+  border: 1px solid currentcolor;
+  border-radius: var(--nri-radius-sm);
+  color: var(--nri-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.description {
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.website {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+  margin: 0;
+  color: var(--nri-text-muted);
+  font-size: 0.9rem;
+}

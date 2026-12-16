@@ -16,6 +16,7 @@ export type LogTargetType =
   | 'game'
   | 'game_system'
   | 'sponsor'
+  | 'partner'
   | 'text_alert'
   | 'guest_report';
 

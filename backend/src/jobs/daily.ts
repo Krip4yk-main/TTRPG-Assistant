@@ -1,6 +1,7 @@
 import { purgeTimePolls } from '../time-polls/time-polls.js';
 import { purgeGameRolls } from '../dice/game-rolls.js';
 import { checkDiceSuspicion } from '../dice/dice-suspicion.js';
+import { runPartnershipsDaily } from '../partners/partners.service.js';
 import { purgePastAvailabilityDays } from '../availability/availability.service.js';
 import { and, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
@@ -249,6 +250,7 @@ export async function runDaily(deps: AppDeps, now = new Date()): Promise<void> {
     ['purgeReports', () => purgeReports(deps, now)],
     ['purgeTimePolls', () => purgeTimePolls(deps, now)],
     ['checkDiceSuspicion', () => checkDiceSuspicion(deps, now)],
+    ['runPartnershipsDaily', () => runPartnershipsDaily(deps, now)],
     ['purgeGameRolls', () => purgeGameRolls(deps, now)],
     ['purgePastAvailabilityDays', () => purgePastAvailabilityDays(deps, now)],
     ['warnDeactivated', () => warnDeactivated(deps, now)],

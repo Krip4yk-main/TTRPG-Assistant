@@ -1,0 +1,191 @@
+<!-- Без пробілів усередині h2: пробіл після невидимого ::before Material зсуває назву. -->
+@let title =
+  (isNew ? 'admin.partners.createTitle' : 'admin.partners.editTitle')
+    | translate: { name: data.partner?.name };
+<h2 mat-dialog-title>{{ title }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content class="content">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.name' | translate }}</mat-label>
+      <input
+        matInput
+        class="name"
+        formControlName="name"
+        autocomplete="off"
+        required
+        [attr.maxlength]="max.name"
+      />
+      <mat-hint align="end">{{ c.name.value.length }} / {{ max.name }}</mat-hint>
+      @if (c.name.getError('server'); as key) {
+        <mat-error>{{ key | translate }}</mat-error>
+      } @else if (c.name.hasError('required')) {
+        <mat-error>{{ 'admin.partners.errors.required' | translate }}</mat-error>
+      } @else if (c.name.hasError('maxlength')) {
+        <mat-error>{{ 'admin.partners.errors.tooLong' | translate: { max: max.name } }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.kind' | translate }}</mat-label>
+      <mat-select class="kind" formControlName="kind" required>
+        @for (k of kinds; track k) {
+          <mat-option [value]="k">{{ 'admin.partners.kinds.' + k | translate }}</mat-option>
+        }
+      </mat-select>
+      @if (c.kind.hasError('required')) {
+        <mat-error>{{ 'admin.partners.errors.required' | translate }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.city' | translate }}</mat-label>
+      <input
+        matInput
+        class="city"
+        formControlName="city"
+        autocomplete="off"
+        [attr.maxlength]="max.city"
+      />
+      <mat-hint align="end">{{ c.city.value.length }} / {{ max.city }}</mat-hint>
+      @if (c.city.getError('server'); as key) {
+        <mat-error>{{ key | translate }}</mat-error>
+      } @else if (c.city.hasError('maxlength')) {
+        <mat-error>{{ 'admin.partners.errors.tooLong' | translate: { max: max.city } }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.description' | translate }}</mat-label>
+      <textarea
+        matInput
+        class="description"
+        formControlName="description"
+        rows="3"
+        [attr.maxlength]="max.description"
+      ></textarea>
+      <mat-hint>{{ 'admin.partners.descriptionHint' | translate }}</mat-hint>
+      <mat-hint align="end">{{ c.description.value.length }} / {{ max.description }}</mat-hint>
+      @if (c.description.getError('server'); as key) {
+        <mat-error>{{ key | translate }}</mat-error>
+      } @else if (c.description.hasError('maxlength')) {
+        <mat-error>{{
+          'admin.partners.errors.tooLong' | translate: { max: max.description }
+        }}</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="logo-row">
+      <nri-sponsor-logo class="preview" [src]="preview()" [name]="previewName() || '?'" />
+      <div class="logo-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'admin.partners.logoUrl' | translate }}</mat-label>
+          <input
+            matInput
+            class="logoUrl"
+            formControlName="logoUrl"
+            autocomplete="off"
+            type="url"
+            inputmode="url"
+            spellcheck="false"
+            [attr.maxlength]="max.url"
+          />
+          <mat-hint>{{ 'admin.partners.logoUrlHint' | translate }}</mat-hint>
+          <mat-hint align="end">{{ c.logoUrl.value.length }} / {{ max.url }}</mat-hint>
+          @if (c.logoUrl.getError('server'); as key) {
+            <mat-error>{{ key | translate }}</mat-error>
+          } @else if (c.logoUrl.hasError('https')) {
+            <mat-error>{{ 'admin.partners.errors.https' | translate }}</mat-error>
+          } @else if (c.logoUrl.hasError('maxlength')) {
+            <mat-error>{{
+              'admin.partners.errors.tooLong' | translate: { max: max.url }
+            }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+    </div>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.websiteUrl' | translate }}</mat-label>
+      <input
+        matInput
+        class="websiteUrl"
+        formControlName="websiteUrl"
+        autocomplete="off"
+        type="url"
+        inputmode="url"
+        spellcheck="false"
+        [attr.maxlength]="max.url"
+      />
+      <mat-hint align="end">{{ c.websiteUrl.value.length }} / {{ max.url }}</mat-hint>
+      @if (c.websiteUrl.getError('server'); as key) {
+        <mat-error>{{ key | translate }}</mat-error>
+      } @else if (c.websiteUrl.hasError('https')) {
+        <mat-error>{{ 'admin.partners.errors.https' | translate }}</mat-error>
+      } @else if (c.websiteUrl.hasError('maxlength')) {
+        <mat-error>{{ 'admin.partners.errors.tooLong' | translate: { max: max.url } }}</mat-error>
+      }
+    </mat-form-field>
+
+    <fieldset class="private">
+      <legend>{{ 'admin.partners.private' | translate }}</legend>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.partners.contact' | translate }}</mat-label>
+        <input
+          matInput
+          class="contact"
+          formControlName="contact"
+          autocomplete="off"
+          [attr.maxlength]="max.contact"
+        />
+        <mat-hint>{{ 'admin.partners.contactHint' | translate }}</mat-hint>
+        <mat-hint align="end">{{ c.contact.value.length }} / {{ max.contact }}</mat-hint>
+        @if (c.contact.getError('server'); as key) {
+          <mat-error>{{ key | translate }}</mat-error>
+        } @else if (c.contact.hasError('maxlength')) {
+          <mat-error>{{
+            'admin.partners.errors.tooLong' | translate: { max: max.contact }
+          }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.partners.note' | translate }}</mat-label>
+        <textarea
+          matInput
+          class="note"
+          formControlName="note"
+          rows="3"
+          [attr.maxlength]="max.note"
+        ></textarea>
+        <mat-hint align="end">{{ c.note.value.length }} / {{ max.note }}</mat-hint>
+        @if (c.note.getError('server'); as key) {
+          <mat-error>{{ key | translate }}</mat-error>
+        } @else if (c.note.hasError('maxlength')) {
+          <mat-error>{{
+            'admin.partners.errors.tooLong' | translate: { max: max.note }
+          }}</mat-error>
+        }
+      </mat-form-field>
+    </fieldset>
+
+    <div aria-live="assertive">
+      @if (error(); as key) {
+        <p class="nri-alert submit-error" role="alert">{{ key | translate }}</p>
+      }
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" (click)="cancel()">
+      {{ 'common.cancel' | translate }}
+    </button>
+    <button
+      mat-flat-button
+      type="submit"
+      class="confirm"
+      [disabled]="submitting()"
+      [attr.aria-busy]="submitting() ? true : null"
+    >
+      {{ (isNew ? 'admin.partners.create' : 'admin.partners.save') | translate }}
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -119,7 +119,9 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * накрутку (`diceReason`, `count`); людині нічого не кажемо. Автоматика (План 80, не з подій,
  * `games`, майстру; не вимикаються — `UNMUTABLE_TYPES`): `game.auto_started` (`recruit` — набір
  * триває), `game.auto_finished` (ваншот) і `session.auto_done` (серія) з `sessionId` — для «Не
- * відбулася»; `game.auto_off` — автоматика вимкнулась: кілька сесій поспіль ніхто не озивався. Текст — `notifications.<type>`.
+ * відбулася»; `game.auto_off` — автоматика вимкнулась: кілька сесій поспіль ніхто не озивався.
+ * `partnership.ending` (План 82, не з подій, `moderation`) — адміну й власнику: співпраця з
+ * партнером (`partnerName`) закінчується `endsOn`. Текст — `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
   'application.created',
@@ -192,6 +194,7 @@ export const NOTIFICATION_TYPES = [
   'game.auto_finished',
   'session.auto_done',
   'game.auto_off',
+  'partnership.ending',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -260,6 +263,10 @@ export interface NotificationParams {
   ratee?: NotificationActor;
   /** Кількість нових скарг, видимих отримувачу (`moderation.digest`). */
   count?: number;
+  /** Назва партнера (`partnership.ending`). */
+  partnerName?: string;
+  /** Останній день співпраці, `YYYY-MM-DD` (`partnership.ending`). */
+  endsOn?: string;
   /** Чому кидки підозрілі (`game.dice_suspicious`). */
   diceReason?: DiceSuspicionReason;
   /**
@@ -507,6 +514,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'account.erase_soon') return '/login';
   if (type === 'report.guest') return '/admin/reports';
   if (type === 'game.dice_suspicious') return p.gameId ? `/games/${p.gameId}` : '/admin';
+  if (type === 'partnership.ending') return '/admin/partners';
   if (type === 'complaint.urgent') return p.guest ? '/admin/reports' : '/admin/complaints';
   // Санкції — сторінка «Обмеження акаунта» (фронтенд, Task 5).
   if (type === 'sanction.imposed' || type === 'sanction.lifted' || type === 'appeal.decided') {

@@ -134,6 +134,20 @@ describe('FallbackShell', () => {
     expect(a.rel).toContain('noopener');
   });
 
+  it('footer: «Партнери» only when the config says there are partners (Plan 82)', async () => {
+    await settle();
+    expect(el.querySelector('footer a[href="/partners"]')).toBeNull();
+    const loaded = TestBed.inject(PublicConfigStore).ensureLoaded();
+    http.expectOne('/api/public-config').flush({
+      telegramBotUsername: null,
+      providers: { telegram: false, google: false, discord: false },
+      partners: true,
+    });
+    await loaded;
+    await settle();
+    expect(el.querySelector('footer a[href="/partners"]')?.textContent).toContain('shell.partners');
+  });
+
   it('footer links «About» and «Sponsors»', async () => {
     await settle();
     expect(el.querySelector('footer a[href="/about"]')).not.toBeNull();

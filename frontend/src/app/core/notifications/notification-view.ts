@@ -296,6 +296,11 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
   } else if (n.type === 'complaint.urgent') {
     view.key = `notifications.complaint.urgent${p.guest ? '_guest' : ''}`;
     view.icon = 'priority_high';
+  } else if (n.type === 'partnership.ending') {
+    // Партнери (План 82): назва партнера — у місці назви гри, дата кінця — у `until` (ДД.ММ.РРРР).
+    view.game = p.partnerName || null;
+    view.until = p.endsOn ? p.endsOn.split('-').reverse().join('.') : null;
+    view.icon = 'handshake';
   } else if (n.type === 'report.guest') {
     view.icon = 'flag';
   } else if (n.type === 'game.dice_suspicious') {

@@ -30,6 +30,7 @@ const MATRIX: Record<StaffAction, [boolean, boolean, boolean, boolean]> = {
   'log.view': [false, false, true, true],
   'catalog.edit': [false, false, true, true],
   'sponsors.edit': [false, false, true, true],
+  'partners.edit': [false, false, true, true],
   'roles.admin': [false, false, false, true],
   'owner.transfer': [false, false, false, true],
 };

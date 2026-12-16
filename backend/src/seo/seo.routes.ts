@@ -1,3 +1,4 @@
+import { hasListedPartnersSafe } from '../partners/partners.service.js';
 import { type RequestHandler, Router } from 'express';
 import { createHash } from 'node:crypto';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -52,6 +53,11 @@ export const SPONSORS_LIST_PATH = '/sponsors/list';
 const SPONSORS_LIST_TITLE = `Спонсори — ${SITE_NAME}`;
 const SPONSORS_LIST_DESCRIPTION =
   'Спонсори НРІ Асистента — безкоштовного українського сервісу пошуку настільних рольових ігор. Дякуємо всім, хто підтримує проєкт!';
+/** Партнери (`/partners`, План 82): сторінка існує, лише коли є партнер із живою співпрацею. */
+export const PARTNERS_PATH = '/partners';
+const PARTNERS_TITLE = `Партнери — ${SITE_NAME}`;
+const PARTNERS_DESCRIPTION =
+  'Партнери НРІ Асистента — клуби, заклади й крамниці, з якими ми співпрацюємо, щоб вам було де й у що грати.';
 const SPONSORS_OG_IMAGE_ALT =
   'Промо НРІ Асистента: «Знайди свою партію.» Сервіс пошуку настільних рольових ігор для гравців і майстрів, 10 дизайнів на вибір. Шукаємо спонсорів: t.me/krip4yk.';
 
@@ -224,6 +230,8 @@ export function seoRootRouter(deps: AppDeps): Router {
       entry('/systems'),
       entry('/time'),
       entry(SPONSORS_LIST_PATH),
+      // «Партнери» (План 82) — лише коли сторінка існує.
+      ...((await hasListedPartnersSafe(deps)) ? [entry(PARTNERS_PATH)] : []),
       // Добірки (план кампанії, п. 18): сталі — завжди; системи й міста — лише з відкритими іграми.
       ...LANDING_FIXED.map((p) => entry(`/games/${p}`)),
       ...[...new Set(gameRows.map((g) => g.systemSlug).filter((x): x is string => !!x))]
@@ -441,6 +449,29 @@ export function ogRouter(deps: AppDeps): Router {
         imageHeight: 630,
         imageAlt: SPONSORS_OG_IMAGE_ALT,
         // Тестовий сервер не індексується, як і решта сторінок там.
+        noindex: env.DEPLOY_ENV === 'dev',
+      }),
+    );
+  });
+
+  // «Партнери» (План 82): без живих партнерів сторінки немає — 404, як і на сайті.
+  router.get('/partners', async (_req, res) => {
+    if (!(await hasListedPartnersSafe(deps))) {
+      res.status(404).end();
+      return;
+    }
+    res.set('Cache-Control', 'public, max-age=300');
+    sendHtml(
+      res,
+      renderOg({
+        title: PARTNERS_TITLE,
+        url: `${base}${PARTNERS_PATH}`,
+        type: 'website',
+        description: PARTNERS_DESCRIPTION,
+        image: `${base}${SPONSORS_OG_IMAGE_PATH}`,
+        imageWidth: 1200,
+        imageHeight: 630,
+        imageAlt: SPONSORS_OG_IMAGE_ALT,
         noindex: env.DEPLOY_ENV === 'dev',
       }),
     );

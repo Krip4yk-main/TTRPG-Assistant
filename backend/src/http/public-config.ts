@@ -62,15 +62,26 @@ export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
 }
 
 /**
- * `GET /api/public-config` — без сесії й без CSRF-cookie (відповідь кешована публічно, тож
+ * `GET /api/public-config` (+ `partners` — чи є партнери на сайті, План 82) — без сесії й без CSRF-cookie (відповідь кешована публічно, тож
  * `Set-Cookie` у ній неприпустимий); кеш на хвилину. Змонтований до CSRF і сесії, під загальним
  * лімітом запитів.
  */
-export function publicConfigRouter(env: ConfigEnv, limiter: RequestHandler): Router {
+export function publicConfigRouter(
+  env: ConfigEnv,
+  limiter: RequestHandler,
+  hasPartners?: () => Promise<boolean>,
+): Router {
   const router = Router();
-  router.get('/api/public-config', limiter, (_req, res) => {
+  router.get('/api/public-config', limiter, async (_req, res) => {
+    // Партнери (План 82) — з кешу Redis; збій не ламає конфіг: посилання просто не буде.
+    let partners = false;
+    try {
+      partners = hasPartners ? await hasPartners() : false;
+    } catch {
+      partners = false;
+    }
     res.set('Cache-Control', 'public, max-age=60');
-    res.json(buildPublicConfig(env));
+    res.json({ ...buildPublicConfig(env), partners });
   });
   return router;
 }

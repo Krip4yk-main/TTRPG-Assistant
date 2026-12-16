@@ -22,6 +22,7 @@ import * as savedSearches from './saved-searches.js';
 import * as scheduling from './scheduling.js';
 import * as sessions from './sessions.js';
 import * as sponsors from './sponsors.js';
+import * as partners from './partners.js';
 import * as testerReports from './tester-reports.js';
 import * as timePolls from './time-polls.js';
 import * as traffic from './traffic.js';
@@ -56,6 +57,7 @@ export * from './saved-searches.js';
 export * from './scheduling.js';
 export * from './sessions.js';
 export * from './sponsors.js';
+export * from './partners.js';
 export * from './tester-reports.js';
 export * from './time-polls.js';
 export * from './traffic.js';
@@ -96,6 +98,7 @@ export const schema = {
   ...diceStats,
   ...textAlerts,
   ...sponsors,
+  ...partners,
   ...achievements,
   ...savedSearches,
 };

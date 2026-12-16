@@ -145,6 +145,9 @@ export function renderNotification(
     until: formatWhen(params.endsAt ?? undefined, tz) ?? t('notify.unknownTime'),
     wipe: formatWhen(params.wipeAt, tz) ?? t('notify.unknownTime'),
     erase: formatWhen(params.eraseAt, tz) ?? t('notify.unknownTime'),
+    // Партнери (План 82): дата `YYYY-MM-DD` → `ДД.ММ.РРРР`.
+    partner: params.partnerName ?? '',
+    endsOn: params.endsOn ? params.endsOn.split('-').reverse().join('.') : '',
     complaint: params.complaintReason
       ? (lookup(dict, `notify.complaintReasons.${params.complaintReason}`) ?? '')
       : '',

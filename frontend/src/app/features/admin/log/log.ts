@@ -35,6 +35,13 @@ const KNOWN_ACTIONS = new Set([
   'sponsors.unpublish',
   'sponsors.move',
   'sponsors.delete',
+  'partners.create',
+  'partners.update',
+  'partners.delete',
+  'partnerships.create',
+  'partnerships.update',
+  'partnerships.delete',
+  'partnerships.expire',
   'account.ban_wipe',
   'text_alert.false_alarm',
   'text_alert.handled',
@@ -50,6 +57,7 @@ const KNOWN_TARGET_TYPES = new Set([
   'appeal',
   'rating',
   'sponsor',
+  'partner',
   'text_alert',
 ]);
 

@@ -87,6 +87,12 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./sponsors/sponsors').then((m) => m.AdminSponsors),
       },
       {
+        path: 'partners',
+        title: 'titles.adminTabs.partners',
+        canActivate: [staffGuard('admin')],
+        loadComponent: () => import('./partners/partners').then((m) => m.AdminPartners),
+      },
+      {
         path: 'digest',
         title: 'titles.adminTabs.digest',
         canActivate: [staffGuard('admin')],

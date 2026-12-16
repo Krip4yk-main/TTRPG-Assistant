@@ -71,6 +71,8 @@ export class QuestBoardShell implements ShellSlot {
   protected readonly report = inject(ReportMenu);
   /** Посилання на Telegram-канал нових ігор; немає — посилання в підвалі немає. */
   protected readonly channelUrl = inject(PublicConfigStore).gamesChannelUrl;
+  /** Посилання «Партнери» — лише коли є партнери на сайті (План 82). */
+  protected readonly hasPartners = inject(PublicConfigStore).partners;
   /** «Підтримати» у підвалі — лише коли задано сторінку «Бази» (План 71). */
   protected readonly supportUrl = inject(SUPPORT_PAGE_URL);
   /** Кнопка меню навігації: сюди вертається фокус після діалогу «Відгук». */

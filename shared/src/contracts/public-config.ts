@@ -22,6 +22,8 @@ export const publicConfigSchema = z.object({
   gamesChannelUrl: z.string().min(1).nullable().optional(),
   /** Публічний email для звернень (План 38); `null` — не задано, немає — старий бекенд. */
   contactEmail: z.email().nullable().optional(),
+  /** Є хоч один партнер із живою співпрацею (План 82): посилання «Партнери» в підвалі. */
+  partners: z.boolean().optional(),
   /** Реквізити власника; `null` — не задано, немає — старий бекенд. */
   owner: z
     .object({

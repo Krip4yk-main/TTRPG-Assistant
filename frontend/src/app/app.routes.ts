@@ -362,6 +362,18 @@ export const routes: Routes = [
       import('./features/sponsors/sponsors-list/sponsors-list').then((m) => m.SponsorsList),
   },
   {
+    // Партнери (План 82): поки немає живої співпраці — сторінка показує «не знайдено».
+    path: 'partners',
+    title: 'titles.partners',
+    data: {
+      seo: {
+        descriptionKey: 'partners.seo.description',
+        image: 'assets/promo/nri-promo-og.jpg',
+      } satisfies RouteSeo,
+    },
+    loadComponent: () => import('./features/partners/partners').then((m) => m.Partners),
+  },
+  {
     // Неіснуюча адреса — сторінка 404 (адреса в рядку браузера лишається).
     path: '**',
     title: 'titles.notFound',

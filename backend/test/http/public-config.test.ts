@@ -33,6 +33,7 @@ describe('GET /api/public-config', () => {
       gamesChannelUrl: null,
       contactEmail: null,
       owner: { name: null, address: null, phone: null },
+      partners: false,
     });
   });
 
@@ -55,6 +56,7 @@ describe('GET /api/public-config', () => {
       gamesChannelUrl: null,
       contactEmail: null,
       owner: { name: null, address: null, phone: null },
+      partners: false,
     });
   });
 
@@ -111,6 +113,7 @@ describe('GET /api/public-config', () => {
       gamesChannelUrl: null,
       contactEmail: null,
       owner: { name: null, address: null, phone: null },
+      partners: false,
     });
   });
 
@@ -138,6 +141,7 @@ describe('GET /api/public-config', () => {
       'gamesChannelEnabled',
       'gamesChannelUrl',
       'owner',
+      'partners',
       'providers',
       'telegramBotUsername',
       'telegramOidc',

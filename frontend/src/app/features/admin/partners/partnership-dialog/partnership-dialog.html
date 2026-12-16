@@ -1,0 +1,90 @@
+<!-- Без пробілів усередині h2: пробіл після невидимого ::before Material зсуває назву. -->
+@let title =
+  (isNew ? 'admin.partners.ships.createTitle' : 'admin.partners.ships.editTitle')
+    | translate: { name: data.partner.name };
+<h2 mat-dialog-title>{{ title }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content class="content">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.ships.type' | translate }}</mat-label>
+      <mat-select class="type" formControlName="type">
+        @for (t of types; track t) {
+          <mat-option [value]="t">{{ 'admin.partners.ships.types.' + t | translate }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.ships.status' | translate }}</mat-label>
+      <mat-select class="status" formControlName="status">
+        @for (s of statuses; track s) {
+          <mat-option [value]="s">{{
+            'admin.partners.ships.statuses.' + s | translate
+          }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <div class="dates">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.partners.ships.startsOn' | translate }}</mat-label>
+        <input matInput class="starts-on" type="date" formControlName="startsOn" required />
+        @if (c.startsOn.hasError('required')) {
+          <mat-error>{{ 'admin.partners.errors.required' | translate }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.partners.ships.endsOn' | translate }}</mat-label>
+        <input
+          matInput
+          class="ends-on"
+          type="date"
+          formControlName="endsOn"
+          [min]="c.startsOn.value"
+        />
+        <mat-hint>{{ 'admin.partners.ships.endsOnHint' | translate }}</mat-hint>
+      </mat-form-field>
+    </div>
+    @if (form.hasError('endsBeforeStart')) {
+      <p class="nri-alert" role="alert">
+        {{ 'admin.partners.errors.endsBeforeStart' | translate }}
+      </p>
+    }
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.ships.terms' | translate }}</mat-label>
+      <textarea
+        matInput
+        class="terms"
+        formControlName="terms"
+        rows="4"
+        [attr.maxlength]="termsMax"
+      ></textarea>
+      <mat-hint>{{ 'admin.partners.ships.termsHint' | translate }}</mat-hint>
+      <mat-hint align="end">{{ c.terms.value.length }} / {{ termsMax }}</mat-hint>
+      @if (c.terms.hasError('maxlength')) {
+        <mat-error>{{ 'admin.partners.errors.tooLong' | translate: { max: termsMax } }}</mat-error>
+      }
+    </mat-form-field>
+
+    <div aria-live="assertive">
+      @if (error(); as key) {
+        <p class="nri-alert submit-error" role="alert">{{ key | translate }}</p>
+      }
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" (click)="cancel()">
+      {{ 'common.cancel' | translate }}
+    </button>
+    <button
+      mat-flat-button
+      type="submit"
+      class="confirm"
+      [disabled]="submitting()"
+      [attr.aria-busy]="submitting() ? true : null"
+    >
+      {{ (isNew ? 'admin.partners.create' : 'admin.partners.save') | translate }}
+    </button>
+  </mat-dialog-actions>
+</form>

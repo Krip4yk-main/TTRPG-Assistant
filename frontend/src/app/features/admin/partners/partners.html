@@ -1,0 +1,167 @@
+<div class="toolbar partners-toolbar">
+  <p class="nri-muted intro">{{ 'admin.partners.intro' | translate }}</p>
+  <button
+    mat-flat-button
+    type="button"
+    class="add-partner"
+    [disabled]="partners() === null || busy()"
+    (click)="create()"
+  >
+    <mat-icon aria-hidden="true">add</mat-icon>
+    {{ 'admin.partners.add' | translate }}
+  </button>
+</div>
+
+<div class="notice-area" aria-live="polite">
+  @if (message(); as msg) {
+    <p
+      [class.nri-alert]="msg.kind === 'error'"
+      [class.nri-notice]="msg.kind === 'info'"
+      [attr.role]="msg.kind === 'error' ? 'alert' : null"
+    >
+      {{ msg.key | translate }}
+    </p>
+  }
+</div>
+
+@if (loadFailed()) {
+  <div class="nri-alert load-error" role="alert">
+    <span>{{ 'admin.loadError' | translate }}</span>
+    <button mat-stroked-button type="button" (click)="load()">
+      {{ 'common.retry' | translate }}
+    </button>
+  </div>
+} @else if (partners(); as list) {
+  @if (list.length === 0) {
+    <p class="nri-muted empty">{{ 'admin.partners.empty' | translate }}</p>
+  } @else {
+    <ul class="list partners">
+      @for (p of list; track p.id) {
+        <li class="nri-card partner" [attr.data-partner]="p.id">
+          <div class="partner-head">
+            <nri-sponsor-logo class="logo" [src]="p.logoUrl" [name]="p.name" />
+            <div class="partner-info">
+              <h2 class="name">{{ p.name }}</h2>
+              <p class="nri-muted kind-line">
+                {{ ('admin.partners.kinds.' + p.kind | translate) + (p.city ? ', ' + p.city : '') }}
+              </p>
+              @if (p.description) {
+                <p class="description">{{ p.description }}</p>
+              }
+              @if (p.websiteUrl; as url) {
+                <p class="nri-muted website">
+                  <a [href]="url" target="_blank" rel="noopener">{{ url }}</a>
+                </p>
+              }
+              @if (p.contact || p.note) {
+                <div class="private">
+                  <p class="private-label">{{ 'admin.partners.private' | translate }}</p>
+                  @if (p.contact) {
+                    <p class="contact">{{ p.contact }}</p>
+                  }
+                  @if (p.note) {
+                    <p class="note">{{ p.note }}</p>
+                  }
+                </div>
+              }
+            </div>
+            <div class="actions">
+              <button
+                mat-stroked-button
+                type="button"
+                class="edit"
+                [disabled]="busy()"
+                [attr.aria-label]="('admin.partners.edit' | translate) + ': ' + p.name"
+                (click)="edit(p)"
+              >
+                {{ 'admin.partners.edit' | translate }}
+              </button>
+              <button
+                mat-button
+                type="button"
+                class="delete nri-danger"
+                [disabled]="busy()"
+                [attr.aria-label]="('admin.partners.delete' | translate) + ': ' + p.name"
+                (click)="remove(p)"
+              >
+                {{ 'admin.partners.delete' | translate }}
+              </button>
+            </div>
+          </div>
+
+          <section class="ships" [attr.aria-label]="'admin.partners.ships.title' | translate">
+            <h3 class="ships-title">{{ 'admin.partners.ships.title' | translate }}</h3>
+            @if (p.partnerships.length === 0) {
+              <p class="nri-muted no-ships">{{ 'admin.partners.ships.none' | translate }}</p>
+            } @else {
+              <ul class="ship-list">
+                @for (s of p.partnerships; track s.id) {
+                  <li class="ship" [attr.data-ship]="s.id" [class.live]="s.live">
+                    <div class="ship-info">
+                      <p class="ship-type">
+                        {{ 'admin.partners.ships.types.' + s.type | translate }}
+                      </p>
+                      <p class="ship-meta">
+                        <span class="state" [attr.data-status]="s.status">{{
+                          'admin.partners.ships.statuses.' + s.status | translate
+                        }}</span>
+                        <span class="dates"
+                          >{{ 'admin.partners.ships.from' | translate: { date: date(s.startsOn) } }}
+                          @if (s.endsOn; as end) {
+                            {{ 'admin.partners.ships.until' | translate: { date: date(end) } }}
+                          } @else {
+                            ({{ 'admin.partners.ships.noEnd' | translate }})
+                          }
+                        </span>
+                        <span class="visibility">{{
+                          (s.live ? 'admin.partners.ships.live' : 'admin.partners.ships.notLive')
+                            | translate
+                        }}</span>
+                      </p>
+                      @if (s.terms) {
+                        <p class="terms">{{ s.terms }}</p>
+                      }
+                    </div>
+                    <div class="ship-actions">
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        class="edit-ship"
+                        [disabled]="busy()"
+                        (click)="editShip(p, s)"
+                      >
+                        {{ 'admin.partners.ships.edit' | translate }}
+                      </button>
+                      <button
+                        mat-button
+                        type="button"
+                        class="delete-ship nri-danger"
+                        [disabled]="busy()"
+                        (click)="removeShip(p, s)"
+                      >
+                        {{ 'admin.partners.ships.delete' | translate }}
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+            <button
+              mat-stroked-button
+              type="button"
+              class="add-ship"
+              [disabled]="busy()"
+              [attr.aria-label]="('admin.partners.ships.add' | translate) + ': ' + p.name"
+              (click)="addShip(p)"
+            >
+              <mat-icon aria-hidden="true">add</mat-icon>
+              {{ 'admin.partners.ships.add' | translate }}
+            </button>
+          </section>
+        </li>
+      }
+    </ul>
+  }
+} @else {
+  <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+}

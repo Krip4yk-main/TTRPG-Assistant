@@ -27,6 +27,8 @@ import {
 } from './player-requests/player-requests.routes.js';
 import { adminCatalogRouter } from './catalog/catalog.admin.routes.js';
 import { adminSponsorsRouter, publicSponsorsRouter } from './sponsors/sponsors.routes.js';
+import { adminPartnersRouter, publicPartnersRouter } from './partners/partners.routes.js';
+import { hasListedPartners } from './partners/partners.service.js';
 import {
   profileHistoryRouter,
   profileRouter,
@@ -139,9 +141,10 @@ export function createApp(deps: AppDeps): express.Express {
   // Метрики для збирача Кейна (План 76): так само до лімітів, CSRF і сесії.
   app.use(metricsRouter());
   // Публічні налаштування для фронтенду: без cookie/CSRF/сесії, кеш на хвилину, загальний ліміт.
-  app.use(publicConfigRouter(env, limits.general));
+  app.use(publicConfigRouter(env, limits.general, () => hasListedPartners(deps)));
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.
   app.use(publicSponsorsRouter(deps, limits.general));
+  app.use(publicPartnersRouter(deps, limits.general));
   // Поза /api: без сесії, CSRF-cookie та загального rate limiter (лише GET — тіло не потрібне).
   app.use(seoRootRouter(deps));
   // Картинка прев'ю гри: так само без cookie/CSRF/сесії (кешується), загальний ліміт.
@@ -175,6 +178,8 @@ export function createApp(deps: AppDeps): express.Express {
   app.put('/api/me/avatar', limits.imageCheck);
   app.post('/api/admin/sponsors', limits.imageCheck);
   app.patch('/api/admin/sponsors/:id', limits.imageCheck);
+  app.post('/api/admin/partners', limits.imageCheck);
+  app.patch('/api/admin/partners/:id', limits.imageCheck);
   if (!devFeedback) app.post('/api/tester-reports', limits.feedback);
   app.post('/api/text-check', limits.textCheck);
   app.get('/api/me/export', limits.dataExport);
@@ -241,6 +246,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/admin/dead-games', adminDeadGamesRouter(deps));
   app.use('/api/admin/catalog', adminCatalogRouter(deps));
   app.use('/api/admin/sponsors', adminSponsorsRouter(deps));
+  app.use('/api/admin', adminPartnersRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
   app.use('/api/admin/users', adminAchievementsRouter(deps));

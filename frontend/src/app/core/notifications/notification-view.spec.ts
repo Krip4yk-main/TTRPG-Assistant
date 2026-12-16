@@ -45,6 +45,18 @@ describe('notificationView', () => {
     expect(v.icon).toBe('casino');
   });
 
+  it('partnership.ending: partner name and the last day for admins (Plan 82)', () => {
+    const v = notificationView(
+      dto('partnership.ending', { partnerName: 'Клуб', endsOn: '2026-12-31' }),
+      'UTC',
+    );
+    expect(v.key).toBe('notifications.partnership.ending');
+    expect(lookup(v.key)).toContain('{{game}}');
+    expect(v.game).toBe('Клуб');
+    expect(v.until).toBe('31.12.2026');
+    expect(v.icon).toBe('handshake');
+  });
+
   it('game.converted_to_campaign: module variant only with gameKind: module', () => {
     expect(notificationView(dto('game.converted_to_campaign'), 'UTC').key).toBe(
       'notifications.game.converted_to_campaign',

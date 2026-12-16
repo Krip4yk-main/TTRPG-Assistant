@@ -42,6 +42,8 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
     unlistedGames: r?.unlistedGames === true,
     gamesChannelUrl: typeof url === 'string' && /^https:\/\//.test(url) ? url : null,
     contactEmail: typeof email === 'string' && /^[^\s@?&]+@[^\s@?&]+$/.test(email) ? email : null,
+    // Партнери (План 82): старий бекенд ключа не знає — посилання немає.
+    partners: r?.partners === true,
     owner: {
       name: textOrNull(r?.owner?.name),
       address: textOrNull(r?.owner?.address),
@@ -83,6 +85,8 @@ export class PublicConfigStore {
 
   /** Публічний email для звернень (умови, політика); `null` — не задано. */
   readonly contactEmail = computed(() => this.state().contactEmail ?? null);
+  /** Є партнери на сайті: посилання «Партнери» в підвалі (План 82). */
+  readonly partners = computed(() => this.state().partners === true);
   /** Реквізити власника з налаштувань сервера. */
   readonly owner = computed(() => this.state().owner ?? null);
 

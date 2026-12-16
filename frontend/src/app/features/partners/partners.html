@@ -1,0 +1,56 @@
+@if (partners()?.length === 0) {
+  <nri-not-found />
+} @else {
+  <div class="nri-page partners">
+    <header class="head">
+      <h1>{{ 'partners.title' | translate }}</h1>
+      <p class="nri-muted intro">{{ 'partners.intro' | translate }}</p>
+    </header>
+
+    @if (loadFailed()) {
+      <div class="nri-alert load-error" role="alert">
+        <span>{{ 'partners.loadError' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="load()">
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    } @else if (partners(); as list) {
+      <ul class="cards">
+        @for (p of list; track p.id) {
+          <li class="nri-card partner" [attr.data-partner]="p.id">
+            <nri-sponsor-logo class="plate" [src]="p.logoUrl" [name]="p.name" />
+            <div class="body">
+              <h2 class="name">{{ p.name }}</h2>
+              <p class="meta">
+                <!-- Закон «Про рекламу»: картка партнера — реклама, з підписом. -->
+                <span class="ad">{{ 'partners.ad' | translate }}</span>
+                <span class="kind">{{ 'partners.kinds.' + p.kind | translate }}</span>
+                @if (p.city) {
+                  <span class="city">{{ p.city }}</span>
+                }
+              </p>
+              @if (p.description) {
+                <p class="description">{{ p.description }}</p>
+              }
+            </div>
+            @if (p.websiteUrl; as url) {
+              <a
+                mat-stroked-button
+                class="website"
+                [href]="url"
+                target="_blank"
+                rel="sponsored noopener"
+                [attr.aria-label]="'partners.websiteOf' | translate: { name: p.name }"
+              >
+                {{ 'partners.website' | translate }}
+                <mat-icon iconPositionEnd aria-hidden="true">open_in_new</mat-icon>
+              </a>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    }
+  </div>
+}

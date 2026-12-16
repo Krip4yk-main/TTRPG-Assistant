@@ -1,0 +1,133 @@
+.partners-toolbar {
+  justify-content: space-between;
+}
+
+.intro {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+.partner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+  padding: var(--nri-space-md);
+
+  p {
+    margin: 0;
+  }
+}
+
+// Шапка: логотип, текст, дії; на вузьких екранах дії переносяться під текст.
+.partner-head {
+  --nri-sponsor-logo-size: 64px;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--nri-space-sm) var(--nri-space-md);
+}
+
+.partner-info {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  min-width: 0;
+}
+
+.description,
+.terms,
+.note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.website {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.private {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  padding: var(--nri-space-sm);
+  border: 1px dashed var(--nri-border);
+  border-radius: var(--nri-radius-sm);
+  font-size: 0.9rem;
+}
+
+.private-label {
+  color: var(--nri-text-muted);
+  font-size: 0.8rem;
+}
+
+.ships {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+  padding-top: var(--nri-space-sm);
+  border-top: 1px solid var(--nri-border);
+}
+
+.ships-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ship-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ship {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+  padding: var(--nri-space-sm);
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-sm);
+
+  &.live {
+    border-color: var(--nri-new-highlight-border);
+    background: var(--nri-new-highlight);
+  }
+}
+
+.ship-info {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  min-width: 0;
+}
+
+.ship-type {
+  font-weight: 600;
+}
+
+.ship-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+  font-size: 0.9rem;
+}
+
+.visibility {
+  color: var(--nri-text-muted);
+}
+
+.ship-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs);
+}
