@@ -232,6 +232,13 @@ export const routes: Routes = [
       import('./features/clubs/club-events/club-events').then((m) => m.ClubEvents),
   },
   {
+    // Афіша партнера для власника (План 88).
+    path: 'my-clubs/:id/poster',
+    canActivate: [activeGuard],
+    title: 'titles.clubPoster',
+    loadComponent: () => import('./features/clubs/poster/club-poster').then((m) => m.ClubPoster),
+  },
+  {
     path: 'my-requests',
     canActivate: [activeGuard],
     title: 'titles.myRequests',
@@ -388,6 +395,12 @@ export const routes: Routes = [
     path: 'events',
     title: 'titles.events',
     loadComponent: () => import('./features/events/events-page').then((m) => m.EventsPage),
+  },
+  {
+    // Афіша (План 88): події партнерів і ігротеки; порожньо — «не знайдено».
+    path: 'poster',
+    title: 'titles.poster',
+    loadComponent: () => import('./features/poster/poster-page').then((m) => m.PosterPage),
   },
   {
     path: 'events/:id/:date',

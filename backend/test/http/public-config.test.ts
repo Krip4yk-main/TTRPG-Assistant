@@ -40,6 +40,7 @@ describe('GET /api/public-config', () => {
       clubs: false,
       events: false,
       venues: false,
+      poster: false,
     });
   });
 
@@ -67,6 +68,7 @@ describe('GET /api/public-config', () => {
       clubs: false,
       events: false,
       venues: false,
+      poster: false,
     });
   });
 
@@ -128,6 +130,7 @@ describe('GET /api/public-config', () => {
       clubs: false,
       events: false,
       venues: false,
+      poster: false,
     });
   });
 
@@ -158,6 +161,7 @@ describe('GET /api/public-config', () => {
       'gamesChannelUrl',
       'owner',
       'partners',
+      'poster',
       'providers',
       'shopKit',
       'telegramBotUsername',

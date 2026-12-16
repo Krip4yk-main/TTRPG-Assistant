@@ -1,0 +1,52 @@
+<section class="nri-card poster-post" aria-labelledby="poster-post-title">
+  <h2 id="poster-post-title">{{ 'admin.posterPost.title' | translate }}</h2>
+  @if (error(); as key) {
+    <p class="nri-alert" role="alert">{{ key | translate }}</p>
+  }
+  @if (data(); as d) {
+    @if (!d.channel) {
+      <p class="nri-muted no-channel">{{ 'admin.posterPost.noChannel' | translate }}</p>
+    } @else {
+      <p class="state" [attr.data-state]="d.state ?? 'none'">
+        @switch (d.state) {
+          @case ('pending') {
+            {{ 'admin.posterPost.states.pending' | translate }}
+          }
+          @case ('posted') {
+            {{
+              'admin.posterPost.states.posted'
+                | translate: { when: d.postedAt ? when(d.postedAt) : '' }
+            }}
+          }
+          @case ('failed') {
+            {{ 'admin.posterPost.states.failed' | translate }}
+          }
+          @default {
+            {{ 'admin.posterPost.states.none' | translate }}
+          }
+        }
+      </p>
+      @if (d.count === 0) {
+        <p class="nri-muted empty">{{ 'admin.posterPost.empty' | translate }}</p>
+      } @else {
+        <p class="nri-muted">{{ 'admin.posterPost.preview' | translate: { n: d.count } }}</p>
+        <pre class="text">{{ d.text }}</pre>
+        @if (d.state === null || d.state === 'failed') {
+          <p>
+            <button
+              mat-flat-button
+              type="button"
+              class="publish"
+              [disabled]="busy()"
+              (click)="publish()"
+            >
+              {{ 'admin.posterPost.publish' | translate }}
+            </button>
+          </p>
+        }
+      }
+    }
+  } @else if (!error()) {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</section>

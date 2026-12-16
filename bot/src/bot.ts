@@ -124,10 +124,12 @@ export async function main(): Promise<void> {
   const channel = startChannelLoop({ client, api: channelApi });
   // Добірка тижня в каналі (картинка з підписом): окремий рідкий цикл.
   const digest = startDigestLoop({ client, api: channelApi });
+  // Афіша партнерів (План 88): той самий рідкий цикл, допис ставить адміністрація кнопкою.
+  const poster = startDigestLoop({ client, api: channelApi, kind: 'poster' });
   let heartbeat: { stop(): void } | undefined;
   const stop = (): void => {
     heartbeat?.stop();
-    void Promise.allSettled([poller.stop(), channel.stop(), digest.stop()]).finally(
+    void Promise.allSettled([poller.stop(), channel.stop(), digest.stop(), poster.stop()]).finally(
       () => void bot.stop(),
     );
   };

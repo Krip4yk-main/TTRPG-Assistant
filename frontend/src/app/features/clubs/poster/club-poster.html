@@ -1,0 +1,135 @@
+<div class="nri-page club-poster">
+  <p class="back">
+    <a routerLink="/my-clubs">{{ 'clubEvents.back' | translate }}</a>
+  </p>
+  <h1>{{ 'clubPoster.title' | translate }}</h1>
+
+  @if (notFound()) {
+    <p class="nri-alert" role="alert">{{ 'clubEvents.notFound' | translate }}</p>
+  } @else if (loadFailed()) {
+    <div class="nri-alert load-error" role="alert">
+      <span>{{ 'clubPoster.loadError' | translate }}</span>
+      <button mat-stroked-button type="button" (click)="load()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (data(); as d) {
+    <p class="nri-muted intro">{{ 'clubPoster.intro' | translate }}</p>
+    @if (!d.live) {
+      <p class="nri-notice not-live">{{ 'clubPoster.notLive' | translate }}</p>
+    }
+
+    <div class="notice-area" aria-live="polite">
+      @if (message(); as msg) {
+        <p
+          [class.nri-alert]="msg.kind === 'error'"
+          [class.nri-notice]="msg.kind === 'info'"
+          [attr.role]="msg.kind === 'error' ? 'alert' : null"
+        >
+          {{ msg.key | translate }}
+        </p>
+      }
+    </div>
+
+    <section class="events" aria-labelledby="events-title">
+      <h2 id="events-title">{{ 'clubPoster.upcoming' | translate }}</h2>
+      @for (e of d.items; track e.id) {
+        <article class="nri-card event" [attr.data-event]="e.id">
+          <p class="event-head">
+            <span class="when">{{ dateLabel(e.date) }}, {{ e.startTime }}</span>
+            <span class="title">{{ e.title }}</span>
+          </p>
+          @if (e.place) {
+            <p class="nri-muted">{{ e.place }}</p>
+          }
+          @if (e.description) {
+            <p class="description">{{ e.description }}</p>
+          }
+          @if (e.url) {
+            <p class="nri-muted url">{{ e.url }}</p>
+          }
+          <p>
+            <button
+              mat-stroked-button
+              type="button"
+              class="delete"
+              [disabled]="busy()"
+              (click)="remove(e.id)"
+            >
+              {{ 'clubPoster.delete' | translate }}
+            </button>
+          </p>
+        </article>
+      } @empty {
+        <p class="nri-muted">{{ 'clubPoster.empty' | translate }}</p>
+      }
+    </section>
+
+    @if (d.live) {
+      <form class="nri-card add-form" (ngSubmit)="add()">
+        <h2>{{ 'clubPoster.add' | translate }}</h2>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'clubPoster.fields.title' | translate }}</mat-label>
+          <input
+            matInput
+            name="title"
+            class="title-input"
+            required
+            maxlength="120"
+            [(ngModel)]="form.title"
+          />
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'clubPoster.fields.date' | translate }}</mat-label>
+            <input matInput type="date" name="date" class="date" required [(ngModel)]="form.date" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'clubPoster.fields.time' | translate }}</mat-label>
+            <input
+              matInput
+              type="time"
+              name="startTime"
+              class="time"
+              required
+              [(ngModel)]="form.startTime"
+            />
+          </mat-form-field>
+        </div>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'clubPoster.fields.place' | translate }}</mat-label>
+          <input matInput name="place" maxlength="200" [(ngModel)]="form.place" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'clubPoster.fields.url' | translate }}</mat-label>
+          <input
+            matInput
+            type="url"
+            name="url"
+            class="url-input"
+            maxlength="500"
+            [(ngModel)]="form.url"
+          />
+          <mat-hint>{{ 'clubPoster.fields.urlHint' | translate }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'clubPoster.fields.description' | translate }}</mat-label>
+          <textarea
+            matInput
+            name="description"
+            rows="3"
+            maxlength="1000"
+            [(ngModel)]="form.description"
+          ></textarea>
+        </mat-form-field>
+        <p>
+          <button mat-flat-button type="submit" class="add" [disabled]="busy()">
+            {{ 'clubPoster.addButton' | translate }}
+          </button>
+        </p>
+      </form>
+    }
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</div>

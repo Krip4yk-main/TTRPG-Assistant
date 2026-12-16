@@ -35,6 +35,9 @@ export type ActionOutcome =
     }
   | { ok: false; code: string };
 
+/** Щотижневий допис каналу: добірка ігор (картинка) чи афіша партнерів (текст, План 88). */
+export type DigestKind = 'digest' | 'poster';
+
 export type BackendClient = {
   /** Дія з кнопки сповіщення від імені власника Telegram-акаунта. Не кидає. */
   telegramAction(input: TelegramActionInput): Promise<ActionOutcome>;
@@ -58,11 +61,15 @@ export type BackendClient = {
   /** Дія з дописом не вдалася. Кидає при збої. */
   channelFailed(gameId: number, input: ChannelFailedInput): Promise<void>;
   /** Добірка тижня для каналу (лок на 4 хв); немає — `null`. Кидає при збої; старий бекенд — 404. */
-  claimChannelDigest(): Promise<ChannelDigestItem | null>;
+  claimChannelDigest(kind?: DigestKind): Promise<ChannelDigestItem | null>;
   /** Добірку опубліковано. Кидає при збої. */
-  channelDigestSent(week: string, messageId: number): Promise<void>;
+  channelDigestSent(week: string, messageId: number, kind?: DigestKind): Promise<void>;
   /** Добірку не вдалося опублікувати. Кидає при збої. */
-  channelDigestFailed(week: string, input: ChannelDigestFailedInput): Promise<void>;
+  channelDigestFailed(
+    week: string,
+    input: ChannelDigestFailedInput,
+    kind?: DigestKind,
+  ): Promise<void>;
   /** Сигнал життя бота для стану сервісів (План 25). Кидає при збої. */
   heartbeat(): Promise<void>;
   /**
@@ -169,16 +176,16 @@ export function createBackendClient(
     async channelFailed(gameId, input) {
       await post(`/telegram/channel/${gameId}/failed`, input);
     },
-    async claimChannelDigest() {
-      const res = await post('/telegram/channel/digest/claim', {});
+    async claimChannelDigest(kind = 'digest') {
+      const res = await post(`/telegram/channel/${kind}/claim`, {});
       const data = (await res.json()) as { item?: ChannelDigestItem | null };
       return data.item ?? null;
     },
-    async channelDigestSent(week, messageId) {
-      await post(`/telegram/channel/digest/${week}/sent`, { messageId });
+    async channelDigestSent(week, messageId, kind = 'digest') {
+      await post(`/telegram/channel/${kind}/${week}/sent`, { messageId });
     },
-    async channelDigestFailed(week, input) {
-      await post(`/telegram/channel/digest/${week}/failed`, input);
+    async channelDigestFailed(week, input, kind = 'digest') {
+      await post(`/telegram/channel/${kind}/${week}/failed`, input);
     },
     async heartbeat() {
       await post('/bot/heartbeat', {});

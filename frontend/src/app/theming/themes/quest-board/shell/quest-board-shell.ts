@@ -75,6 +75,7 @@ export class QuestBoardShell implements ShellSlot {
   protected readonly hasPartners = inject(PublicConfigStore).partners;
   /** Посилання «Ігротеки» — лише коли вони є (План 85). */
   protected readonly hasEvents = inject(PublicConfigStore).events;
+  protected readonly hasPoster = inject(PublicConfigStore).poster;
   /** На сайті є клуби (План 84): «Мої клуби» — щоб подати заявку майстром. */
   protected readonly hasClubs = inject(PublicConfigStore).clubs;
   /** «Підтримати» у підвалі — лише коли задано сторінку «Бази» (План 71). */

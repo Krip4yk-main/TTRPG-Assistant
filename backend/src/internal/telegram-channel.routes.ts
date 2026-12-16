@@ -12,6 +12,11 @@ import {
   markChannelDigestSent,
 } from '../marketing/channel-digest.js';
 import {
+  claimPosterPost,
+  markPosterPostFailed,
+  markPosterPostSent,
+} from '../partners/poster.service.js';
+import {
   claimChannelPosts,
   markChannelFailed,
   markChannelSent,
@@ -35,6 +40,21 @@ export function telegramChannelRouter(deps: AppDeps): Router {
 
   router.post('/digest/:week/failed', async (req, res) => {
     await markChannelDigestFailed(deps, channelDigestWeekSchema.parse(req.params.week), req.body);
+    res.status(204).end();
+  });
+
+  // Допис афіші партнерів (План 88): ставить адміністрація кнопкою; формат — як у добірки.
+  router.post('/poster/claim', async (_req, res) => {
+    res.json({ item: await claimPosterPost(deps) } satisfies ChannelDigestClaimResult);
+  });
+
+  router.post('/poster/:week/sent', async (req, res) => {
+    await markPosterPostSent(deps, channelDigestWeekSchema.parse(req.params.week), req.body);
+    res.status(204).end();
+  });
+
+  router.post('/poster/:week/failed', async (req, res) => {
+    await markPosterPostFailed(deps, channelDigestWeekSchema.parse(req.params.week), req.body);
     res.status(204).end();
   });
 

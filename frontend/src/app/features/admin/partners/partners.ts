@@ -18,6 +18,7 @@ import {
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
 import { SponsorLogo } from '../../sponsors/sponsor-logo/sponsor-logo';
+import { AdminPosterPost } from './poster-post/poster-post';
 import { ItemDialog, type ItemDialogData } from './item-dialog/item-dialog';
 import { PartnerDialog, type PartnerDialogData } from './partner-dialog/partner-dialog';
 import {
@@ -58,7 +59,14 @@ export const shortDate = (iso: string): string => iso.split('-').reverse().join(
  */
 @Component({
   selector: 'nri-admin-partners',
-  imports: [MatButtonModule, MatIconModule, RouterLink, TranslatePipe, SponsorLogo],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    RouterLink,
+    TranslatePipe,
+    SponsorLogo,
+    AdminPosterPost,
+  ],
   templateUrl: './partners.html',
   styleUrls: ['../admin-list.less', './partners.less'],
   changeDetection: ChangeDetectionStrategy.OnPush,

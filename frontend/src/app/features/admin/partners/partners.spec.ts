@@ -117,6 +117,15 @@ describe('AdminPartners', () => {
     document.body.appendChild(el);
     await settle();
     http.expectOne('/api/admin/partners').flush({ items: [club, shop] });
+    // Блок допису афіші (План 88) — окремий запит.
+    http.expectOne('/api/admin/poster-post').flush({
+      channel: false,
+      week: '2026-12-14',
+      count: 0,
+      text: '',
+      state: null,
+      postedAt: null,
+    });
     await eventually(() => expect(card(2)).not.toBeNull());
   });
 

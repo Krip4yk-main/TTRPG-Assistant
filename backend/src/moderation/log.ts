@@ -18,7 +18,8 @@ export type LogTargetType =
   | 'sponsor'
   | 'partner'
   | 'text_alert'
-  | 'guest_report';
+  | 'guest_report'
+  | 'poster_post';
 
 export interface LogEntry {
   /** `null` — система (задача строків тощо). */

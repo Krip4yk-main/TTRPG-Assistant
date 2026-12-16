@@ -38,6 +38,7 @@ export class MyClubs {
   /** «Заклад» / «Ігротеки клубу» — лише коли такі співпраці взагалі діють (Плани 85–86). */
   protected readonly venuesOn = inject(PublicConfigStore).venues;
   protected readonly eventsOn = inject(PublicConfigStore).events;
+  protected readonly posterOn = inject(PublicConfigStore).poster;
 
   protected readonly owned = signal<OwnedClubDto[] | null>(null);
   protected readonly memberships = signal<ClubMembershipDto[] | null>(null);

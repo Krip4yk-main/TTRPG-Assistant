@@ -99,8 +99,8 @@ export interface ChannelDigestItem {
   caption: string;
   /** Гіперпосилання в підписі (лише для https-сайту). */
   entities?: ChannelTextLink[];
-  /** PNG 1080×1350 у base64. */
-  image: string;
+  /** PNG 1080×1350 у base64; немає — текстовий допис (афіша, План 88: `caption` ≤ 4096). */
+  image?: string;
 }
 
 export interface ChannelDigestClaimResult {

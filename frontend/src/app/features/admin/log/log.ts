@@ -45,6 +45,7 @@ const KNOWN_ACTIONS = new Set([
   'partner_items.create',
   'partner_items.update',
   'partner_items.delete',
+  'poster.publish',
   'account.ban_wipe',
   'text_alert.false_alarm',
   'text_alert.handled',
@@ -53,6 +54,7 @@ const KNOWN_ACTIONS = new Set([
 
 /** Типи об'єктів журналу з перекладеною назвою; інші показуються як є. */
 const KNOWN_TARGET_TYPES = new Set([
+  'poster_post',
   'user',
   'game',
   'game_system',

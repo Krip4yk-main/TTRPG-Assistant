@@ -252,6 +252,9 @@
     @if (hasEvents()) {
       <a routerLink="/events">{{ 'shell.events' | translate }}</a>
     }
+    @if (hasPoster()) {
+      <a routerLink="/poster">{{ 'shell.poster' | translate }}</a>
+    }
     <a routerLink="/updates">{{ 'shell.updates' | translate }}</a>
     <!-- Кнопка звіту вузького екрана (ширше — плаває, див. app.html): той самий відкладений чанк;
          місце під неї зарезервоване. -->

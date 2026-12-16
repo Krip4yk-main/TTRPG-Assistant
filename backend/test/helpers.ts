@@ -83,6 +83,8 @@ const TABLES = [
   'saved_searches',
   'sponsors',
   'venue_quiet_windows',
+  'partner_events',
+  'poster_posts',
   'game_venues',
   'venues',
   'club_event_signups',

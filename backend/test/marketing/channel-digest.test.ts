@@ -101,7 +101,7 @@ describe('weekly digest in the channel', () => {
     expect(item!.caption).toMatch(/^Відкриті ігри на тиждень/);
     expect(item!.caption).toContain('Ніч над Гаванню');
     expect(item!.caption).toContain(`/games/${id}?utm_source=tg_digest`);
-    const png = Buffer.from(item!.image, 'base64');
+    const png = Buffer.from(item!.image!, 'base64');
     expect(png.readUInt32BE(16)).toBe(1080);
     expect(png.readUInt32BE(20)).toBe(1350);
     expect(await claimChannelDigest(deps, MONDAY)).toBeNull();

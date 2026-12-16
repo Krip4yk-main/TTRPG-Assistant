@@ -1,0 +1,28 @@
+:host {
+  display: block;
+  margin-top: var(--nri-space-lg);
+}
+
+.poster-post {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  padding: var(--nri-space-md);
+
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
+.text {
+  max-height: 360px;
+  margin: 0;
+  padding: var(--nri-space-sm);
+  overflow: auto;
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-sm);
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

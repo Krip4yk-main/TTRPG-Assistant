@@ -1,0 +1,62 @@
+@if (items()?.length === 0) {
+  <nri-not-found />
+} @else {
+  <div class="nri-page poster">
+    <header class="head">
+      <h1>{{ 'poster.title' | translate }}</h1>
+      <p class="nri-muted intro">{{ 'poster.intro' | translate }}</p>
+    </header>
+
+    @if (loadFailed()) {
+      <div class="nri-alert" role="alert">
+        <span>{{ 'poster.loadError' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="load()">
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    } @else if (items() === null) {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    } @else {
+      @for (d of days(); track d.date) {
+        <section class="day" [attr.aria-labelledby]="'day-' + d.date">
+          <h2 [id]="'day-' + d.date">{{ dateLabel(d.date) }}</h2>
+          <ul class="list">
+            @for (e of d.events; track e.kind + e.id) {
+              <li class="nri-card item" [attr.data-kind]="e.kind" [attr.data-id]="e.id">
+                <p class="top">
+                  <span class="time">{{ time(e) }}</span>
+                  <span class="ad">{{ 'poster.ad' | translate }}</span>
+                </p>
+                @if (e.kind === 'open_event') {
+                  <a class="title" [routerLink]="['/events', e.id, e.date]">{{ e.title }}</a>
+                  <p class="kind nri-muted">{{ 'poster.openEvent' | translate }}</p>
+                } @else {
+                  <p class="title">{{ e.title }}</p>
+                }
+                <p class="nri-muted meta">
+                  {{ e.partner.name }}{{ e.partner.city ? ', ' + e.partner.city : '' }}
+                  @if (e.place) {
+                    · {{ e.place }}
+                  }
+                </p>
+                @if (e.kind === 'partner_event' && e.description) {
+                  <p class="description">{{ e.description }}</p>
+                }
+                @if (e.url) {
+                  <a
+                    class="link"
+                    [href]="e.url"
+                    target="_blank"
+                    rel="noopener noreferrer sponsored"
+                    [attr.aria-label]="'poster.linkOf' | translate: { title: e.title }"
+                    >{{ 'poster.link' | translate }}</a
+                  >
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  </div>
+}

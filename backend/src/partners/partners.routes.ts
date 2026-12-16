@@ -19,6 +19,14 @@ import {
   setGameVenue,
 } from './venues.service.js';
 import {
+  addPartnerEvent,
+  deletePartnerEvent,
+  getOwnerPoster,
+  getPosterPost,
+  publicPoster,
+  requestPosterPost,
+} from './poster.service.js';
+import {
   addEventTable,
   cancelSignup,
   createClubEvent,
@@ -347,6 +355,36 @@ export function venuesRouter(deps: AppDeps): Router {
   });
   router.put('/games/:id/venue', ...auth, async (req, res) => {
     res.json(await setGameVenue(deps, req.user!.userId, idOf(req), req.body));
+  });
+  return router;
+}
+
+/** Афіша партнерів (План 88), монтується на `/api` після сесії. */
+export function posterRouter(deps: AppDeps): Router {
+  const router = Router();
+  const auth = [requireAuth(deps), requireActive];
+  const idOf = (req: { params: { id?: string } }) => numericId(req.params.id);
+
+  router.get('/poster', async (_req, res) => {
+    res.json(await publicPoster(deps));
+  });
+  router.get('/clubs/:id/poster', ...auth, async (req, res) => {
+    res.json(await getOwnerPoster(deps, req.user!.userId, idOf(req)));
+  });
+  router.post('/clubs/:id/poster', ...auth, async (req, res) => {
+    res.json(await addPartnerEvent(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.delete('/clubs/:id/poster/:eventId', ...auth, async (req, res) => {
+    res.json(
+      await deletePartnerEvent(deps, req.user!.userId, idOf(req), numericId(req.params.eventId)),
+    );
+  });
+  const admin = [requireAuth(deps), requireStaff('admin')];
+  router.get('/admin/poster-post', ...admin, async (req, res) => {
+    res.json(await getPosterPost(deps, req.user!.userId));
+  });
+  router.post('/admin/poster-post', ...admin, async (req, res) => {
+    res.json(await requestPosterPost(deps, req.user!.userId));
   });
   return router;
 }

@@ -70,3 +70,4 @@ export * from './json-ld.js';
 export * from './traffic.js';
 export * from './auto-progress.js';
 export * from './contracts/visits.js';
+export * from './contracts/poster.js';

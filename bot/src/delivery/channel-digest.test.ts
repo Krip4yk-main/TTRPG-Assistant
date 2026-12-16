@@ -19,7 +19,10 @@ function deps(over: Partial<DigestDeps['client']> = {}, send?: DigestDeps['api']
     channelDigestFailed: vi.fn(async () => undefined),
     ...over,
   };
-  const api = { sendPhoto: vi.fn(send ?? (async () => ({ message_id: 77 }))) };
+  const api = {
+    sendPhoto: vi.fn(send ?? (async () => ({ message_id: 77 }))),
+    sendMessage: vi.fn(async () => ({ message_id: 88 })),
+  };
   return { client, api, log: () => undefined };
 }
 const fresh = (): DigestState => ({ unreported: null });
@@ -40,7 +43,7 @@ describe('weekly digest in the bot', () => {
     const [chat, , other] = d.api.sendPhoto.mock.calls[0]!;
     expect(chat).toBe('@nri_games');
     expect(other).toEqual({ caption: item.caption, caption_entities: item.entities });
-    expect(d.client.channelDigestSent).toHaveBeenCalledWith('2026-12-14', 77);
+    expect(d.client.channelDigestSent).toHaveBeenCalledWith('2026-12-14', 77, 'digest');
   });
 
   it('a clear Telegram error — retryable report; an unclear one — uncertain (no repeat)', async () => {
@@ -51,6 +54,7 @@ describe('weekly digest in the bot', () => {
     expect(d.client.channelDigestFailed).toHaveBeenCalledWith(
       '2026-12-14',
       expect.objectContaining({ retryable: false }),
+      'digest',
     );
     const e = deps({}, async () => {
       throw tgError(502, 'Bad Gateway');
@@ -59,6 +63,7 @@ describe('weekly digest in the bot', () => {
     expect(e.client.channelDigestFailed).toHaveBeenCalledWith(
       '2026-12-14',
       expect.objectContaining({ uncertain: true }),
+      'digest',
     );
   });
 
@@ -75,7 +80,28 @@ describe('weekly digest in the bot', () => {
     claim.mockResolvedValueOnce(null);
     await digestOnce(d, state);
     expect(d.api.sendPhoto).toHaveBeenCalledTimes(1);
-    expect(sent).toHaveBeenLastCalledWith('2026-12-14', 77);
+    expect(sent).toHaveBeenLastCalledWith('2026-12-14', 77, 'digest');
     expect(state.unreported).toBeNull();
+  });
+
+  it('poster: a text message without link previews, reported to the poster routes', async () => {
+    const poster: ChannelDigestItem = {
+      week: '2026-12-14',
+      chatId: '@nri_games',
+      caption: 'Афіша партнерів на тиждень',
+      entities: [{ type: 'text_link', offset: 0, length: 5, url: 'https://x.example/poster' }],
+    };
+    const d = {
+      ...deps({ claimChannelDigest: vi.fn(async () => poster) }),
+      kind: 'poster' as const,
+    };
+    expect(await digestOnce(d, fresh())).toBe(true);
+    expect(d.client.claimChannelDigest).toHaveBeenCalledWith('poster');
+    expect(d.api.sendPhoto).not.toHaveBeenCalled();
+    expect(d.api.sendMessage).toHaveBeenCalledWith('@nri_games', poster.caption, {
+      entities: poster.entities,
+      link_preview_options: { is_disabled: true },
+    });
+    expect(d.client.channelDigestSent).toHaveBeenCalledWith('2026-12-14', 88, 'poster');
   });
 });
