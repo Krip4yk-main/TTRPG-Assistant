@@ -27,6 +27,7 @@ import * as clubEvents from './club-events.js';
 import * as venues from './venues.js';
 import * as poster from './poster.js';
 import * as widgets from './widgets.js';
+import * as sponsorBlock from './sponsor-block.js';
 import * as testerReports from './tester-reports.js';
 import * as timePolls from './time-polls.js';
 import * as traffic from './traffic.js';
@@ -66,6 +67,7 @@ export * from './club-events.js';
 export * from './venues.js';
 export * from './poster.js';
 export * from './widgets.js';
+export * from './sponsor-block.js';
 export * from './tester-reports.js';
 export * from './time-polls.js';
 export * from './traffic.js';
@@ -111,6 +113,7 @@ export const schema = {
   ...venues,
   ...poster,
   ...widgets,
+  ...sponsorBlock,
   ...achievements,
   ...savedSearches,
 };

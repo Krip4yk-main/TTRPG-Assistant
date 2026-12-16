@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import type { AppDeps } from '../app.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { AppError } from '../http/errors.js';
@@ -26,6 +26,7 @@ import {
   publicPoster,
   requestPosterPost,
 } from './poster.service.js';
+import { followSponsor, sponsorBlock, sponsorStatsCsv } from './sponsor-block.service.js';
 import { getOwnerWidget, publicWidget, rotateWidgetKey, saveWidget } from './widgets.service.js';
 import {
   addEventTable,
@@ -124,6 +125,16 @@ export function adminPartnersRouter(deps: AppDeps): Router {
     res.json(await deletePartnership(deps, req.user!.userId, idOf(req)));
   });
   // Товари крамниці (План 83): відповідь — увесь партнер.
+  router.get('/partners/:id/sponsor-stats.csv', ...admin, async (req, res) => {
+    const { csv } = await sponsorStatsCsv(deps, req.user!.userId, numericId(req.params.id));
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Cache-Control', 'no-store');
+    res.set(
+      'Content-Disposition',
+      `attachment; filename="sponsor-${numericId(req.params.id)}-stats.csv"`,
+    );
+    res.send(csv);
+  });
   router.post('/partners/:id/items', ...admin, async (req, res) => {
     res
       .status(201)
@@ -433,6 +444,33 @@ export function widgetOwnerRouter(deps: AppDeps): Router {
   });
   router.post('/clubs/:id/widget/key', ...auth, async (req, res) => {
     res.json(await rotateWidgetKey(deps, req.user!.userId, idOf(req)));
+  });
+  return router;
+}
+
+/**
+ * Блок «Спонсор сайту» (План 90): спонсор дня й перехід на його сайт. До CSRF і сесії, без
+ * cookie; покази й переходи — числа за день (не боти, не HEAD, не попереднє завантаження).
+ */
+export function sponsorBlockRouter(deps: AppDeps, limiter: RequestHandler): Router {
+  const router = Router();
+  const human = (req: Request) =>
+    req.method === 'GET' &&
+    !CLICK_ROBOT.test(req.get('user-agent') ?? '') &&
+    !/prefetch/i.test(`${req.get('sec-purpose') ?? ''} ${req.get('purpose') ?? ''}`);
+  router.get('/api/sponsor-block', limiter, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await sponsorBlock(deps, human(req)));
+  });
+  router.get('/api/sponsor-block/:id/go', limiter, async (req, res) => {
+    const url = await followSponsor(deps, numericId(req.params.id), human(req));
+    if (!url) {
+      res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Robots-Tag', 'noindex');
+    res.redirect(302, url);
   });
   return router;
 }

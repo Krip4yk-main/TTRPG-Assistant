@@ -63,6 +63,7 @@ import {
   type SearchFilterState,
   type UrlCalendarMode,
 } from '../search-query';
+import { SponsorBlock } from '../sponsor-block/sponsor-block';
 
 type SearchItem = SearchGameCardDto | RestrictedGameDto;
 
@@ -113,6 +114,7 @@ export const SPIN_MS = 800;
   selector: 'nri-search-page',
   imports: [
     ClubFilter,
+    SponsorBlock,
     FitViewport,
     MatButtonModule,
     MatFormFieldModule,

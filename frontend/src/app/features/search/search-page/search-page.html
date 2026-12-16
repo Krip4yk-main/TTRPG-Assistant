@@ -34,6 +34,8 @@
     </aside>
 
     <div class="results">
+      <!-- Спонсор сайту (План 90): над результатами — видно без прокручування панелі фільтрів. -->
+      <nri-sponsor-block />
       <div class="results-header">
         <h2 class="nri-visually-hidden">{{ 'search.results' | translate }}</h2>
         <div class="saved-actions" [class.guest]="!signedIn()">

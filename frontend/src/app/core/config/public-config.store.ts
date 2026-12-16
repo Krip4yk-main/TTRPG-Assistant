@@ -50,6 +50,7 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
     venues: r?.venues === true,
     poster: r?.poster === true,
     widgets: r?.widgets === true,
+    sponsorBlock: r?.sponsorBlock === true,
     owner: {
       name: textOrNull(r?.owner?.name),
       address: textOrNull(r?.owner?.address),
@@ -105,6 +106,8 @@ export class PublicConfigStore {
   readonly poster = computed(() => this.state().poster === true);
   /** Є «Віджет» (План 89): кнопка «Віджет» на «Моїх клубах». */
   readonly widgets = computed(() => this.state().widgets === true);
+  /** Є «Спонсор» (План 90): блок на пошуку ігор і абзац у політиці. */
+  readonly sponsorBlock = computed(() => this.state().sponsorBlock === true);
   /** Реквізити власника з налаштувань сервера. */
   readonly owner = computed(() => this.state().owner ?? null);
 

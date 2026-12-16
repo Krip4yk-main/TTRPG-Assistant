@@ -806,6 +806,13 @@
       "when": 1797422785140,
       "tag": "0114_widgets",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "5",
+      "when": 1797424288311,
+      "tag": "0115_sponsor_stats",
+      "breakpoints": true
     }
   ]
 }

@@ -35,6 +35,7 @@ import {
   posterRouter,
   widgetOwnerRouter,
   widgetPublicRouter,
+  sponsorBlockRouter,
   partnerItemGoRouter,
   publicPartnersRouter,
   shopKitRouter,
@@ -172,6 +173,9 @@ export function createApp(deps: AppDeps): express.Express {
       widgets: await getLiveTypes(deps)
         .then((t) => t.includes('widget'))
         .catch(() => false),
+      sponsorBlock: await getLiveTypes(deps)
+        .then((t) => t.includes('sponsor'))
+        .catch(() => false),
     })),
   );
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.
@@ -179,6 +183,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(publicPartnersRouter(deps, limits.general));
   app.use(partnerItemGoRouter(deps, limits.general));
   app.use(widgetPublicRouter(deps, limits.general));
+  app.use(sponsorBlockRouter(deps, limits.general));
   // Поза /api: без сесії, CSRF-cookie та загального rate limiter (лише GET — тіло не потрібне).
   app.use(seoRootRouter(deps));
   // Картинка прев'ю гри: так само без cookie/CSRF/сесії (кешується), загальний ліміт.

@@ -42,6 +42,7 @@ describe('GET /api/public-config', () => {
       venues: false,
       poster: false,
       widgets: false,
+      sponsorBlock: false,
     });
   });
 
@@ -71,6 +72,7 @@ describe('GET /api/public-config', () => {
       venues: false,
       poster: false,
       widgets: false,
+      sponsorBlock: false,
     });
   });
 
@@ -134,6 +136,7 @@ describe('GET /api/public-config', () => {
       venues: false,
       poster: false,
       widgets: false,
+      sponsorBlock: false,
     });
   });
 
@@ -167,6 +170,7 @@ describe('GET /api/public-config', () => {
       'poster',
       'providers',
       'shopKit',
+      'sponsorBlock',
       'telegramBotUsername',
       'telegramOidc',
       'unlistedGames',

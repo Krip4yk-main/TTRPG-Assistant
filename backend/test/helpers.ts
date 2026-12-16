@@ -87,6 +87,7 @@ const TABLES = [
   'poster_posts',
   'partner_widgets',
   'partner_widget_views',
+  'partner_sponsor_stats',
   'game_venues',
   'venues',
   'club_event_signups',

@@ -34,6 +34,8 @@ export const publicConfigSchema = z.object({
   poster: z.boolean().optional(),
   /** Є «Віджет» із живою співпрацею (План 89): кнопка «Віджет» на «Моїх клубах». */
   widgets: z.boolean().optional(),
+  /** Є «Спонсор» із живою співпрацею (План 90): блок на пошуку й абзац у політиці. */
+  sponsorBlock: z.boolean().optional(),
   /** Є крамниця з живою співпрацею «Що потрібно для гри» (План 83). */
   shopKit: z.boolean().optional(),
   /** Реквізити власника; `null` — не задано, немає — старий бекенд. */

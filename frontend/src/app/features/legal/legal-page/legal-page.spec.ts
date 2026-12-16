@@ -65,6 +65,18 @@ describe('LegalPage', () => {
     expect(toc.length).toBeGreaterThan(5);
   });
 
+  it('абзац про блок спонсора — лише коли спонсор є', async () => {
+    const { fixture, el } = await render('privacy');
+    expect(el.textContent).not.toContain('Блок «Спонсор сайту»');
+    const loaded = TestBed.inject(PublicConfigStore).ensureLoaded();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/public-config')
+      .flush({ ...config(null), sponsorBlock: true });
+    await loaded;
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Блок «Спонсор сайту»');
+  });
+
   it('доки налаштування невідомі — запасного контакту немає', async () => {
     const { el } = await render('terms');
     expect(el.querySelector('nri-legal-contact a')).toBeNull();

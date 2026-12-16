@@ -14,6 +14,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { AcceptedLegalDoc } from '@nri/shared';
+import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { fromIsoDate } from '../../../core/i18n/dates';
 import { LegalContact } from '../legal-contact/legal-contact';
 import { LegalLine } from '../legal-line';
@@ -56,9 +57,16 @@ export class LegalPage {
       fromIsoDate(this.text().version),
     ),
   );
-  protected readonly sections = computed(() =>
-    this.text().sections.map((s) => ({ ...s, blocks: s.blocks.map(viewOf) })),
-  );
+  private readonly config = inject(PublicConfigStore);
+  protected readonly sections = computed(() => {
+    const on = { sponsorBlock: this.config.sponsorBlock() };
+    return this.text().sections.map((s) => ({
+      ...s,
+      blocks: s.blocks
+        .filter((b) => typeof b === 'string' || !('when' in b) || !b.when || on[b.when])
+        .map(viewOf),
+    }));
+  });
 
   constructor() {
     // Якір — до розділу; без якоря довга сторінка починається згори («Назад» відновлює браузер).

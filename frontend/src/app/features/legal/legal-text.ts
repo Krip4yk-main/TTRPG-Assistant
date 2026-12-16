@@ -2,7 +2,13 @@ import type { AcceptedLegalDoc } from '@nri/shared';
 
 /** Абзац, перелік, таблиця (перший рядок — заголовки) або картка «володілець і контакт». */
 export type LegalBlock =
-  { p: string } | { ul: readonly string[] } | { table: readonly (readonly string[])[] } | 'contact';
+  | { p: string; when?: LegalCondition }
+  | { ul: readonly string[] }
+  | { table: readonly (readonly string[])[] }
+  | 'contact';
+
+/** Абзац лише за умови з публічних налаштувань (План 90: є спонсор із блоком на сайті). */
+export type LegalCondition = 'sponsorBlock';
 
 export interface LegalSection {
   /** Якір (`#id`): на нього посилаються зміст і інші сторінки. */

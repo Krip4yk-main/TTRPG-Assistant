@@ -29,6 +29,7 @@ import { emitNotificationsNew } from '../notifications/notifications.service.js'
 import { evictSitemap } from '../seo/sitemap-cache.js';
 import { findUserByHandle, liveClubIds } from './clubs.service.js';
 import { loadAdminItems } from './partner-items.service.js';
+import { adminSponsorStats } from './sponsor-block.service.js';
 import { adminWidgetViews } from './widgets.service.js';
 
 /** Дата для строків співпраці — завжди за Києвом (так її вводить адміністрація). */
@@ -305,6 +306,7 @@ export async function adminDtoById(db: Db | Tx, id: number, now: Date): Promise<
     .where(eq(partnerships.partnerId, id))
     .orderBy(asc(partnerships.startsOn), asc(partnerships.id));
   const views = await adminWidgetViews(db, [id], now);
+  const stats = await adminSponsorStats(db, [id], now);
   return {
     ...toAdminDto(
       p,
@@ -314,6 +316,7 @@ export async function adminDtoById(db: Db | Tx, id: number, now: Date): Promise<
       await ownersOf(db, [p]),
     ),
     widgetViews: views.get(id) ?? null,
+    sponsorStats: stats.get(id) ?? null,
   };
 }
 
@@ -349,10 +352,16 @@ export async function listAdminPartners(
     rows.map((r) => r.id),
     now,
   );
+  const stats = await adminSponsorStats(
+    deps.db,
+    rows.map((r) => r.id),
+    now,
+  );
   return {
     items: rows.map((r) => ({
       ...toAdminDto(r, ships, today, items, owners),
       widgetViews: views.get(r.id) ?? null,
+      sponsorStats: stats.get(r.id) ?? null,
     })),
   };
 }

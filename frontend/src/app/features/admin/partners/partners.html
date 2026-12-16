@@ -61,6 +61,17 @@
                   {{ 'admin.partners.widgetViews' | translate: { n: p.widgetViews } }}
                 </p>
               }
+              @if (p.sponsorStats; as st) {
+                <p class="nri-muted sponsor-stats">
+                  {{
+                    'admin.partners.sponsorStats'
+                      | translate: { views: st.views, clicks: st.clicks }
+                  }}
+                  <a [href]="'/api/admin/partners/' + p.id + '/sponsor-stats.csv'" download>{{
+                    'admin.partners.sponsorCsv' | translate
+                  }}</a>
+                </p>
+              }
               @if (p.websiteUrl; as url) {
                 <p class="nri-muted website">
                   <a [href]="url" target="_blank" rel="noopener">{{ url }}</a>
