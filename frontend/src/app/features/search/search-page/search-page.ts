@@ -73,6 +73,8 @@ type SearchItem = SearchGameCardDto | RestrictedGameDto;
  * «Показати ще» (бекенд може віддати порожню сторінку, якщо перегляд обмежено).
  */
 const MAX_AUTO_CONTINUE = 2;
+/** Скільки результатів показати перед блоком ігор партнерів — перша сторінка пошуку (типовий `limit`). */
+const PARTNER_GAMES_AFTER = 20;
 
 /** Відповідь 400 на застарілий/недійсний курсор (бекенд може скинути ключ шифрування). */
 function isInvalidCursor(err: unknown): boolean {
@@ -196,6 +198,9 @@ export class SearchPage {
   );
 
   protected readonly items = signal<SearchItem[]>([]);
+  /** Перша сторінка результатів; після неї — блок ігор партнерів, далі решта. */
+  protected readonly firstItems = computed(() => this.items().slice(0, PARTNER_GAMES_AFTER));
+  protected readonly restItems = computed(() => this.items().slice(PARTNER_GAMES_AFTER));
   protected readonly nextCursor = signal<string | null>(null);
   /**
    * `refreshing` — нові фільтри, а попередні результати ще на місці: список не зникає на час

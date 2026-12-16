@@ -184,8 +184,24 @@
 
       @if (items().length > 0) {
         <ul class="cards nri-card-grid" [attr.aria-busy]="status() === 'refreshing' || null">
-          @for (game of items(); track game.id) {
+          @for (game of firstItems(); track game.id) {
             <li data-tour="game-card">
+              <nri-game-card [game]="game" [guest]="!signedIn()" />
+            </li>
+          }
+        </ul>
+      }
+
+      <!-- Ігри партнерів — після першої сторінки: стрічка вантажиться нескінченно, у самому низу їх не видно. -->
+      <nri-partner-games [filters]="searchBase()" />
+
+      @if (restItems().length > 0) {
+        <ul
+          class="cards nri-card-grid rest-cards"
+          [attr.aria-busy]="status() === 'refreshing' || null"
+        >
+          @for (game of restItems(); track game.id) {
+            <li>
               <nri-game-card [game]="game" [guest]="!signedIn()" />
             </li>
           }
@@ -213,8 +229,6 @@
           </button>
         </div>
       }
-
-      <nri-partner-games [filters]="searchBase()" />
     </div>
   </div>
 </section>

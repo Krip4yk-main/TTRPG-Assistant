@@ -188,6 +188,25 @@ describe('SearchPage', () => {
     expect(ids()).toEqual([9]);
   });
 
+  it('partner games sit after the first page of results, not under the endless list', async () => {
+    await setup(null);
+    const first = Array.from({ length: 20 }, (_, i) => card(i + 1));
+    await flush(expectSearch(), { items: first, nextCursor: 'c1' });
+    loadMore()!.click();
+    await settle();
+    await flush(expectSearch(), { items: [card(21), card(22)], nextCursor: null });
+
+    expect(ids()).toEqual(Array.from({ length: 22 }, (_, i) => i + 1));
+    const block = el().querySelector('nri-partner-games')!;
+    const cardEl = (id: number) => el().querySelector(`[data-game-id="${id}"]`)!;
+    expect(
+      cardEl(20).compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      block.compareDocumentPosition(cardEl(21)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('a filter change keeps the previous cards until the answer, «Refresh» spins meanwhile; an error clears them', async () => {
     await setup(null);
     await flush(expectSearch(), { items: [card(1), card(2)], nextCursor: 'c1' });
