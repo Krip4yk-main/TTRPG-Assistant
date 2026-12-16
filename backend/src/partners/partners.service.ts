@@ -16,7 +16,7 @@ import {
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
-import { partners, partnerships, users } from '../db/schema/index.js';
+import { partnerMembers, partners, partnerships, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { assertImageUrl } from '../http/image-url.js';
 import { SafeFetchError, assertFetchableUrl } from '../http/safe-fetch.js';
@@ -54,6 +54,7 @@ const toPublicDto = (p: PartnerRow): PartnerDto => ({
   description: p.description,
   logoUrl: p.logoUrl,
   websiteUrl: p.websiteUrl,
+  verified: p.verifiedAt !== null,
 });
 
 const toPartnershipDto = (s: PartnershipRow, today: string): AdminPartnershipDto => ({
@@ -104,6 +105,7 @@ const partnerSnapshot = (p: PartnerRow) => ({
   description: p.description,
   logoUrl: p.logoUrl,
   websiteUrl: p.websiteUrl,
+  verified: p.verifiedAt !== null,
 });
 
 const shipSnapshot = (s: PartnershipRow) => ({
@@ -417,15 +419,25 @@ export async function patchPartner(
   await deps.db.transaction(async (tx) => {
     await assertEditor(tx, actorId);
     const prev = await partnerById(tx, id, true);
-    const { owner, ...fields } = patch;
+    const { owner, verified, ...fields } = patch;
     await tx
       .update(partners)
       .set({
         ...fields,
         ...(owner === undefined ? {} : { ownerUserId: await ownerIdOf(tx, owner) }),
+        // Позначка ставиться один раз (дата першої перевірки), знімається — повністю.
+        ...(verified === undefined
+          ? {}
+          : { verifiedAt: verified ? (prev.verifiedAt ?? now) : null }),
       })
       .where(eq(partners.id, id));
     const next = await partnerById(tx, id);
+    // Новий власник — більше не координатор (План 92).
+    if (next.ownerUserId !== null && next.ownerUserId !== prev.ownerUserId) {
+      await tx
+        .delete(partnerMembers)
+        .where(and(eq(partnerMembers.partnerId, id), eq(partnerMembers.userId, next.ownerUserId)));
+    }
     await writeLog(tx, {
       actorId,
       action: 'partners.update',

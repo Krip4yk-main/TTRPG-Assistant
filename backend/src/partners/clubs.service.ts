@@ -21,6 +21,7 @@ import {
   partners,
   partnerships,
   users,
+  partnerMembers,
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import {
@@ -152,12 +153,48 @@ export async function findUserByHandle(
 
 /** Клуб, яким володіє людина, інакше 404 (чужий клуб не відрізняємо від неіснуючого). */
 export async function ownedClub(db: DbLike, clubId: number, userId: number) {
+  const [club] = await db.select().from(partners).where(eq(partners.id, clubId));
+  if (!club) throw new AppError(404, 'NOT_FOUND');
+  if (club.ownerUserId === userId) return club;
+  // Координатор (План 92) має ті самі розділи, що й власник (крім керування командою).
+  const [member] = await db
+    .select({ id: partnerMembers.userId })
+    .from(partnerMembers)
+    .where(and(eq(partnerMembers.partnerId, clubId), eq(partnerMembers.userId, userId)));
+  if (!member) throw new AppError(404, 'NOT_FOUND');
+  return club;
+}
+
+/**
+ * Лише власник (не координатор): статус майстра клубу дає власник (План 84) — запрошення,
+ * відповіді на заявки й зняття майстрів.
+ */
+async function strictOwnedClub(db: DbLike, clubId: number, userId: number) {
   const [club] = await db
     .select()
     .from(partners)
     .where(and(eq(partners.id, clubId), eq(partners.ownerUserId, userId)));
   if (!club) throw new AppError(404, 'NOT_FOUND');
   return club;
+}
+
+/** Роль людини в партнері: власник, координатор (з правом на профіль чи без) або `null`. */
+export async function partnerRole(
+  db: DbLike,
+  partnerId: number,
+  userId: number,
+): Promise<{ role: 'owner' | 'coordinator'; canEditProfile: boolean } | null> {
+  const [p] = await db
+    .select({ ownerUserId: partners.ownerUserId })
+    .from(partners)
+    .where(eq(partners.id, partnerId));
+  if (!p) return null;
+  if (p.ownerUserId === userId) return { role: 'owner', canEditProfile: true };
+  const [m] = await db
+    .select({ canEditProfile: partnerMembers.canEditProfile })
+    .from(partnerMembers)
+    .where(and(eq(partnerMembers.partnerId, partnerId), eq(partnerMembers.userId, userId)));
+  return m ? { role: 'coordinator', canEditProfile: m.canEditProfile } : null;
 }
 
 /** `GET /api/clubs/mine`: клуби людини-власника з майстрами (без відхилених давно — усі). */
@@ -218,7 +255,7 @@ export async function inviteClubGm(
 ): Promise<{ items: OwnedClubDto[] }> {
   const { nickname } = clubInviteSchema.parse(body ?? {});
   const notes = await deps.db.transaction(async (tx) => {
-    const club = await ownedClub(tx, clubId, ownerId);
+    const club = await strictOwnedClub(tx, clubId, ownerId);
     // Запрошувати можна лише від імені клубу з живою співпрацею «клуб».
     if (!(await liveClubIds(tx, now, [clubId])).has(clubId)) {
       throw new AppError(400, 'VALIDATION', { reason: 'club_not_live' });
@@ -292,7 +329,7 @@ export async function removeClubGm(
   publicId: string,
   now: Date = new Date(),
 ): Promise<{ items: OwnedClubDto[] }> {
-  await ownedClub(deps.db, clubId, ownerId);
+  await strictOwnedClub(deps.db, clubId, ownerId);
   const [gm] = await deps.db
     .select({ id: users.id })
     .from(users)
@@ -689,7 +726,7 @@ export async function answerClubRequest(
   now: Date = new Date(),
 ): Promise<{ items: OwnedClubDto[] }> {
   const notes = await deps.db.transaction(async (tx) => {
-    const club = await ownedClub(tx, clubId, ownerId);
+    const club = await strictOwnedClub(tx, clubId, ownerId);
     const [gm] = await tx.select({ id: users.id }).from(users).where(eq(users.publicId, publicId));
     if (!gm) throw new AppError(404, 'NOT_FOUND');
     const where = and(eq(clubGms.partnerId, clubId), eq(clubGms.userId, gm.id));

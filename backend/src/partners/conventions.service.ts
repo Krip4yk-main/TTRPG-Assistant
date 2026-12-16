@@ -32,7 +32,7 @@ import {
   createNotification,
   emitNotificationsNew,
 } from '../notifications/notifications.service.js';
-import { findUserByHandle, ownedClub } from './clubs.service.js';
+import { findUserByHandle, ownedClub, partnerRole } from './clubs.service.js';
 import { liveWhere, PARTNERS_TZ } from './partners.service.js';
 
 type DbLike = Db | Tx;
@@ -532,7 +532,8 @@ export async function getConvention(
 ): Promise<ConventionDto> {
   const c = await conventionById(deps.db, id);
   const [p] = await deps.db.select().from(partners).where(eq(partners.id, c.partnerId));
-  const manage = viewerId !== undefined && p?.ownerUserId === viewerId;
+  const manage =
+    viewerId !== undefined && (await partnerRole(deps.db, c.partnerId, viewerId)) !== null;
   if (!manage && !(await isLive(deps.db, c.partnerId, now))) throw new AppError(404, 'NOT_FOUND');
   const rooms = await deps.db
     .select()

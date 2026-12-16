@@ -135,7 +135,8 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * заклад із гри чи обрав інший (стіл, що був підтверджений чи запитаний, вільний). Конвенти
  * (План 91): `convention.promoted` — гравцю: у черзі на слот звільнилось місце (`gameTitle` —
  * слот, `partnerName` — конвент, `startsAt`, `conventionId`); `convention.cancelled` — слот
- * чи конвент скасовано, запис знято (ті самі поля). Текст — `notifications.<type>`.
+ * чи конвент скасовано, запис знято (ті самі поля). Кабінет партнера (План 92):
+ * `partner.profile_updated` — адміністрації: партнер (`partnerName`) сам змінив свою картку. Текст — `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
   'application.created',
@@ -220,6 +221,7 @@ export const NOTIFICATION_TYPES = [
   'venue.table_released',
   'convention.promoted',
   'convention.cancelled',
+  'partner.profile_updated',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -543,7 +545,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'account.erase_soon') return '/login';
   if (type === 'report.guest') return '/admin/reports';
   if (type === 'game.dice_suspicious') return p.gameId ? `/games/${p.gameId}` : '/admin';
-  if (type === 'partnership.ending') return '/admin/partners';
+  if (type === 'partnership.ending' || type === 'partner.profile_updated') return '/admin/partners';
   if (type.startsWith('club.')) return '/my-clubs';
   if (type === 'event.promoted' || type === 'event.cancelled') return '/events';
   if (type === 'convention.promoted' || type === 'convention.cancelled') {

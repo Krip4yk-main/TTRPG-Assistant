@@ -70,6 +70,8 @@ export interface MeDto {
   hasRequests?: boolean;
   /** Людина володіє клубом або має клуб чи запрошення як майстер (План 84): «Мої клуби» в меню. */
   clubs?: true;
+  /** Людина — власник чи координатор партнера (План 92): «Кабінет партнера» в меню. */
+  partnerCabinet?: true;
 }
 
 /** `PATCH /api/me/default-view` → `MeDto`. */

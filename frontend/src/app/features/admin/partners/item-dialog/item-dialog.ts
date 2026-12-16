@@ -15,9 +15,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
-  type AdminCatalogSystemDto,
   type AdminPartnerDto,
   type AdminPartnerItemDto,
+  type AdminPartnerItemCreateInput,
   type AdminPartnerItemPatchInput,
   PARTNER_ITEM_KINDS,
   PARTNER_ITEM_NAME_MAX,
@@ -31,8 +31,17 @@ import { AdminApi } from '../../../../core/moderation/admin.api';
 
 /** Дані діалогу: партнер і `item` — редагування; без нього — новий товар. */
 export interface ItemDialogData {
-  partner: AdminPartnerDto;
+  partner: Pick<AdminPartnerDto, 'id' | 'name'>;
   item?: AdminPartnerItemDto;
+  /**
+   * Інші запити (кабінет партнера, План 92): системи з публічного каталогу, збереження — у
+   * кабінет. Немає — адмінка. Діалог закривається тим, що повернув запит.
+   */
+  source?: {
+    systems(): Observable<{ id: number; name: string }[]>;
+    create(partnerId: number, input: AdminPartnerItemCreateInput): Observable<unknown>;
+    update(itemId: number, patch: AdminPartnerItemPatchInput): Observable<unknown>;
+  };
 }
 
 function httpsUrl(control: AbstractControl<string>): ValidationErrors | null {
@@ -74,7 +83,7 @@ const sameIds = (a: number[], b: number[]) =>
 })
 export class ItemDialog {
   protected readonly data = inject<ItemDialogData>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<ItemDialog, AdminPartnerDto>>(MatDialogRef);
+  private readonly ref = inject<MatDialogRef<ItemDialog, unknown>>(MatDialogRef);
   private readonly api = inject(AdminApi);
 
   protected readonly isNew = !this.data.item;
@@ -82,7 +91,7 @@ export class ItemDialog {
   protected readonly nameMax = PARTNER_ITEM_NAME_MAX;
   protected readonly urlMax = PARTNER_URL_MAX;
   protected readonly systemsMax = PARTNER_ITEM_SYSTEMS_MAX;
-  protected readonly systems = signal<AdminCatalogSystemDto[] | null>(null);
+  protected readonly systems = signal<{ id: number; name: string }[] | null>(null);
 
   private readonly i = this.data.item;
   protected readonly form = new FormGroup({
@@ -118,8 +127,12 @@ export class ItemDialog {
 
   private async loadSystems(): Promise<void> {
     try {
-      const { items } = await firstValueFrom(this.api.catalogSystems());
-      this.systems.set(items);
+      const src = this.data.source;
+      this.systems.set(
+        src
+          ? await firstValueFrom(src.systems())
+          : (await firstValueFrom(this.api.catalogSystems())).items,
+      );
     } catch {
       this.error.set('admin.partners.items.systemsError');
     }
@@ -157,7 +170,7 @@ export class ItemDialog {
     this.ref.close();
   }
 
-  private request(): Observable<AdminPartnerDto> | null {
+  private request(): Observable<unknown> | null {
     const v = {
       name: this.c.name.value.trim(),
       kind: this.c.kind.value!,
@@ -166,13 +179,18 @@ export class ItemDialog {
       inStock: this.c.inStock.value,
     };
     const current = this.i;
-    if (!current) return this.api.createPartnerItem(this.data.partner.id, v);
+    const src = this.data.source;
+    if (!current)
+      return src
+        ? src.create(this.data.partner.id, v)
+        : this.api.createPartnerItem(this.data.partner.id, v);
     const patch: AdminPartnerItemPatchInput = {};
     if (v.name !== current.name) patch.name = v.name;
     if (v.kind !== current.kind) patch.kind = v.kind;
     if (v.url !== current.url) patch.url = v.url;
     if (v.inStock !== current.inStock) patch.inStock = v.inStock;
     if (!sameIds(v.systemIds, current.systemIds)) patch.systemIds = v.systemIds;
-    return Object.keys(patch).length ? this.api.updatePartnerItem(current.id, patch) : null;
+    if (!Object.keys(patch).length) return null;
+    return src ? src.update(current.id, patch) : this.api.updatePartnerItem(current.id, patch);
   }
 }

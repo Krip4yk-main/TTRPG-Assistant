@@ -35,6 +35,7 @@ import {
   posterRouter,
   widgetOwnerRouter,
   conventionsRouter,
+  partnerCabinetRouter,
   widgetPublicRouter,
   sponsorBlockRouter,
   partnerItemGoRouter,
@@ -297,6 +298,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api', posterRouter(deps));
   app.use('/api', widgetOwnerRouter(deps));
   app.use('/api', conventionsRouter(deps));
+  app.use('/api', partnerCabinetRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
   app.use('/api/admin/users', adminAchievementsRouter(deps));

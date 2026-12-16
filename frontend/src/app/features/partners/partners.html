@@ -20,7 +20,12 @@
           <li class="nri-card partner" [attr.data-partner]="p.id">
             <nri-sponsor-logo class="plate" [src]="p.logoUrl" [name]="p.name" />
             <div class="body">
-              <h2 class="name">{{ p.name }}</h2>
+              <h2 class="name">
+                {{ p.name }}
+                @if (p.verified) {
+                  <span class="verified">{{ 'partners.verified' | translate }}</span>
+                }
+              </h2>
               <p class="meta">
                 <!-- Закон «Про рекламу»: картка партнера — реклама, з підписом. -->
                 <span class="ad">{{ 'partners.ad' | translate }}</span>

@@ -1,3 +1,4 @@
+import { hasPartnerCabinet } from '../partners/partner-cabinet.service.js';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   BIRTH_DATE_CHANGE_COOLDOWN_DAYS,
@@ -163,6 +164,8 @@ export async function getMe(deps: Pick<AppDeps, 'db'>, userId: number): Promise<
     hasRequests: await hasRequests(db, userId),
     // «Мої клуби» в меню (План 84) — лише коли є що показати.
     ...((await hasClubs(db, userId)) ? { clubs: true as const } : {}),
+    // «Кабінет партнера» (План 92) — власникам і координаторам партнерів.
+    ...((await hasPartnerCabinet(db, userId)) ? { partnerCabinet: true as const } : {}),
   };
 }
 

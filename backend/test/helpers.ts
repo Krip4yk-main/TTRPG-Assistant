@@ -88,6 +88,7 @@ const TABLES = [
   'partner_widgets',
   'partner_widget_views',
   'partner_sponsor_stats',
+  'partner_members',
   'convention_signups',
   'convention_slots',
   'convention_rooms',

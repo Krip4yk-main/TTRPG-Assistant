@@ -118,21 +118,25 @@ async function systemIdsOf(tx: Db | Tx, itemId: number): Promise<number[]> {
 }
 
 /** Повертає свіжого партнера для адмінки (з тим самим виглядом, що й решта дій). */
-type AdminDtoLoader = (db: Db, partnerId: number, now: Date) => Promise<AdminPartnerDto>;
+type AdminDtoLoader<T = AdminPartnerDto> = (db: Db, partnerId: number, now: Date) => Promise<T>;
+/** Хто може змінювати товари партнера: типово — адміністрація; кабінет (План 92) — свій. */
+type ItemsCheck = (tx: Tx, partnerId: number) => Promise<void>;
 
 /** `POST /api/admin/partners/:id/items` (адмін+). */
-export async function createPartnerItem(
+export async function createPartnerItem<T = AdminPartnerDto>(
   deps: Pick<AppDeps, 'db'>,
   actorId: number,
   partnerId: number,
   body: unknown,
-  load: AdminDtoLoader,
+  load: AdminDtoLoader<T>,
   now: Date = new Date(),
-): Promise<AdminPartnerDto> {
+  check?: ItemsCheck,
+): Promise<T> {
   const { systemIds, ...input } = adminPartnerItemCreateSchema.parse(body ?? {});
   assertWebsiteUrl(input.url);
   await deps.db.transaction(async (tx) => {
-    await assertEditor(tx, actorId);
+    if (check) await check(tx, partnerId);
+    else await assertEditor(tx, actorId);
     const partner = await partnerById(tx, partnerId, true);
     await assertSystems(tx, systemIds);
     const [res] = await tx
@@ -155,19 +159,21 @@ export async function createPartnerItem(
 }
 
 /** `PATCH /api/admin/partner-items/:id` (адмін+): системи — повним списком. */
-export async function patchPartnerItem(
+export async function patchPartnerItem<T = AdminPartnerDto>(
   deps: Pick<AppDeps, 'db'>,
   actorId: number,
   id: number,
   body: unknown,
-  load: AdminDtoLoader,
+  load: AdminDtoLoader<T>,
   now: Date = new Date(),
-): Promise<AdminPartnerDto> {
+  check?: ItemsCheck,
+): Promise<T> {
   const { systemIds, ...patch } = adminPartnerItemPatchSchema.parse(body ?? {});
   if (patch.url !== undefined) assertWebsiteUrl(patch.url);
   const partnerId = await deps.db.transaction(async (tx) => {
-    await assertEditor(tx, actorId);
+    if (!check) await assertEditor(tx, actorId);
     const prev = await itemById(tx, id, true);
+    if (check) await check(tx, prev.partnerId);
     const prevSystems = await systemIdsOf(tx, id);
     // Зміна лише систем теж оновлює `updated_at` товару.
     await tx
@@ -201,16 +207,18 @@ export async function patchPartnerItem(
 }
 
 /** `DELETE /api/admin/partner-items/:id` (адмін+). */
-export async function deletePartnerItem(
+export async function deletePartnerItem<T = AdminPartnerDto>(
   deps: Pick<AppDeps, 'db'>,
   actorId: number,
   id: number,
-  load: AdminDtoLoader,
+  load: AdminDtoLoader<T>,
   now: Date = new Date(),
-): Promise<AdminPartnerDto> {
+  check?: ItemsCheck,
+): Promise<T> {
   const partnerId = await deps.db.transaction(async (tx) => {
-    await assertEditor(tx, actorId);
+    if (!check) await assertEditor(tx, actorId);
     const prev = await itemById(tx, id, true);
+    if (check) await check(tx, prev.partnerId);
     const prevSystems = await systemIdsOf(tx, id);
     const partner = await partnerById(tx, prev.partnerId);
     await tx.delete(partnerItems).where(eq(partnerItems.id, id));

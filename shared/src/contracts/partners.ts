@@ -52,6 +52,8 @@ export interface PartnerDto {
   description: string;
   logoUrl: string | null;
   websiteUrl: string | null;
+  /** Адміністрація перевірила організацію (План 92): галочка «Перевірений партнер». */
+  verified?: boolean;
   /** Клуб із живою співпрацею `club` (План 84): на сторінці — «Ігри клубу». */
   club?: true;
 }
@@ -138,6 +140,8 @@ export const adminPartnerPatchSchema = z
     contact: contact.optional(),
     note: note.optional(),
     owner: owner.optional(),
+    /** «Перевірений партнер» (План 92): адміністрація перевірила документи поза сайтом. */
+    verified: z.boolean().optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'empty patch' });

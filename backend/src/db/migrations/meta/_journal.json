@@ -820,6 +820,13 @@
       "when": 1797425841110,
       "tag": "0116_conventions",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "5",
+      "when": 1797427463227,
+      "tag": "0117_partner_cabinet",
+      "breakpoints": true
     }
   ]
 }

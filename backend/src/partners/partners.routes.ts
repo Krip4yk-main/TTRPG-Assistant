@@ -41,6 +41,16 @@ import {
   patchSlot,
   signUpSlot,
 } from './conventions.service.js';
+import {
+  addTeamMember,
+  createCabinetItem,
+  deleteCabinetItem,
+  getPartnerCabinet,
+  patchCabinetItem,
+  patchTeamMember,
+  removeTeamMember,
+  savePartnerProfile,
+} from './partner-cabinet.service.js';
 import { followSponsor, sponsorBlock, sponsorStatsCsv } from './sponsor-block.service.js';
 import { getOwnerWidget, publicWidget, rotateWidgetKey, saveWidget } from './widgets.service.js';
 import {
@@ -538,6 +548,44 @@ export function conventionsRouter(deps: AppDeps): Router {
   });
   router.delete('/convention-slots/:id/signups', ...auth, async (req, res) => {
     res.json(await cancelSlotSignup(deps, me(req), idOf(req)));
+  });
+  return router;
+}
+
+/** Кабінет партнера (План 92), монтується на `/api` після сесії. */
+export function partnerCabinetRouter(deps: AppDeps): Router {
+  const router = Router();
+  const auth = [requireAuth(deps), requireActive];
+  const idOf = (req: { params: { id?: string } }) => numericId(req.params.id);
+  const me = (req: { user?: { userId: number } }) => req.user!.userId;
+
+  router.get('/partner-cabinet', ...auth, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await getPartnerCabinet(deps, me(req)));
+  });
+  router.put('/partner-cabinet/:id/profile', ...auth, async (req, res) => {
+    res.json(await savePartnerProfile(deps, me(req), idOf(req), req.body));
+  });
+  router.post('/partner-cabinet/:id/team', ...auth, async (req, res) => {
+    res.json(await addTeamMember(deps, me(req), idOf(req), req.body));
+  });
+  router.patch('/partner-cabinet/:id/team/:publicId', ...auth, async (req, res) => {
+    res.json(
+      await patchTeamMember(deps, me(req), idOf(req), String(req.params.publicId), req.body),
+    );
+  });
+  router.delete('/partner-cabinet/:id/team/:publicId', ...auth, async (req, res) => {
+    const dto = await removeTeamMember(deps, me(req), idOf(req), String(req.params.publicId));
+    res.json({ partner: dto });
+  });
+  router.post('/partner-cabinet/:id/items', ...auth, async (req, res) => {
+    res.json(await createCabinetItem(deps, me(req), idOf(req), req.body));
+  });
+  router.patch('/partner-cabinet/items/:id', ...auth, async (req, res) => {
+    res.json(await patchCabinetItem(deps, me(req), idOf(req), req.body));
+  });
+  router.delete('/partner-cabinet/items/:id', ...auth, async (req, res) => {
+    res.json(await deleteCabinetItem(deps, me(req), idOf(req)));
   });
   return router;
 }

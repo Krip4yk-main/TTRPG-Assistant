@@ -170,6 +170,13 @@
             <span>{{ 'clubs.title' | translate }}</span>
           </a>
         }
+        <!-- «Кабінет партнера» — власникам і координаторам партнерів (План 92). -->
+        @if (me.partnerCabinet) {
+          <a mat-menu-item routerLink="/partner-cabinet">
+            <mat-icon aria-hidden="true">storefront</mat-icon>
+            <span>{{ 'partnerCabinet.title' | translate }}</span>
+          </a>
+        }
         <!-- «Мої звернення» — лише тим, хто щось подавав (План 63). -->
         @if (me.hasRequests) {
           <a mat-menu-item routerLink="/my-requests">

@@ -63,6 +63,8 @@ describe('renderNotification', () => {
     // Конвенти (План 91): посилання на сторінку конвенту.
     'convention.promoted',
     'convention.cancelled',
+    // Кабінет партнера (План 92): адміністрації, без гри.
+    'partner.profile_updated',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 

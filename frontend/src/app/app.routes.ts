@@ -217,6 +217,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/clubs/my-clubs').then((m) => m.MyClubs),
   },
   {
+    // Кабінет партнера (План 92): поруч із «Моїми клубами», не замість.
+    path: 'partner-cabinet',
+    canActivate: [activeGuard],
+    title: 'titles.partnerCabinet',
+    loadComponent: () =>
+      import('./features/partner-cabinet/partner-cabinet').then((m) => m.PartnerCabinet),
+  },
+  {
     // Заклад для власника (План 86): дані й запити столів.
     path: 'my-clubs/:id/venue',
     canActivate: [activeGuard],

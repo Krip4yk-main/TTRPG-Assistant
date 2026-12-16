@@ -46,6 +46,7 @@ import {
   clubGms,
   clubEventSignups,
   conventionSignups,
+  partnerMembers,
   conventionSlots,
   conventions,
   clubEventTables,
@@ -283,6 +284,16 @@ export async function exportMyData(
       .select({ title: clubEventTables.title, seats: clubEventTables.seats })
       .from(clubEventTables)
       .where(eq(clubEventTables.gmUserId, userId)),
+    // Кабінет партнера (План 92): у яких партнерів людина координатор.
+    partnerTeams: await db
+      .select({
+        partner: partners.name,
+        canEditProfile: partnerMembers.canEditProfile,
+        createdAt: partnerMembers.createdAt,
+      })
+      .from(partnerMembers)
+      .innerJoin(partners, eq(partners.id, partnerMembers.partnerId))
+      .where(eq(partnerMembers.userId, userId)),
     // Конвенти (План 91): записи на слоти й слоти, які людина веде.
     conventionSignups: await db
       .select({

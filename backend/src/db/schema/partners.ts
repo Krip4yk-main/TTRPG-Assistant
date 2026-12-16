@@ -53,6 +53,8 @@ export const partners = mysqlTable('partners', {
     () => users.id,
     { onDelete: 'set null' },
   ),
+  /** «Перевірений партнер» (План 92): коли адміністрація перевірила організацію. */
+  verifiedAt: datetime('verified_at', { fsp: 3 }),
   createdAt: datetime('created_at', { fsp: 3 })
     .notNull()
     .default(sql`CURRENT_TIMESTAMP(3)`),
@@ -187,5 +189,29 @@ export const gameClubs = mysqlTable(
   (t) => [
     primaryKey({ columns: [t.gameId, t.partnerId] }),
     index('game_clubs_partner_idx').on(t.partnerId),
+  ],
+);
+
+/**
+ * Команда партнера (План 92): координатори, яких додав власник. Мають ті самі розділи, що й
+ * власник, крім керування командою; профіль і товари — лише з `can_edit_profile`.
+ */
+export const partnerMembers = mysqlTable(
+  'partner_members',
+  {
+    partnerId: bigint('partner_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    canEditProfile: boolean('can_edit_profile').notNull().default(false),
+    createdAt: datetime('created_at', { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.partnerId, t.userId] }),
+    index('partner_members_user_idx').on(t.userId),
   ],
 );

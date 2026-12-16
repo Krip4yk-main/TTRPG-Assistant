@@ -1,0 +1,222 @@
+<div class="nri-page partner-cabinet">
+  <header class="head">
+    <h1>{{ 'partnerCabinet.title' | translate }}</h1>
+    <p class="nri-muted">{{ 'partnerCabinet.intro' | translate }}</p>
+  </header>
+
+  @if (loadFailed()) {
+    <div class="nri-alert" role="alert">
+      <span>{{ 'partnerCabinet.loadError' | translate }}</span>
+      <button mat-stroked-button type="button" (click)="load()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (items(); as list) {
+    @for (p of list; track p.id) {
+      <article class="nri-card partner" [attr.data-partner]="p.id">
+        <div class="partner-head">
+          <nri-sponsor-logo class="logo" [src]="p.logoUrl" [name]="p.name" />
+          <div>
+            <h2>
+              {{ p.name }}
+              @if (p.verified) {
+                <span class="verified">{{ 'partners.verified' | translate }}</span>
+              }
+            </h2>
+            <p class="nri-muted role">
+              {{ 'partnerCabinet.roles.' + p.role | translate }}
+            </p>
+          </div>
+        </div>
+
+        <div class="notice-area" aria-live="polite">
+          @if (messages()[p.id]; as msg) {
+            <p
+              [class.nri-alert]="msg.kind === 'error'"
+              [class.nri-notice]="msg.kind === 'info'"
+              [attr.role]="msg.kind === 'error' ? 'alert' : null"
+            >
+              {{ msg.key | translate }}
+            </p>
+          }
+        </div>
+
+        @if (sections(p); as secs) {
+          @if (secs.length) {
+            <section class="block" [attr.aria-label]="'partnerCabinet.sectionsTitle' | translate">
+              <h3>{{ 'partnerCabinet.sectionsTitle' | translate }}</h3>
+              <p class="links">
+                @for (s of secs; track s.key) {
+                  <a mat-stroked-button class="section" [routerLink]="s.link">{{
+                    s.key | translate
+                  }}</a>
+                }
+              </p>
+            </section>
+          }
+        }
+
+        @if (p.canEditProfile) {
+          <form class="block profile" (ngSubmit)="saveProfile(p)">
+            <h3>{{ 'partnerCabinet.profile' | translate }}</h3>
+            <p class="nri-muted">{{ 'partnerCabinet.profileHint' | translate }}</p>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'partnerCabinet.fields.description' | translate }}</mat-label>
+              <textarea
+                matInput
+                rows="3"
+                maxlength="300"
+                class="description"
+                [name]="'description' + p.id"
+                [(ngModel)]="profiles[p.id]!.description"
+              ></textarea>
+            </mat-form-field>
+            <div class="row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'partnerCabinet.fields.city' | translate }}</mat-label>
+                <input
+                  matInput
+                  maxlength="80"
+                  [name]="'city' + p.id"
+                  [(ngModel)]="profiles[p.id]!.city"
+                />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'partnerCabinet.fields.websiteUrl' | translate }}</mat-label>
+                <input
+                  matInput
+                  type="url"
+                  maxlength="512"
+                  [name]="'website' + p.id"
+                  [(ngModel)]="profiles[p.id]!.websiteUrl"
+                />
+              </mat-form-field>
+            </div>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'partnerCabinet.fields.logoUrl' | translate }}</mat-label>
+              <input
+                matInput
+                type="url"
+                maxlength="512"
+                [name]="'logo' + p.id"
+                [(ngModel)]="profiles[p.id]!.logoUrl"
+              />
+              <mat-hint>{{ 'partnerCabinet.fields.logoHint' | translate }}</mat-hint>
+            </mat-form-field>
+            <p>
+              <button mat-flat-button type="submit" class="save-profile" [disabled]="busy()">
+                {{ 'common.save' | translate }}
+              </button>
+            </p>
+          </form>
+        }
+
+        @if (showItems(p)) {
+          <section class="block items" [attr.aria-label]="'partnerCabinet.items' | translate">
+            <h3>{{ 'partnerCabinet.items' | translate }}</h3>
+            <ul class="list">
+              @for (i of p.items; track i.id) {
+                <li class="item" [attr.data-item]="i.id">
+                  <span>{{ i.name }}</span>
+                  @if (!i.inStock) {
+                    <span class="nri-muted">{{
+                      'admin.partners.items.outOfStock' | translate
+                    }}</span>
+                  }
+                  <span class="nri-muted">{{
+                    'admin.partners.items.clicks' | translate: { n: i.clicks30 }
+                  }}</span>
+                  <button mat-button type="button" class="edit-item" (click)="editItem(p, i)">
+                    {{ 'admin.partners.items.edit' | translate }}
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    class="delete-item"
+                    [disabled]="busy()"
+                    (click)="deleteItem(p, i.id)"
+                  >
+                    {{ 'admin.partners.items.delete' | translate }}
+                  </button>
+                </li>
+              }
+            </ul>
+            <p>
+              <button mat-stroked-button type="button" class="add-item" (click)="editItem(p)">
+                {{ 'partnerCabinet.addItem' | translate }}
+              </button>
+            </p>
+          </section>
+        }
+
+        @if (p.role === 'owner') {
+          <section class="block team" [attr.aria-label]="'partnerCabinet.team' | translate">
+            <h3>{{ 'partnerCabinet.team' | translate }}</h3>
+            <p class="nri-muted">{{ 'partnerCabinet.teamHint' | translate }}</p>
+            <ul class="list">
+              @for (m of p.team; track m.publicId) {
+                <li class="item member" [attr.data-member]="m.publicId">
+                  <a [routerLink]="['/users', m.publicId]">{{ m.nickname ?? m.publicId }}</a>
+                  <mat-checkbox
+                    class="rights"
+                    [checked]="m.canEditProfile"
+                    [disabled]="busy()"
+                    (change)="setRights(p, m.publicId, $event.checked)"
+                    >{{ 'partnerCabinet.canEditProfile' | translate }}</mat-checkbox
+                  >
+                  <button
+                    mat-button
+                    type="button"
+                    class="remove-member"
+                    [disabled]="busy()"
+                    (click)="removeMember(p, m.publicId)"
+                  >
+                    {{ 'partnerCabinet.remove' | translate }}
+                  </button>
+                </li>
+              } @empty {
+                <li class="nri-muted">{{ 'partnerCabinet.teamEmpty' | translate }}</li>
+              }
+            </ul>
+            <form class="row add-member" (ngSubmit)="addMember(p)">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'partnerCabinet.fields.handle' | translate }}</mat-label>
+                <input
+                  matInput
+                  maxlength="64"
+                  required
+                  class="handle"
+                  [name]="'handle' + p.id"
+                  [(ngModel)]="newMember[p.id]!.handle"
+                />
+              </mat-form-field>
+              <mat-checkbox
+                [name]="'rights' + p.id"
+                [(ngModel)]="newMember[p.id]!.canEditProfile"
+                >{{ 'partnerCabinet.canEditProfile' | translate }}</mat-checkbox
+              >
+              <button
+                mat-stroked-button
+                type="submit"
+                class="add-member-button"
+                [disabled]="busy()"
+              >
+                {{ 'partnerCabinet.addMember' | translate }}
+              </button>
+            </form>
+          </section>
+        } @else if (me(); as m) {
+          <p>
+            <button mat-stroked-button type="button" class="leave" (click)="leave(p, m.publicId)">
+              {{ 'partnerCabinet.leave' | translate }}
+            </button>
+          </p>
+        }
+      </article>
+    } @empty {
+      <p class="nri-muted">{{ 'partnerCabinet.empty' | translate }}</p>
+    }
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</div>

@@ -88,6 +88,8 @@ describe('notification contracts', () => {
       // Конвенти (План 91).
       'convention.promoted',
       'convention.cancelled',
+      // Кабінет партнера (План 92): з сервісу кабінету.
+      'partner.profile_updated',
     ];
     for (const t of NOTIFICATION_TYPES) {
       if (!notFromEvents.includes(t) && !t.startsWith('rating.')) expect(EVENT_TYPES).toContain(t);

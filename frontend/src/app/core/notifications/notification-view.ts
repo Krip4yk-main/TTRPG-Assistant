@@ -317,6 +317,10 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
       view.reason = { code: null, text: p.reason };
     }
     view.icon = 'storefront';
+  } else if (n.type === 'partner.profile_updated') {
+    // Кабінет партнера (План 92): назва партнера — у місці назви гри.
+    view.game = p.partnerName || null;
+    view.icon = 'storefront';
   } else if (n.type === 'convention.promoted' || n.type === 'convention.cancelled') {
     // Конвенти (План 91): слот — у місці назви гри, назва конвенту — у `until`.
     view.until = p.partnerName || null;

@@ -9,6 +9,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -95,6 +96,7 @@ const text = (value: string, max: number, required = false) =>
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatCheckboxModule,
     TranslatePipe,
     SponsorLogo,
   ],
@@ -137,6 +139,7 @@ export class PartnerDialog {
     contact: text(this.p?.contact ?? '', PARTNER_CONTACT_MAX),
     note: text(this.p?.note ?? '', PARTNER_NOTE_MAX),
     owner: text(this.p?.owner?.nickname ?? this.p?.owner?.publicId ?? '', 64),
+    verified: new FormControl(this.p?.verified ?? false, { nonNullable: true }),
   });
   protected readonly c = this.form.controls;
 
@@ -232,10 +235,14 @@ export class PartnerDialog {
     };
     const owner = this.c.owner.value.trim() || null;
     const current = this.p;
+    // «Перевірений» (План 92) — лише в наявного партнера (після перевірки документів).
     if (!current) return this.api.createPartner({ ...v, owner });
     const patch: Record<string, unknown> = {};
     for (const key of Object.keys(v) as (keyof typeof v)[]) {
       if (v[key] !== current[key]) patch[key] = v[key];
+    }
+    if (this.c.verified.value !== (current.verified ?? false)) {
+      patch['verified'] = this.c.verified.value;
     }
     // Власник (План 84): шлемо, лише якщо змінився (нікнейм чи публічний id).
     const was = current.owner;

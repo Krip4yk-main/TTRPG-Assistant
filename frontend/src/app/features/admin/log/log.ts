@@ -46,6 +46,7 @@ const KNOWN_ACTIONS = new Set([
   'partner_items.update',
   'partner_items.delete',
   'poster.publish',
+  'partners.self_update',
   'account.ban_wipe',
   'text_alert.false_alarm',
   'text_alert.handled',
