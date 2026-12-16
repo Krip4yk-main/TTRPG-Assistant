@@ -119,6 +119,8 @@ describe('materialization on publish', () => {
       // Сесії з публікації створив сам майстер — для нього не «нові».
       seen: 'seen',
       xCard: false,
+      // Автоматика (План 80) типово ввімкнена: час автозавершення — кінець + 30 хв.
+      autoFinishAt: new Date(Date.parse(first.startsAt) + 270 * 60_000).toISOString(),
     } satisfies SessionDto);
     await call('get', `/api/games/${gameId}/sessions`, gm.cookie);
     expect(await rows(gameId)).toHaveLength(4);

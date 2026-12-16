@@ -119,6 +119,25 @@ export const rescheduleSessionInputSchema = z
   .strict();
 export type RescheduleSessionInput = z.input<typeof rescheduleSessionInputSchema>;
 
+/** Найдовша сесія, хвилин (як у формі гри). */
+export const SESSION_DURATION_MAX = 720;
+
+/**
+ * Тіло `POST /api/sessions/:id/extend`: продовжити сесію, що йде, на стільки хвилин (крок 30) —
+ * разом зсувається й автозавершення. Разом сесія — не довша за `SESSION_DURATION_MAX`.
+ */
+export const extendSessionInputSchema = z
+  .object({
+    minutes: z
+      .number()
+      .int()
+      .min(30)
+      .max(SESSION_DURATION_MAX - 30)
+      .multipleOf(30),
+  })
+  .strict();
+export type ExtendSessionInput = z.input<typeof extendSessionInputSchema>;
+
 /** Причини автоскасування (`cancelReason` — код, а не текст майстра). */
 export const SYSTEM_CANCEL_REASONS = [
   'game_finished',
@@ -235,6 +254,11 @@ export interface SessionDto {
   autoDone?: true;
   /** Сесію додав майстер як минулу, зіграну поза сайтом (План 81); інакше поля немає. */
   historyOnly?: true;
+  /**
+   * Запланована сесія з точним часом у грі з автоматикою (План 80): коли її буде позначено
+   * проведеною (якщо прийде хоч хтось із гравців); інакше поля немає.
+   */
+  autoFinishAt?: string;
 }
 
 /** Раніші сесії гри: новіші першими; `nextCursor` — для `?cursor=`, `null` — кінець. */

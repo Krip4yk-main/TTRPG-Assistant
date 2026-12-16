@@ -35,7 +35,7 @@ import {
   type Loaded,
 } from '../games/games.service.js';
 import { toCardView, type Viewer } from '../games/games.visibility.js';
-import { toSessionDto } from '../sessions/sessions.service.js';
+import { autoSinceOf, toSessionDto } from '../sessions/sessions.service.js';
 import { xCardFor } from '../sessions/x-card.js';
 import { seenFor } from '../views/views.service.js';
 
@@ -129,6 +129,8 @@ async function upcomingSessions(
       seen.get(s.id) ?? 'new',
       { myRsvp: rsvp, rsvpSummary: null },
       xCardFor(g, userId),
+      false,
+      autoSinceOf(g),
     ),
     game: {
       id: g.id,

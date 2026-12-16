@@ -12,6 +12,7 @@ import { SUPPORT_PAGE_URL } from '../../../core/support/support';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { SocketService } from '../../../core/realtime/socket.service';
 import { formatDateTime, formatWindow } from '../../../core/i18n/dates';
+import { ExtendSessionDialog } from '../session-actions/extend-session-dialog';
 import { FinishSessionDialog, PIN_FIRST } from '../finish-session-dialog/finish-session-dialog';
 import { PinTimeDialog } from '../../scheduling/pin-time-dialog/pin-time-dialog';
 import { RescheduleDialog } from '../session-actions/reschedule-dialog';
@@ -523,7 +524,7 @@ describe('SessionsList', () => {
       const forgotten: SessionDto = { ...e2, status: 'scheduled', doneAt: null };
       await open(true, [forgotten, done]);
       document.body.append(el);
-      expect(buttons(22)).toEqual(['finish', 'reschedule', 'cancel']);
+      expect(buttons(22)).toEqual(['finish', 'extend', 'reschedule', 'cancel']);
       dialogOpen.mockReturnValueOnce({ afterClosed: () => of(e2) });
       row(22)!.querySelector<HTMLButtonElement>('button[data-action="finish"]')!.click();
       await settle();
@@ -679,7 +680,7 @@ describe('SessionsList', () => {
 
   it('the GM can finish only sessions that already started', async () => {
     await create(true);
-    expect(buttons(2)).toEqual(['finish', 'reschedule', 'cancel']);
+    expect(buttons(2)).toEqual(['finish', 'extend', 'reschedule', 'cancel']);
     // Ранги: головна — залита, другорядні — обведені, небезпечна — текстова кольору небезпеки.
     const ranks = [...row(2)!.querySelectorAll<HTMLElement>('button[data-action]')].map((b) => [
       b.dataset['rank'],
@@ -687,6 +688,7 @@ describe('SessionsList', () => {
     ]);
     expect(ranks).toEqual([
       ['primary', false],
+      ['secondary', false],
       ['secondary', false],
       ['danger', true],
     ]);
@@ -707,6 +709,34 @@ describe('SessionsList', () => {
     fixture.componentRef.setInput('oneshot', true);
     await settle();
     expect(buttons(3)).toEqual(['alternatives', 'reschedule']);
+  });
+
+  it('«Продовжити» (План 80): лише майстер і точний час; підпис часу автозавершення', async () => {
+    const auto: SessionDto = { ...started, autoFinishAt: '2026-11-20T20:30:00.000Z' };
+    const approx: SessionDto = { ...started, id: 9, startWindowMinutes: 120 };
+    await create(true, true, [done, auto, upcoming, approx]);
+    expect(buttons(9)).not.toContain('extend');
+    expect(row(2)!.querySelector('.auto-finish')!.textContent).toContain('sessions.autoFinishAt');
+    expect(row(3)!.querySelector('.auto-finish')).toBeNull();
+    expect(row(9)!.querySelector('.auto-finish')).toBeNull();
+
+    const longer = { ...auto, durationMinutes: 240 };
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of(longer) });
+    row(2)!.querySelector<HTMLButtonElement>('button[data-action="extend"]')!.click();
+    await settle();
+    expect(dialogOpen).toHaveBeenCalledWith(
+      ExtendSessionDialog,
+      expect.objectContaining({ data: expect.objectContaining({ session: auto }) }),
+    );
+    http.expectOne('/api/games/3/sessions').flush([done, longer, upcoming, approx]);
+    await settle();
+    await settle();
+    await vi.waitFor(() => expect(el.textContent).toContain('sessions.done.extend'));
+
+    fixture.componentRef.setInput('coGm', true);
+    fixture.componentRef.setInput('isGm', false);
+    await settle();
+    expect(buttons(2)).toEqual([]);
   });
 
   describe('«Підтримати» під списком (План 71)', () => {
@@ -875,7 +905,7 @@ describe('SessionsList', () => {
 
     it('«Скасувати гру» replaces «Скасувати сесію» and asks the page, not the session dialog', async () => {
       await create(true, true, all, false, false, {}, true);
-      expect(buttons(2)).toEqual(['finish', 'reschedule', 'cancelGame']);
+      expect(buttons(2)).toEqual(['finish', 'extend', 'reschedule', 'cancelGame']);
       expect(buttons(3)).toEqual(['alternatives', 'reschedule', 'cancelGame']);
       const asked = vi.fn();
       fixture.componentInstance.cancelGame.subscribe(asked);
@@ -1001,7 +1031,7 @@ describe('SessionsList', () => {
       await settle();
       expect(row(3)!.closest('.past')).not.toBeNull();
       expect(row(3)!.querySelector('.status')!.textContent).toContain('sessions.status.awaiting');
-      expect(buttons(3)).toEqual(['finish', 'reschedule', 'cancel']);
+      expect(buttons(3)).toEqual(['finish', 'extend', 'reschedule', 'cancel']);
     });
 
     it('stops the clock when destroyed', async () => {

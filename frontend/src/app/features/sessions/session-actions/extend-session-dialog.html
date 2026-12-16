@@ -1,0 +1,41 @@
+<h2 mat-dialog-title>{{ 'sessions.extend.title' | translate: { when: data.when } }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content class="content">
+    @if (options.length === 0) {
+      <p class="nri-alert" role="alert">{{ 'sessions.extend.max' | translate }}</p>
+    } @else {
+      <p>{{ 'sessions.extend.intro' | translate }}</p>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'sessions.extend.by' | translate }}</mat-label>
+        <mat-select formControlName="minutes">
+          @for (m of options; track m) {
+            <mat-option [value]="m">{{
+              'games.form.hours' | translate: { h: label(m) }
+            }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <p class="ends" aria-live="polite">
+        <span>{{ 'sessions.extend.endsAt' | translate: { time: endsAt() } }}</span>
+        @if (autoAt(); as auto) {
+          <span class="nri-muted">{{ 'sessions.extend.autoAt' | translate: { time: auto } }}</span>
+        }
+      </p>
+    }
+    <div aria-live="assertive">
+      @if (error(); as key) {
+        <p class="nri-alert" role="alert">{{ key | translate }}</p>
+      }
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" (click)="cancel()">
+      {{ 'sessions.extend.keep' | translate }}
+    </button>
+    @if (options.length > 0) {
+      <button mat-flat-button type="submit" cdkFocusInitial [disabled]="submitting()">
+        {{ 'sessions.extend.submit' | translate }}
+      </button>
+    }
+  </mat-dialog-actions>
+</form>

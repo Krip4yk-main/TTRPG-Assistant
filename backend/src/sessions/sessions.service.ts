@@ -15,13 +15,16 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import {
+  autoFinishTime,
   cancelSessionInputSchema,
+  extendSessionInputSchema,
   earlierSessionsCursor,
   earlierSessionsQuerySchema,
   finishSessionInputSchema,
   rescheduleSessionInputSchema,
   sessionSummaryInputSchema,
   summaryExcerpt,
+  SESSION_DURATION_MAX,
   SESSIONS_UNFINISHED_MAX,
   type EarlierSessionsDto,
   type SeenState,
@@ -77,7 +80,14 @@ export function toSessionDto(
   rsvp: RsvpView = NO_RSVP,
   xCard = false,
   isGm = false,
+  autoSince: Date | null = null,
 ): SessionDto {
+  // Як у `runAutoProgress`: точний час, сесія після ввімкнення автоматики.
+  const auto =
+    s.status === 'scheduled' &&
+    s.startWindowMinutes === null &&
+    autoSince !== null &&
+    s.startsAt >= autoSince;
   return {
     id: s.id,
     gameId: s.gameId,
@@ -97,8 +107,17 @@ export function toSessionDto(
     xCard,
     ...(isGm && s.status === 'done' && s.autoDone ? { autoDone: true as const } : {}),
     ...(s.historyOnly ? { historyOnly: true as const } : {}),
+    ...(auto ? { autoFinishAt: autoFinishTime(s.startsAt, s.durationMinutes).toISOString() } : {}),
   };
 }
+
+/** Автоматика гри, якщо вона діє: гра набирає чи йде й не «мертва». */
+export const autoSinceOf = (
+  g: Pick<GameRow, 'status' | 'autoProgressSince' | 'deadAt'>,
+): Date | null =>
+  (g.status === 'recruiting' || g.status === 'started') && g.deadAt === null
+    ? g.autoProgressSince
+    : null;
 
 const isRunning = (g: GameRow): boolean => g.status === 'recruiting' || g.status === 'started';
 
@@ -161,7 +180,14 @@ async function viewerDtos(
     const state = seen.get(r.id) ?? 'new';
     // Сесія, що була до вступу, для нового учасника не «нова».
     const old = state === 'new' && joinedAt !== null && r.startsAt < joinedAt;
-    return toSessionDto(r, old ? 'seen' : state, rsvpOf(views, r.id), xCard, g.gmUserId === userId);
+    return toSessionDto(
+      r,
+      old ? 'seen' : state,
+      rsvpOf(views, r.id),
+      xCard,
+      g.gmUserId === userId,
+      autoSinceOf(g),
+    );
   });
 }
 
@@ -360,7 +386,14 @@ export async function reload(
   sessionId: number,
 ): Promise<SessionDto> {
   const [r] = await deps.db
-    .select({ s: gameSessions, gmUserId: games.gmUserId, safetyTools: games.safetyTools })
+    .select({
+      s: gameSessions,
+      gmUserId: games.gmUserId,
+      safetyTools: games.safetyTools,
+      status: games.status,
+      autoProgressSince: games.autoProgressSince,
+      deadAt: games.deadAt,
+    })
     .from(gameSessions)
     .innerJoin(games, eq(games.id, gameSessions.gameId))
     .where(eq(gameSessions.id, sessionId));
@@ -375,6 +408,7 @@ export async function reload(
     rsvpOf(views, sessionId),
     xCardFor(r, userId),
     r.gmUserId === userId,
+    autoSinceOf(r),
   );
 }
 
@@ -601,6 +635,36 @@ export async function cancelSession(
     entityType: 'session',
     entityId: sessionId,
     payload: { gameId: g.id, reason: input.reason },
+  });
+  await afterGmSessionChange(deps, userId, g.id, sessionId);
+  return reload(deps, userId, sessionId);
+}
+
+/**
+ * «Продовжити сесію» (лише майстер): сесія, що вже почалась і ще не завершена, триває довше на
+ * `minutes` (крок 30 хв) — разом зсувається й автозавершення (План 80). Точний час обов'язковий
+ * (з вікном — 409 `SESSION_TIME_APPROXIMATE`); ще не почалась — 409 `SESSION_NOT_STARTED`;
+ * довше за `SESSION_DURATION_MAX` — 409 `SESSION_TOO_LONG`. Як і завершення, можна й на паузі
+ * кампейну, якщо сесія почалась до неї. Учасників не сповіщає — лише оновлює їхні списки.
+ */
+export async function extendSession(
+  deps: AppDeps,
+  userId: number,
+  sessionId: number,
+  body: unknown,
+): Promise<SessionDto> {
+  const { minutes } = extendSessionInputSchema.parse(body);
+  const g = await loadForGm(deps, userId, sessionId);
+  const now = new Date();
+  await deps.db.transaction(async (tx) => {
+    const { session } = await lockScheduled(tx, g.id, sessionId, { startedOnPause: now });
+    if (session.startWindowMinutes !== null) {
+      throw new AppError(409, 'SESSION_TIME_APPROXIMATE', { sessionId });
+    }
+    if (session.startsAt > now) throw new AppError(409, 'SESSION_NOT_STARTED');
+    const durationMinutes = session.durationMinutes + minutes;
+    if (durationMinutes > SESSION_DURATION_MAX) throw new AppError(409, 'SESSION_TOO_LONG');
+    await tx.update(gameSessions).set({ durationMinutes }).where(eq(gameSessions.id, sessionId));
   });
   await afterGmSessionChange(deps, userId, g.id, sessionId);
   return reload(deps, userId, sessionId);

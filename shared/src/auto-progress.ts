@@ -4,8 +4,14 @@ import type { NotificationType } from './contracts/notifications.js';
  * Автопочаток і автозавершення гри (План 80). Гра з увімкненою автоматикою починається в час
  * першої сесії; кожна сесія стає проведеною через `AUTO_FINISH_DELAY_MS` після запланованого
  * кінця, а ваншот разом із нею й завершується. Модуль і кампанію закриває лише майстер.
+ * Майстер може продовжити сесію, що йде (`POST /api/sessions/:id/extend`), — тоді й автозавершення
+ * зсувається.
  */
-export const AUTO_FINISH_DELAY_MS = 60 * 60_000;
+export const AUTO_FINISH_DELAY_MS = 30 * 60_000;
+
+/** Коли автоматика позначить сесію проведеною: запланований кінець + `AUTO_FINISH_DELAY_MS`. */
+export const autoFinishTime = (startsAt: Date | string, durationMinutes: number): Date =>
+  new Date(new Date(startsAt).getTime() + durationMinutes * 60_000 + AUTO_FINISH_DELAY_MS);
 /** Давніші сесії автоматика не чіпає (сервер довго не працював): їх відмічає майстер. */
 export const AUTO_PROGRESS_LATE_MS = 7 * 86_400_000;
 /**

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { AUTO_SETTLE_MS } from '@nri/shared';
+import { AUTO_SETTLE_MS, autoFinishTime } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import {
   authIdentities,
@@ -120,14 +120,74 @@ describe('автопочаток і автозавершення (План 80)',
     expect(await typesOf(gm.id)).toEqual(['game.auto_started']);
   });
 
-  it('ще не час: до початку — нічого; до кінця + 1 год — не завершується', async () => {
+  it('ще не час: до початку — нічого; до кінця + 30 хв — не завершується, після — так', async () => {
     const { id } = await setup(at(HOUR));
     expect((await run()).started).toEqual([]);
-    await db
-      .update(gameSessions)
-      .set({ startsAt: at(-4.5 * HOUR) })
-      .where(eq(gameSessions.gameId, id));
+    const startAt = async (ms: number) =>
+      db
+        .update(gameSessions)
+        .set({ startsAt: at(ms) })
+        .where(eq(gameSessions.gameId, id));
+    await startAt(-4.25 * HOUR);
     expect(await run()).toMatchObject({ started: [id], finished: [] });
+    await startAt(-4.5 * HOUR - 60_000);
+    expect(await run()).toMatchObject({ finished: [id] });
+  });
+
+  it('майстер продовжує сесію — автозавершення зсувається; час видно в списку сесій', async () => {
+    const { gm, id, sessionId, people } = await setup(at(-4.75 * HOUR), { kind: 'campaign' });
+    const list = async (cookie: string) =>
+      (await h.call('get', `/api/games/${id}/sessions`, cookie)).body as {
+        id: number;
+        autoFinishAt?: string;
+      }[];
+    const due = (await list(people[0]!.cookie)).find((s) => s.id === sessionId)!;
+    expect(due.autoFinishAt).toBe(autoFinishTime(at(-4.75 * HOUR), 240).toISOString());
+
+    const ext = await h.call('post', `/api/sessions/${sessionId}/extend`, gm.cookie, {
+      minutes: 60,
+    });
+    expect(ext.status).toBe(200);
+    expect(ext.body).toMatchObject({ durationMinutes: 300 });
+    expect(ext.body.autoFinishAt).toBe(autoFinishTime(at(-4.75 * HOUR), 300).toISOString());
+    expect(await run()).toEqual({ started: [id], finished: [], sessions: [] });
+    expect(await sessionOf(sessionId)).toMatchObject({ status: 'scheduled', durationMinutes: 300 });
+  });
+
+  it('продовжити: лише майстер, крок 30 хв, разом не довше 12 год', async () => {
+    const { gm, sessionId, people } = await setup(at(-HOUR), { kind: 'campaign' });
+    const ext = (cookie: string, minutes: number) =>
+      h.call('post', `/api/sessions/${sessionId}/extend`, cookie, { minutes });
+    expect((await ext(people[0]!.cookie, 30)).status).toBe(403);
+    expect((await ext(gm.cookie, 45)).status).toBe(400);
+    expect(await ext(gm.cookie, 510)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'SESSION_TOO_LONG' } },
+    });
+    expect((await ext(gm.cookie, 480)).body).toMatchObject({ durationMinutes: 720 });
+  });
+
+  it('сесію, що ще не почалась, продовжити не можна', async () => {
+    const future = await setup(at(HOUR), { kind: 'campaign' });
+    const early = await h.call(
+      'post',
+      `/api/sessions/${future.sessionId}/extend`,
+      future.gm.cookie,
+      {
+        minutes: 30,
+      },
+    );
+    expect(early).toMatchObject({ status: 409, body: { error: { code: 'SESSION_NOT_STARTED' } } });
+  });
+
+  it('без автоматики поля часу автозавершення немає', async () => {
+    const { gm, id, sessionId } = await setup(at(-HOUR), { kind: 'campaign' });
+    await db.update(games).set({ autoProgressSince: null }).where(eq(games.id, id));
+    const list = (await h.call('get', `/api/games/${id}/sessions`, gm.cookie)).body as {
+      id: number;
+      autoFinishAt?: string;
+    }[];
+    expect(list.find((s) => s.id === sessionId)).not.toHaveProperty('autoFinishAt');
   });
 
   it('ваншот завершується цілком: присутність без «Не зможу», оцінки відкрито', async () => {

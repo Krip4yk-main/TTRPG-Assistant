@@ -125,6 +125,12 @@
         </span>
       }
     </div>
+    @if (autoFinishLabel(s); as auto) {
+      <p class="auto-finish nri-muted">
+        <mat-icon aria-hidden="true">schedule</mat-icon>
+        {{ 'sessions.autoFinishAt' | translate: { time: auto } }}
+      </p>
+    }
     @if (s.status === 'cancelled' && s.cancelReason) {
       <p class="reason">
         <span class="label">{{ 'sessions.cancelReason' | translate }}:</span>

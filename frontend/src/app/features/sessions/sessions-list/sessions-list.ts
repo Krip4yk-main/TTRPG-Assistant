@@ -73,6 +73,11 @@ import {
 import { openSessionAlternatives } from '../../scheduling/session-alternatives-dialog/open-session-alternatives';
 import { openPinTime } from '../../scheduling/pin-time-dialog/open-pin-time';
 import { formatHours } from '../../../core/i18n/duration';
+import {
+  ExtendSessionDialog,
+  type ExtendSessionDialogData,
+} from '../session-actions/extend-session-dialog';
+import { momentAfter } from '../session-actions/moment-after';
 import { RANK_APPEARANCE, byRank, type ActionRank } from '../../../shared/action-rank';
 
 /** Дія майстра над сесією; `pin` — «Уточнити час» сесії з приблизним часом. */
@@ -85,7 +90,8 @@ export type SessionAction =
   | 'finish'
   | 'confirmAuto'
   | 'edit'
-  | 'notHeld';
+  | 'notHeld'
+  | 'extend';
 
 /** Додану вручну минулу сесію прибрано: рядка більше немає. */
 const REMOVED = 'removed' as const;
@@ -668,13 +674,16 @@ export class SessionsList {
     const list: SessionAction[] = onPause
       ? ['finish']
       : started
-        ? ['reschedule', 'cancel', 'finish']
+        ? // «Продовжити» — лише сесії з точним часом (з вікном спершу уточнюють час).
+          s.startWindowMinutes === null
+          ? ['extend', 'reschedule', 'cancel', 'finish']
+          : ['reschedule', 'cancel', 'finish']
         : ['alternatives', 'reschedule', 'cancel'];
     const withPin = s.startWindowMinutes !== null ? ['pin' as const, ...list] : list;
     // Ваншот: замість скасування сесії — скасування всієї гри (лише майстер, як і завершення).
     const ids = withPin
       .map((id) => (id === 'cancel' && this.oneshot() ? 'cancelGame' : id))
-      .filter((id) => !coGm || (id !== 'finish' && id !== 'cancelGame'));
+      .filter((id) => !coGm || (id !== 'finish' && id !== 'cancelGame' && id !== 'extend'));
     const primary = ids.includes('pin') ? 'pin' : ids.includes('finish') ? 'finish' : null;
     return byRank(
       ids.map((id) => ({
@@ -701,6 +710,15 @@ export class SessionsList {
         : 'sessions.status.unfinished';
     }
     return `sessions.status.${s.status}`;
+  }
+
+  /**
+   * Підпис до «Очікує завершення»: коли автоматика позначить сесію проведеною (той самий день —
+   * лише час); `null` — сесія ще не почалась, автоматика її не веде чи завершити її вже не можна.
+   */
+  protected autoFinishLabel(s: SessionDto): string | null {
+    if (!s.autoFinishAt || this.statusKey(s) !== 'sessions.status.awaiting') return null;
+    return momentAfter(s.autoFinishAt, s.startsAt, this.viewerZone());
   }
 
   /**
@@ -876,6 +894,14 @@ export class SessionsList {
         return this.dialog.open<CancelSessionDialog, CancelSessionDialogData, SessionDto>(
           CancelSessionDialog,
           { ...DIALOG_OPTIONS, data: { sessionId: s.id, when } },
+        );
+      case 'extend':
+        return this.dialog.open<ExtendSessionDialog, ExtendSessionDialogData, SessionDto>(
+          ExtendSessionDialog,
+          {
+            ...DIALOG_OPTIONS,
+            data: { session: s, when, viewerTimezone: this.viewerZone() },
+          },
         );
       case 'finish':
         return this.dialog.open<FinishSessionDialog, FinishSessionDialogData, FinishSessionResult>(

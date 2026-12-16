@@ -1,8 +1,8 @@
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne } from 'drizzle-orm';
 import {
-  AUTO_FINISH_DELAY_MS,
   AUTO_PROGRESS_LATE_MS,
   AUTO_UNATTENDED_MAX,
+  autoFinishTime,
   isSeriesKind,
   type NotificationParams,
   type NotificationType,
@@ -47,7 +47,7 @@ class Skip extends Error {}
 
 /** Заплановане завершення разом із запасом: гра могла затягнутись. */
 const finishAt = (s: Pick<SessionRow, 'startsAt' | 'durationMinutes'>): Date =>
-  new Date(s.startsAt.getTime() + s.durationMinutes * 60_000 + AUTO_FINISH_DELAY_MS);
+  autoFinishTime(s.startsAt, s.durationMinutes);
 
 /** Сесія, яку автоматика може вести: запланована, з точним часом, що вже настав. */
 const dueSession = (game: GameRow, now: Date) =>

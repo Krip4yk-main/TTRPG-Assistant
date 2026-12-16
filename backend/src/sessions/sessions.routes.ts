@@ -5,6 +5,7 @@ import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import {
   cancelSession,
+  extendSession,
   finishSession,
   listEarlierSessions,
   listGameSessions,
@@ -56,6 +57,7 @@ export function sessionsRouter(deps: AppDeps): Router {
     reschedule: rescheduleSession,
     cancel: cancelSession,
     finish: finishSession,
+    extend: extendSession,
   } as const;
   for (const [action, run] of Object.entries(actions)) {
     router.post(`/:id/${action}`, auth, requireActive, async (req, res) => {

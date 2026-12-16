@@ -4,6 +4,7 @@ import { map, type Observable } from 'rxjs';
 import {
   SESSIONS_EARLIER_HEADER,
   type CancelSessionInput,
+  type ExtendSessionInput,
   type EarlierSessionsDto,
   type FinishSessionInput,
   type PastSessionInput,
@@ -100,6 +101,11 @@ export class SessionsApi {
   /** X-Card: анонімний сигнал майстру під час сесії (лише активний учасник; 204). */
   xCard(id: number): Observable<void> {
     return this.http.post<void>(`/api/sessions/${id}/x-card`, {});
+  }
+
+  /** Продовжити сесію, що йде, на `minutes` (крок 30 хв); зсуває й автозавершення. */
+  extend(id: number, input: ExtendSessionInput): Observable<SessionDto> {
+    return this.http.post<SessionDto>(`/api/sessions/${id}/extend`, input);
   }
 
   /** Завершити сесію, що вже почалась: присутність кожного учасника + підсумок. */
