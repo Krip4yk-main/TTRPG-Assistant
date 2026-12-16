@@ -29,6 +29,7 @@ import { emitNotificationsNew } from '../notifications/notifications.service.js'
 import { evictSitemap } from '../seo/sitemap-cache.js';
 import { findUserByHandle, liveClubIds } from './clubs.service.js';
 import { loadAdminItems } from './partner-items.service.js';
+import { adminWidgetViews } from './widgets.service.js';
 
 /** Дата для строків співпраці — завжди за Києвом (так її вводить адміністрація). */
 export const PARTNERS_TZ = 'Europe/Kyiv';
@@ -303,13 +304,17 @@ export async function adminDtoById(db: Db | Tx, id: number, now: Date): Promise<
     .from(partnerships)
     .where(eq(partnerships.partnerId, id))
     .orderBy(asc(partnerships.startsOn), asc(partnerships.id));
-  return toAdminDto(
-    p,
-    ships,
-    todayKyiv(now),
-    await loadAdminItems(db, [id], now),
-    await ownersOf(db, [p]),
-  );
+  const views = await adminWidgetViews(db, [id], now);
+  return {
+    ...toAdminDto(
+      p,
+      ships,
+      todayKyiv(now),
+      await loadAdminItems(db, [id], now),
+      await ownersOf(db, [p]),
+    ),
+    widgetViews: views.get(id) ?? null,
+  };
 }
 
 /** `GET /api/admin/partners` (адмін+): усі партнери зі співпрацями, за назвою. */
@@ -339,7 +344,17 @@ export async function listAdminPartners(
     now,
   );
   const owners = await ownersOf(deps.db, rows);
-  return { items: rows.map((r) => toAdminDto(r, ships, today, items, owners)) };
+  const views = await adminWidgetViews(
+    deps.db,
+    rows.map((r) => r.id),
+    now,
+  );
+  return {
+    items: rows.map((r) => ({
+      ...toAdminDto(r, ships, today, items, owners),
+      widgetViews: views.get(r.id) ?? null,
+    })),
+  };
 }
 
 /** `POST /api/admin/partners` (адмін+). */

@@ -1,0 +1,77 @@
+:host {
+  display: block;
+}
+
+.club-widget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
+.intro {
+  max-width: 62ch;
+}
+
+.look,
+.code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  padding: var(--nri-space-md);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-md);
+
+  mat-form-field {
+    flex: 0 1 220px;
+  }
+}
+
+.accent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-sm);
+
+  input {
+    width: 48px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--nri-border);
+    border-radius: var(--nri-radius-sm);
+    background: none;
+    cursor: pointer;
+  }
+}
+
+.snippet {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--nri-space-sm);
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-sm);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs);
+}
+
+.preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+}

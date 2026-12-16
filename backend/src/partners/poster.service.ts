@@ -228,6 +228,17 @@ async function posterItems(
   return [...events, ...open].sort(byWhen);
 }
 
+/** Пункти афіші одного партнера на `days` днів наперед (віджет, План 89). */
+export async function partnerScheduleItems(
+  deps: Pick<AppDeps, 'db'>,
+  partnerId: number,
+  days: number,
+  now: Date = new Date(),
+): Promise<PosterItemDto[]> {
+  const items = await posterItems(deps, now, addDays(today(now), days - 1));
+  return items.filter((i) => i.partner.id === partnerId);
+}
+
 /** `GET /api/poster` (публічно): майбутні події партнерів і ігротеки клубів, за часом. */
 export async function publicPoster(
   deps: Pick<AppDeps, 'db'>,

@@ -56,6 +56,11 @@
                   }}</a>
                 </p>
               }
+              @if (p.widgetViews != null) {
+                <p class="nri-muted widget-views">
+                  {{ 'admin.partners.widgetViews' | translate: { n: p.widgetViews } }}
+                </p>
+              }
               @if (p.websiteUrl; as url) {
                 <p class="nri-muted website">
                   <a [href]="url" target="_blank" rel="noopener">{{ url }}</a>

@@ -41,6 +41,7 @@ describe('GET /api/public-config', () => {
       events: false,
       venues: false,
       poster: false,
+      widgets: false,
     });
   });
 
@@ -69,6 +70,7 @@ describe('GET /api/public-config', () => {
       events: false,
       venues: false,
       poster: false,
+      widgets: false,
     });
   });
 
@@ -131,6 +133,7 @@ describe('GET /api/public-config', () => {
       events: false,
       venues: false,
       poster: false,
+      widgets: false,
     });
   });
 
@@ -168,6 +171,7 @@ describe('GET /api/public-config', () => {
       'telegramOidc',
       'unlistedGames',
       'venues',
+      'widgets',
     ]);
     expect(Object.keys((res.body as { providers: object }).providers).sort()).toEqual([
       'discord',

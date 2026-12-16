@@ -29,7 +29,7 @@
         @for (c of owned(); track c.club.id) {
           <article class="nri-card club" [attr.data-club]="c.club.id">
             <h3 class="club-name">{{ c.club.name }}</h3>
-            @if (venuesOn() || eventsOn() || posterOn()) {
+            @if (venuesOn() || eventsOn() || posterOn() || widgetsOn()) {
               <p class="club-tools">
                 @if (venuesOn()) {
                   <a
@@ -53,6 +53,14 @@
                     class="club-poster"
                     [routerLink]="['/my-clubs', c.club.id, 'poster']"
                     >{{ 'clubPoster.title' | translate }}</a
+                  >
+                }
+                @if (widgetsOn()) {
+                  <a
+                    mat-stroked-button
+                    class="club-widget"
+                    [routerLink]="['/my-clubs', c.club.id, 'widget']"
+                    >{{ 'clubWidget.title' | translate }}</a
                   >
                 }
               </p>

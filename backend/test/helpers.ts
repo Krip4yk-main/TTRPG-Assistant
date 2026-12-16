@@ -85,6 +85,8 @@ const TABLES = [
   'venue_quiet_windows',
   'partner_events',
   'poster_posts',
+  'partner_widgets',
+  'partner_widget_views',
   'game_venues',
   'venues',
   'club_event_signups',

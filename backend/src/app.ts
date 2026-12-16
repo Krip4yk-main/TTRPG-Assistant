@@ -33,6 +33,8 @@ import {
   clubEventsRouter,
   venuesRouter,
   posterRouter,
+  widgetOwnerRouter,
+  widgetPublicRouter,
   partnerItemGoRouter,
   publicPartnersRouter,
   shopKitRouter,
@@ -167,12 +169,16 @@ export function createApp(deps: AppDeps): express.Express {
       poster: await getLiveTypes(deps)
         .then((t) => t.includes('poster'))
         .catch(() => false),
+      widgets: await getLiveTypes(deps)
+        .then((t) => t.includes('widget'))
+        .catch(() => false),
     })),
   );
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.
   app.use(publicSponsorsRouter(deps, limits.general));
   app.use(publicPartnersRouter(deps, limits.general));
   app.use(partnerItemGoRouter(deps, limits.general));
+  app.use(widgetPublicRouter(deps, limits.general));
   // Поза /api: без сесії, CSRF-cookie та загального rate limiter (лише GET — тіло не потрібне).
   app.use(seoRootRouter(deps));
   // Картинка прев'ю гри: так само без cookie/CSRF/сесії (кешується), загальний ліміт.
@@ -280,6 +286,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api', clubEventsRouter(deps));
   app.use('/api', venuesRouter(deps));
   app.use('/api', posterRouter(deps));
+  app.use('/api', widgetOwnerRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
   app.use('/api/admin/users', adminAchievementsRouter(deps));

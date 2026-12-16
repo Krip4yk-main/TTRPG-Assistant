@@ -1,0 +1,98 @@
+<div class="nri-page club-widget">
+  <p class="back">
+    <a routerLink="/my-clubs">{{ 'clubEvents.back' | translate }}</a>
+  </p>
+  <h1>{{ 'clubWidget.title' | translate }}</h1>
+
+  @if (notFound()) {
+    <p class="nri-alert" role="alert">{{ 'clubEvents.notFound' | translate }}</p>
+  } @else if (loadFailed()) {
+    <div class="nri-alert load-error" role="alert">
+      <span>{{ 'clubWidget.loadError' | translate }}</span>
+      <button mat-stroked-button type="button" (click)="load()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (data(); as d) {
+    <p class="nri-muted intro">{{ 'clubWidget.intro' | translate }}</p>
+    @if (!d.live) {
+      <p class="nri-notice not-live">{{ 'clubWidget.notLive' | translate }}</p>
+    }
+
+    <div class="notice-area" aria-live="polite">
+      @if (message(); as msg) {
+        <p
+          [class.nri-alert]="msg.kind === 'error'"
+          [class.nri-notice]="msg.kind === 'info'"
+          [attr.role]="msg.kind === 'error' ? 'alert' : null"
+        >
+          {{ msg.key | translate }}
+        </p>
+      }
+    </div>
+
+    @if (d.live) {
+      <form class="nri-card look" (ngSubmit)="save()">
+        <h2>{{ 'clubWidget.look' | translate }}</h2>
+        <div class="row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'clubWidget.theme' | translate }}</mat-label>
+            <mat-select name="theme" class="theme" [(ngModel)]="form.theme">
+              <mat-option value="light">{{ 'clubWidget.themes.light' | translate }}</mat-option>
+              <mat-option value="dark">{{ 'clubWidget.themes.dark' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <label class="accent">
+            <span>{{ 'clubWidget.accent' | translate }}</span>
+            <input type="color" name="accent" class="accent-input" [(ngModel)]="form.accent" />
+          </label>
+        </div>
+        <p>
+          <button mat-flat-button type="submit" class="save" [disabled]="busy()">
+            {{ (d.widget ? 'clubWidget.save' : 'clubWidget.create') | translate }}
+          </button>
+        </p>
+      </form>
+    }
+
+    @if (d.widget) {
+      <section class="nri-card code" aria-labelledby="code-title">
+        <h2 id="code-title">{{ 'clubWidget.code' | translate }}</h2>
+        <p class="nri-muted">{{ 'clubWidget.codeHint' | translate }}</p>
+        <textarea
+          class="snippet"
+          readonly
+          rows="3"
+          [attr.aria-label]="'clubWidget.code' | translate"
+          [value]="snippet()"
+        ></textarea>
+        <div class="actions">
+          <button mat-stroked-button type="button" class="copy" (click)="copy()">
+            {{ 'clubWidget.copy' | translate }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            class="rotate"
+            [disabled]="busy()"
+            (click)="rotate()"
+          >
+            {{ 'clubWidget.rotate' | translate }}
+          </button>
+        </div>
+        <p class="views">
+          {{ 'clubWidget.views' | translate: { week: d.views.last7, month: d.views.last30 } }}
+        </p>
+      </section>
+
+      @if (d.live) {
+        <section class="preview-wrap" aria-labelledby="preview-title">
+          <h2 id="preview-title">{{ 'clubWidget.preview' | translate }}</h2>
+          <div class="preview" #preview></div>
+        </section>
+      }
+    }
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</div>

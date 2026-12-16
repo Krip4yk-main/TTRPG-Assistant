@@ -39,6 +39,7 @@ export class MyClubs {
   protected readonly venuesOn = inject(PublicConfigStore).venues;
   protected readonly eventsOn = inject(PublicConfigStore).events;
   protected readonly posterOn = inject(PublicConfigStore).poster;
+  protected readonly widgetsOn = inject(PublicConfigStore).widgets;
 
   protected readonly owned = signal<OwnedClubDto[] | null>(null);
   protected readonly memberships = signal<ClubMembershipDto[] | null>(null);

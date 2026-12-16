@@ -26,6 +26,7 @@ import {
   publicPoster,
   requestPosterPost,
 } from './poster.service.js';
+import { getOwnerWidget, publicWidget, rotateWidgetKey, saveWidget } from './widgets.service.js';
 import {
   addEventTable,
   cancelSignup,
@@ -385,6 +386,53 @@ export function posterRouter(deps: AppDeps): Router {
   });
   router.post('/admin/poster-post', ...admin, async (req, res) => {
     res.json(await requestPosterPost(deps, req.user!.userId));
+  });
+  return router;
+}
+
+/**
+ * Публічні дані віджета (План 89): з будь-якого сайту (CORS `*`, без cookie), до CSRF і сесії.
+ * Кеш 5 хв; покази — число за день, без жодного ідентифікатора того, хто дивиться.
+ */
+export function widgetPublicRouter(deps: AppDeps, limiter: RequestHandler): Router {
+  const router = Router();
+  router.options('/api/widget/:key', (_req, res) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Methods', 'GET');
+    res.set('Access-Control-Max-Age', '86400');
+    res.status(204).end();
+  });
+  router.get('/api/widget/:key', limiter, async (req, res) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.set('X-Robots-Tag', 'noindex');
+    const ua = req.get('user-agent') ?? '';
+    const count = req.method === 'GET' && !CLICK_ROBOT.test(ua) && req.query.preview === undefined;
+    const dto = await publicWidget(deps, String(req.params.key), count);
+    if (!dto) {
+      res.set('Cache-Control', 'no-store');
+      res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      return;
+    }
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json(dto);
+  });
+  return router;
+}
+
+/** Віджет для власника партнера (План 89), монтується на `/api` після сесії. */
+export function widgetOwnerRouter(deps: AppDeps): Router {
+  const router = Router();
+  const auth = [requireAuth(deps), requireActive];
+  const idOf = (req: { params: { id?: string } }) => numericId(req.params.id);
+  router.get('/clubs/:id/widget', ...auth, async (req, res) => {
+    res.json(await getOwnerWidget(deps, req.user!.userId, idOf(req)));
+  });
+  router.put('/clubs/:id/widget', ...auth, async (req, res) => {
+    res.json(await saveWidget(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.post('/clubs/:id/widget/key', ...auth, async (req, res) => {
+    res.json(await rotateWidgetKey(deps, req.user!.userId, idOf(req)));
   });
   return router;
 }

@@ -239,6 +239,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/clubs/poster/club-poster').then((m) => m.ClubPoster),
   },
   {
+    // Віджет розкладу партнера для власника (План 89).
+    path: 'my-clubs/:id/widget',
+    canActivate: [activeGuard],
+    title: 'titles.clubWidget',
+    loadComponent: () => import('./features/clubs/widget/club-widget').then((m) => m.ClubWidget),
+  },
+  {
     path: 'my-requests',
     canActivate: [activeGuard],
     title: 'titles.myRequests',
