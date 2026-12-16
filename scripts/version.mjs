@@ -53,17 +53,29 @@ export function countPatch(root, base) {
     if (git('rev-parse', '--is-shallow-repository') !== 'false') return null;
     // Тека — корінь репозиторію, а не щось усередині чужого.
     if (git('rev-parse', '--show-prefix') !== '') return null;
-    const counts = git('rev-list', '--full-history', 'HEAD', '--', 'VERSION')
-      .split('\n')
-      .filter(Boolean)
-      .filter((commit) => {
-        try {
-          return git('show', `${commit}:VERSION`) === base;
-        } catch {
-          return false; // коміт, що видалив VERSION
-        }
-      })
-      .map((commit) => Number(git('rev-list', '--count', `${commit}..HEAD`)));
+    // Уміст VERSION у кожному коміті, що його змінював, — одним викликом git (раніше — `git show`
+    // на кожен коміт історії, що на Windows уже займало секунди). Файл — один рядок, тож доданий
+    // рядок у різниці коміту і є його VERSION; коміт, що видалив файл, рядка не додає.
+    const log = git(
+      'log',
+      '--full-history',
+      '--format=commit %H',
+      '-p',
+      '--unified=0',
+      'HEAD',
+      '--',
+      'VERSION',
+    );
+    const matches = [];
+    let commit = null;
+    for (const line of log.split('\n')) {
+      if (line.startsWith('commit ')) commit = line.slice(7).trim();
+      else if (commit && line.startsWith('+') && !line.startsWith('+++')) {
+        if (line.slice(1).trim() === base) matches.push(commit);
+        commit = null;
+      }
+    }
+    const counts = matches.map((c) => Number(git('rev-list', '--count', `${c}..HEAD`)));
     return counts.length ? Math.max(...counts) : null;
   } catch {
     return null;
