@@ -105,6 +105,11 @@
         </mat-form-field>
       </div>
 
+      <!-- Ігри клубу (План 84): посилання «Ігри клубу» з картки партнера чи сторінки гри. -->
+      @if (filters().clubId; as clubId) {
+        <nri-club-filter [clubId]="clubId" (cleared)="clearClub()" />
+      }
+
       <div aria-live="polite">
         @if (gmsGone(); as gone) {
           <p class="nri-notice gms-gone">

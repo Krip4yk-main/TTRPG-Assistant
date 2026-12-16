@@ -494,6 +494,8 @@ export interface GameCardDto {
   gmRating: number | null;
   /** Рейтинг — «від постійних гравців» (`PublishedRatingDto.regulars`). */
   gmRegulars?: true;
+  /** Основний клуб гри (План 84), якщо позначка видима. */
+  club?: { id: number; name: string };
 }
 
 /** Картка «Мої ігри» (`GET /api/games/mine`, лише майстру): склад і нові заявки. */
@@ -605,6 +607,8 @@ export interface GameChannelPostDto {
 /** Повна гра — для майстра й учасників (`game_members`). */
 export interface GameDto extends Omit<GameInput, 'systemId'> {
   id: number;
+  /** Клуби гри (План 84), лише видимі; немає — без клубу. */
+  clubs?: { main: { id: number; name: string } | null; partners: { id: number; name: string }[] };
   system: GameSystemRefDto | null;
   gm: GameGmDto;
   timezone: string;
@@ -778,6 +782,8 @@ export const searchFiltersSchema = z
     hasSafetyTools: z.boolean().optional(),
     /** «Для новачків»: досвід «для новачків» або майстер «Радий новачкам» (не «для досвідчених»). */
     newcomers: z.boolean().optional(),
+    /** Лише ігри цього клубу (основного чи партнерського, План 84). */
+    clubId: z.number().int().positive().optional(),
     /** Лише ігри цих майстрів. */
     gmPublicIds: gmIdList.optional(),
     /** Без ігор цих майстрів (без блокування). */

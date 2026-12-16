@@ -22,10 +22,11 @@ export type PartnerKind = (typeof PARTNER_KINDS)[number];
 
 /**
  * Типи співпраці: `listing` — картка на сторінці «Партнери» (План 82); `shop_kit` — товари
- * крамниці в блоці «Що потрібно для гри» на сторінці гри (План 83). Кожен наступний B2B-план
+ * крамниці в блоці «Що потрібно для гри» на сторінці гри (План 83); `club` — позначка клубу на
+ * іграх його майстрів (План 84). Кожен наступний B2B-план
  * додає свій тип сюди.
  */
-export const PARTNERSHIP_TYPES = ['listing', 'shop_kit'] as const;
+export const PARTNERSHIP_TYPES = ['listing', 'shop_kit', 'club'] as const;
 export type PartnershipType = (typeof PARTNERSHIP_TYPES)[number];
 
 export const PARTNERSHIP_STATUSES = ['draft', 'active', 'paused', 'ended'] as const;
@@ -51,6 +52,8 @@ export interface PartnerDto {
   description: string;
   logoUrl: string | null;
   websiteUrl: string | null;
+  /** Клуб із живою співпрацею `club` (План 84): на сторінці — «Ігри клубу». */
+  club?: true;
 }
 
 /** Співпраця в адмінці; `live` — показується на сайті просто зараз. */
@@ -84,6 +87,8 @@ export interface AdminPartnerDto extends PartnerDto {
   note: string;
   partnerships: AdminPartnershipDto[];
   items: AdminPartnerItemDto[];
+  /** Власник клубу на сайті (План 84); `null` — не призначено. */
+  owner: { publicId: string; nickname: string | null } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -98,6 +103,8 @@ const contact = z.string().trim().max(PARTNER_CONTACT_MAX);
 const note = z.string().trim().max(PARTNER_NOTE_MAX);
 const terms = z.string().trim().max(PARTNERSHIP_TERMS_MAX);
 const endsOn = z.preprocess(emptyToNull, isoDate.nullable());
+/** Власник клубу: нікнейм або публічний id; порожньо — без власника. */
+const owner = z.preprocess(emptyToNull, z.string().trim().min(1).max(64).nullable());
 
 /** `POST /api/admin/partners`. */
 export const adminPartnerCreateSchema = z
@@ -110,6 +117,7 @@ export const adminPartnerCreateSchema = z
     websiteUrl: optionalUrl.default(null),
     contact: contact.default(''),
     note: note.default(''),
+    owner: owner.default(null),
   })
   .strict();
 export type AdminPartnerCreateInput = z.input<typeof adminPartnerCreateSchema>;
@@ -125,6 +133,7 @@ export const adminPartnerPatchSchema = z
     websiteUrl: optionalUrl.optional(),
     contact: contact.optional(),
     note: note.optional(),
+    owner: owner.optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'empty patch' });
@@ -227,3 +236,76 @@ export interface ShopKitDto {
 
 /** `PUT /api/games/:id/shop-kit`. */
 export const shopKitVisibilitySchema = z.object({ hidden: z.boolean() }).strict();
+
+// ---- План 84: клуби ----
+
+/** Скільки партнерських клубів (крім основного) може мати гра. */
+export const GAME_PARTNER_CLUBS_MAX = 5;
+export const CLUB_GM_STATUSES = ['invited', 'accepted', 'declined'] as const;
+export type ClubGmStatus = (typeof CLUB_GM_STATUSES)[number];
+
+/** Клуб коротко: для карток, сторінки гри, вибору у формі. */
+export interface ClubRefDto {
+  id: number;
+  name: string;
+}
+
+/** Людина в списку клубу. */
+export interface ClubPersonDto {
+  publicId: string;
+  nickname: string | null;
+  avatarUrl: string | null;
+}
+
+/** `GET /api/clubs/mine` — клуб, яким людина володіє, з майстрами. */
+export interface OwnedClubDto {
+  club: ClubRefDto & { city: string | null; logoUrl: string | null };
+  /** Жива співпраця `club`: позначки видно на сайті. */
+  live: boolean;
+  gms: { gm: ClubPersonDto; status: ClubGmStatus; invitedAt: string }[];
+}
+
+/** `GET /api/clubs/memberships` — запрошення й клуби, де людина майстер. */
+export interface ClubMembershipDto {
+  club: ClubRefDto & { city: string | null; logoUrl: string | null };
+  owner: ClubPersonDto | null;
+  status: Exclude<ClubGmStatus, 'declined'>;
+  live: boolean;
+}
+
+/** `POST /api/clubs/:id/gms`. */
+export const clubInviteSchema = z.object({ nickname: z.string().trim().min(1).max(64) }).strict();
+
+/** `PUT /api/games/:id/clubs`: основний клуб (`null` — поза клубом) і партнерські. */
+export const gameClubsInputSchema = z
+  .object({
+    mainId: z.number().int().positive().nullable(),
+    partnerIds: z
+      .array(z.number().int().positive())
+      .max(GAME_PARTNER_CLUBS_MAX)
+      .transform((ids) => [...new Set(ids)]),
+  })
+  .strict()
+  .refine((v) => v.mainId !== null || v.partnerIds.length === 0, {
+    message: 'partner clubs need a main club',
+    path: ['partnerIds'],
+  })
+  .refine((v) => v.mainId === null || !v.partnerIds.includes(v.mainId), {
+    message: 'main club cannot also be a partner club',
+    path: ['partnerIds'],
+  });
+export type GameClubsInput = z.input<typeof gameClubsInputSchema>;
+
+/** `GET /api/games/:id/clubs` (майстер) і `GET /api/clubs/options`: що обрано й з чого обирати. */
+export interface GameClubsDto {
+  mainId: number | null;
+  partnerIds: number[];
+  /** Клуби, де майстер підтверджений і співпраця жива; обрані раніше — теж (щоб не загубились). */
+  options: ClubRefDto[];
+}
+
+/** Клуби гри для показу (лише видимі за правилами Плану 84). */
+export interface GameClubsViewDto {
+  main: ClubRefDto | null;
+  partners: ClubRefDto[];
+}

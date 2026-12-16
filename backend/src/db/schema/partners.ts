@@ -11,8 +11,10 @@ import {
   primaryKey,
   varchar,
 } from 'drizzle-orm/mysql-core';
-import type { PartnerItemKind, PartnerKind, PartnershipStatus } from '@nri/shared';
+import type { ClubGmStatus, PartnerItemKind, PartnerKind, PartnershipStatus } from '@nri/shared';
 import { gameSystems } from './catalog.js';
+import { games } from './games.js';
+import { users } from './users.js';
 
 // drizzle-kit не вміє вантажити ESM-пакет @nri/shared: значення — тут, збіг — через `satisfies`.
 const KINDS = [
@@ -24,6 +26,7 @@ const KINDS = [
   'other',
 ] as const satisfies PartnerKind[];
 const STATUSES = ['draft', 'active', 'paused', 'ended'] as const satisfies PartnershipStatus[];
+const CLUB_GM_STATUSES = ['invited', 'accepted', 'declined'] as const satisfies ClubGmStatus[];
 const ITEM_KINDS = ['rulebook', 'dice', 'set', 'other'] as const satisfies PartnerItemKind[];
 
 /**
@@ -40,6 +43,11 @@ export const partners = mysqlTable('partners', {
   websiteUrl: varchar('website_url', { length: 512 }),
   contact: varchar('contact', { length: 300 }).notNull().default(''),
   note: varchar('note', { length: 2000 }).notNull().default(''),
+  /** Власник клубу на сайті (План 84): запрошує майстрів. Призначає адміністрація. */
+  ownerUserId: bigint('owner_user_id', { mode: 'number', unsigned: true }).references(
+    () => users.id,
+    { onDelete: 'set null' },
+  ),
   createdAt: datetime('created_at', { fsp: 3 })
     .notNull()
     .default(sql`CURRENT_TIMESTAMP(3)`),
@@ -135,4 +143,44 @@ export const partnerItemClicks = mysqlTable(
     clicks: int('clicks', { unsigned: true }).notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.itemId, t.day] })],
+);
+
+/** Майстри клубу (План 84): власник запрошує, майстер підтверджує або відхиляє. */
+export const clubGms = mysqlTable(
+  'club_gms',
+  {
+    partnerId: bigint('partner_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: mysqlEnum('status', CLUB_GM_STATUSES).notNull(),
+    invitedAt: datetime('invited_at', { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`),
+    respondedAt: datetime('responded_at', { fsp: 3 }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.partnerId, t.userId] }),
+    index('club_gms_user_idx').on(t.userId),
+  ],
+);
+
+/** Клуби гри (План 84): один основний (`main`) і кілька партнерських. */
+export const gameClubs = mysqlTable(
+  'game_clubs',
+  {
+    gameId: bigint('game_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    partnerId: bigint('partner_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    main: boolean('main').notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.partnerId] }),
+    index('game_clubs_partner_idx').on(t.partnerId),
+  ],
 );

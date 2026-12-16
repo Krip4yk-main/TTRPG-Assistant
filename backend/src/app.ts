@@ -29,6 +29,7 @@ import { adminCatalogRouter } from './catalog/catalog.admin.routes.js';
 import { adminSponsorsRouter, publicSponsorsRouter } from './sponsors/sponsors.routes.js';
 import {
   adminPartnersRouter,
+  clubsRouter,
   partnerItemGoRouter,
   publicPartnersRouter,
   shopKitRouter,
@@ -260,6 +261,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/admin/sponsors', adminSponsorsRouter(deps));
   app.use('/api/admin', adminPartnersRouter(deps));
   app.use('/api', shopKitRouter(deps));
+  app.use('/api', clubsRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
   app.use('/api/admin/users', adminAchievementsRouter(deps));

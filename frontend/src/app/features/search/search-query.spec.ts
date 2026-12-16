@@ -154,6 +154,19 @@ describe('search-query', () => {
     });
   });
 
+  describe('club filter (Plan 84)', () => {
+    it('reads ?club= as a positive id, writes it back and sends clubId', () => {
+      const f = parse({ club: '12' });
+      expect(f.clubId).toBe(12);
+      expect(toSearchParams(f)['club']).toBe(12);
+      expect(hasActiveFilters(f)).toBe(true);
+      expect(toSearchRequest(f, { mode: 'off' }, 'Europe/Kyiv').clubId).toBe(12);
+      for (const bad of ['0', '-1', 'abc', '1.5', ''])
+        expect(parse({ club: bad }).clubId).toBeUndefined();
+      expect(toSearchParams(parse({}))['club']).toBeNull();
+    });
+  });
+
   describe('date window', () => {
     const range = (dateFrom: string, dateTo: string) => ({ ...EMPTY_FILTERS, dateFrom, dateTo });
 

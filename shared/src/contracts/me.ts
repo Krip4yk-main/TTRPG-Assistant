@@ -68,6 +68,8 @@ export interface MeDto {
    * Немає поля — старий бекенд.
    */
   hasRequests?: boolean;
+  /** Людина володіє клубом або має клуб чи запрошення як майстер (План 84): «Мої клуби» в меню. */
+  clubs?: true;
 }
 
 /** `PATCH /api/me/default-view` → `MeDto`. */

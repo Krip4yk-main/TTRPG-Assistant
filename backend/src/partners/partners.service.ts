@@ -16,7 +16,7 @@ import {
 import type { AppDeps } from '../app.js';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
-import { partners, partnerships } from '../db/schema/index.js';
+import { partners, partnerships, users } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { assertImageUrl } from '../http/image-url.js';
 import { SafeFetchError, assertFetchableUrl } from '../http/safe-fetch.js';
@@ -27,6 +27,7 @@ import { assertCan } from '../moderation/permissions.js';
 import { actorRole } from '../moderation/sanctions.service.js';
 import { emitNotificationsNew } from '../notifications/notifications.service.js';
 import { evictSitemap } from '../seo/sitemap-cache.js';
+import { findUserByHandle, liveClubIds } from './clubs.service.js';
 import { loadAdminItems } from './partner-items.service.js';
 
 /** Дата для строків співпраці — завжди за Києвом (так її вводить адміністрація). */
@@ -71,8 +72,10 @@ const toAdminDto = (
   ships: PartnershipRow[],
   today: string,
   items: (AdminPartnerItemDto & { partnerId: number })[] = [],
+  owners: Map<number, { publicId: string; nickname: string | null }> = new Map(),
 ): AdminPartnerDto => ({
   ...toPublicDto(p),
+  owner: (p.ownerUserId && owners.get(p.ownerUserId)) || null,
   contact: p.contact,
   note: p.note,
   partnerships: ships.filter((s) => s.partnerId === p.id).map((s) => toPartnershipDto(s, today)),
@@ -93,6 +96,7 @@ const toAdminDto = (
 
 const partnerSnapshot = (p: PartnerRow) => ({
   name: p.name,
+  ownerUserId: p.ownerUserId,
   kind: p.kind,
   city: p.city,
   description: p.description,
@@ -164,7 +168,17 @@ async function loadListed(db: Db, today: string): Promise<{ items: PartnerDto[] 
     .innerJoin(partnerships, eq(partnerships.partnerId, partners.id))
     .where(liveWhere('listing', today))
     .orderBy(asc(partners.name), asc(partners.id));
-  return { items: rows.map((r) => toPublicDto(r.p)) };
+  const clubs = await liveClubIds(
+    db,
+    new Date(`${today}T12:00:00Z`),
+    rows.map((r) => r.p.id),
+  );
+  return {
+    items: rows.map((r) => ({
+      ...toPublicDto(r.p),
+      ...(clubs.has(r.p.id) ? { club: true as const } : {}),
+    })),
+  };
 }
 
 /** `GET /api/partners` (публічно): кеш у Redis на 5 хвилин, скидається змінами в адмінці. */
@@ -226,6 +240,28 @@ export async function invalidatePartners(
   await evictSitemap(deps);
 }
 
+/** Власник клубу (План 84) за нікнеймом чи публічним id; не знайдено → 400 біля поля. */
+async function ownerIdOf(db: Db | Tx, handle: string | null): Promise<number | null> {
+  if (handle === null) return null;
+  const user = await findUserByHandle(db, handle);
+  if (!user) throw new AppError(400, 'VALIDATION', { field: 'owner', reason: 'user_not_found' });
+  return user.id;
+}
+
+/** Власники партнерів для адмінки. */
+async function ownersOf(
+  db: Db | Tx,
+  rows: PartnerRow[],
+): Promise<Map<number, { publicId: string; nickname: string | null }>> {
+  const ids = [...new Set(rows.map((r) => r.ownerUserId).filter((x): x is number => !!x))];
+  if (ids.length === 0) return new Map();
+  const found = await db
+    .select({ id: users.id, publicId: users.publicId, nickname: users.nickname })
+    .from(users)
+    .where(inArray(users.id, ids));
+  return new Map(found.map((u) => [u.id, { publicId: u.publicId, nickname: u.nickname }]));
+}
+
 /** Роль — з БД (не з кешу сесії): зниження ролі діє одразу. */
 export async function assertEditor(db: Db | Tx, actorId: number): Promise<void> {
   assertCan(await actorRole(db, actorId), 'partners.edit');
@@ -267,7 +303,13 @@ export async function adminDtoById(db: Db | Tx, id: number, now: Date): Promise<
     .from(partnerships)
     .where(eq(partnerships.partnerId, id))
     .orderBy(asc(partnerships.startsOn), asc(partnerships.id));
-  return toAdminDto(p, ships, todayKyiv(now), await loadAdminItems(db, [id], now));
+  return toAdminDto(
+    p,
+    ships,
+    todayKyiv(now),
+    await loadAdminItems(db, [id], now),
+    await ownersOf(db, [p]),
+  );
 }
 
 /** `GET /api/admin/partners` (адмін+): усі партнери зі співпрацями, за назвою. */
@@ -296,7 +338,8 @@ export async function listAdminPartners(
     rows.map((r) => r.id),
     now,
   );
-  return { items: rows.map((r) => toAdminDto(r, ships, today, items)) };
+  const owners = await ownersOf(deps.db, rows);
+  return { items: rows.map((r) => toAdminDto(r, ships, today, items, owners)) };
 }
 
 /** `POST /api/admin/partners` (адмін+). */
@@ -313,7 +356,11 @@ export async function createPartner(
   if (input.logoUrl !== null) await assertImageUrl(deps, 'logoUrl', input.logoUrl);
   const id = await deps.db.transaction(async (tx) => {
     await assertEditor(tx, actorId);
-    const [res] = await tx.insert(partners).values(input).$returningId();
+    const { owner, ...fields } = input;
+    const [res] = await tx
+      .insert(partners)
+      .values({ ...fields, ownerUserId: await ownerIdOf(tx, owner) })
+      .$returningId();
     const created = await partnerById(tx, res!.id);
     await writeLog(tx, {
       actorId,
@@ -346,7 +393,14 @@ export async function patchPartner(
   await deps.db.transaction(async (tx) => {
     await assertEditor(tx, actorId);
     const prev = await partnerById(tx, id, true);
-    await tx.update(partners).set(patch).where(eq(partners.id, id));
+    const { owner, ...fields } = patch;
+    await tx
+      .update(partners)
+      .set({
+        ...fields,
+        ...(owner === undefined ? {} : { ownerUserId: await ownerIdOf(tx, owner) }),
+      })
+      .where(eq(partners.id, id));
     const next = await partnerById(tx, id);
     await writeLog(tx, {
       actorId,

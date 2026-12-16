@@ -33,6 +33,15 @@
                 <p class="description">{{ p.description }}</p>
               }
             </div>
+            @if (p.club) {
+              <a
+                mat-flat-button
+                class="club-games"
+                [routerLink]="'/games'"
+                [queryParams]="{ club: p.id }"
+                >{{ 'partners.clubGames' | translate }}</a
+              >
+            }
             @if (p.websiteUrl; as url) {
               <a
                 mat-stroked-button

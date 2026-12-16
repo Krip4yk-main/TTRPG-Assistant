@@ -18,6 +18,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
+import { clubSearchCondition, liveClubIds } from '../partners/clubs.service.js';
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
@@ -534,6 +535,7 @@ function hasDetailFilters(f: SearchFilters): boolean {
     f.hasSafetyTools ||
     f.newcomers ||
     f.gmPublicIds?.length ||
+    f.clubId !== undefined ||
     f.excludeGmPublicIds?.length ||
     f.calendar.mode !== 'off',
   );
@@ -669,6 +671,11 @@ export async function searchConditions(
       : Promise.resolve<ViewerBusy>({ busy: [], imported: false }),
   ]);
   const base = sqlFilters(deps, f, now);
+  // Ігри клубу (План 84): видимість позначки залежить від того, чи жива співпраця клубу.
+  if (f.clubId !== undefined) {
+    const live = (await liveClubIds(deps.db, now, [f.clubId])).has(f.clubId);
+    base.push(clubSearchCondition(f.clubId, live)!);
+  }
   if (strict || hasDetailFilters(f)) {
     const hide = hideRestricted(viewer, now);
     if (hide) base.push(hide);

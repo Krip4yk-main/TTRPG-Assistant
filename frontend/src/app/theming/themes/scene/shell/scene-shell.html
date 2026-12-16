@@ -163,6 +163,13 @@
           <mat-icon aria-hidden="true">eco</mat-icon>
           <span>{{ 'shell.newcomers' | translate }}</span>
         </a>
+        <!-- «Мої клуби» — власникам клубів і майстрам клубів чи з запрошенням (План 84). -->
+        @if (me.clubs) {
+          <a mat-menu-item routerLink="/my-clubs">
+            <mat-icon aria-hidden="true">groups</mat-icon>
+            <span>{{ 'clubs.title' | translate }}</span>
+          </a>
+        }
         <!-- «Мої звернення» — лише тим, хто щось подавав (План 63). -->
         @if (me.hasRequests) {
           <a mat-menu-item routerLink="/my-requests">

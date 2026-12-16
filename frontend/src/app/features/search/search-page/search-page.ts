@@ -41,6 +41,7 @@ import { viewerTimeZone } from '../../../core/i18n/dates';
 import { AvailabilityEditor } from '../../calendar/availability-editor/availability-editor';
 import { Slot } from '../../../theming/slot';
 import { GameCard } from '../game-card/game-card';
+import { ClubFilter } from '../club-filter/club-filter';
 import { FitViewport } from './fit-viewport.directive';
 import type {
   SavedSearchesDialog,
@@ -111,6 +112,7 @@ export const SPIN_MS = 800;
 @Component({
   selector: 'nri-search-page',
   imports: [
+    ClubFilter,
     FitViewport,
     MatButtonModule,
     MatFormFieldModule,
@@ -327,6 +329,11 @@ export class SearchPage {
     }
     this.gmsGone.set({ count, all: gmPublicIds.length === 0 });
     void this.navigate({ ...this.filters(), gmPublicIds, excludeGmPublicIds });
+  }
+
+  /** Прибрати фільтр «Ігри клубу» (План 84). */
+  protected clearClub(): void {
+    void this.navigate({ ...this.filters(), clubId: undefined });
   }
 
   protected onFiltersChanged(patch: Partial<SearchFilterState>): void {

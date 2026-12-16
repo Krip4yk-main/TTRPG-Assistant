@@ -122,6 +122,23 @@
                 {{ ' ' }}<nri-newcomers-badge />
               }
             </p>
+            <!-- Клуби гри (План 84): основний і партнерські, кожен — до пошуку ігор клубу. -->
+            @if (g.clubs; as clubs) {
+              <p class="clubs-line">
+                @if (clubs.main; as main) {
+                  {{ 'games.club.label' | translate }}:
+                  <a [routerLink]="'/games'" [queryParams]="{ club: main.id }">{{ main.name }}</a>
+                }
+                @if (clubs.partners.length) {
+                  {{ ' ' }}{{ 'games.club.partners' | translate }}:
+                  @for (p of clubs.partners; track p.id; let last = $last) {
+                    <a [routerLink]="'/games'" [queryParams]="{ club: p.id }">{{ p.name }}</a>{{
+                      last ? '' : ', '
+                    }}
+                  }
+                }
+              </p>
+            }
           </header>
 
           @if (g.blockedGm || g.blockedPlayer) {

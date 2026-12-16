@@ -210,6 +210,13 @@ export const routes: Routes = [
       import('./features/chronicle/chronicle-page/chronicle-page').then((m) => m.ChroniclePage),
   },
   {
+    // Клуби (План 84): власник клубу керує майстрами, майстер відповідає на запрошення.
+    path: 'my-clubs',
+    canActivate: [activeGuard],
+    title: 'titles.myClubs',
+    loadComponent: () => import('./features/clubs/my-clubs').then((m) => m.MyClubs),
+  },
+  {
     path: 'my-requests',
     canActivate: [activeGuard],
     title: 'titles.myRequests',

@@ -49,6 +49,9 @@ describe('renderNotification', () => {
     'year.recap',
     // Без гри: співпраця з партнером (План 82).
     'partnership.ending',
+    // Без гри: клуби (План 84).
+    'club.gm_invited',
+    'club.gm_answered',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 
@@ -56,6 +59,19 @@ describe('renderNotification', () => {
     const text = render('partnership.ending', { partnerName: 'Клуб', endsOn: '2026-12-31' }).text;
     expect(text).toContain('«Клуб»');
     expect(text).toContain('31.12.2026');
+  });
+
+  it('club invites and answers name the club and the person (Plan 84)', () => {
+    const actor = { publicId: 'abc', nickname: 'Олена' };
+    expect(render('club.gm_invited', { partnerName: 'Дракон', actor }).text).toContain(
+      'Олена запрошує вас майстром клубу «Дракон»',
+    );
+    expect(
+      render('club.gm_answered', { partnerName: 'Дракон', actor, accepted: true }).text,
+    ).toContain('Олена тепер майстер клубу «Дракон»');
+    expect(
+      render('club.gm_answered', { partnerName: 'Дракон', actor, accepted: false }).text,
+    ).toContain('відхиляє запрошення');
   });
 
   it('game.converted_to_campaign: campaign by default, module with gameKind', () => {

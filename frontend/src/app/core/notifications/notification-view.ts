@@ -35,6 +35,8 @@ export const ANONYMOUS_VARIANTS: readonly NotificationType[] = [
   'session.rsvp_declined',
   'game.new_member_briefing',
   'session.replacement_call',
+  'club.gm_invited',
+  'club.gm_answered',
 ];
 
 /** Жанри з власною подякою після завершення гри (`notifications.thanks.<slug>`). */
@@ -301,6 +303,13 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     view.game = p.partnerName || null;
     view.until = p.endsOn ? p.endsOn.split('-').reverse().join('.') : null;
     view.icon = 'handshake';
+  } else if (n.type === 'club.gm_invited' || n.type === 'club.gm_answered') {
+    // Клуби (План 84): назва клубу — у місці назви гри.
+    view.game = p.partnerName || null;
+    if (n.type === 'club.gm_answered' && p.accepted !== undefined && p.actor?.nickname) {
+      view.key = `notifications.club.gm_answered_${p.accepted ? 'accepted' : 'declined'}`;
+    }
+    view.icon = 'groups';
   } else if (n.type === 'report.guest') {
     view.icon = 'flag';
   } else if (n.type === 'game.dice_suspicious') {

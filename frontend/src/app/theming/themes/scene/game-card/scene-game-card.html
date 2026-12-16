@@ -109,6 +109,13 @@
         <dt>{{ 'scene.card.where' | translate }}</dt>
         <dd [nriTruncateTooltip]="where">{{ where }}</dd>
       </div>
+      <!-- Клуб гри (План 84). -->
+      @if (g.club; as club) {
+        <div class="club">
+          <dt>{{ 'games.club.label' | translate }}</dt>
+          <dd [nriTruncateTooltip]="club.name">{{ club.name }}</dd>
+        </div>
+      }
       @if (g.showSchedule) {
         <div>
           <dt>{{ 'search.card.slots' | translate }}</dt>

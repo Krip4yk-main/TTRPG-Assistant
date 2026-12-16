@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Meta } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { PartnerDto } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
@@ -16,7 +17,7 @@ import { SponsorLogo } from '../sponsors/sponsor-logo/sponsor-logo';
  */
 @Component({
   selector: 'nri-partners',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe, SponsorLogo, NotFound],
+  imports: [MatButtonModule, MatIconModule, RouterLink, TranslatePipe, SponsorLogo, NotFound],
   templateUrl: './partners.html',
   styleUrl: './partners.less',
   changeDetection: ChangeDetectionStrategy.OnPush,

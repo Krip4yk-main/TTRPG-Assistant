@@ -57,6 +57,35 @@ describe('notificationView', () => {
     expect(v.icon).toBe('handshake');
   });
 
+  it('club invites and answers: club name and accepted/declined text (Plan 84)', () => {
+    const invited = notificationView(
+      dto('club.gm_invited', { partnerName: 'Дракон', actor: { publicId: 'b', nickname: 'Іван' } }),
+      'UTC',
+    );
+    expect(invited.key).toBe('notifications.club.gm_invited');
+    expect(invited.game).toBe('Дракон');
+    expect(
+      notificationView(
+        dto('club.gm_answered', {
+          partnerName: 'Дракон',
+          accepted: true,
+          actor: { publicId: 'a', nickname: 'Олена' },
+        }),
+        'UTC',
+      ).key,
+    ).toBe('notifications.club.gm_answered_accepted');
+    expect(
+      notificationView(
+        dto('club.gm_answered', {
+          partnerName: 'Дракон',
+          accepted: false,
+          actor: { publicId: 'a', nickname: 'Олена' },
+        }),
+        'UTC',
+      ).key,
+    ).toBe('notifications.club.gm_answered_declined');
+  });
+
   it('game.converted_to_campaign: module variant only with gameKind: module', () => {
     expect(notificationView(dto('game.converted_to_campaign'), 'UTC').key).toBe(
       'notifications.game.converted_to_campaign',

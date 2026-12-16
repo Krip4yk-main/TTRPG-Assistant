@@ -121,7 +121,10 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * триває), `game.auto_finished` (ваншот) і `session.auto_done` (серія) з `sessionId` — для «Не
  * відбулася»; `game.auto_off` — автоматика вимкнулась: кілька сесій поспіль ніхто не озивався.
  * `partnership.ending` (План 82, не з подій, `moderation`) — адміну й власнику: співпраця з
- * партнером (`partnerName`) закінчується `endsOn`. Текст — `notifications.<type>`.
+ * партнером (`partnerName`) закінчується `endsOn`. Клуби (План 84, не з подій, `games`):
+ * `club.gm_invited` — майстру: власник клубу (`actor`) запрошує його майстром клубу
+ * `partnerName`; `club.gm_answered` — власнику: майстер (`actor`) прийняв (`accepted`) чи
+ * відхилив запрошення. Текст — `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
   'application.created',
@@ -195,6 +198,8 @@ export const NOTIFICATION_TYPES = [
   'session.auto_done',
   'game.auto_off',
   'partnership.ending',
+  'club.gm_invited',
+  'club.gm_answered',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -515,6 +520,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'report.guest') return '/admin/reports';
   if (type === 'game.dice_suspicious') return p.gameId ? `/games/${p.gameId}` : '/admin';
   if (type === 'partnership.ending') return '/admin/partners';
+  if (type === 'club.gm_invited' || type === 'club.gm_answered') return '/my-clubs';
   if (type === 'complaint.urgent') return p.guest ? '/admin/reports' : '/admin/complaints';
   // Санкції — сторінка «Обмеження акаунта» (фронтенд, Task 5).
   if (type === 'sanction.imposed' || type === 'sanction.lifted' || type === 'appeal.decided') {

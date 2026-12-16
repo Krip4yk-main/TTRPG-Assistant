@@ -21,6 +21,7 @@ describe('partner contracts', () => {
       websiteUrl: null,
       contact: '',
       note: '',
+      owner: null,
     });
   });
 

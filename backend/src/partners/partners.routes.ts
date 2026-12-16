@@ -6,6 +6,18 @@ import { resolveViewer } from '../games/games.service.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import { requireStaff } from '../moderation/permissions.js';
 import {
+  answerClubInvite,
+  clubOptions,
+  getGameClubs,
+  inviteClubGm,
+  leaveClub,
+  listMemberships,
+  listOwnedClubs,
+  publicClubName,
+  removeClubGm,
+  setGameClubs,
+} from './clubs.service.js';
+import {
   createPartnerItem,
   deletePartnerItem,
   followPartnerItem,
@@ -127,6 +139,52 @@ export function partnerItemGoRouter(deps: AppDeps, limiter: RequestHandler): Rou
     res.set('Cache-Control', 'no-store');
     res.set('X-Robots-Tag', 'noindex');
     res.redirect(302, url);
+  });
+  return router;
+}
+
+/**
+ * Клуби (План 84), монтується на `/api` після сесії: власник клубу керує майстрами, майстер
+ * відповідає на запрошення й обирає клуби для своїх ігор.
+ */
+export function clubsRouter(deps: AppDeps): Router {
+  const router = Router();
+  const auth = [requireAuth(deps), requireActive];
+  const idOf = (req: { params: { id?: string } }) => numericId(req.params.id);
+
+  router.get('/clubs/mine', ...auth, async (req, res) => {
+    res.json(await listOwnedClubs(deps, req.user!.userId));
+  });
+  router.post('/clubs/:id/gms', ...auth, async (req, res) => {
+    res.json(await inviteClubGm(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.delete('/clubs/:id/gms/:publicId', ...auth, async (req, res) => {
+    res.json(await removeClubGm(deps, req.user!.userId, idOf(req), String(req.params.publicId)));
+  });
+  router.get('/clubs/memberships', ...auth, async (req, res) => {
+    res.json(await listMemberships(deps, req.user!.userId));
+  });
+  router.post('/clubs/:id/accept', ...auth, async (req, res) => {
+    res.json(await answerClubInvite(deps, req.user!.userId, idOf(req), true));
+  });
+  router.post('/clubs/:id/decline', ...auth, async (req, res) => {
+    res.json(await answerClubInvite(deps, req.user!.userId, idOf(req), false));
+  });
+  router.delete('/clubs/:id/membership', ...auth, async (req, res) => {
+    res.json(await leaveClub(deps, req.user!.userId, idOf(req)));
+  });
+  router.get('/clubs/options', ...auth, async (req, res) => {
+    res.json(await clubOptions(deps, req.user!.userId));
+  });
+  // Після /clubs/mine|memberships|options: ті самі шляхи з іменем не мають сюди потрапити.
+  router.get('/clubs/:id', async (req, res) => {
+    res.json(await publicClubName(deps, idOf(req)));
+  });
+  router.get('/games/:id/clubs', ...auth, async (req, res) => {
+    res.json(await getGameClubs(deps, req.user!.userId, idOf(req)));
+  });
+  router.put('/games/:id/clubs', ...auth, async (req, res) => {
+    res.json(await setGameClubs(deps, req.user!.userId, idOf(req), req.body));
   });
   return router;
 }

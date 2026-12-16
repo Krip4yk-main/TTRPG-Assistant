@@ -48,6 +48,14 @@
               @if (p.description) {
                 <p class="description">{{ p.description }}</p>
               }
+              @if (p.owner; as owner) {
+                <p class="nri-muted owner">
+                  {{ 'admin.partners.ownerIs' | translate }}
+                  <a [routerLink]="['/users', owner.publicId]">{{
+                    owner.nickname ?? owner.publicId
+                  }}</a>
+                </p>
+              }
               @if (p.websiteUrl; as url) {
                 <p class="nri-muted website">
                   <a [href]="url" target="_blank" rel="noopener">{{ url }}</a>

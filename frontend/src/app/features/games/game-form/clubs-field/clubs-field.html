@@ -1,0 +1,35 @@
+@if (options().length > 0) {
+  <fieldset class="clubs">
+    <legend>{{ 'games.form.clubs.title' | translate }}</legend>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'games.form.clubs.main' | translate }}</mat-label>
+      <mat-select
+        class="main-club"
+        [ngModel]="mainId() ?? 0"
+        (ngModelChange)="setMain($event || null)"
+      >
+        <mat-option [value]="0">{{ 'games.form.clubs.none' | translate }}</mat-option>
+        @for (o of options(); track o.id) {
+          <mat-option [value]="o.id">{{ o.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (mainId() !== null && partnerOptions().length > 0) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'games.form.clubs.partners' | translate }}</mat-label>
+        <mat-select
+          class="partner-clubs"
+          multiple
+          [ngModel]="partnerIds()"
+          (ngModelChange)="setPartners($event)"
+        >
+          @for (o of partnerOptions(); track o.id) {
+            <mat-option [value]="o.id">{{ o.name }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>{{ 'games.form.clubs.partnersHint' | translate: { max } }}</mat-hint>
+      </mat-form-field>
+    }
+    <p class="nri-muted hint">{{ 'games.form.clubs.hint' | translate }}</p>
+  </fieldset>
+}

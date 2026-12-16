@@ -33,6 +33,9 @@
       }
       · {{ g.kindKey | translate }} · {{ g.languageKey | translate }}
     </p>
+    @if (g.club; as club) {
+      <p class="club">{{ 'games.club.line' | translate: { name: club.name } }}</p>
+    }
     @if (g.showSchedule) {
       <p>
         {{ 'search.card.next' | translate }}:

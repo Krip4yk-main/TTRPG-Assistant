@@ -126,6 +126,15 @@
       }
     </mat-form-field>
 
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.owner' | translate }}</mat-label>
+      <input matInput class="owner" formControlName="owner" autocomplete="off" maxlength="64" />
+      <mat-hint>{{ 'admin.partners.ownerHint' | translate }}</mat-hint>
+      @if (c.owner.getError('server'); as key) {
+        <mat-error>{{ key | translate }}</mat-error>
+      }
+    </mat-form-field>
+
     <fieldset class="private">
       <legend>{{ 'admin.partners.private' | translate }}</legend>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">

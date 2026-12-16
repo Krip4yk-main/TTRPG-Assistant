@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { loadVisibleClubs } from '../partners/clubs.service.js';
 import {
   and,
   asc,
@@ -140,6 +141,10 @@ export interface Loaded {
   gmRegulars: boolean;
   /** Ключ `sortAt`, якщо його просили. */
   sortAt?: Date | null;
+  /** Основний клуб гри, якщо позначка видима (План 84). */
+  club?: { id: number; name: string };
+  /** Усі видимі клуби гри (План 84). */
+  clubs?: { main: { id: number; name: string } | null; partners: { id: number; name: string }[] };
 }
 
 /** Зведення матеріалізованих сесій гри для `nextSessionAt`. */
@@ -218,6 +223,10 @@ export async function loadGames(
     rows.map((r) => r.row.id),
     new Date(),
   );
+  const clubs = await loadVisibleClubs(
+    db,
+    rows.map((r) => r.row.id),
+  );
   return rows.map((r) => ({
     row: r.row,
     gm: {
@@ -232,6 +241,8 @@ export async function loadGames(
     gmOverall: publishedOverall(r.gmOverall, r.gmUnits),
     gmRegulars: r.gmRegulars === true,
     ...(sortAt ? { sortAt: asDate(r.sortAt) } : {}),
+    ...(clubs.get(r.row.id)?.main ? { club: clubs.get(r.row.id)!.main! } : {}),
+    ...(clubs.get(r.row.id) ? { clubs: clubs.get(r.row.id)! } : {}),
   }));
 }
 
@@ -497,6 +508,7 @@ export function toCardDto(l: Loaded, now: Date = new Date()): GameCardDto {
     playStyles: r.playStyles,
     status: r.status,
     ...gmRatingOf(l),
+    ...(l.club ? { club: l.club } : {}),
   };
 }
 
@@ -1408,9 +1420,14 @@ export async function getGameView(deps: AppDeps, viewer: Viewer, id: number): Pr
   const shown = toGameView(dto, l.row.gmUserId, viewer, false, now);
   if (!shown) throw new AppError(404, 'NOT_FOUND');
   if (isRestrictedGame(shown)) return shown;
-  const welcome = (await gmWelcomesNewcomers(deps, l.row.gmUserId))
-    ? { gmWelcomesNewcomers: true as const }
-    : {};
+  const clubs = l.clubs;
+  const welcome = {
+    ...((await gmWelcomesNewcomers(deps, l.row.gmUserId))
+      ? { gmWelcomesNewcomers: true as const }
+      : {}),
+    // Клуби гри (План 84) — лише видимі.
+    ...(clubs ? { clubs } : {}),
+  };
   const base = { ...shown, ...welcome };
   // Стосунок (4 запити) — лише для автентифікованого глядача з повним видом.
   if (!viewer) return base;

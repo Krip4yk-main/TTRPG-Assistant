@@ -183,6 +183,12 @@ export function renderNotification(
     if (kind === 'appeal.decided' && params.accepted !== undefined) {
       key = params.accepted ? 'notify.appeal.decided_accepted' : 'notify.appeal.decided_rejected';
     }
+    // Клуби (План 84): відповідь майстра — прийняв чи відхилив.
+    if (kind === 'club.gm_answered') {
+      key = params.accepted
+        ? 'notify.club.gm_answered_accepted'
+        : 'notify.club.gm_answered_declined';
+    }
     // Відновлення кампейну з донабором — окремий текст.
     if (kind === 'game.resumed' && params.recruit === true) key = 'notify.game.resumed_recruit';
     // Автоматика почала серію з вільними місцями — набір триває (План 80).

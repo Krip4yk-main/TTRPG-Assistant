@@ -82,6 +82,8 @@ const TABLES = [
   'text_alerts',
   'saved_searches',
   'sponsors',
+  'game_clubs',
+  'club_gms',
   'partner_item_clicks',
   'partner_item_systems',
   'partner_items',

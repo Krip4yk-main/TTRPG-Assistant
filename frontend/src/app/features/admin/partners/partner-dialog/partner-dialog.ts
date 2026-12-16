@@ -37,9 +37,11 @@ export interface PartnerDialogData {
   partner?: AdminPartnerDto;
 }
 
-type TextField = 'name' | 'city' | 'description' | 'logoUrl' | 'websiteUrl' | 'contact' | 'note';
+type TextField =
+  'owner' | 'name' | 'city' | 'description' | 'logoUrl' | 'websiteUrl' | 'contact' | 'note';
 type Field = TextField | 'kind';
 const FIELDS: readonly Field[] = [
+  'owner',
   'name',
   'kind',
   'city',
@@ -134,6 +136,7 @@ export class PartnerDialog {
     }),
     contact: text(this.p?.contact ?? '', PARTNER_CONTACT_MAX),
     note: text(this.p?.note ?? '', PARTNER_NOTE_MAX),
+    owner: text(this.p?.owner?.nickname ?? this.p?.owner?.publicId ?? '', 64),
   });
   protected readonly c = this.form.controls;
 
@@ -198,6 +201,8 @@ export class PartnerDialog {
       this.error.set(
         d.reason === 'busy' ? 'admin.partners.errors.busy' : 'admin.partners.errors.rateLimited',
       );
+    } else if (code === 'VALIDATION' && d.field === 'owner') {
+      this.setFieldErrors({ owner: 'admin.partners.errors.ownerNotFound' });
     } else if (code === 'VALIDATION' && Array.isArray(details)) {
       const fields: Partial<Record<Field, string>> = {};
       for (const issue of details as { path?: unknown[] }[]) {
@@ -225,11 +230,17 @@ export class PartnerDialog {
       contact: this.c.contact.value.trim(),
       note: this.c.note.value.trim(),
     };
+    const owner = this.c.owner.value.trim() || null;
     const current = this.p;
-    if (!current) return this.api.createPartner(v);
+    if (!current) return this.api.createPartner({ ...v, owner });
     const patch: Record<string, unknown> = {};
     for (const key of Object.keys(v) as (keyof typeof v)[]) {
       if (v[key] !== current[key]) patch[key] = v[key];
+    }
+    // Власник (План 84): шлемо, лише якщо змінився (нікнейм чи публічний id).
+    const was = current.owner;
+    if (owner !== (was ? (was.nickname ?? was.publicId) : null) && owner !== was?.publicId) {
+      patch['owner'] = owner;
     }
     return Object.keys(patch).length
       ? this.api.updatePartner(current.id, patch as AdminPartnerPatchInput)

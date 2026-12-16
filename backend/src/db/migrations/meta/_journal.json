@@ -757,6 +757,13 @@
       "when": 1797410137966,
       "tag": "0107_shop_kit",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "5",
+      "when": 1797411825667,
+      "tag": "0108_clubs",
+      "breakpoints": true
     }
   ]
 }

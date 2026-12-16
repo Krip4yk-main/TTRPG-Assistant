@@ -73,6 +73,9 @@ describe('notification contracts', () => {
       'game.dice_suspicious',
       // Партнери (План 82): щоденна задача, адміну й власнику.
       'partnership.ending',
+      // Клуби (План 84): запрошення й відповідь, з сервісу клубів.
+      'club.gm_invited',
+      'club.gm_answered',
     ];
     for (const t of NOTIFICATION_TYPES) {
       if (!notFromEvents.includes(t) && !t.startsWith('rating.')) expect(EVENT_TYPES).toContain(t);

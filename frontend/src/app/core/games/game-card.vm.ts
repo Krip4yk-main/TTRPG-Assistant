@@ -69,6 +69,8 @@ export interface FullGameCardVm extends GameCardVmBase {
   genreKey: string | null;
   formatKey: string;
   city: string | null;
+  /** Основний клуб гри (План 84); `null` — без клубу. */
+  club: { id: number; name: string } | null;
   kindKey: string;
   languageKey: string;
   /** Найближча сесія й вільні місця мають сенс лише для гри, що набирає чи йде. */
@@ -197,6 +199,7 @@ export function toGameCardVm(
     genreKey: genre,
     formatKey,
     city: game.city,
+    club: game.club ?? null,
     kindKey,
     languageKey,
     showSchedule: game.status === 'recruiting' || game.status === 'started',

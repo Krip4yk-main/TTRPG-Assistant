@@ -12,7 +12,9 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
+import { GameClubsField } from './clubs-field/clubs-field';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   type AbstractControl,
@@ -298,6 +300,7 @@ function dateFromStored(x: unknown): Date | null | undefined {
 @Component({
   selector: 'nri-game-form',
   imports: [
+    GameClubsField,
     CityOptions,
     MatAutocompleteModule,
     SelectSearch,
@@ -373,6 +376,8 @@ export class GameForm {
     return g?.showInChannel === true && g.status !== 'draft';
   });
   protected readonly gameId = signal<number | null>(null);
+  /** Розділ «Клуб» (План 84); немає — майстер не в клубах. */
+  private readonly clubsField = viewChild(GameClubsField);
   protected readonly loadingGame = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -781,7 +786,19 @@ export class GameForm {
       // Значення вже на сервері — локальна копія більше не потрібна.
       this.discardStored();
       this.baseline = this.snapshotValues();
+      // Клуби гри (План 84) — окремим запитом, після того як гра вже має id. Збій клубів не
+      // скасовує збереження й публікацію: показуємо помилку й лишаємося у формі.
+      let clubsFailed = false;
+      try {
+        await this.clubsField()?.save(dto.id);
+      } catch {
+        clubsFailed = true;
+      }
       if (publish) await firstValueFrom(this.api.transition(dto.id, 'publish'));
+      if (clubsFailed) {
+        this.formError.set('games.form.clubs.saveError');
+        return;
+      }
       // Підозрілий текст збережено з попередженням — смуга покаже його на наступній сторінці.
       this.textAlerts.notifySaved();
       await this.router.navigateByUrl('/my-games');

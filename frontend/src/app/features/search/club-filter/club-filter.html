@@ -1,0 +1,11 @@
+<p class="nri-notice club-filter">
+  <span>{{
+    name()
+      ? ('search.club.only' | translate: { name: name() })
+      : ('search.club.onlyUnknown' | translate)
+  }}</span>
+  <button mat-button type="button" class="clear" (click)="cleared.emit()">
+    <mat-icon aria-hidden="true">close</mat-icon>
+    {{ 'search.club.clear' | translate }}
+  </button>
+</p>

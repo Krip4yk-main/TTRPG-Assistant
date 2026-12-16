@@ -43,6 +43,8 @@ import {
   userProfiles,
   userSettings,
   users,
+  clubGms,
+  partners,
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 
@@ -261,6 +263,17 @@ export async function exportMyData(
       })
       .from(gameMembers)
       .where(eq(gameMembers.userId, userId)),
+    // Клуби (План 84): де людина майстер, запрошена чи відхилила.
+    clubs: await db
+      .select({
+        club: partners.name,
+        status: clubGms.status,
+        invitedAt: clubGms.invitedAt,
+        respondedAt: clubGms.respondedAt,
+      })
+      .from(clubGms)
+      .innerJoin(partners, eq(partners.id, clubGms.partnerId))
+      .where(eq(clubGms.userId, userId)),
     applications: await db
       .select({
         id: gameApplications.id,

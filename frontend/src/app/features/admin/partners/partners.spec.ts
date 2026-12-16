@@ -29,6 +29,7 @@ const club: AdminPartnerDto = {
   description: 'Ігри щосуботи.',
   logoUrl: null,
   websiteUrl: 'https://club.example/',
+  owner: { publicId: 'own1', nickname: 'Власник' },
   contact: 'tg @club',
   note: 'Домовлялись у грудні',
   partnerships: [liveShip],
@@ -53,6 +54,7 @@ const shop: AdminPartnerDto = {
   description: '',
   logoUrl: null,
   websiteUrl: null,
+  owner: null,
   contact: '',
   note: '',
   partnerships: [],
@@ -131,6 +133,7 @@ describe('AdminPartners', () => {
     expect(text).toContain('Львів');
     expect(text).toContain('tg @club');
     expect(text).toContain('Домовлялись у грудні');
+    expect(card(1).querySelector('.owner a')!.getAttribute('href')).toBe('/users/own1');
     expect(text).toContain('admin.partners.ships.types.listing');
     expect(text).toContain('admin.partners.ships.statuses.active');
     expect(text).toContain('admin.partners.ships.live');

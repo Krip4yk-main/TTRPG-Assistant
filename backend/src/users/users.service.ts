@@ -81,6 +81,7 @@ import { syncChannelPost } from '../telegram-channel/channel.service.js';
 import { avatarOptions, recomputeAvatar } from './avatar.js';
 import { applyLimitsConsent, legalState, recordRegistration } from './legal.service.js';
 import { hasRequests } from './my-requests.service.js';
+import { hasClubs } from '../partners/clubs.service.js';
 import { moveCalendarMarks, moveGmSessions } from './timezone-transfer.js';
 import { assertUpdated, liveUser } from './live-account.js';
 import { clearGameContacts, gamesWithContacts } from './game-contacts.js';
@@ -160,6 +161,8 @@ export async function getMe(deps: Pick<AppDeps, 'db'>, userId: number): Promise<
     ...(await legalState(db, userId, u.role)),
     defaultView: u.defaultView,
     hasRequests: await hasRequests(db, userId),
+    // «Мої клуби» в меню (План 84) — лише коли є що показати.
+    ...((await hasClubs(db, userId)) ? { clubs: true as const } : {}),
   };
 }
 

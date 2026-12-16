@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   type AdminPartnerDto,
@@ -57,7 +58,7 @@ export const shortDate = (iso: string): string => iso.split('-').reverse().join(
  */
 @Component({
   selector: 'nri-admin-partners',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe, SponsorLogo],
+  imports: [MatButtonModule, MatIconModule, RouterLink, TranslatePipe, SponsorLogo],
   templateUrl: './partners.html',
   styleUrls: ['../admin-list.less', './partners.less'],
   changeDetection: ChangeDetectionStrategy.OnPush,

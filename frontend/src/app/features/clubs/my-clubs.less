@@ -1,0 +1,98 @@
+:host {
+  display: block;
+}
+
+.my-clubs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-lg);
+
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+}
+
+.club,
+.membership {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  padding: var(--nri-space-md);
+}
+
+.membership {
+  flex-flow: row wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.membership-info {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+}
+
+.club-name {
+  font-size: 1.15rem;
+}
+
+.people,
+.memberships {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-sm);
+}
+
+.person-name {
+  color: var(--nri-primary-text);
+}
+
+.status {
+  color: var(--nri-text-muted);
+  font-size: 0.9rem;
+}
+
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+}
+
+.invite-field {
+  flex: 1 1 240px;
+}
+
+.invite-button {
+  margin-top: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs);
+}
+
+.invited {
+  font-weight: 600;
+}

@@ -63,6 +63,8 @@ export interface SearchFilterState {
   /** «Для новачків» (План 69). */
   newcomers: boolean;
   excludeWarningIds: number[];
+  /** Лише ігри цього клубу (План 84). */
+  clubId?: number;
   /** Лише ігри цих майстрів (`publicId`). */
   gmPublicIds: string[];
   /** Без ігор цих майстрів. */
@@ -121,6 +123,7 @@ const P = {
   newcomers: 'newcomers',
   noWarnings: 'noWarn',
   gms: 'gms',
+  club: 'club',
   noGms: 'noGms',
   calendar: 'cal',
   partial: 'partial',
@@ -211,12 +214,19 @@ export function parseSearchParams(params: ParamMap): SearchFilterState {
     newcomers: params.get(P.newcomers) === '1',
     excludeWarningIds: idList(params.get(P.noWarnings)),
     gmPublicIds: gmList(params.get(P.gms)),
+    clubId: clubParam(params.get(P.club)),
     excludeGmPublicIds: gmList(params.get(P.noGms)),
     calendar: oneOf(['off', 'mine'] as const, params.get(P.calendar)),
     includePartial: params.get(P.partial) === '1',
     includeUnmarked: { '1': true, '0': false }[params.get(P.unmarked) ?? ''],
     sort: oneOf(SEARCH_SORTS, params.get(P.sort)) ?? 'soonest',
   };
+}
+
+/** `?club=` — додатне ціле; інакше фільтра немає. */
+function clubParam(raw: string | null): number | undefined {
+  const n = Number(raw);
+  return raw && /^[1-9]\d{0,15}$/.test(raw) && Number.isSafeInteger(n) ? n : undefined;
 }
 
 /** Фільтри → query-параметри (типові значення не пишуться; `null` прибирає параметр). */
@@ -247,6 +257,7 @@ export function toSearchParams(f: SearchFilterState): Params {
     [P.newcomers]: f.newcomers ? '1' : null,
     [P.noWarnings]: list(f.excludeWarningIds),
     [P.gms]: list(f.gmPublicIds),
+    [P.club]: f.clubId ?? null,
     [P.noGms]: list(f.excludeGmPublicIds),
     [P.calendar]: f.calendar ?? null,
     [P.partial]: f.includePartial ? '1' : null,
@@ -341,6 +352,7 @@ export function toSearchRequest(
   if (f.newcomers) req.newcomers = true;
   if (f.excludeWarningIds.length) req.excludeWarningIds = f.excludeWarningIds;
   if (f.gmPublicIds.length) req.gmPublicIds = f.gmPublicIds;
+  if (f.clubId !== undefined) req.clubId = f.clubId;
   if (f.excludeGmPublicIds.length) req.excludeGmPublicIds = f.excludeGmPublicIds;
   return req;
 }
@@ -392,6 +404,7 @@ export function fromSearchRequest(
       newcomers: req.newcomers ?? false,
       excludeWarningIds: req.excludeWarningIds ?? [],
       gmPublicIds: req.gmPublicIds ?? [],
+      ...(req.clubId !== undefined ? { clubId: req.clubId } : {}),
       excludeGmPublicIds: req.excludeGmPublicIds ?? [],
       calendar: calendar?.mode === 'mine' ? 'mine' : custom ? undefined : 'off',
       includePartial: calendar?.includePartial ?? false,
