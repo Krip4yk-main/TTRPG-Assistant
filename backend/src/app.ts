@@ -34,6 +34,7 @@ import {
   venuesRouter,
   posterRouter,
   widgetOwnerRouter,
+  conventionsRouter,
   widgetPublicRouter,
   sponsorBlockRouter,
   partnerItemGoRouter,
@@ -176,6 +177,9 @@ export function createApp(deps: AppDeps): express.Express {
       sponsorBlock: await getLiveTypes(deps)
         .then((t) => t.includes('sponsor'))
         .catch(() => false),
+      conventions: await getLiveTypes(deps)
+        .then((t) => t.includes('convention'))
+        .catch(() => false),
     })),
   );
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.
@@ -292,6 +296,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api', venuesRouter(deps));
   app.use('/api', posterRouter(deps));
   app.use('/api', widgetOwnerRouter(deps));
+  app.use('/api', conventionsRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
   app.use('/api/admin/users', adminAchievementsRouter(deps));

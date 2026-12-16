@@ -1,0 +1,65 @@
+:host {
+  display: block;
+}
+
+.sheets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  padding: var(--nri-space-md);
+}
+
+.conv {
+  font-size: 0.85rem;
+}
+
+.players {
+  margin: 0;
+  padding-left: 1.5em;
+
+  li {
+    padding: 4px 0;
+  }
+}
+
+.line {
+  display: inline-block;
+  width: 14em;
+  border-bottom: 1px solid currentcolor;
+}
+
+.box {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.5em;
+  border: 1px solid currentcolor;
+  vertical-align: -0.1em;
+}
+
+@media print {
+  .sheet {
+    break-after: page;
+  }
+}

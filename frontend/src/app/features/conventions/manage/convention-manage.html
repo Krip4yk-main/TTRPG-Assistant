@@ -1,0 +1,266 @@
+<div class="nri-page convention-manage">
+  <p class="back">
+    <a [routerLink]="['/my-clubs', id(), 'conventions']">{{ 'conventions.back' | translate }}</a>
+  </p>
+  @if (notFound()) {
+    <p class="nri-alert" role="alert">{{ 'clubEvents.notFound' | translate }}</p>
+  } @else if (data(); as c) {
+    <h1>{{ c.title }}</h1>
+    <p class="links">
+      <a mat-stroked-button class="public" [routerLink]="['/conventions', c.id]">{{
+        'conventions.publicPage' | translate
+      }}</a>
+      @for (d of days(); track d) {
+        <a
+          mat-stroked-button
+          class="sheets"
+          [routerLink]="['/my-clubs', id(), 'conventions', c.id, 'sheets']"
+          [queryParams]="{ day: d }"
+          >{{ 'conventions.sheetsFor' | translate: { day: dateLabel(d) } }}</a
+        >
+      }
+    </p>
+
+    <div class="notice-area" aria-live="polite">
+      @if (message(); as msg) {
+        <p
+          [class.nri-alert]="msg.kind === 'error'"
+          [class.nri-notice]="msg.kind === 'info'"
+          [attr.role]="msg.kind === 'error' ? 'alert' : null"
+        >
+          {{ msg.key | translate }}
+        </p>
+      }
+    </div>
+
+    <form class="nri-card block info" (ngSubmit)="saveInfo()">
+      <h2>{{ 'conventions.info' | translate }}</h2>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'conventions.fields.title' | translate }}</mat-label>
+        <input matInput name="title" required maxlength="120" [(ngModel)]="info.title" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'conventions.fields.description' | translate }}</mat-label>
+        <textarea
+          matInput
+          name="description"
+          rows="3"
+          maxlength="2000"
+          [(ngModel)]="info.description"
+        ></textarea>
+      </mat-form-field>
+      <div class="row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'conventions.fields.city' | translate }}</mat-label>
+          <input matInput name="city" maxlength="80" [(ngModel)]="info.city" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'conventions.fields.address' | translate }}</mat-label>
+          <input matInput name="address" maxlength="200" [(ngModel)]="info.address" />
+        </mat-form-field>
+      </div>
+      <div class="row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'conventions.fields.signupUntil' | translate }}</mat-label>
+          <input
+            matInput
+            type="datetime-local"
+            name="signupUntil"
+            class="deadline"
+            [(ngModel)]="info.signupUntil"
+          />
+          <mat-hint>{{ 'conventions.fields.signupUntilHint' | translate }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'conventions.fields.maxSignups' | translate }}</mat-label>
+          <input
+            matInput
+            type="number"
+            min="1"
+            max="100"
+            name="maxSignups"
+            [(ngModel)]="info.maxSignups"
+          />
+          <mat-hint>{{ 'conventions.fields.maxSignupsHint' | translate }}</mat-hint>
+        </mat-form-field>
+      </div>
+      <p>
+        <button mat-flat-button type="submit" class="save-info" [disabled]="busy()">
+          {{ 'common.save' | translate }}
+        </button>
+      </p>
+    </form>
+
+    <section class="nri-card block rooms" aria-labelledby="rooms-title">
+      <h2 id="rooms-title">{{ 'conventions.rooms' | translate }}</h2>
+      <ul class="list">
+        @for (r of c.rooms; track r.id) {
+          <li class="item" [attr.data-room]="r.id">
+            <span>{{ r.name }}</span>
+            <button
+              mat-button
+              type="button"
+              class="delete-room"
+              [disabled]="busy()"
+              (click)="deleteRoom(r.id)"
+            >
+              {{ 'conventions.delete' | translate }}
+            </button>
+          </li>
+        }
+      </ul>
+      <form class="row" (ngSubmit)="addRoom()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'conventions.fields.room' | translate }}</mat-label>
+          <input
+            matInput
+            name="roomName"
+            class="room-input"
+            required
+            maxlength="80"
+            [(ngModel)]="roomName"
+          />
+        </mat-form-field>
+        <button mat-stroked-button type="submit" class="add-room" [disabled]="busy()">
+          {{ 'conventions.addRoom' | translate }}
+        </button>
+      </form>
+    </section>
+
+    <section class="nri-card block slots" aria-labelledby="slots-title">
+      <h2 id="slots-title">{{ 'conventions.slots' | translate }}</h2>
+      @for (d of days(); track d) {
+        <h3>{{ dateLabel(d) }}</h3>
+        <ul class="list">
+          @for (s of c.slots; track s.id) {
+            @if (s.day === d) {
+              <li class="item slot" [attr.data-slot]="s.id">
+                <span class="time">{{ s.startTime }}–{{ s.endTime }}</span>
+                <span class="nri-muted">{{ roomOf().get(s.roomId) }}</span>
+                <span class="title">{{ s.title }}</span>
+                <span class="nri-muted">
+                  {{ 'conventions.seats' | translate: { taken: s.taken, seats: s.seats } }}
+                  @if (s.queued) {
+                    · {{ 'conventions.queue' | translate: { n: s.queued } }}
+                  }
+                </span>
+                <input
+                  class="seats-input"
+                  type="number"
+                  min="1"
+                  max="100"
+                  [name]="'seats' + s.id"
+                  [attr.aria-label]="'conventions.fields.seats' | translate"
+                  [(ngModel)]="seats[s.id]"
+                />
+                <button
+                  mat-button
+                  type="button"
+                  class="save-seats"
+                  [disabled]="busy()"
+                  (click)="saveSeats(s.id)"
+                >
+                  {{ 'conventions.saveSeats' | translate }}
+                </button>
+                <button
+                  mat-button
+                  type="button"
+                  class="delete-slot"
+                  [disabled]="busy()"
+                  (click)="deleteSlot(s.id)"
+                >
+                  {{ 'conventions.delete' | translate }}
+                </button>
+              </li>
+            }
+          }
+        </ul>
+      }
+      @if (c.rooms.length) {
+        <form class="add-slot" (ngSubmit)="addSlot()">
+          <h3>{{ 'conventions.newSlot' | translate }}</h3>
+          <div class="row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'conventions.fields.day' | translate }}</mat-label>
+              <mat-select name="day" class="day-select" [(ngModel)]="slot.day">
+                @for (d of days(); track d) {
+                  <mat-option [value]="d">{{ dateLabel(d) }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'conventions.fields.room' | translate }}</mat-label>
+              <mat-select name="roomId" class="room-select" [(ngModel)]="slot.roomId">
+                @for (r of c.rooms; track r.id) {
+                  <mat-option [value]="r.id">{{ r.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'conventions.fields.start' | translate }}</mat-label>
+              <input matInput type="time" name="startTime" required [(ngModel)]="slot.startTime" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'conventions.fields.end' | translate }}</mat-label>
+              <input matInput type="time" name="endTime" required [(ngModel)]="slot.endTime" />
+            </mat-form-field>
+          </div>
+          <div class="row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'conventions.fields.slotTitle' | translate }}</mat-label>
+              <input
+                matInput
+                name="slotTitle"
+                class="slot-title"
+                required
+                maxlength="120"
+                [(ngModel)]="slot.title"
+              />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'conventions.fields.gm' | translate }}</mat-label>
+              <input matInput name="gm" maxlength="64" [(ngModel)]="slot.gm" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'conventions.fields.seats' | translate }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1"
+                max="100"
+                name="slotSeats"
+                required
+                [(ngModel)]="slot.seats"
+              />
+            </mat-form-field>
+          </div>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'conventions.fields.note' | translate }}</mat-label>
+            <input matInput name="note" maxlength="300" [(ngModel)]="slot.note" />
+          </mat-form-field>
+          <p>
+            <button mat-flat-button type="submit" class="add-slot-button" [disabled]="busy()">
+              {{ 'conventions.addSlot' | translate }}
+            </button>
+          </p>
+        </form>
+      } @else {
+        <p class="nri-muted">{{ 'conventions.roomsFirst' | translate }}</p>
+      }
+    </section>
+
+    <p>
+      <button
+        mat-stroked-button
+        type="button"
+        class="delete-convention"
+        [disabled]="busy()"
+        (click)="deleteConvention()"
+      >
+        {{ 'conventions.deleteConvention' | translate }}
+      </button>
+    </p>
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</div>

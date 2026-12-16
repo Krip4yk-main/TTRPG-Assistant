@@ -1,0 +1,55 @@
+<div class="nri-page sheets">
+  <p class="back no-print">
+    <a [routerLink]="['/my-clubs', id(), 'conventions', cid()]">{{
+      'conventions.backToManage' | translate
+    }}</a>
+  </p>
+  @if (failed()) {
+    <p class="nri-alert" role="alert">{{ 'conventions.sheetsError' | translate }}</p>
+  } @else if (data(); as d) {
+    <div class="no-print toolbar">
+      <h1>{{ d.convention.title }} — {{ dateLabel(d.day) }}</h1>
+      <button mat-flat-button type="button" class="print" (click)="print()">
+        {{ 'conventions.print' | translate }}
+      </button>
+    </div>
+    @for (s of d.slots; track s.id) {
+      <section class="nri-card sheet" [attr.data-slot]="s.id">
+        <p class="conv">{{ d.convention.title }} · {{ dateLabel(d.day) }}</p>
+        <h2>{{ s.title }}</h2>
+        <p class="meta">
+          {{ s.startTime }}–{{ s.endTime }} · {{ s.room }}
+          @if (s.gm) {
+            · {{ 'conventions.gm' | translate }}: {{ s.gm.nickname ?? s.gm.publicId }}
+          }
+        </p>
+        @if (s.note) {
+          <p>{{ s.note }}</p>
+        }
+        <h3>{{ 'conventions.players' | translate: { n: s.players.length, seats: s.seats } }}</h3>
+        <ol class="players">
+          @for (p of s.players; track p.publicId) {
+            <li><span class="box" aria-hidden="true"></span>{{ p.nickname ?? p.publicId }}</li>
+          }
+          @for (b of blanks(s.seats - s.players.length); track $index) {
+            <li class="blank">
+              <span class="box" aria-hidden="true"></span><span class="line"></span>
+            </li>
+          }
+        </ol>
+        @if (s.queue.length) {
+          <h3>{{ 'conventions.queueList' | translate }}</h3>
+          <ol class="players">
+            @for (p of s.queue; track p.publicId) {
+              <li><span class="box" aria-hidden="true"></span>{{ p.nickname ?? p.publicId }}</li>
+            }
+          </ol>
+        }
+      </section>
+    } @empty {
+      <p class="nri-muted">{{ 'conventions.noSlots' | translate }}</p>
+    }
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</div>

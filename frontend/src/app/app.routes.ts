@@ -246,6 +246,28 @@ export const routes: Routes = [
     loadComponent: () => import('./features/clubs/widget/club-widget').then((m) => m.ClubWidget),
   },
   {
+    // Конвенти партнера для організатора (План 91).
+    path: 'my-clubs/:id/conventions',
+    canActivate: [activeGuard],
+    title: 'titles.conventions',
+    loadComponent: () =>
+      import('./features/conventions/mine/my-conventions').then((m) => m.MyConventions),
+  },
+  {
+    path: 'my-clubs/:id/conventions/:cid',
+    canActivate: [activeGuard],
+    title: 'titles.conventions',
+    loadComponent: () =>
+      import('./features/conventions/manage/convention-manage').then((m) => m.ConventionManage),
+  },
+  {
+    path: 'my-clubs/:id/conventions/:cid/sheets',
+    canActivate: [activeGuard],
+    title: 'titles.conventionSheets',
+    loadComponent: () =>
+      import('./features/conventions/sheets/convention-sheets').then((m) => m.ConventionSheets),
+  },
+  {
     path: 'my-requests',
     canActivate: [activeGuard],
     title: 'titles.myRequests',
@@ -402,6 +424,13 @@ export const routes: Routes = [
     path: 'events',
     title: 'titles.events',
     loadComponent: () => import('./features/events/events-page').then((m) => m.EventsPage),
+  },
+  {
+    // Сторінка конвенту (План 91): не діє співпраця — «не знайдено».
+    path: 'conventions/:id',
+    title: 'titles.conventions',
+    loadComponent: () =>
+      import('./features/conventions/page/convention-page').then((m) => m.ConventionPage),
   },
   {
     // Афіша (План 88): події партнерів і ігротеки; порожньо — «не знайдено».

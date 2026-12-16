@@ -258,31 +258,34 @@ export async function patchClubEvent(
   now: Date = new Date(),
 ) {
   const { skip, unskip, ...patch } = clubEventPatchSchema.parse(body ?? {});
-  const { clubId, notes } = await deps.db.transaction(async (tx) => {
-    const event = await ownedEvent(tx, eventId, ownerId, true);
-    const next = { ...event, ...patch };
-    if (next.repeat === 'weekly' && next.weekdays.length === 0) {
-      throw new AppError(400, 'VALIDATION', { field: 'weekdays', reason: 'required' });
-    }
-    if (next.endsOn && next.endsOn < next.startsOn) {
-      throw new AppError(400, 'VALIDATION', { field: 'endsOn', reason: 'before_start' });
-    }
-    let skips = event.skips;
-    if (skip && !skips.includes(skip)) skips = [...skips, skip].sort();
-    if (unskip) skips = skips.filter((d) => d !== unskip);
-    await tx
-      .update(clubEvents)
-      .set({ ...patch, skips })
-      .where(eq(clubEvents.id, eventId));
-    // Дати, яких після зміни немає (скасований день, інше правило), — записи на них знімаємо
-    // з повідомленням людям.
-    const updated = { ...next, skips };
-    const t = today(now);
-    const valid = new Set(datesOf(updated, t, horizonEnd(now)));
-    const { rows, titles } = await futureRows(tx, eventId, t);
-    const gone = rows.filter((r) => !valid.has(r.date));
-    return { clubId: event.partnerId, notes: await cancelRows(deps, tx, updated, gone, titles) };
-  });
+  const { clubId, notes } = await deps.db.transaction(
+    async (tx) => {
+      const event = await ownedEvent(tx, eventId, ownerId, true);
+      const next = { ...event, ...patch };
+      if (next.repeat === 'weekly' && next.weekdays.length === 0) {
+        throw new AppError(400, 'VALIDATION', { field: 'weekdays', reason: 'required' });
+      }
+      if (next.endsOn && next.endsOn < next.startsOn) {
+        throw new AppError(400, 'VALIDATION', { field: 'endsOn', reason: 'before_start' });
+      }
+      let skips = event.skips;
+      if (skip && !skips.includes(skip)) skips = [...skips, skip].sort();
+      if (unskip) skips = skips.filter((d) => d !== unskip);
+      await tx
+        .update(clubEvents)
+        .set({ ...patch, skips })
+        .where(eq(clubEvents.id, eventId));
+      // Дати, яких після зміни немає (скасований день, інше правило), — записи на них знімаємо
+      // з повідомленням людям.
+      const updated = { ...next, skips };
+      const t = today(now);
+      const valid = new Set(datesOf(updated, t, horizonEnd(now)));
+      const { rows, titles } = await futureRows(tx, eventId, t);
+      const gone = rows.filter((r) => !valid.has(r.date));
+      return { clubId: event.partnerId, notes: await cancelRows(deps, tx, updated, gone, titles) };
+    },
+    { isolationLevel: 'read committed' },
+  );
   emitNotificationsNew(deps, notes);
   return listClubEvents(deps, ownerId, clubId, now);
 }
@@ -294,13 +297,16 @@ export async function deleteClubEvent(
   eventId: number,
   now: Date = new Date(),
 ) {
-  const { clubId, notes } = await deps.db.transaction(async (tx) => {
-    const event = await ownedEvent(tx, eventId, ownerId, true);
-    const { rows, titles } = await futureRows(tx, eventId, today(now));
-    const notes = await cancelRows(deps, tx, event, rows, titles);
-    await tx.delete(clubEvents).where(eq(clubEvents.id, eventId));
-    return { clubId: event.partnerId, notes };
-  });
+  const { clubId, notes } = await deps.db.transaction(
+    async (tx) => {
+      const event = await ownedEvent(tx, eventId, ownerId, true);
+      const { rows, titles } = await futureRows(tx, eventId, today(now));
+      const notes = await cancelRows(deps, tx, event, rows, titles);
+      await tx.delete(clubEvents).where(eq(clubEvents.id, eventId));
+      return { clubId: event.partnerId, notes };
+    },
+    { isolationLevel: 'read committed' },
+  );
   emitNotificationsNew(deps, notes);
   return listClubEvents(deps, ownerId, clubId, now);
 }
@@ -376,26 +382,29 @@ export async function patchEventTable(
   const gmUserId =
     gm === undefined ? undefined : await tableGmId(deps.db, event.partnerId, ownerId, gm);
   await assertSystem(deps.db, patch.systemId);
-  const notes = await deps.db.transaction(async (tx) => {
-    const table = await lockTable(tx, tableId);
-    await tx
-      .update(clubEventTables)
-      .set({ ...patch, ...(gmUserId === undefined ? {} : { gmUserId }) })
-      .where(eq(clubEventTables.id, tableId));
-    if (patch.seats === undefined || patch.seats <= table.seats) return [];
-    // Більше місць — черга на кожну майбутню дату просувається.
-    const updated = { ...table, seats: patch.seats };
-    const { rows } = await futureRows(tx, event.id, today(now), tableId);
-    const out = [];
-    for (const date of [...new Set(rows.map((r) => r.date))]) {
-      for (;;) {
-        const promoted = await promote(deps, tx, updated, date);
-        if (promoted === null) break;
-        out.push(...promoted);
+  const notes = await deps.db.transaction(
+    async (tx) => {
+      const table = await lockTable(tx, tableId);
+      await tx
+        .update(clubEventTables)
+        .set({ ...patch, ...(gmUserId === undefined ? {} : { gmUserId }) })
+        .where(eq(clubEventTables.id, tableId));
+      if (patch.seats === undefined || patch.seats <= table.seats) return [];
+      // Більше місць — черга на кожну майбутню дату просувається.
+      const updated = { ...table, seats: patch.seats };
+      const { rows } = await futureRows(tx, event.id, today(now), tableId);
+      const out = [];
+      for (const date of [...new Set(rows.map((r) => r.date))]) {
+        for (;;) {
+          const promoted = await promote(deps, tx, updated, date);
+          if (promoted === null) break;
+          out.push(...promoted);
+        }
       }
-    }
-    return out;
-  });
+      return out;
+    },
+    { isolationLevel: 'read committed' },
+  );
   emitNotificationsNew(deps, notes);
   return listClubEvents(deps, ownerId, event.partnerId, now);
 }
@@ -407,13 +416,16 @@ export async function deleteEventTable(
   tableId: number,
   now: Date = new Date(),
 ) {
-  const { clubId, notes } = await deps.db.transaction(async (tx) => {
-    const { event } = await ownedTable(tx, tableId, ownerId);
-    const { rows, titles } = await futureRows(tx, event.id, today(now), tableId);
-    const notes = await cancelRows(deps, tx, event, rows, titles);
-    await tx.delete(clubEventTables).where(eq(clubEventTables.id, tableId));
-    return { clubId: event.partnerId, notes };
-  });
+  const { clubId, notes } = await deps.db.transaction(
+    async (tx) => {
+      const { event } = await ownedTable(tx, tableId, ownerId);
+      const { rows, titles } = await futureRows(tx, event.id, today(now), tableId);
+      const notes = await cancelRows(deps, tx, event, rows, titles);
+      await tx.delete(clubEventTables).where(eq(clubEventTables.id, tableId));
+      return { clubId: event.partnerId, notes };
+    },
+    { isolationLevel: 'read committed' },
+  );
   emitNotificationsNew(deps, notes);
   return listClubEvents(deps, ownerId, clubId, now);
 }
@@ -611,51 +623,54 @@ export async function signUp(
   now: Date = new Date(),
 ): Promise<ClubEventDayDto> {
   const { date } = clubEventSignupSchema.parse(body ?? {});
-  const eventId = await deps.db.transaction(async (tx) => {
-    const table = await lockTable(tx, tableId);
-    const [row] = await liveEvents(tx, now, table.eventId);
-    if (!row) throw new AppError(404, 'NOT_FOUND');
-    assertDate(row.e, date, now, row.limit);
-    if (table.gmUserId === userId) {
-      throw new AppError(400, 'VALIDATION', { reason: 'own_table' });
-    }
-    const siblings = await tx
-      .select({ id: clubEventTables.id })
-      .from(clubEventTables)
-      .where(eq(clubEventTables.eventId, table.eventId));
-    const [already] = await tx
-      .select()
-      .from(clubEventSignups)
-      .where(
-        and(
-          inArray(
-            clubEventSignups.tableId,
-            siblings.map((s) => s.id),
+  const eventId = await deps.db.transaction(
+    async (tx) => {
+      const table = await lockTable(tx, tableId);
+      const [row] = await liveEvents(tx, now, table.eventId);
+      if (!row) throw new AppError(404, 'NOT_FOUND');
+      assertDate(row.e, date, now, row.limit);
+      if (table.gmUserId === userId) {
+        throw new AppError(400, 'VALIDATION', { reason: 'own_table' });
+      }
+      const siblings = await tx
+        .select({ id: clubEventTables.id })
+        .from(clubEventTables)
+        .where(eq(clubEventTables.eventId, table.eventId));
+      const [already] = await tx
+        .select()
+        .from(clubEventSignups)
+        .where(
+          and(
+            inArray(
+              clubEventSignups.tableId,
+              siblings.map((s) => s.id),
+            ),
+            eq(clubEventSignups.date, date),
+            eq(clubEventSignups.userId, userId),
           ),
-          eq(clubEventSignups.date, date),
-          eq(clubEventSignups.userId, userId),
-        ),
-      );
-    if (already) {
-      if (already.tableId === tableId) return table.eventId;
-      throw new AppError(400, 'VALIDATION', { reason: 'already_signed' });
-    }
-    const taken = await tx
-      .select({ status: clubEventSignups.status })
-      .from(clubEventSignups)
-      .where(and(eq(clubEventSignups.tableId, tableId), eq(clubEventSignups.date, date)));
-    const signed = taken.filter((s) => s.status === 'signed').length;
-    // Хтось уже в черзі — новий стає за ним, навіть якщо місце щойно з'явилось.
-    const free = signed < table.seats && !taken.some((s) => s.status === 'queued');
-    await tx.insert(clubEventSignups).values({
-      tableId,
-      date,
-      userId,
-      status: free ? 'signed' : 'queued',
-      createdAt: now,
-    });
-    return table.eventId;
-  });
+        );
+      if (already) {
+        if (already.tableId === tableId) return table.eventId;
+        throw new AppError(400, 'VALIDATION', { reason: 'already_signed' });
+      }
+      const taken = await tx
+        .select({ status: clubEventSignups.status })
+        .from(clubEventSignups)
+        .where(and(eq(clubEventSignups.tableId, tableId), eq(clubEventSignups.date, date)));
+      const signed = taken.filter((s) => s.status === 'signed').length;
+      // Хтось уже в черзі — новий стає за ним, навіть якщо місце щойно з'явилось.
+      const free = signed < table.seats && !taken.some((s) => s.status === 'queued');
+      await tx.insert(clubEventSignups).values({
+        tableId,
+        date,
+        userId,
+        status: free ? 'signed' : 'queued',
+        createdAt: now,
+      });
+      return table.eventId;
+    },
+    { isolationLevel: 'read committed' },
+  );
   return eventDay(deps, userId, eventId, date, now);
 }
 
@@ -670,23 +685,26 @@ export async function cancelSignup(
   date: string,
   now: Date = new Date(),
 ): Promise<ClubEventDayDto> {
-  const { eventId, notes } = await deps.db.transaction(async (tx) => {
-    const table = await lockTable(tx, tableId);
-    const [row] = await liveEvents(tx, now, table.eventId);
-    // Скасувати можна лише майбутній запис (минулий — історія, черги там уже немає).
-    if (!row) throw new AppError(404, 'NOT_FOUND');
-    assertDate(row.e, date, now, row.limit);
-    const where = and(
-      eq(clubEventSignups.tableId, tableId),
-      eq(clubEventSignups.date, date),
-      eq(clubEventSignups.userId, userId),
-    );
-    const [mine] = await tx.select().from(clubEventSignups).where(where);
-    if (!mine) return { eventId: table.eventId, notes: [] };
-    await tx.delete(clubEventSignups).where(where);
-    if (mine.status !== 'signed') return { eventId: table.eventId, notes: [] };
-    return { eventId: table.eventId, notes: (await promote(deps, tx, table, date)) ?? [] };
-  });
+  const { eventId, notes } = await deps.db.transaction(
+    async (tx) => {
+      const table = await lockTable(tx, tableId);
+      const [row] = await liveEvents(tx, now, table.eventId);
+      // Скасувати можна лише майбутній запис (минулий — історія, черги там уже немає).
+      if (!row) throw new AppError(404, 'NOT_FOUND');
+      assertDate(row.e, date, now, row.limit);
+      const where = and(
+        eq(clubEventSignups.tableId, tableId),
+        eq(clubEventSignups.date, date),
+        eq(clubEventSignups.userId, userId),
+      );
+      const [mine] = await tx.select().from(clubEventSignups).where(where);
+      if (!mine) return { eventId: table.eventId, notes: [] };
+      await tx.delete(clubEventSignups).where(where);
+      if (mine.status !== 'signed') return { eventId: table.eventId, notes: [] };
+      return { eventId: table.eventId, notes: (await promote(deps, tx, table, date)) ?? [] };
+    },
+    { isolationLevel: 'read committed' },
+  );
   emitNotificationsNew(deps, notes);
   return eventDay(deps, userId, eventId, date, now);
 }

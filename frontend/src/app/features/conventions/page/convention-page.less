@@ -1,0 +1,76 @@
+:host {
+  display: block;
+}
+
+.convention {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-lg);
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  max-width: 70ch;
+}
+
+.ad {
+  align-self: flex-start;
+  padding: 0 var(--nri-space-xs);
+  border: 1px solid currentcolor;
+  border-radius: var(--nri-radius-sm);
+  color: var(--nri-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.description,
+.note {
+  white-space: pre-line;
+}
+
+.day {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--nri-space-md);
+
+  h2 {
+    grid-column: 1 / -1;
+    font-size: 1.2rem;
+    text-transform: none;
+  }
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nri-space-xs);
+  padding: var(--nri-space-md);
+}
+
+.slot-head {
+  display: flex;
+  gap: var(--nri-space-sm);
+}
+
+.time,
+.seats {
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.mine {
+  font-weight: 600;
+}

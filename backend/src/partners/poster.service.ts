@@ -25,6 +25,7 @@ import { logger } from '../lib/logger.js';
 import { writeLog } from '../moderation/log.js';
 import { ownedClub } from './clubs.service.js';
 import { publicSchedule } from './club-events.service.js';
+import { posterConventions } from './conventions.service.js';
 import { assertEditor, liveWhere, PARTNERS_TZ } from './partners.service.js';
 
 type DbLike = Db | Tx;
@@ -207,10 +208,25 @@ async function posterItems(
   to: string | null,
 ): Promise<PosterItemDto[]> {
   const from = today(now);
-  const [events, schedule] = await Promise.all([
+  const [events, schedule, convs] = await Promise.all([
     partnerEventItems(deps.db, now, from, to),
     publicSchedule(deps, now),
+    posterConventions(deps.db, now, to),
   ]);
+  // Конвент, що вже йде, стоїть на сьогоднішній даті.
+  const conventions: PosterItemDto[] = convs.map((c) => ({
+    kind: 'convention' as const,
+    id: c.id,
+    date: c.startsOn < from ? from : c.startsOn,
+    startTime: '',
+    endsOn: c.endsOn,
+    durationMinutes: null,
+    title: c.title,
+    description: c.description,
+    place: [c.city, c.address].filter(Boolean).join(', '),
+    url: null,
+    partner: { id: c.partnerId, name: c.partnerName, city: c.partnerCity },
+  }));
   const open: PosterItemDto[] = schedule.items
     .filter((d) => to === null || d.date <= to)
     .map((d) => ({
@@ -225,7 +241,7 @@ async function posterItems(
       url: null,
       partner: d.club,
     }));
-  return [...events, ...open].sort(byWhen);
+  return [...events, ...open, ...conventions].sort(byWhen);
 }
 
 /** Пункти афіші одного партнера на `days` днів наперед (віджет, План 89). */
@@ -292,11 +308,19 @@ export function posterPostText(
     const url =
       it.kind === 'open_event'
         ? `${base}/events/${it.id}/${it.date}?utm_source=tg_poster`
-        : `${base}/poster?utm_source=tg_poster`;
+        : it.kind === 'convention'
+          ? `${base}/conventions/${it.id}?utm_source=tg_poster`
+          : `${base}/poster?utm_source=tg_poster`;
     const who = [line(it.partner.name, 60), it.partner.city ? line(it.partner.city, 40) : null]
       .filter(Boolean)
       .join(', ');
-    const head = `• ${dayLabel(it.date)}, ${it.startTime} — `;
+    const when =
+      it.kind === 'convention'
+        ? it.endsOn && it.endsOn !== it.date
+          ? `${dayLabel(it.date)} – ${dayLabel(it.endsOn)}, конвент`
+          : `${dayLabel(it.date)}, конвент`
+        : `${dayLabel(it.date)}, ${it.startTime}`;
+    const head = `• ${when} — `;
     const row = linked ? `${head}${title} (${who})\n` : `${head}${title} (${who})\n${url}\n`;
     const more = `\nі ще ${items.length - shown - 1} — на сайті\n`;
     if (text.length + row.length + more.length + tail.length + 2 > TELEGRAM_TEXT_MAX) break;

@@ -56,13 +56,16 @@ export interface OwnerPosterDto {
   items: PartnerEventDto[];
 }
 
-/** Рядок сторінки «Афіша»: подія партнера чи дата ігротеки клубу. */
+/** Рядок сторінки «Афіша»: подія партнера, дата ігротеки клубу чи конвент (План 91). */
 export interface PosterItemDto {
-  kind: 'partner_event' | 'open_event';
+  kind: 'partner_event' | 'open_event' | 'convention';
   /** Ідентифікатор події партнера чи ігротеки. */
   id: number;
   date: string;
+  /** Порожньо в конвентів (кілька днів і слотів). */
   startTime: string;
+  /** Останній день конвенту (лише в конвентів). */
+  endsOn?: string;
   /** Лише в ігротек. */
   durationMinutes: number | null;
   title: string;

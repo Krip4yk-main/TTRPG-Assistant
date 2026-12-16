@@ -1,0 +1,128 @@
+@if (notFound()) {
+  <nri-not-found />
+} @else {
+  <div class="nri-page convention">
+    @if (loadFailed()) {
+      <div class="nri-alert" role="alert">
+        <span>{{ 'conventions.loadError' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="load()">
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    } @else if (data(); as c) {
+      <header class="head">
+        <p class="ad">{{ 'conventions.ad' | translate }}</p>
+        <h1>{{ c.title }}</h1>
+        <p class="meta">
+          {{ dateLabel(c.startsOn) }}
+          @if (c.endsOn !== c.startsOn) {
+            – {{ dateLabel(c.endsOn) }}
+          }
+          · {{ c.partner.name }}
+          @if (c.city || c.address) {
+            · {{ c.city }}{{ c.city && c.address ? ', ' : '' }}{{ c.address }}
+          }
+        </p>
+        @if (c.description) {
+          <p class="description">{{ c.description }}</p>
+        }
+        @if (!c.signupOpen) {
+          <p class="nri-notice closed">{{ 'conventions.signupClosed' | translate }}</p>
+        } @else if (!signedIn()) {
+          <p class="nri-notice">{{ 'conventions.loginToSign' | translate }}</p>
+        }
+        @if (c.maxSignups) {
+          <p class="nri-muted">{{ 'conventions.maxSignups' | translate: { n: c.maxSignups } }}</p>
+        }
+        @if (c.manage) {
+          <p>
+            <a
+              mat-stroked-button
+              class="manage"
+              [routerLink]="['/my-clubs', c.partner.id, 'conventions', c.id]"
+              >{{ 'conventions.manage' | translate }}</a
+            >
+          </p>
+        }
+      </header>
+
+      <div class="notice-area" aria-live="polite">
+        @if (message(); as msg) {
+          <p
+            [class.nri-alert]="msg.kind === 'error'"
+            [class.nri-notice]="msg.kind === 'info'"
+            [attr.role]="msg.kind === 'error' ? 'alert' : null"
+          >
+            {{ msg.key | translate }}
+          </p>
+        }
+      </div>
+
+      @for (d of days(); track d.day) {
+        <section class="day" [attr.aria-labelledby]="'day-' + d.day">
+          <h2 [id]="'day-' + d.day">{{ dateLabel(d.day) }}</h2>
+          @for (s of d.slots; track s.id) {
+            <article class="nri-card slot" [attr.data-slot]="s.id">
+              <p class="slot-head">
+                <span class="time">{{ s.startTime }}–{{ s.endTime }}</span>
+                <span class="room nri-muted">{{ s.room }}</span>
+              </p>
+              <p class="title">{{ s.title }}</p>
+              @if (s.gm) {
+                <p class="nri-muted">
+                  {{ 'conventions.gm' | translate }}:
+                  <a [routerLink]="['/users', s.gm.publicId]">{{
+                    s.gm.nickname ?? s.gm.publicId
+                  }}</a>
+                </p>
+              }
+              @if (s.note) {
+                <p class="note">{{ s.note }}</p>
+              }
+              <p class="seats">
+                {{ 'conventions.seats' | translate: { taken: s.taken, seats: s.seats } }}
+                @if (s.queued) {
+                  · {{ 'conventions.queue' | translate: { n: s.queued } }}
+                }
+              </p>
+              @if (s.mine?.status === 'signed') {
+                <p class="mine">{{ 'conventions.mine.signed' | translate }}</p>
+              } @else if (s.mine; as m) {
+                @if (m.status === 'queued') {
+                  <p class="mine">{{ 'conventions.mine.queued' | translate: { n: m.position } }}</p>
+                }
+              }
+              @if (signedIn() && c.signupOpen) {
+                @if (s.mine) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="cancel"
+                    [disabled]="busy()"
+                    (click)="cancel(s)"
+                  >
+                    {{ 'conventions.cancel' | translate }}
+                  </button>
+                } @else {
+                  <button
+                    mat-flat-button
+                    type="button"
+                    class="sign"
+                    [disabled]="busy()"
+                    (click)="signUp(s)"
+                  >
+                    {{ (full(s) ? 'conventions.joinQueue' : 'conventions.signUp') | translate }}
+                  </button>
+                }
+              }
+            </article>
+          } @empty {
+            <p class="nri-muted">{{ 'conventions.noSlots' | translate }}</p>
+          }
+        </section>
+      }
+    } @else {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    }
+  </div>
+}

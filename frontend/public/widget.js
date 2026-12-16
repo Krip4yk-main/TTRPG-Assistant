@@ -30,6 +30,7 @@
   }
 
   function timeLabel(start, minutes) {
+    if (!start) return 'конвент';
     if (minutes == null) return start;
     var hm = start.split(':');
     var end = (+hm[0] * 60 + +hm[1] + minutes) % 1440;
@@ -107,7 +108,9 @@
         var href =
           it.kind === 'open_event'
             ? site + '/events/' + it.id + '/' + it.date + '?utm_source=widget'
-            : safeUrl(it.url) || site + '/poster?utm_source=widget';
+            : it.kind === 'convention'
+              ? site + '/conventions/' + it.id + '?utm_source=widget'
+              : safeUrl(it.url) || site + '/poster?utm_source=widget';
         var a = el('a', null, it.title);
         a.href = href;
         a.target = '_blank';

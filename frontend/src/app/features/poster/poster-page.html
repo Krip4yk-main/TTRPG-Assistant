@@ -27,7 +27,15 @@
                   <span class="time">{{ time(e) }}</span>
                   <span class="ad">{{ 'poster.ad' | translate }}</span>
                 </p>
-                @if (e.kind === 'open_event') {
+                @if (e.kind === 'convention') {
+                  <a class="title" [routerLink]="['/conventions', e.id]">{{ e.title }}</a>
+                  <p class="kind nri-muted">
+                    {{ 'poster.convention' | translate }}
+                    @if (e.endsOn && e.endsOn !== e.date) {
+                      · {{ 'poster.until' | translate: { date: dateLabel(e.endsOn) } }}
+                    }
+                  </p>
+                } @else if (e.kind === 'open_event') {
                   <a class="title" [routerLink]="['/events', e.id, e.date]">{{ e.title }}</a>
                   <p class="kind nri-muted">{{ 'poster.openEvent' | translate }}</p>
                 } @else {

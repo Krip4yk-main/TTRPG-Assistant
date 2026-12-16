@@ -1,0 +1,72 @@
+<div class="nri-page convention-manage">
+  <p class="back">
+    <a routerLink="/my-clubs">{{ 'clubEvents.back' | translate }}</a>
+  </p>
+  <h1>{{ 'conventions.title' | translate }}</h1>
+  @if (notFound()) {
+    <p class="nri-alert" role="alert">{{ 'clubEvents.notFound' | translate }}</p>
+  } @else if (data(); as d) {
+    @if (!d.live) {
+      <p class="nri-notice not-live">{{ 'conventions.notLive' | translate }}</p>
+    }
+    <ul class="list">
+      @for (c of d.items; track c.id) {
+        <li class="nri-card item" [attr.data-convention]="c.id">
+          <a [routerLink]="['/my-clubs', id(), 'conventions', c.id]">{{ c.title }}</a>
+          <span class="nri-muted">
+            {{ dateLabel(c.startsOn) }}
+            @if (c.endsOn !== c.startsOn) {
+              – {{ dateLabel(c.endsOn) }}
+            }
+          </span>
+        </li>
+      } @empty {
+        <li class="nri-muted">{{ 'conventions.empty' | translate }}</li>
+      }
+    </ul>
+    @if (d.live) {
+      <form class="nri-card block" (ngSubmit)="create()">
+        <h2>{{ 'conventions.new' | translate }}</h2>
+        @if (error(); as key) {
+          <p class="nri-alert" role="alert">{{ key | translate }}</p>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'conventions.fields.title' | translate }}</mat-label>
+          <input
+            matInput
+            name="title"
+            class="title-input"
+            required
+            maxlength="120"
+            [(ngModel)]="form.title"
+          />
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'conventions.fields.startsOn' | translate }}</mat-label>
+            <input
+              matInput
+              type="date"
+              name="startsOn"
+              class="starts"
+              required
+              [(ngModel)]="form.startsOn"
+            />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'conventions.fields.endsOn' | translate }}</mat-label>
+            <input matInput type="date" name="endsOn" class="ends" [(ngModel)]="form.endsOn" />
+            <mat-hint>{{ 'conventions.fields.endsHint' | translate }}</mat-hint>
+          </mat-form-field>
+        </div>
+        <p>
+          <button mat-flat-button type="submit" class="create" [disabled]="busy()">
+            {{ 'conventions.create' | translate }}
+          </button>
+        </p>
+      </form>
+    }
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</div>

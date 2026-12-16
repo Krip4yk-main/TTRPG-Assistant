@@ -132,7 +132,10 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * `venue.table_requested` — власнику закладу: майстер (`actor`) просить стіл під гру (`gameId`,
  * `gameTitle`, `partnerName`); `venue.table_answered` — майстру: заклад підтвердив (`accepted`)
  * чи відхилив стіл (`reason` — причина); `venue.table_released` — власнику: майстер прибрав
- * заклад із гри чи обрав інший (стіл, що був підтверджений чи запитаний, вільний). Текст — `notifications.<type>`.
+ * заклад із гри чи обрав інший (стіл, що був підтверджений чи запитаний, вільний). Конвенти
+ * (План 91): `convention.promoted` — гравцю: у черзі на слот звільнилось місце (`gameTitle` —
+ * слот, `partnerName` — конвент, `startsAt`, `conventionId`); `convention.cancelled` — слот
+ * чи конвент скасовано, запис знято (ті самі поля). Текст — `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
   'application.created',
@@ -215,6 +218,8 @@ export const NOTIFICATION_TYPES = [
   'venue.table_requested',
   'venue.table_answered',
   'venue.table_released',
+  'convention.promoted',
+  'convention.cancelled',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -287,6 +292,8 @@ export interface NotificationParams {
   partnerName?: string;
   /** Партнер (заклад) — для посилання на його сторінку (План 86). */
   partnerId?: number;
+  /** Конвент — для посилання на його сторінку (План 91). */
+  conventionId?: number;
   /** Останній день співпраці, `YYYY-MM-DD` (`partnership.ending`). */
   endsOn?: string;
   /** Чому кидки підозрілі (`game.dice_suspicious`). */
@@ -539,6 +546,9 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'partnership.ending') return '/admin/partners';
   if (type.startsWith('club.')) return '/my-clubs';
   if (type === 'event.promoted' || type === 'event.cancelled') return '/events';
+  if (type === 'convention.promoted' || type === 'convention.cancelled') {
+    return p.conventionId ? `/conventions/${p.conventionId}` : '/poster';
+  }
   if (type === 'venue.table_requested' || type === 'venue.table_released') {
     return p.partnerId ? `/my-clubs/${p.partnerId}/venue` : '/my-clubs';
   }

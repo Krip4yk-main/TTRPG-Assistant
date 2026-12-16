@@ -317,6 +317,10 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
       view.reason = { code: null, text: p.reason };
     }
     view.icon = 'storefront';
+  } else if (n.type === 'convention.promoted' || n.type === 'convention.cancelled') {
+    // Конвенти (План 91): слот — у місці назви гри, назва конвенту — у `until`.
+    view.until = p.partnerName || null;
+    view.icon = n.type === 'convention.cancelled' ? 'event_busy' : 'event_seat';
   } else if (n.type === 'event.promoted' || n.type === 'event.cancelled') {
     // Ігротека (План 85): стіл — у місці назви гри, назва ігротеки — у `until`.
     view.until = p.partnerName || null;

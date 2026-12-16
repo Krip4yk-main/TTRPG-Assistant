@@ -42,6 +42,7 @@ export class PosterPage {
   }
 
   protected time(item: PosterItemDto): string {
+    if (item.kind === 'convention') return '';
     return item.durationMinutes === null
       ? item.startTime
       : eventTimeRange(item.startTime, item.durationMinutes);

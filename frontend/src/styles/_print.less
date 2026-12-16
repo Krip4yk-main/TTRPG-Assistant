@@ -1,6 +1,7 @@
-// Друк правових сторінок: лише текст, чорним на білому, без каркаса сайту й матеріалів дизайну.
+// Друк правових сторінок і аркушів конвенту (`.nri-print-page`, План 91): лише текст, чорним на білому, без каркаса сайту й матеріалів дизайну.
 @media print {
-  html:has(.nri-legal-page) {
+  html:has(.nri-legal-page),
+  html:has(.nri-print-page) {
     background: Canvas !important;
     color-scheme: light !important;
 
@@ -26,11 +27,13 @@
     nri-text-alerts-banner,
     nri-tour-offer,
     nri-tour-host,
-    nri-tester-report {
+    nri-tester-report,
+    .no-print {
       display: none !important;
     }
 
-    .nri-legal-page {
+    .nri-legal-page,
+    .nri-print-page {
       .nri-page,
       .nri-card {
         max-width: none;

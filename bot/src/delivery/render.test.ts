@@ -60,6 +60,9 @@ describe('renderNotification', () => {
     // Заклади (План 86): посилання — на клуби чи гру з `gameId`, без `startsAt`.
     'venue.table_requested',
     'venue.table_released',
+    // Конвенти (План 91): посилання на сторінку конвенту.
+    'convention.promoted',
+    'convention.cancelled',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 

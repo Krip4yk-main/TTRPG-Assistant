@@ -85,6 +85,9 @@ describe('notification contracts', () => {
       'venue.table_requested',
       'venue.table_answered',
       'venue.table_released',
+      // Конвенти (План 91).
+      'convention.promoted',
+      'convention.cancelled',
     ];
     for (const t of NOTIFICATION_TYPES) {
       if (!notFromEvents.includes(t) && !t.startsWith('rating.')) expect(EVENT_TYPES).toContain(t);

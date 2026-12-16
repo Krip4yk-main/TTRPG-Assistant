@@ -45,6 +45,9 @@ import {
   users,
   clubGms,
   clubEventSignups,
+  conventionSignups,
+  conventionSlots,
+  conventions,
   clubEventTables,
   partners,
 } from '../db/schema/index.js';
@@ -280,6 +283,30 @@ export async function exportMyData(
       .select({ title: clubEventTables.title, seats: clubEventTables.seats })
       .from(clubEventTables)
       .where(eq(clubEventTables.gmUserId, userId)),
+    // Конвенти (План 91): записи на слоти й слоти, які людина веде.
+    conventionSignups: await db
+      .select({
+        convention: conventions.title,
+        slot: conventionSlots.title,
+        day: conventionSlots.day,
+        startTime: conventionSlots.startTime,
+        status: conventionSignups.status,
+        createdAt: conventionSignups.createdAt,
+      })
+      .from(conventionSignups)
+      .innerJoin(conventionSlots, eq(conventionSlots.id, conventionSignups.slotId))
+      .innerJoin(conventions, eq(conventions.id, conventionSignups.conventionId))
+      .where(eq(conventionSignups.userId, userId)),
+    conventionSlotsAsGm: await db
+      .select({
+        convention: conventions.title,
+        slot: conventionSlots.title,
+        day: conventionSlots.day,
+        startTime: conventionSlots.startTime,
+      })
+      .from(conventionSlots)
+      .innerJoin(conventions, eq(conventions.id, conventionSlots.conventionId))
+      .where(eq(conventionSlots.gmUserId, userId)),
     // Клуби (План 84): де людина майстер, запрошена чи відхилила.
     clubs: await db
       .select({

@@ -26,6 +26,21 @@ import {
   publicPoster,
   requestPosterPost,
 } from './poster.service.js';
+import {
+  addRoom,
+  addSlot,
+  cancelSlotSignup,
+  conventionSheets,
+  createConvention,
+  deleteConvention,
+  deleteRoom,
+  deleteSlot,
+  getConvention,
+  listOwnerConventions,
+  patchConvention,
+  patchSlot,
+  signUpSlot,
+} from './conventions.service.js';
 import { followSponsor, sponsorBlock, sponsorStatsCsv } from './sponsor-block.service.js';
 import { getOwnerWidget, publicWidget, rotateWidgetKey, saveWidget } from './widgets.service.js';
 import {
@@ -471,6 +486,58 @@ export function sponsorBlockRouter(deps: AppDeps, limiter: RequestHandler): Rout
     res.set('Cache-Control', 'no-store');
     res.set('X-Robots-Tag', 'noindex');
     res.redirect(302, url);
+  });
+  return router;
+}
+
+/** Конвенти (План 91), монтується на `/api` після сесії. */
+export function conventionsRouter(deps: AppDeps): Router {
+  const router = Router();
+  const auth = [requireAuth(deps), requireActive];
+  const idOf = (req: { params: { id?: string } }) => numericId(req.params.id);
+  const me = (req: { user?: { userId: number } }) => req.user!.userId;
+
+  router.get('/clubs/:id/conventions', ...auth, async (req, res) => {
+    res.json(await listOwnerConventions(deps, me(req), idOf(req)));
+  });
+  router.post('/clubs/:id/conventions', ...auth, async (req, res) => {
+    res.json(await createConvention(deps, me(req), idOf(req), req.body));
+  });
+  router.get('/conventions/:id', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await getConvention(deps, req.user?.userId, idOf(req)));
+  });
+  router.patch('/conventions/:id', ...auth, async (req, res) => {
+    res.json(await patchConvention(deps, me(req), idOf(req), req.body));
+  });
+  router.delete('/conventions/:id', ...auth, async (req, res) => {
+    await deleteConvention(deps, me(req), idOf(req));
+    res.status(204).end();
+  });
+  router.get('/conventions/:id/sheets', ...auth, async (req, res) => {
+    const day = req.query.day ? dateParam(String(req.query.day)) : null;
+    res.json(await conventionSheets(deps, me(req), idOf(req), day));
+  });
+  router.post('/conventions/:id/rooms', ...auth, async (req, res) => {
+    res.json(await addRoom(deps, me(req), idOf(req), req.body));
+  });
+  router.delete('/convention-rooms/:id', ...auth, async (req, res) => {
+    res.json(await deleteRoom(deps, me(req), idOf(req)));
+  });
+  router.post('/conventions/:id/slots', ...auth, async (req, res) => {
+    res.json(await addSlot(deps, me(req), idOf(req), req.body));
+  });
+  router.patch('/convention-slots/:id', ...auth, async (req, res) => {
+    res.json(await patchSlot(deps, me(req), idOf(req), req.body));
+  });
+  router.delete('/convention-slots/:id', ...auth, async (req, res) => {
+    res.json(await deleteSlot(deps, me(req), idOf(req)));
+  });
+  router.post('/convention-slots/:id/signups', ...auth, async (req, res) => {
+    res.json(await signUpSlot(deps, me(req), idOf(req)));
+  });
+  router.delete('/convention-slots/:id/signups', ...auth, async (req, res) => {
+    res.json(await cancelSlotSignup(deps, me(req), idOf(req)));
   });
   return router;
 }

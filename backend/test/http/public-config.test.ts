@@ -43,6 +43,7 @@ describe('GET /api/public-config', () => {
       poster: false,
       widgets: false,
       sponsorBlock: false,
+      conventions: false,
     });
   });
 
@@ -73,6 +74,7 @@ describe('GET /api/public-config', () => {
       poster: false,
       widgets: false,
       sponsorBlock: false,
+      conventions: false,
     });
   });
 
@@ -137,6 +139,7 @@ describe('GET /api/public-config', () => {
       poster: false,
       widgets: false,
       sponsorBlock: false,
+      conventions: false,
     });
   });
 
@@ -162,6 +165,7 @@ describe('GET /api/public-config', () => {
     expect(Object.keys(res.body as object).sort()).toEqual([
       'clubs',
       'contactEmail',
+      'conventions',
       'events',
       'gamesChannelEnabled',
       'gamesChannelUrl',

@@ -23,10 +23,10 @@ export type PartnerKind = (typeof PARTNER_KINDS)[number];
 /**
  * Типи співпраці: `listing` — картка на сторінці «Партнери» (План 82); `shop_kit` — товари
  * крамниці в блоці «Що потрібно для гри» на сторінці гри (План 83); `club` — позначка клубу на
- * іграх його майстрів (План 84); `open_events` — відкриті ігротеки клубу (План 85); `venue` — заклад: дані й підтвердження столу (План 86); `poster` — події партнера в «Афіші» (План 88); `widget` — віджет розкладу на сайті партнера (План 89); `sponsor` — блок «Спонсор сайту» на пошуку ігор (План 90). Кожен наступний B2B-план
+ * іграх його майстрів (План 84); `open_events` — відкриті ігротеки клубу (План 85); `venue` — заклад: дані й підтвердження столу (План 86); `poster` — події партнера в «Афіші» (План 88); `widget` — віджет розкладу на сайті партнера (План 89); `sponsor` — блок «Спонсор сайту» на пошуку ігор (План 90); `convention` — конвенти (План 91). Кожен наступний B2B-план
  * додає свій тип сюди.
  */
-export const PARTNERSHIP_TYPES = ['listing', 'shop_kit', 'club', 'open_events', 'venue', 'poster', 'widget', 'sponsor'] as const;
+export const PARTNERSHIP_TYPES = ['listing', 'shop_kit', 'club', 'open_events', 'venue', 'poster', 'widget', 'sponsor', 'convention'] as const;
 export type PartnershipType = (typeof PARTNERSHIP_TYPES)[number];
 
 export const PARTNERSHIP_STATUSES = ['draft', 'active', 'paused', 'ended'] as const;
