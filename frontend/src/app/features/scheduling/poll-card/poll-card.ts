@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -10,6 +11,8 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { VenueOffers } from '../venue-offers/venue-offers';
+import { VenueOffersApi, type VenueOffersResult } from '../venue-offers/venue-offers.api';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -61,7 +64,7 @@ type Pending =
  */
 @Component({
   selector: 'nri-poll-card',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [MatButtonModule, MatIconModule, TranslatePipe, VenueOffers],
   templateUrl: './poll-card.html',
   styleUrl: './poll-card.less',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,6 +81,24 @@ export class PollCard {
   readonly gameKind = input.required<GameKind>();
   /** Кампейн на паузі: застосувати не можна (лише відновленням). */
   readonly paused = input(false);
+
+  private readonly offersApi = inject(VenueOffersApi);
+  /** Пропозиції закладів для варіантів опитування (План 87). */
+  protected readonly offers = signal<VenueOffersResult | null>(null);
+  private offersKey = '';
+  private readonly offersEffect = effect(() => {
+    const p = this.poll();
+    const starts = p.options.map((o) => o.startsAt);
+    const key = `${p.gameId}:${starts.join(',')}`;
+    if (key === this.offersKey) return;
+    this.offersKey = key;
+    void this.offersApi.load(p.gameId, starts).then((r) => this.offers.set(r));
+  });
+
+  protected offersFor(start: string) {
+    const o = this.offers();
+    return o && !o.hidden ? (o.byStart.get(start) ?? []) : [];
+  }
   /** Голосування змінилось (власна дія) — список оновлює його на місці. */
   readonly changed = output<PollDto>();
   /** Результат застосовано — сторінка перечитує гру й сесії. */

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDate as isoDateField } from '../schemas/common.js';
 
 /**
  * Заклади (План 86): власник закладу (призначає адмінка) веде дані закладу; майстер офлайн-гри
@@ -40,6 +41,8 @@ export interface VenueDto {
   dataUpdatedAt: string;
   /** Дані давні — «перевірте в закладі». */
   stale: boolean;
+  /** Чинні тихі години (План 87). */
+  quiet: QuietWindowDto[];
 }
 
 /** `PUT /api/games/:id/venue` (майстер гри): `venueId: null` — без закладу. */
@@ -95,3 +98,71 @@ export const venueAnswerSchema = z
     answer: z.string().trim().max(VENUE_NOTE_MAX).default(''),
   })
   .strict();
+
+// ---- План 87: тихі години закладу ----
+
+export const QUIET_OFFER_MAX = 200;
+/** Скільки вікон тихих годин може мати заклад. */
+export const QUIET_WINDOWS_MAX = 30;
+/** Скільки варіантів часу можна перевірити одним запитом. */
+export const VENUE_OFFER_SLOTS_MAX = 60;
+/** Скільки пропозицій видно одразу; решта — під «ще N». */
+export const VENUE_OFFERS_SHOWN = 2;
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const toMin = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+
+/** `POST /api/clubs/:id/venue/quiet` (власник закладу): вікно тихих годин за Києвом. */
+export const quietWindowInputSchema = z
+  .object({
+    /** 0 = понеділок. */
+    weekday: z.number().int().min(0).max(6),
+    start: hhmm,
+    /** Не пізніше 24:00 того ж дня («00:00» — до кінця дня). */
+    end: z.union([hhmm, z.literal('24:00')]),
+    offer: z.string().trim().min(1).max(QUIET_OFFER_MAX),
+    /** Останній день дії; `null` — безстроково. */
+    until: z.preprocess((v) => (v === '' ? null : v), isoDateField.nullable()).default(null),
+  })
+  .strict()
+  .refine((v) => (v.end === '00:00' ? 1440 : toMin(v.end)) > toMin(v.start), {
+    message: 'end before start',
+    path: ['end'],
+  });
+export type QuietWindowInput = z.input<typeof quietWindowInputSchema>;
+
+/** Вікно тихих годин. */
+export interface QuietWindowDto {
+  id: number;
+  weekday: number;
+  start: string;
+  end: string;
+  offer: string;
+  until: string | null;
+}
+
+/** Пропозиція закладу біля варіанта часу. */
+export interface VenueOfferDto {
+  venueId: number;
+  name: string;
+  address: string;
+  offer: string;
+  weekday: number;
+  start: string;
+  end: string;
+}
+
+/** `POST /api/games/:id/venue-offers` {starts}: пропозиції для кожного варіанта часу. */
+export const venueOffersQuerySchema = z
+  .object({ starts: z.array(z.iso.datetime({ offset: true })).max(VENUE_OFFER_SLOTS_MAX) })
+  .strict();
+
+export interface VenueOffersDto {
+  /** Майстер сховав пропозиції для гри (тоді `items` порожні для всіх, крім майстра). */
+  hidden: boolean;
+  canHide: boolean;
+  items: { start: string; offers: VenueOfferDto[] }[];
+}
+
+/** `PUT /api/games/:id/venue-offers` {hidden} — майстер ховає чи повертає пропозиції. */
+export const venueOffersVisibilitySchema = z.object({ hidden: z.boolean() }).strict();

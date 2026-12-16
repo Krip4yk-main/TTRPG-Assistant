@@ -84,6 +84,76 @@
       </div>
     </form>
 
+    @if (d.venue; as v) {
+      <section class="nri-card quiet" aria-labelledby="quiet-title">
+        <h2 id="quiet-title">{{ 'clubVenue.quiet.title' | translate }}</h2>
+        <p class="nri-muted">{{ 'clubVenue.quiet.intro' | translate }}</p>
+        <ul class="quiet-list">
+          @for (w of v.quiet; track w.id) {
+            <li class="quiet-item" [attr.data-quiet]="w.id">
+              <span
+                >{{ 'clubEvents.weekdays.' + w.weekday | translate }}, {{ w.start }}–{{ w.end }}:
+                {{ w.offer }}
+                @if (w.until) {
+                  ({{ 'clubVenue.quiet.untilShort' | translate: { date: w.until } }})
+                }
+              </span>
+              <button
+                mat-button
+                type="button"
+                class="delete-quiet nri-danger"
+                [disabled]="busy()"
+                (click)="deleteQuiet(w.id)"
+              >
+                {{ 'clubEvents.delete' | translate }}
+              </button>
+            </li>
+          } @empty {
+            <li class="nri-muted">{{ 'clubVenue.quiet.none' | translate }}</li>
+          }
+        </ul>
+        <form class="quiet-form" (ngSubmit)="addQuiet()">
+          <div class="row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'clubVenue.quiet.weekday' | translate }}</mat-label>
+              <mat-select name="qWeekday" [(ngModel)]="quiet.weekday">
+                @for (d of weekdays; track d) {
+                  <mat-option [value]="d">{{ 'clubEvents.weekdays.' + d | translate }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'clubVenue.quiet.start' | translate }}</mat-label>
+              <input matInput type="time" name="qStart" required [(ngModel)]="quiet.start" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'clubVenue.quiet.end' | translate }}</mat-label>
+              <input matInput type="time" name="qEnd" required [(ngModel)]="quiet.end" />
+            </mat-form-field>
+          </div>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'clubVenue.quiet.offer' | translate }}</mat-label>
+            <input
+              matInput
+              name="qOffer"
+              class="quiet-offer"
+              required
+              maxlength="200"
+              [(ngModel)]="quiet.offer"
+            />
+            <mat-hint>{{ 'clubVenue.quiet.offerHint' | translate }}</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="until">
+            <mat-label>{{ 'clubVenue.quiet.until' | translate }}</mat-label>
+            <input matInput type="date" name="qUntil" [(ngModel)]="quiet.until" />
+          </mat-form-field>
+          <button mat-flat-button type="submit" class="add-quiet" [disabled]="busy()">
+            {{ 'clubVenue.quiet.add' | translate }}
+          </button>
+        </form>
+      </section>
+    }
+
     <section class="requests" aria-labelledby="requests-title">
       <h2 id="requests-title">{{ 'clubVenue.requests' | translate }}</h2>
       @for (r of d.requests; track r.gameId) {

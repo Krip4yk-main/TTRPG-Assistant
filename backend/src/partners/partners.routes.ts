@@ -7,6 +7,10 @@ import { resolveViewer } from '../games/games.service.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import { requireStaff } from '../moderation/permissions.js';
 import {
+  addQuietWindow,
+  deleteQuietWindow,
+  setVenueOffersHidden,
+  venueOffers,
   answerVenueRequest,
   confirmVenueFresh,
   getGameVenueChoice,
@@ -323,6 +327,20 @@ export function venuesRouter(deps: AppDeps): Router {
         req.body,
       ),
     );
+  });
+  router.post('/clubs/:id/venue/quiet', ...auth, async (req, res) => {
+    res.json(await addQuietWindow(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.delete('/clubs/:id/venue/quiet/:windowId', ...auth, async (req, res) => {
+    res.json(
+      await deleteQuietWindow(deps, req.user!.userId, idOf(req), numericId(req.params.windowId)),
+    );
+  });
+  router.post('/games/:id/venue-offers', async (req, res) => {
+    res.json(await venueOffers(deps, req.user?.userId, idOf(req), req.body));
+  });
+  router.put('/games/:id/venue-offers', ...auth, async (req, res) => {
+    res.json(await setVenueOffersHidden(deps, req.user!.userId, idOf(req), req.body));
   });
   router.get('/games/:id/venue', ...auth, async (req, res) => {
     res.json(await getGameVenueChoice(deps, req.user!.userId, idOf(req)));

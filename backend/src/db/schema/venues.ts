@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { bigint, datetime, index, int, mysqlEnum, mysqlTable, varchar } from 'drizzle-orm/mysql-core';
+import {
+  bigint,
+  date,
+  datetime,
+  index,
+  int,
+  mysqlEnum,
+  mysqlTable,
+  varchar,
+} from 'drizzle-orm/mysql-core';
 import type { GameVenueStatus } from '@nri/shared';
 import { games } from './games.js';
 import { partners } from './partners.js';
@@ -40,4 +49,21 @@ export const gameVenues = mysqlTable(
     answeredAt: datetime('answered_at', { fsp: 3 }),
   },
   (t) => [index('game_venues_partner_idx').on(t.partnerId)],
+);
+
+/** Тихі години закладу (План 87): день тижня (0 = пн), хвилини від півночі за Києвом. */
+export const venueQuietWindows = mysqlTable(
+  'venue_quiet_windows',
+  {
+    id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
+    partnerId: bigint('partner_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    weekday: int('weekday', { unsigned: true }).notNull(),
+    startMin: int('start_min', { unsigned: true }).notNull(),
+    endMin: int('end_min', { unsigned: true }).notNull(),
+    offer: varchar('offer', { length: 200 }).notNull(),
+    until: date('until', { mode: 'string' }),
+  },
+  (t) => [index('venue_quiet_windows_partner_idx').on(t.partnerId)],
 );

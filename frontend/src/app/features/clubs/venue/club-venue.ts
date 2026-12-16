@@ -4,9 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { OwnedVenueDto, VenueInput } from '@nri/shared';
+import type { OwnedVenueDto, QuietWindowInput, VenueInput } from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 
@@ -21,6 +22,7 @@ import { toApiError } from '../../../core/api/api-error';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     RouterLink,
     TranslatePipe,
   ],
@@ -38,6 +40,15 @@ export class ClubVenue {
   protected readonly busy = signal(false);
   protected readonly message = signal<{ kind: 'info' | 'error'; key: string } | null>(null);
   protected form: Required<VenueInput> = { address: '', hours: '', conditions: '', tablesCount: 0 };
+  protected readonly weekdays = [0, 1, 2, 3, 4, 5, 6];
+  /** Нове вікно тихих годин (План 87). */
+  protected quiet: { weekday: number; start: string; end: string; offer: string; until: string } = {
+    weekday: 0,
+    start: '12:00',
+    end: '16:00',
+    offer: '',
+    until: '',
+  };
   /** Причина відхилення — окремо для кожної гри. */
   protected readonly answers: Record<number, string> = {};
 
@@ -84,6 +95,26 @@ export class ClubVenue {
 
   protected fresh(): Promise<void> {
     return this.run(this.http.post<OwnedVenueDto>(`${this.base()}/fresh`, {}), 'fresh');
+  }
+
+  protected addQuiet(): Promise<void> {
+    const q = this.quiet;
+    const body: QuietWindowInput = {
+      weekday: Number(q.weekday),
+      start: q.start,
+      end: q.end,
+      offer: q.offer.trim(),
+      until: q.until || null,
+    };
+    return this.run(this.http.post<OwnedVenueDto>(`${this.base()}/quiet`, body), 'quietAdded').then(
+      () => {
+        if (this.message()?.kind === 'info') this.quiet = { ...this.quiet, offer: '' };
+      },
+    );
+  }
+
+  protected deleteQuiet(id: number): Promise<void> {
+    return this.run(this.http.delete<OwnedVenueDto>(`${this.base()}/quiet/${id}`), 'quietDeleted');
   }
 
   protected answer(gameId: number, confirm: boolean): Promise<void> {

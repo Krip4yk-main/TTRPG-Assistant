@@ -59,6 +59,13 @@ export class GameVenueField {
     }
   }
 
+  /** Тихі години обраного закладу (План 87): показуємо під вибором. */
+  protected selectedQuiet(c: GameVenueChoiceDto) {
+    const id = Number(this.venueId);
+    const quiet = c.options.find((o) => o.id === id)?.quiet ?? [];
+    return quiet.length ? quiet : null;
+  }
+
   /** Обраний раніше заклад, якого вже немає серед доступних (щоб вибір не загубився). */
   protected currentOutside(c: GameVenueChoiceDto): GameVenueChoiceDto['current'] {
     const cur = c.current;

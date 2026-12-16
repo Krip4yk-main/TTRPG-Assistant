@@ -1,6 +1,23 @@
 <h2 mat-dialog-title>{{ 'scheduling.finder.title' | translate }}</h2>
 <mat-dialog-content class="content">
   <p class="nri-muted">{{ 'scheduling.finder.intro' | translate }}</p>
+  <!-- Пропозиції закладів (План 87): майстер може сховати їх для гри. -->
+  @if (offers(); as o) {
+    @if (o.canHide && (o.hidden || hasOffers())) {
+      <p class="offers-toggle">
+        @if (o.hidden) {
+          <span class="nri-muted">{{ 'scheduling.venueOffers.hiddenNote' | translate }}</span>
+          <button mat-button type="button" class="show-offers" (click)="toggleOffers(false)">
+            {{ 'scheduling.venueOffers.show' | translate }}
+          </button>
+        } @else {
+          <button mat-button type="button" class="hide-offers" (click)="toggleOffers(true)">
+            {{ 'scheduling.venueOffers.hide' | translate }}
+          </button>
+        }
+      </p>
+    }
+  }
   @switch (state()) {
     @case ('loading') {
       <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
@@ -81,6 +98,7 @@
                       [statuses]="c.statuses"
                       [weeks]="c.weeks"
                     />
+                    <nri-venue-offers [offers]="offersFor(c.firstStartsAt)" />
                     @if (!data.paused) {
                       <div class="candidate-actions">
                         <button
@@ -127,6 +145,7 @@
                       [participants]="r.participants"
                       [statuses]="c.statuses"
                     />
+                    <nri-venue-offers [offers]="offersFor(c.startsAt)" />
                     @if (!data.paused) {
                       @if (moving() === c.startsAt) {
                         <div class="move">

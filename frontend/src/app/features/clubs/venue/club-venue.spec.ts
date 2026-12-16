@@ -17,6 +17,9 @@ const dto: OwnedVenueDto = {
     tablesCount: 6,
     dataUpdatedAt: '2026-12-16T10:00:00.000Z',
     stale: false,
+    quiet: [
+      { id: 1, weekday: 5, start: '12:00', end: '16:00', offer: '−20% на напої', until: null },
+    ],
   },
   live: true,
   requests: [
@@ -69,6 +72,7 @@ describe('ClubVenue', () => {
 
   it('shows the venue data and table requests with the GM note', () => {
     expect(el.querySelector<HTMLInputElement>('input.address')!.value).toBe('вул. Сонячна, 5');
+    expect(el.querySelector('[data-quiet="1"]')!.textContent).toContain('−20% на напої');
     expect(el.querySelector('[data-game="9"]')!.textContent).toContain('Стіл на 5');
   });
 

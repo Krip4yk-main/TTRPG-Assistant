@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { VenueOffers } from '../venue-offers/venue-offers';
+import { VenueOffersApi, type VenueOffersResult } from '../venue-offers/venue-offers.api';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -56,6 +58,7 @@ type Tab = 'regular' | 'oneOff';
 @Component({
   selector: 'nri-common-times-dialog',
   imports: [
+    VenueOffers,
     SelectSearch,
     MatButtonModule,
     MatButtonToggleModule,
@@ -98,16 +101,45 @@ export class CommonTimesDialog {
   protected readonly targetId = signal<number | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  private readonly offersApi = inject(VenueOffersApi);
+  /** Пропозиції закладів для варіантів (План 87); `null` — немає чи вимкнено. */
+  protected readonly offers = signal<VenueOffersResult | null>(null);
 
   constructor() {
     void this.load();
   }
 
+  private async loadOffers(r: {
+    regular: { firstStartsAt: string }[];
+    oneOff: { startsAt: string }[];
+  }) {
+    const starts = [...r.regular.map((c) => c.firstStartsAt), ...r.oneOff.map((c) => c.startsAt)];
+    this.offers.set(await this.offersApi.load(this.data.gameId, starts));
+  }
+
+  protected offersFor(start: string) {
+    const o = this.offers();
+    return o && !o.hidden ? (o.byStart.get(start) ?? []) : [];
+  }
+
+  /** Є хоч одна пропозиція (для кнопки «Не показувати»). */
+  protected hasOffers(): boolean {
+    return [...(this.offers()?.byStart.values() ?? [])].some((l) => l.length > 0);
+  }
+
+  protected async toggleOffers(hidden: boolean): Promise<void> {
+    await this.offersApi.setHidden(this.data.gameId, hidden);
+    const r = this.result();
+    if (r && !r.noCalendars) await this.loadOffers(r);
+  }
+
   protected async load(): Promise<void> {
     this.state.set('loading');
     try {
-      this.result.set(await firstValueFrom(this.api.commonTimes(this.data.gameId)));
+      const result = await firstValueFrom(this.api.commonTimes(this.data.gameId));
+      this.result.set(result);
       this.state.set('ready');
+      void this.loadOffers(result);
     } catch (err) {
       const { code } = toApiError(err);
       if (code !== 'UNAUTHENTICATED') this.state.set('error');

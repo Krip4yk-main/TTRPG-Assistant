@@ -62,6 +62,8 @@
             </span>
           }
         </div>
+        <!-- Пропозиції закладів (План 87). -->
+        <nri-venue-offers [offers]="offersFor(o.startsAt)" />
         <p class="tally">
           {{ 'scheduling.poll.tally' | translate: { yes: o.yes, maybe: o.maybe, no: o.no } }}
         </p>

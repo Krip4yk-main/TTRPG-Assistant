@@ -147,6 +147,8 @@ export const games = mysqlTable(
     unlisted: boolean('unlisted').notNull().default(false),
     /** Майстер сховав блок «Що потрібно для гри» (План 83). */
     shopKitHidden: boolean('shop_kit_hidden').notNull().default(false),
+    /** Майстер сховав пропозиції закладів у «Спільному часі» й опитуваннях (План 87). */
+    venueOffersHidden: boolean('venue_offers_hidden').notNull().default(false),
     /** Дизайн сторінки гри (`ThemeId`); NULL — як у глядача. */
     uiTheme: varchar('ui_theme', { length: 32 }).$type<ThemeId>(),
     /**

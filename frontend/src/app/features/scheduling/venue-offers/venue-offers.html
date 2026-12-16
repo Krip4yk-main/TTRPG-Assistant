@@ -1,0 +1,20 @@
+@if (offers().length > 0) {
+  <div class="venue-offers">
+    <ul class="offers">
+      @for (o of shown(); track o.venueId) {
+        <li class="offer" [attr.data-venue]="o.venueId">
+          <span class="ad">{{ 'scheduling.venueOffers.ad' | translate }}</span>
+          <span class="text">
+            <strong>{{ o.name }}</strong>: {{ o.offer }}
+            <span class="nri-muted">({{ o.start }}–{{ o.end }}, {{ o.address }})</span>
+          </span>
+        </li>
+      }
+    </ul>
+    @if (more() > 0 && !expanded()) {
+      <button mat-button type="button" class="more" (click)="expanded.set(true)">
+        {{ 'scheduling.venueOffers.more' | translate: { n: more() } }}
+      </button>
+    }
+  </div>
+}

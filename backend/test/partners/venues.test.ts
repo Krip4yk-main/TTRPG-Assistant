@@ -212,4 +212,86 @@ describe('venues', () => {
     expect((await request(app).get(`/api/games/${recruiting}`)).body.venue).toBeUndefined();
     expect((await request(app).get(`/api/games/${started}`)).body.venue.venue.name).toBe('Таверна');
   });
+
+  it('quiet hours: owner adds windows; offers match time options in Kyiv; GM can hide them', async () => {
+    const owner = await person('qowner');
+    const gm = await person('qgm');
+    const a = await venue('Таверна', 'Львів', owner.id);
+    const b = await venue('Підвал', 'Львів', owner.id);
+    for (const v of [a, b]) {
+      await call('put', `/api/clubs/${v.id}/venue`, owner.cookie, { address: 'вул. 1' });
+    }
+    // Субота (5) 12:00–16:00 у «Таверні», субота 15:00–24:00 у «Підвалі».
+    const added = await call('post', `/api/clubs/${a.id}/venue/quiet`, owner.cookie, {
+      weekday: 5,
+      start: '12:00',
+      end: '16:00',
+      offer: '−20% на напої',
+    });
+    expect(added.body.venue.quiet).toEqual([
+      expect.objectContaining({ weekday: 5, start: '12:00', end: '16:00', offer: '−20% на напої' }),
+    ]);
+    await call('post', `/api/clubs/${b.id}/venue/quiet`, owner.cookie, {
+      weekday: 5,
+      start: '15:00',
+      end: '24:00',
+      offer: 'Стіл безкоштовно',
+    });
+    expect(
+      (
+        await call('post', `/api/clubs/${a.id}/venue/quiet`, owner.cookie, {
+          weekday: 5,
+          start: '16:00',
+          end: '12:00',
+          offer: 'x',
+        })
+      ).status,
+    ).toBe(400);
+
+    const gameId = await createGame(gm.cookie, { ...offline, durationMinutes: 240 }, true);
+    // Субота 19.12.2026, 14:00 за Києвом = 12:00 UTC; 18:00 Києва = 16:00 UTC; понеділок — нічого.
+    const sat14 = '2026-12-19T12:00:00.000Z';
+    const sat18 = '2026-12-19T16:00:00.000Z';
+    const mon14 = '2026-12-21T12:00:00.000Z';
+    const res = await request(app)
+      .post(`/api/games/${gameId}/venue-offers`)
+      .set('X-CSRF-Token', 't')
+      .set('Cookie', 'nri_csrf=t')
+      .send({ starts: [sat14, sat18, mon14] });
+    expect(res.status).toBe(200);
+    expect(
+      res.body.items.map((i: { offers: { name: string }[] }) => i.offers.map((o) => o.name)),
+    ).toEqual([['Підвал', 'Таверна'], ['Підвал'], []]);
+    // Обраний для гри заклад — першим.
+    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: a.id });
+    const ordered = await call('post', `/api/games/${gameId}/venue-offers`, gm.cookie, {
+      starts: [sat14],
+    });
+    expect(ordered.body.items[0].offers.map((o: { name: string }) => o.name)).toEqual([
+      'Таверна',
+      'Підвал',
+    ]);
+    // Тихі години видно й у виборі закладу.
+    const choice = await call('get', `/api/games/${gameId}/venue`, gm.cookie);
+    expect(choice.body.options.find((o: { id: number }) => o.id === a.id).quiet).toHaveLength(1);
+
+    const stranger = await person('qstranger');
+    expect(
+      (await call('put', `/api/games/${gameId}/venue-offers`, stranger.cookie, { hidden: true }))
+        .status,
+    ).toBe(403);
+    const hidden = await call('put', `/api/games/${gameId}/venue-offers`, gm.cookie, {
+      hidden: true,
+    });
+    expect(hidden.body).toEqual({ hidden: true });
+    const forGuest = await call('post', `/api/games/${gameId}/venue-offers`, undefined, {
+      starts: [sat14],
+    });
+    expect(forGuest.body).toMatchObject({ hidden: true, canHide: false });
+    expect(forGuest.body.items[0].offers).toEqual([]);
+    const forGm = await call('post', `/api/games/${gameId}/venue-offers`, gm.cookie, {
+      starts: [sat14],
+    });
+    expect(forGm.body.items[0].offers).toHaveLength(2);
+  });
 });

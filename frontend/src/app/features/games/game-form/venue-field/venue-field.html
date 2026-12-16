@@ -10,7 +10,14 @@
             <mat-option [value]="cur.venue.id">{{ cur.venue.name }}</mat-option>
           }
           @for (o of c.options; track o.id) {
-            <mat-option [value]="o.id">{{ o.name }} — {{ o.address }}</mat-option>
+            <mat-option [value]="o.id"
+              >{{ o.name }} — {{ o.address }}
+              @if (o.quiet.length) {
+                <span class="quiet-hint"
+                  >· {{ 'games.form.venue.quiet' | translate: { n: o.quiet.length } }}</span
+                >
+              }
+            </mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -20,6 +27,17 @@
           <input matInput class="venue-note" maxlength="300" [(ngModel)]="note" />
           <mat-hint>{{ 'games.form.venue.noteHint' | translate }}</mat-hint>
         </mat-form-field>
+      }
+      @if (selectedQuiet(c); as quiet) {
+        <ul class="quiet-list">
+          @for (w of quiet; track w.id) {
+            <li>
+              <span class="ad">{{ 'scheduling.venueOffers.ad' | translate }}</span>
+              {{ 'clubEvents.weekdays.' + w.weekday | translate }}, {{ w.start }}–{{ w.end }}:
+              {{ w.offer }}
+            </li>
+          }
+        </ul>
       }
       @if (c.current; as cur) {
         <p class="status" [attr.data-status]="cur.status">
