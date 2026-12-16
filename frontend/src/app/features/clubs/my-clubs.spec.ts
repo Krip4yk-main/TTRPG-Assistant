@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import type { ClubMembershipDto, OwnedClubDto } from '@nri/shared';
+import { AuthStore } from '../../core/auth/auth.store';
 import { MyClubs } from './my-clubs';
 
 const owned: OwnedClubDto = {
@@ -48,6 +49,7 @@ describe('MyClubs', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideTranslateService(),
+        { provide: AuthStore, useValue: { revalidate: vi.fn(() => Promise.resolve()) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -56,6 +58,13 @@ describe('MyClubs', () => {
     await settle();
     http.expectOne('/api/clubs/mine').flush({ items: [owned] });
     http.expectOne('/api/clubs/memberships').flush({ items: [invite] });
+    http.expectOne('/api/clubs/live').flush({
+      items: [
+        { club: owned.club, mine: true },
+        { club: invite.club, myStatus: 'invited' },
+        { club: { id: 3, name: 'Арка', city: 'Київ', logoUrl: null } },
+      ],
+    });
     await eventually(() => expect(el.querySelector('[data-club="1"]')).not.toBeNull());
   });
 
@@ -109,5 +118,48 @@ describe('MyClubs', () => {
     await eventually(() =>
       expect(el.querySelector('[data-membership="2"] button.leave')).not.toBeNull(),
     );
+  });
+
+  it('other live clubs: only those without my status; a GM sends a join request', async () => {
+    expect(el.querySelector('[data-other="1"]')).toBeNull();
+    expect(el.querySelector('[data-other="2"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-other="3"] button.request')!.click();
+    await settle();
+    const req = http.expectOne('/api/clubs/3/request');
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      items: [
+        { club: { id: 3, name: 'Арка', city: 'Київ', logoUrl: null }, myStatus: 'requested' },
+      ],
+    });
+    await settle();
+    http.expectOne('/api/clubs/memberships').flush({
+      items: [
+        {
+          ...invite,
+          club: { id: 3, name: 'Арка', city: 'Київ', logoUrl: null },
+          status: 'requested',
+        },
+      ],
+    });
+    await eventually(() =>
+      expect(el.querySelector('[data-membership="3"] button.cancel')).not.toBeNull(),
+    );
+    expect(el.querySelector('[data-other="3"]')).toBeNull();
+    expect(el.textContent).toContain('clubs.done.requested');
+  });
+
+  it('the owner answers a join request', async () => {
+    await settle();
+    // Перемальовуємо з рядком-заявкою.
+    (fixture.componentInstance as unknown as { owned: { set(v: OwnedClubDto[]): void } }).owned.set(
+      [{ ...owned, gms: [{ ...owned.gms[0]!, status: 'requested' }] }],
+    );
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-gm="gm1"] button.accept-request')!.click();
+    await settle();
+    const req = http.expectOne('/api/clubs/1/gms/gm1/accept');
+    req.flush({ items: [owned] });
+    await eventually(() => expect(el.textContent).toContain('clubs.done.requestAccepted'));
   });
 });

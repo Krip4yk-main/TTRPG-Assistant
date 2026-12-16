@@ -26,7 +26,12 @@ const KINDS = [
   'other',
 ] as const satisfies PartnerKind[];
 const STATUSES = ['draft', 'active', 'paused', 'ended'] as const satisfies PartnershipStatus[];
-const CLUB_GM_STATUSES = ['invited', 'accepted', 'declined'] as const satisfies ClubGmStatus[];
+const CLUB_GM_STATUSES = [
+  'invited',
+  'requested',
+  'accepted',
+  'declined',
+] as const satisfies ClubGmStatus[];
 const ITEM_KINDS = ['rulebook', 'dice', 'set', 'other'] as const satisfies PartnerItemKind[];
 
 /**

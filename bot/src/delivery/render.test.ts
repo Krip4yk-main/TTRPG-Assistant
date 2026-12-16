@@ -52,6 +52,8 @@ describe('renderNotification', () => {
     // Без гри: клуби (План 84).
     'club.gm_invited',
     'club.gm_answered',
+    'club.gm_requested',
+    'club.request_answered',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 

@@ -24,6 +24,8 @@ export const publicConfigSchema = z.object({
   contactEmail: z.email().nullable().optional(),
   /** Є хоч один партнер із живою співпрацею (План 82): посилання «Партнери» в підвалі. */
   partners: z.boolean().optional(),
+  /** Є клуб із живою співпрацею (План 84): «Мої клуби» в меню — щоб подати заявку майстром. */
+  clubs: z.boolean().optional(),
   /** Є крамниця з живою співпрацею «Що потрібно для гри» (План 83). */
   shopKit: z.boolean().optional(),
   /** Реквізити власника; `null` — не задано, немає — старий бекенд. */

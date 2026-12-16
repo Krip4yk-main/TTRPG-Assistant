@@ -304,7 +304,11 @@
       "gm_invited": "🏰 {actor} запрошує вас майстром клубу «{partner}». Прийміть або відхиліть запрошення на сайті, у розділі «Мої клуби».",
       "gm_answered_accepted": "🏰 {actor} тепер майстер клубу «{partner}».",
       "gm_answered_declined": "🏰 {actor} відхиляє запрошення стати майстром клубу «{partner}».",
-      "gm_answered": "🏰 {actor} відповідає на запрошення клубу «{partner}»."
+      "gm_answered": "🏰 {actor} відповідає на запрошення клубу «{partner}».",
+      "gm_requested": "🏰 {actor} просить прийняти його майстром клубу «{partner}». Відповісти — у розділі «Мої клуби».",
+      "request_answered": "🏰 Заявку в майстри клубу «{partner}» розглянуто.",
+      "request_answered_accepted": "🏰 Вас прийнято майстром клубу «{partner}».",
+      "request_answered_declined": "🏰 Заявку в майстри клубу «{partner}» відхилено."
     }
   },
   "actions": {

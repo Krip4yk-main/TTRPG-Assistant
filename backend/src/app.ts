@@ -34,7 +34,7 @@ import {
   publicPartnersRouter,
   shopKitRouter,
 } from './partners/partners.routes.js';
-import { hasListedPartners, hasLiveShopKit } from './partners/partners.service.js';
+import { getLiveTypes, hasListedPartners, hasLiveShopKit } from './partners/partners.service.js';
 import {
   profileHistoryRouter,
   profileRouter,
@@ -152,6 +152,9 @@ export function createApp(deps: AppDeps): express.Express {
     publicConfigRouter(env, limits.general, async () => ({
       partners: await hasListedPartners(deps).catch(() => false),
       shopKit: await hasLiveShopKit(deps).catch(() => false),
+      clubs: await getLiveTypes(deps)
+        .then((t) => t.includes('club'))
+        .catch(() => false),
     })),
   );
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.

@@ -163,7 +163,7 @@
           <span>{{ 'shell.newcomers' | translate }}</span>
         </a>
         <!-- «Мої клуби» — власникам клубів і майстрам клубів чи з запрошенням (План 84). -->
-        @if (me.clubs) {
+        @if (me.clubs || hasClubs()) {
           <a mat-menu-item routerLink="/my-clubs">
             <mat-icon aria-hidden="true">groups</mat-icon>
             <span>{{ 'clubs.title' | translate }}</span>

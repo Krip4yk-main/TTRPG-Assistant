@@ -76,6 +76,8 @@ describe('notification contracts', () => {
       // Клуби (План 84): запрошення й відповідь, з сервісу клубів.
       'club.gm_invited',
       'club.gm_answered',
+      'club.gm_requested',
+      'club.request_answered',
     ];
     for (const t of NOTIFICATION_TYPES) {
       if (!notFromEvents.includes(t) && !t.startsWith('rating.')) expect(EVENT_TYPES).toContain(t);

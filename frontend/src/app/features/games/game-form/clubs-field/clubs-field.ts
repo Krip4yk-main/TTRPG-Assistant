@@ -15,6 +15,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { GAME_PARTNER_CLUBS_MAX, type GameClubsDto } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../../../core/auth/auth.store';
+import { PublicConfigStore } from '../../../../core/config/public-config.store';
 
 /**
  * Розділ «Клуб» у формі гри (План 84): основний клуб (або «Поза клубом») і партнерські — з клубів,
@@ -31,11 +32,13 @@ import { AuthStore } from '../../../../core/auth/auth.store';
 export class GameClubsField {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthStore);
+  private readonly config = inject(PublicConfigStore);
 
   /** Гра, що редагується; `null` — нова. */
   readonly gameId = input<number | null>(null);
 
   protected readonly options = signal<GameClubsDto['options']>([]);
+  protected readonly allPartners = signal<GameClubsDto['partnerOptions']>([]);
   protected readonly mainId = signal<number | null>(null);
   protected readonly partnerIds = signal<number[]>([]);
   protected readonly max = GAME_PARTNER_CLUBS_MAX;
@@ -43,8 +46,9 @@ export class GameClubsField {
   private saved: { mainId: number | null; partnerIds: number[] } = { mainId: null, partnerIds: [] };
   private loadedFor: number | null | undefined = undefined;
 
+  /** Партнерські — будь-які клуби з живою співпрацею, крім основного. */
   protected readonly partnerOptions = computed(() =>
-    this.options().filter((o) => o.id !== this.mainId()),
+    this.allPartners().filter((o) => o.id !== this.mainId()),
   );
 
   constructor() {
@@ -52,7 +56,8 @@ export class GameClubsField {
     effect(() => {
       const id = this.gameId();
       // Лише коли змінилась гра: оновлення сесії (`me`) не скидає ще не збережений вибір.
-      if (this.auth.me()?.clubs && id !== this.loadedFor) void this.load(id);
+      const any = this.auth.me()?.clubs || this.config.clubs();
+      if (any && id !== this.loadedFor) void this.load(id);
     });
   }
 
@@ -64,6 +69,7 @@ export class GameClubsField {
       const url = gameId === null ? '/api/clubs/options' : `/api/games/${gameId}/clubs`;
       const dto = await firstValueFrom(this.http.get<GameClubsDto>(url));
       this.options.set(dto.options);
+      this.allPartners.set(dto.partnerOptions ?? []);
       this.mainId.set(dto.mainId);
       this.partnerIds.set(dto.partnerIds);
       this.saved = { mainId: dto.mainId, partnerIds: dto.partnerIds };
@@ -85,7 +91,7 @@ export class GameClubsField {
 
   /** Зберігає вибір для гри `gameId`, якщо він змінився. */
   async save(gameId: number): Promise<void> {
-    if (this.options().length === 0) return;
+    if (this.options().length === 0 && this.allPartners().length === 0) return;
     const body = {
       mainId: this.mainId(),
       partnerIds: this.mainId() === null ? [] : this.partnerIds(),

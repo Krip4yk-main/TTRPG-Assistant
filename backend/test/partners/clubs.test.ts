@@ -161,6 +161,58 @@ describe('club owner and GMs', () => {
   });
 });
 
+describe('join requests', () => {
+  it('a GM asks to join; the owner accepts or declines; both are notified', async () => {
+    const owner = await person('owner9');
+    const gm = await person('gmten');
+    const { id } = await club('Дракон', owner.id);
+    const live = await call('get', '/api/clubs/live', gm.cookie);
+    expect(live.body.items).toEqual([
+      expect.objectContaining({ club: expect.objectContaining({ id, name: 'Дракон' }) }),
+    ]);
+    const req = await call('post', `/api/clubs/${id}/request`, gm.cookie);
+    expect(req.status).toBe(200);
+    expect(req.body.items[0].myStatus).toBe('requested');
+    const [toOwner] = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.userId, owner.id), eq(notifications.type, 'club.gm_requested')));
+    expect(toOwner!.payload).toMatchObject({
+      partnerName: 'Дракон',
+      actor: { publicId: gm.publicId },
+    });
+    const ownerView = await call('get', '/api/clubs/mine', owner.cookie);
+    expect(ownerView.body.items[0].gms[0]).toMatchObject({ status: 'requested' });
+    // Хтось інший відповісти не може.
+    const intruder = await person('intruder2');
+    expect(
+      (await call('post', `/api/clubs/${id}/gms/${gm.publicId}/accept`, intruder.cookie)).status,
+    ).toBe(404);
+    const ok = await call('post', `/api/clubs/${id}/gms/${gm.publicId}/accept`, owner.cookie);
+    expect(ok.body.items[0].gms[0].status).toBe('accepted');
+    const [toGm] = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.userId, gm.id), eq(notifications.type, 'club.request_answered')));
+    expect(toGm!.payload).toMatchObject({ accepted: true });
+    // Уже майстер — повторна заявка нічого не змінює.
+    expect((await call('post', `/api/clubs/${id}/request`, gm.cookie)).body.items[0].myStatus).toBe(
+      'accepted',
+    );
+  });
+
+  it('a GM can cancel their request and send it again; declined waits 30 days', async () => {
+    const owner = await person('owner10');
+    const gm = await person('gmeleven');
+    const { id } = await club('Дракон', owner.id);
+    await call('post', `/api/clubs/${id}/request`, gm.cookie);
+    await call('delete', `/api/clubs/${id}/membership`, gm.cookie);
+    expect((await call('post', `/api/clubs/${id}/request`, gm.cookie)).status).toBe(200);
+    await call('post', `/api/clubs/${id}/gms/${gm.publicId}/decline`, owner.cookie);
+    expect((await call('post', `/api/clubs/${id}/request`, gm.cookie)).status).toBe(429);
+  });
+});
+
 describe('invite limits', () => {
   it('no invite spam: declined waits 30 days, removed waits a day; blocked people look unknown', async () => {
     const owner = await person('owner6');
@@ -223,10 +275,17 @@ describe('game clubs', () => {
 
     const opts = await call('get', '/api/clubs/options', gm.cookie);
     expect(opts.body.options.map((o: { name: string }) => o.name)).toEqual(['Арка', 'Брама']);
+    // Партнерські — будь-які клуби з живою співпрацею, навіть де майстер не в клубі.
+    expect(opts.body.partnerOptions.map((o: { name: string }) => o.name)).toEqual([
+      'Арка',
+      'Брама',
+      'Чужий',
+    ]);
 
     for (const bad of [
       { mainId: notMine.id, partnerIds: [] },
       { mainId: notLive.id, partnerIds: [] },
+      { mainId: a.id, partnerIds: [notLive.id] },
       { mainId: null, partnerIds: [a.id] },
       { mainId: a.id, partnerIds: [a.id] },
     ]) {
@@ -261,6 +320,15 @@ describe('game clubs', () => {
     expect(byClub.body.items.map((g: { id: number }) => g.id)).toEqual([gameId]);
     const none = await call('post', '/api/games/search', undefined, { clubId: notMine.id });
     expect(none.body.items).toEqual([]);
+    // Чужий клуб партнерським — можна; на сторінці й у пошуку видно.
+    const withForeign = await call('put', `/api/games/${gameId}/clubs`, gm.cookie, {
+      mainId: a.id,
+      partnerIds: [b.id, notMine.id],
+    });
+    expect(withForeign.status).toBe(200);
+    expect((await request(app).get(`/api/games/${gameId}`)).body.clubs.partners).toHaveLength(2);
+    const byForeign = await call('post', '/api/games/search', undefined, { clubId: notMine.id });
+    expect(byForeign.body.items.map((g: { id: number }) => g.id)).toEqual([gameId]);
 
     const pub = await request(app).get('/api/partners');
     expect(pub.status).toBe(200);

@@ -45,6 +45,7 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
     // Партнери (План 82): старий бекенд ключа не знає — посилання немає.
     partners: r?.partners === true,
     shopKit: r?.shopKit === true,
+    clubs: r?.clubs === true,
     owner: {
       name: textOrNull(r?.owner?.name),
       address: textOrNull(r?.owner?.address),
@@ -90,6 +91,8 @@ export class PublicConfigStore {
   readonly partners = computed(() => this.state().partners === true);
   /** Є крамниці-партнери: сторінка гри показує «Що потрібно для гри» (План 83). */
   readonly shopKit = computed(() => this.state().shopKit === true);
+  /** Є клуби з живою співпрацею (План 84): «Мої клуби» в меню, розділ «Клуб» у формі гри. */
+  readonly clubs = computed(() => this.state().clubs === true);
   /** Реквізити власника з налаштувань сервера. */
   readonly owner = computed(() => this.state().owner ?? null);
 

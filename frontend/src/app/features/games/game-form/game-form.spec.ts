@@ -189,6 +189,7 @@ describe('GameForm', () => {
           useValue: {
             gamesChannelEnabled: channelOn.asReadonly(),
             unlistedGames: unlistedOn.asReadonly(),
+            clubs: () => false,
             ensureLoaded: loadConfig,
           },
         },

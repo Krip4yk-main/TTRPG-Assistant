@@ -6,6 +6,7 @@ import {
   type ClubPersonDto,
   type GameClubsDto,
   type GameClubsViewDto,
+  type LiveClubDto,
   type GameStatus,
   type OwnedClubDto,
 } from '@nri/shared';
@@ -97,9 +98,10 @@ export async function loadVisibleClubs(
   const live = await liveClubIds(db, now, clubIds);
   const accepted = await acceptedPairs(db, clubIds);
   for (const r of rows) {
+    // Основний — лише поки майстер у клубі; партнерський — достатньо живої співпраці клубу.
     const visible =
       STARTED_STATUSES.includes(r.status) ||
-      (live.has(r.partnerId) && accepted.has(`${r.partnerId}:${r.gmUserId}`));
+      (live.has(r.partnerId) && (!r.main || accepted.has(`${r.partnerId}:${r.gmUserId}`)));
     if (!visible) continue;
     const view = out.get(r.gameId) ?? { main: null, partners: [] };
     const ref = { id: r.partnerId, name: r.name };
@@ -118,8 +120,9 @@ export async function loadVisibleClubs(
 export function clubSearchCondition(clubId: number, live: boolean) {
   const started = inArray(games.status, [...STARTED_STATUSES]);
   const tagged = sql`exists (select 1 from ${gameClubs} where ${gameClubs.gameId} = ${games.id} and ${gameClubs.partnerId} = ${clubId})`;
+  const asPartner = sql`exists (select 1 from ${gameClubs} where ${gameClubs.gameId} = ${games.id} and ${gameClubs.partnerId} = ${clubId} and ${gameClubs.main} = false)`;
   const accepted = sql`exists (select 1 from ${clubGms} where ${clubGms.partnerId} = ${clubId} and ${clubGms.userId} = ${games.gmUserId} and ${clubGms.status} = 'accepted')`;
-  return and(tagged, live ? or(started, accepted) : started);
+  return and(tagged, live ? or(started, asPartner, accepted) : started);
 }
 
 const personOf = (u: {
@@ -321,7 +324,12 @@ export async function listMemberships(
     })
     .from(clubGms)
     .innerJoin(partners, eq(partners.id, clubGms.partnerId))
-    .where(and(eq(clubGms.userId, userId), inArray(clubGms.status, ['invited', 'accepted'])))
+    .where(
+      and(
+        eq(clubGms.userId, userId),
+        inArray(clubGms.status, ['invited', 'requested', 'accepted']),
+      ),
+    )
     .orderBy(asc(partners.name), asc(partners.id));
   if (rows.length === 0) return { items: [] };
   const live = await liveClubIds(
@@ -347,7 +355,7 @@ export async function listMemberships(
       return {
         club: { id: r.id, name: r.name, city: r.city, logoUrl: r.logoUrl },
         owner: o ? personOf(o) : null,
-        status: r.status as 'invited' | 'accepted',
+        status: r.status as 'invited' | 'requested' | 'accepted',
         live: live.has(r.id),
       };
     }),
@@ -400,11 +408,15 @@ export async function leaveClub(
   clubId: number,
   now: Date = new Date(),
 ): Promise<{ items: ClubMembershipDto[] }> {
-  // Вийшов сам — як відхилив: повторне запрошення не раніше ніж за 30 днів.
-  await deps.db
-    .update(clubGms)
-    .set({ status: 'declined', respondedAt: now })
-    .where(and(eq(clubGms.partnerId, clubId), eq(clubGms.userId, userId)));
+  const where = and(eq(clubGms.partnerId, clubId), eq(clubGms.userId, userId));
+  const [row] = await deps.db.select().from(clubGms).where(where);
+  if (row?.status === 'requested') {
+    // Скасував власну заявку — рядка просто немає (можна подати знову).
+    await deps.db.delete(clubGms).where(where);
+  } else if (row) {
+    // Вийшов сам — як відхилив: повторне запрошення не раніше ніж за 30 днів.
+    await deps.db.update(clubGms).set({ status: 'declined', respondedAt: now }).where(where);
+  }
   return listMemberships(deps, userId, now);
 }
 
@@ -430,7 +442,23 @@ export async function clubOptions(
   userId: number,
   now: Date = new Date(),
 ): Promise<GameClubsDto> {
-  return { mainId: null, partnerIds: [], options: await selectableClubs(deps.db, userId, now) };
+  return {
+    mainId: null,
+    partnerIds: [],
+    options: await selectableClubs(deps.db, userId, now),
+    partnerOptions: await liveClubRefs(deps.db, now),
+  };
+}
+
+/** Усі клуби з живою співпрацею (для партнерських клубів гри — без обмежень). */
+async function liveClubRefs(db: DbLike, now: Date) {
+  const live = [...(await liveClubIds(db, now))];
+  if (live.length === 0) return [];
+  return db
+    .select({ id: partners.id, name: partners.name })
+    .from(partners)
+    .where(inArray(partners.id, live))
+    .orderBy(asc(partners.name), asc(partners.id));
 }
 
 async function gameOfGm(db: DbLike, gameId: number, userId: number, lock = false) {
@@ -463,14 +491,17 @@ export async function getGameClubs(
   await gameOfGm(deps.db, gameId, userId);
   const current = await currentGameClubs(deps.db, gameId);
   const options = await selectableClubs(deps.db, userId, now);
-  // Обрані раніше (зокрема з уже неживих клубів) — теж у списку, щоб форма їх не загубила.
+  const partnerOptions = await liveClubRefs(deps.db, now);
+  // Обрані раніше (зокрема з уже неживих клубів) — теж у списках, щоб форма їх не загубила.
   for (const c of current) {
-    if (!options.some((o) => o.id === c.partnerId)) options.push({ id: c.partnerId, name: c.name });
+    const list = c.main ? options : partnerOptions;
+    if (!list.some((o) => o.id === c.partnerId)) list.push({ id: c.partnerId, name: c.name });
   }
   return {
     mainId: current.find((c) => c.main)?.partnerId ?? null,
     partnerIds: current.filter((c) => !c.main).map((c) => c.partnerId),
     options,
+    partnerOptions,
   };
 }
 
@@ -492,12 +523,21 @@ export async function setGameClubs(
     const current = await currentGameClubs(tx, gameId);
     // Нові клуби — лише для ігор, що ще не почались (почата гра зберігає позначку назавжди).
     const canAdd = !STARTED_STATUSES.includes(game.status);
-    const allowed = new Set([
+    const kept = current.map((c) => c.partnerId);
+    // Основний — клуби, де майстер підтверджений; партнерські — будь-які живі клуби.
+    const allowedMain = new Set([
       ...(canAdd ? (await selectableClubs(tx, userId, now)).map((c) => c.id) : []),
-      ...current.map((c) => c.partnerId),
+      ...kept,
+    ]);
+    const allowedPartners = new Set([
+      ...(canAdd ? [...(await liveClubIds(tx, now))] : []),
+      ...kept,
     ]);
     const wanted = [...(input.mainId === null ? [] : [input.mainId]), ...input.partnerIds];
-    if (wanted.some((id) => !allowed.has(id))) {
+    if (
+      (input.mainId !== null && !allowedMain.has(input.mainId)) ||
+      input.partnerIds.some((id) => !allowedPartners.has(id))
+    ) {
       throw new AppError(400, 'VALIDATION', { field: 'clubs', reason: 'not_your_club' });
     }
     await tx.delete(gameClubs).where(eq(gameClubs.gameId, gameId));
@@ -523,7 +563,12 @@ export async function hasClubs(db: DbLike, userId: number): Promise<boolean> {
   const [member] = await db
     .select({ id: clubGms.partnerId })
     .from(clubGms)
-    .where(and(eq(clubGms.userId, userId), inArray(clubGms.status, ['invited', 'accepted'])))
+    .where(
+      and(
+        eq(clubGms.userId, userId),
+        inArray(clubGms.status, ['invited', 'requested', 'accepted']),
+      ),
+    )
     .limit(1);
   return !!member;
 }
@@ -541,4 +586,133 @@ export async function publicClubName(
     .limit(1);
   if (!row) throw new AppError(404, 'NOT_FOUND');
   return row;
+}
+
+/** `GET /api/clubs/live`: клуби з живою співпрацею і мій стан у кожному (подати заявку). */
+export async function listLiveClubs(
+  deps: Pick<AppDeps, 'db'>,
+  userId: number,
+  now: Date = new Date(),
+): Promise<{ items: LiveClubDto[] }> {
+  const live = [...(await liveClubIds(deps.db, now))];
+  if (live.length === 0) return { items: [] };
+  const clubs = await deps.db
+    .select()
+    .from(partners)
+    .where(inArray(partners.id, live))
+    .orderBy(asc(partners.name), asc(partners.id));
+  const mine = await deps.db
+    .select({ partnerId: clubGms.partnerId, status: clubGms.status })
+    .from(clubGms)
+    .where(and(eq(clubGms.userId, userId), inArray(clubGms.partnerId, live)));
+  return {
+    items: clubs.map((c) => {
+      const status = mine.find((m) => m.partnerId === c.id)?.status;
+      return {
+        club: { id: c.id, name: c.name, city: c.city, logoUrl: c.logoUrl },
+        ...(status ? { myStatus: status } : {}),
+        ...(c.ownerUserId === userId ? { mine: true as const } : {}),
+      };
+    }),
+  };
+}
+
+/**
+ * `POST /api/clubs/:id/request` (майстер): заявка в майстри клубу. Лише клуб із живою
+ * співпрацею й власником; після відмови — не раніше ніж за 30 днів. Власнику — сповіщення.
+ */
+export async function requestClubMembership(
+  deps: Pick<AppDeps, 'db' | 'env' | 'realtime'>,
+  userId: number,
+  clubId: number,
+  now: Date = new Date(),
+): Promise<{ items: LiveClubDto[] }> {
+  const notes = await deps.db.transaction(async (tx) => {
+    const [club] = await tx.select().from(partners).where(eq(partners.id, clubId));
+    if (!club || !(await liveClubIds(tx, now, [clubId])).has(clubId)) {
+      throw new AppError(404, 'NOT_FOUND');
+    }
+    if (!club.ownerUserId) {
+      throw new AppError(400, 'VALIDATION', { reason: 'club_without_owner' });
+    }
+    const [prev] = await tx
+      .select()
+      .from(clubGms)
+      .where(and(eq(clubGms.partnerId, clubId), eq(clubGms.userId, userId)))
+      .for('update');
+    if (prev && prev.status !== 'declined') return [];
+    if (prev) {
+      const wait = (prev.respondedAt ?? prev.invitedAt).getTime() + CLUB_REINVITE_DAYS * 86_400_000;
+      if (now.getTime() < wait)
+        throw new AppError(429, 'RATE_LIMITED', { reason: 'club_reinvite' });
+    }
+    const self = club.ownerUserId === userId;
+    const values = {
+      status: self ? ('accepted' as const) : ('requested' as const),
+      invitedAt: now,
+      respondedAt: self ? now : null,
+    };
+    if (prev) {
+      await tx
+        .update(clubGms)
+        .set(values)
+        .where(and(eq(clubGms.partnerId, clubId), eq(clubGms.userId, userId)));
+    } else {
+      await tx.insert(clubGms).values({ partnerId: clubId, userId, ...values });
+    }
+    if (self) return [];
+    const [gm] = await tx
+      .select({ publicId: users.publicId, nickname: users.nickname })
+      .from(users)
+      .where(eq(users.id, userId));
+    const note = await createNotification(deps, tx, {
+      userId: club.ownerUserId,
+      type: 'club.gm_requested',
+      category: 'games',
+      params: { partnerName: club.name, actor: gm ?? undefined },
+      entityType: null,
+      entityId: null,
+    });
+    return note ? [note] : [];
+  });
+  emitNotificationsNew(deps, notes);
+  return listLiveClubs(deps, userId, now);
+}
+
+/** `POST /api/clubs/:id/gms/:publicId/accept|decline` (власник): відповісти на заявку майстра. */
+export async function answerClubRequest(
+  deps: Pick<AppDeps, 'db' | 'env' | 'realtime'>,
+  ownerId: number,
+  clubId: number,
+  publicId: string,
+  accept: boolean,
+  now: Date = new Date(),
+): Promise<{ items: OwnedClubDto[] }> {
+  const notes = await deps.db.transaction(async (tx) => {
+    const club = await ownedClub(tx, clubId, ownerId);
+    const [gm] = await tx.select({ id: users.id }).from(users).where(eq(users.publicId, publicId));
+    if (!gm) throw new AppError(404, 'NOT_FOUND');
+    const where = and(eq(clubGms.partnerId, clubId), eq(clubGms.userId, gm.id));
+    const [row] = await tx.select().from(clubGms).where(where).for('update');
+    if (!row || row.status !== 'requested') throw new AppError(404, 'NOT_FOUND');
+    await tx
+      .update(clubGms)
+      .set({ status: accept ? 'accepted' : 'declined', respondedAt: now })
+      .where(where);
+    const [owner] = await tx
+      .select({ publicId: users.publicId, nickname: users.nickname })
+      .from(users)
+      .where(eq(users.id, ownerId));
+    const note = await createNotification(deps, tx, {
+      userId: gm.id,
+      type: 'club.request_answered',
+      category: 'games',
+      params: { partnerName: club.name, accepted: accept, actor: owner ?? undefined },
+      entityType: null,
+      entityId: null,
+    });
+    return note ? [note] : [];
+  });
+  emitNotificationsNew(deps, notes);
+  return listOwnedClubs(deps, ownerId, now);
 }

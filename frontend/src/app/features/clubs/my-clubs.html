@@ -44,6 +44,26 @@
                     <span class="status" [attr.data-status]="g.status">{{
                       'clubs.statuses.' + g.status | translate
                     }}</span>
+                    @if (g.status === 'requested') {
+                      <button
+                        mat-flat-button
+                        type="button"
+                        class="accept-request"
+                        [disabled]="busy()"
+                        (click)="answerRequest(c.club.id, g.gm.publicId, true)"
+                      >
+                        {{ 'clubs.owned.acceptRequest' | translate }}
+                      </button>
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        class="decline-request"
+                        [disabled]="busy()"
+                        (click)="answerRequest(c.club.id, g.gm.publicId, false)"
+                      >
+                        {{ 'clubs.owned.declineRequest' | translate }}
+                      </button>
+                    }
                     <button
                       mat-button
                       type="button"
@@ -99,6 +119,8 @@
                 }
                 @if (m.status === 'invited') {
                   <p class="invited">{{ 'clubs.member.invited' | translate }}</p>
+                } @else if (m.status === 'requested') {
+                  <p class="nri-muted requested">{{ 'clubs.member.requested' | translate }}</p>
                 } @else if (!m.live) {
                   <p class="nri-muted not-live">{{ 'clubs.notLive' | translate }}</p>
                 }
@@ -122,6 +144,16 @@
                     (click)="answer(m.club.id, false)"
                   >
                     {{ 'clubs.member.decline' | translate }}
+                  </button>
+                } @else if (m.status === 'requested') {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="cancel"
+                    [disabled]="busy()"
+                    (click)="leave(m.club.id)"
+                  >
+                    {{ 'clubs.member.cancel' | translate }}
                   </button>
                 } @else {
                   <a
@@ -148,5 +180,44 @@
         </ul>
       }
     </section>
+
+    @if (others().length) {
+      <section class="block" aria-labelledby="other-title">
+        <h2 id="other-title">{{ 'clubs.other.title' | translate }}</h2>
+        <ul class="memberships">
+          @for (o of others(); track o.club.id) {
+            <li class="nri-card membership" [attr.data-other]="o.club.id">
+              <div class="membership-info">
+                <h3 class="club-name">{{ o.club.name }}</h3>
+                @if (o.club.city) {
+                  <p class="nri-muted">{{ o.club.city }}</p>
+                }
+                @if (o.myStatus === 'declined') {
+                  <p class="nri-muted">{{ 'clubs.other.declined' | translate }}</p>
+                }
+              </div>
+              <div class="actions">
+                <a
+                  mat-stroked-button
+                  class="games"
+                  [routerLink]="'/games'"
+                  [queryParams]="{ club: o.club.id }"
+                  >{{ 'clubs.games' | translate }}</a
+                >
+                <button
+                  mat-flat-button
+                  type="button"
+                  class="request"
+                  [disabled]="busy()"
+                  (click)="requestJoin(o.club.id)"
+                >
+                  {{ 'clubs.other.request' | translate }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
   }
 </div>

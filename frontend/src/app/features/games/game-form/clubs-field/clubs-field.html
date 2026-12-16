@@ -1,4 +1,4 @@
-@if (options().length > 0) {
+@if (options().length > 0 || allPartners().length > 0) {
   <fieldset class="clubs">
     <legend>{{ 'games.form.clubs.title' | translate }}</legend>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -27,7 +27,7 @@
             <mat-option [value]="o.id">{{ o.name }}</mat-option>
           }
         </mat-select>
-        <mat-hint>{{ 'games.form.clubs.partnersHint' | translate: { max } }}</mat-hint>
+        <mat-hint>{{ 'games.form.clubs.partnersHint' | translate }}</mat-hint>
       </mat-form-field>
     }
     <p class="nri-muted hint">{{ 'games.form.clubs.hint' | translate }}</p>

@@ -239,9 +239,16 @@ export const shopKitVisibilitySchema = z.object({ hidden: z.boolean() }).strict(
 
 // ---- План 84: клуби ----
 
-/** Скільки партнерських клубів (крім основного) може мати гра. */
-export const GAME_PARTNER_CLUBS_MAX = 5;
-export const CLUB_GM_STATUSES = ['invited', 'accepted', 'declined'] as const;
+/**
+ * Технічна межа партнерських клубів гри (власник: «без обмежень» — лише щоб запит не був
+ * безмежним).
+ */
+export const GAME_PARTNER_CLUBS_MAX = 100;
+/**
+ * `invited` — власник запросив; `requested` — майстер подав заявку (План 84, доповнення
+ * власника); `accepted` — майстер клубу; `declined` — відмова чи прибраний.
+ */
+export const CLUB_GM_STATUSES = ['invited', 'requested', 'accepted', 'declined'] as const;
 export type ClubGmStatus = (typeof CLUB_GM_STATUSES)[number];
 
 /** Клуб коротко: для карток, сторінки гри, вибору у формі. */
@@ -273,6 +280,15 @@ export interface ClubMembershipDto {
   live: boolean;
 }
 
+/** `GET /api/clubs/live` — клуби з живою співпрацею: куди можна подати заявку майстром. */
+export interface LiveClubDto {
+  club: ClubRefDto & { city: string | null; logoUrl: string | null };
+  /** Мій стан у клубі; немає — можна подати заявку. */
+  myStatus?: ClubGmStatus;
+  /** Я власник цього клубу. */
+  mine?: true;
+}
+
 /** `POST /api/clubs/:id/gms`. */
 export const clubInviteSchema = z.object({ nickname: z.string().trim().min(1).max(64) }).strict();
 
@@ -300,8 +316,10 @@ export type GameClubsInput = z.input<typeof gameClubsInputSchema>;
 export interface GameClubsDto {
   mainId: number | null;
   partnerIds: number[];
-  /** Клуби, де майстер підтверджений і співпраця жива; обрані раніше — теж (щоб не загубились). */
+  /** Основний: клуби, де майстер підтверджений і співпраця жива; обрані раніше — теж. */
   options: ClubRefDto[];
+  /** Партнерські: будь-які клуби з живою співпрацею (і обрані раніше). */
+  partnerOptions: ClubRefDto[];
 }
 
 /** Клуби гри для показу (лише видимі за правилами Плану 84). */

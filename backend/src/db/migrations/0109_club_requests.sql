@@ -1,0 +1,1 @@
+ALTER TABLE `club_gms` MODIFY COLUMN `status` enum('invited','requested','accepted','declined') NOT NULL;

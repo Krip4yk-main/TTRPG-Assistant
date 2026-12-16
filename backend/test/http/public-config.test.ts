@@ -37,6 +37,7 @@ describe('GET /api/public-config', () => {
       owner: { name: null, address: null, phone: null },
       partners: false,
       shopKit: false,
+      clubs: false,
     });
   });
 
@@ -61,6 +62,7 @@ describe('GET /api/public-config', () => {
       owner: { name: null, address: null, phone: null },
       partners: false,
       shopKit: false,
+      clubs: false,
     });
   });
 
@@ -119,6 +121,7 @@ describe('GET /api/public-config', () => {
       owner: { name: null, address: null, phone: null },
       partners: false,
       shopKit: false,
+      clubs: false,
     });
   });
 
@@ -142,6 +145,7 @@ describe('GET /api/public-config', () => {
     });
     const res = await request(app).get('/api/public-config');
     expect(Object.keys(res.body as object).sort()).toEqual([
+      'clubs',
       'contactEmail',
       'gamesChannelEnabled',
       'gamesChannelUrl',

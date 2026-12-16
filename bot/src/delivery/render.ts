@@ -184,6 +184,11 @@ export function renderNotification(
       key = params.accepted ? 'notify.appeal.decided_accepted' : 'notify.appeal.decided_rejected';
     }
     // Клуби (План 84): відповідь майстра — прийняв чи відхилив.
+    if (kind === 'club.request_answered' && params.accepted !== undefined) {
+      key = params.accepted
+        ? 'notify.club.request_answered_accepted'
+        : 'notify.club.request_answered_declined';
+    }
     if (kind === 'club.gm_answered') {
       key = params.accepted
         ? 'notify.club.gm_answered_accepted'

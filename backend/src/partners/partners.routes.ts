@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import type { AppDeps } from '../app.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
+import { AppError } from '../http/errors.js';
 import { resolveViewer } from '../games/games.service.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import { requireStaff } from '../moderation/permissions.js';
@@ -13,6 +14,9 @@ import {
   leaveClub,
   listMemberships,
   listOwnedClubs,
+  listLiveClubs,
+  requestClubMembership,
+  answerClubRequest,
   publicClubName,
   removeClubGm,
   setGameClubs,
@@ -172,6 +176,25 @@ export function clubsRouter(deps: AppDeps): Router {
   });
   router.delete('/clubs/:id/membership', ...auth, async (req, res) => {
     res.json(await leaveClub(deps, req.user!.userId, idOf(req)));
+  });
+  router.get('/clubs/live', ...auth, async (req, res) => {
+    res.json(await listLiveClubs(deps, req.user!.userId));
+  });
+  router.post('/clubs/:id/request', ...auth, async (req, res) => {
+    res.json(await requestClubMembership(deps, req.user!.userId, idOf(req)));
+  });
+  router.post('/clubs/:id/gms/:publicId/:answer', ...auth, async (req, res) => {
+    const answer = String(req.params.answer);
+    if (answer !== 'accept' && answer !== 'decline') throw new AppError(404, 'NOT_FOUND');
+    res.json(
+      await answerClubRequest(
+        deps,
+        req.user!.userId,
+        idOf(req),
+        String(req.params.publicId),
+        answer === 'accept',
+      ),
+    );
   });
   router.get('/clubs/options', ...auth, async (req, res) => {
     res.json(await clubOptions(deps, req.user!.userId));
