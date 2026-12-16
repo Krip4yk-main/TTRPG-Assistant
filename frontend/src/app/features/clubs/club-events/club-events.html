@@ -213,6 +213,11 @@
                             ({{ 'clubEvents.queued' | translate }})
                           }
                         </mat-checkbox>
+                        @if (p.phone) {
+                          <a class="phone" [href]="'tel:' + p.phone.replaceAll(' ', '')">{{
+                            p.phone
+                          }}</a>
+                        }
                       </li>
                     } @empty {
                       <li class="nri-muted">{{ 'clubEvents.nobody' | translate }}</li>

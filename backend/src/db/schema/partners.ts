@@ -53,6 +53,8 @@ export const partners = mysqlTable('partners', {
     () => users.id,
     { onDelete: 'set null' },
   ),
+  /** Публічні контакти (телефон, месенджер) — партнер веде сам у кабінеті. */
+  contacts: varchar('contacts', { length: 300 }).notNull().default(''),
   /** «Перевірений партнер» (План 92): коли адміністрація перевірила організацію. */
   verifiedAt: datetime('verified_at', { fsp: 3 }),
   createdAt: datetime('created_at', { fsp: 3 })

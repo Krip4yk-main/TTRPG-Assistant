@@ -53,6 +53,7 @@ async function venue(name: string, city: string, ownerId: number, live = true) {
   return { id: p!.id, shipId: s!.id };
 }
 
+const PHONE = '+380 67 123 45 67';
 const offline = { format: 'offline', city: 'Львів', platform: null };
 
 describe('venues', () => {
@@ -88,6 +89,7 @@ describe('venues', () => {
     expect(choice.body.options.map((o: { name: string }) => o.name)).toEqual(['Таверна']);
     const set = await call('put', `/api/games/${gameId}/venue`, gm.cookie, {
       venueId: id,
+      phone: PHONE,
       note: 'Потрібен стіл на 5',
     });
     expect(set.body.current).toMatchObject({ status: 'requested', note: 'Потрібен стіл на 5' });
@@ -122,11 +124,36 @@ describe('venues', () => {
 
     // Інший запит — і підтвердження.
     await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: null });
-    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: id });
+    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: id, phone: PHONE });
     await call('post', `/api/clubs/${id}/venue/requests/${gameId}`, owner.cookie, {
       confirm: true,
     });
     expect((await request(app).get(`/api/games/${gameId}`)).body.venue.status).toBe('confirmed');
+  });
+
+  it('a table request needs a phone; the venue sees it, other players do not', async () => {
+    const owner = await person('vphone');
+    const gm = await person('vphonegm');
+    const { id } = await venue('Таверна', 'Львів', owner.id);
+    await call('put', `/api/clubs/${id}/venue`, owner.cookie, { address: 'вул. Сонячна, 5' });
+    const gameId = await createGame(gm.cookie, offline, true);
+    expect(
+      (await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: id })).status,
+    ).toBe(400);
+    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: id, phone: PHONE });
+    const owned = await call('get', `/api/clubs/${id}/venue`, owner.cookie);
+    expect(owned.body.requests[0].phone).toBe(PHONE);
+    expect((await call('get', `/api/games/${gameId}/venue`, gm.cookie)).body.current.phone).toBe(
+      PHONE,
+    );
+    // Інший гравець — без телефону.
+    await call('post', `/api/clubs/${id}/venue/requests/${gameId}`, owner.cookie, {
+      confirm: true,
+    });
+    const other = await person('vphoneother');
+    const seen = await call('get', `/api/games/${gameId}`, other.cookie);
+    expect(seen.body.venue).toBeTruthy();
+    expect(JSON.stringify(seen.body)).not.toContain('123 45 67');
   });
 
   it('online games, other cities, stale data and other GMs are refused', async () => {
@@ -136,16 +163,23 @@ describe('venues', () => {
     await call('put', `/api/clubs/${id}/venue`, owner.cookie, { address: 'вул. Сонячна, 5' });
     const online = await createGame(gm.cookie, {}, true);
     expect(
-      (await call('put', `/api/games/${online}/venue`, gm.cookie, { venueId: id })).status,
+      (await call('put', `/api/games/${online}/venue`, gm.cookie, { venueId: id, phone: PHONE }))
+        .status,
     ).toBe(400);
     const kyiv = await createGame(gm.cookie, { ...offline, city: 'Київ' }, true);
-    expect((await call('put', `/api/games/${kyiv}/venue`, gm.cookie, { venueId: id })).status).toBe(
-      400,
-    );
+    expect(
+      (await call('put', `/api/games/${kyiv}/venue`, gm.cookie, { venueId: id, phone: PHONE }))
+        .status,
+    ).toBe(400);
     const lviv = await createGame(gm.cookie, offline, true);
     const stranger = await person('vstranger');
     expect(
-      (await call('put', `/api/games/${lviv}/venue`, stranger.cookie, { venueId: id })).status,
+      (
+        await call('put', `/api/games/${lviv}/venue`, stranger.cookie, {
+          venueId: id,
+          phone: PHONE,
+        })
+      ).status,
     ).toBe(403);
     // Дані 31 день — «перевірте», 91 день — зникає з вибору.
     await db.update(venues).set({ dataUpdatedAt: new Date(Date.now() - 31 * DAY) });
@@ -166,11 +200,14 @@ describe('venues', () => {
       await call('put', `/api/clubs/${v.id}/venue`, owner.cookie, { address: 'вул. 1' });
     }
     const gameId = await createGame(gm.cookie, offline, true);
-    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: a.id });
+    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: a.id, phone: PHONE });
     await call('post', `/api/clubs/${a.id}/venue/requests/${gameId}`, owner.cookie, {
       confirm: false,
     });
-    const again = await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: a.id });
+    const again = await call('put', `/api/games/${gameId}/venue`, gm.cookie, {
+      venueId: a.id,
+      phone: PHONE,
+    });
     expect(again.body.current.status).toBe('requested');
     const requests = await db
       .select()
@@ -181,7 +218,7 @@ describe('venues', () => {
     expect(requests).toHaveLength(2);
     expect(requests[0]!.payload).toMatchObject({ partnerId: a.id });
 
-    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: b.id });
+    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: b.id, phone: PHONE });
     const released = await db
       .select()
       .from(notifications)
@@ -205,7 +242,7 @@ describe('venues', () => {
     const recruiting = await createGame(gm.cookie, offline, true);
     const started = await createGame(gm.cookie, offline, true);
     for (const g of [recruiting, started]) {
-      await call('put', `/api/games/${g}/venue`, gm.cookie, { venueId: id });
+      await call('put', `/api/games/${g}/venue`, gm.cookie, { venueId: id, phone: PHONE });
     }
     await db.update(games).set({ status: 'started' }).where(eq(games.id, started));
     await db.update(partnerships).set({ status: 'ended' }).where(eq(partnerships.id, shipId));
@@ -263,7 +300,7 @@ describe('venues', () => {
       res.body.items.map((i: { offers: { name: string }[] }) => i.offers.map((o) => o.name)),
     ).toEqual([['Підвал', 'Таверна'], ['Підвал'], []]);
     // Обраний для гри заклад — першим.
-    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: a.id });
+    await call('put', `/api/games/${gameId}/venue`, gm.cookie, { venueId: a.id, phone: PHONE });
     const ordered = await call('post', `/api/games/${gameId}/venue-offers`, gm.cookie, {
       starts: [sat14],
     });

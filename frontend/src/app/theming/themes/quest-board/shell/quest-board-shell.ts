@@ -6,6 +6,7 @@ import {
   inject,
   viewChild,
 } from '@angular/core';
+import { firstLetter } from '../../../../core/text/initials';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -86,6 +87,6 @@ export class QuestBoardShell implements ShellSlot {
   /** Літера в латунному кружку акаунта (декор; назва кнопки — «Меню акаунта»). */
   protected readonly initial = computed(() => {
     const nick = this.auth.me()?.nickname?.trim();
-    return nick ? Array.from(nick)[0]!.toUpperCase() : null;
+    return firstLetter(nick);
   });
 }

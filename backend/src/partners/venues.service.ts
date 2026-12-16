@@ -119,6 +119,7 @@ const toVenueDto = (p: PartnerRow, v: VenueRow, now: Date, quiet: QuietRow[] = [
   dataUpdatedAt: v.dataUpdatedAt.toISOString(),
   stale: ageDays(v, now) > VENUE_STALE_DAYS,
   quiet: quiet.map(toQuietDto),
+  contacts: p.contacts,
 });
 
 const sameCity = (a: string | null, b: string | null) =>
@@ -174,6 +175,7 @@ export async function getOwnedVenue(
         status: r.gv.status,
         note: r.gv.note,
         answer: r.gv.answer,
+        phone: r.gv.phone,
         requestedAt: r.gv.requestedAt.toISOString(),
       })),
   };
@@ -310,6 +312,7 @@ async function gameVenueRow(db: DbLike, gameId: number, now: Date): Promise<Game
     status: row.gv.status,
     note: row.gv.note,
     answer: row.gv.answer,
+    phone: row.gv.phone,
   };
 }
 
@@ -338,7 +341,7 @@ export async function setGameVenue(
   body: unknown,
   now: Date = new Date(),
 ): Promise<GameVenueChoiceDto> {
-  const { venueId, note } = gameVenueInputSchema.parse(body ?? {});
+  const { venueId, note, phone } = gameVenueInputSchema.parse(body ?? {});
   const notes = await deps.db.transaction(async (tx) => {
     const game = await gameOfGm(tx, gameId, userId, true);
     const [current] = await tx.select().from(gameVenues).where(eq(gameVenues.gameId, gameId));
@@ -382,7 +385,7 @@ export async function setGameVenue(
     }
     // Той самий заклад, не відхилений — лише примітка (стан лишається).
     if (current?.partnerId === venueId && current.status !== 'declined') {
-      await tx.update(gameVenues).set({ note }).where(eq(gameVenues.gameId, gameId));
+      await tx.update(gameVenues).set({ note, phone }).where(eq(gameVenues.gameId, gameId));
       return out;
     }
     if (!ACTIVE_GAME.includes(game.status)) {
@@ -400,6 +403,7 @@ export async function setGameVenue(
       partnerId: venueId,
       status: 'requested' as const,
       note,
+      phone,
       answer: '',
       requestedAt: now,
       answeredAt: null,
@@ -434,7 +438,8 @@ export async function visibleGameVenue(
   const live = (await liveVenueIds(db, now, [row.venue.id])).has(row.venue.id);
   if (!live && !STARTED_STATUSES.includes(game.status)) return null;
   // Примітка майстра й відповідь закладу — лише для майстра.
-  return isGm ? row : { ...row, note: '', answer: '' };
+  // Телефон майстра — лише закладу й самому майстрові.
+  return isGm ? row : { ...row, note: '', answer: '', phone: null };
 }
 
 /** `POST /api/clubs/:id/venue/quiet` (власник): додати вікно тихих годин (до 30). */

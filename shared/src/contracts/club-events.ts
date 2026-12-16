@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDate } from '../schemas/common.js';
+import { contactPhone, isoDate } from '../schemas/common.js';
 import { dayNumber, fromDayNumber, weekdayOf, type Weekday } from '../schedule/tz.js';
 
 /**
@@ -109,7 +109,8 @@ export const clubEventTablePatchSchema = clubEventTableSchema
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'empty patch' });
 
 /** `POST /api/club-event-tables/:id/signups`. */
-export const clubEventSignupSchema = z.object({ date: isoDate }).strict();
+/** Запис на стіл: дата й телефон для клубу (зв'язок «в разі чого»). */
+export const clubEventSignupSchema = z.object({ date: isoDate, phone: contactPhone }).strict();
 
 /** `PUT /api/club-events/:id/days/:date/came` (власник). */
 export const clubEventCameSchema = z
@@ -168,7 +169,8 @@ export interface ClubEventDayDto {
   place: string;
   startTime: string;
   durationMinutes: number;
-  club: { id: number; name: string; city: string | null };
+  /** `contacts` — публічні контакти клубу (телефон, месенджер). */
+  club: { id: number; name: string; city: string | null; contacts?: string };
   tables: ClubEventTableDto[];
 }
 
@@ -179,7 +181,13 @@ export interface ClubEventAttendanceDto {
     id: number;
     title: string;
     seats: number;
-    people: { person: ClubEventPersonDto; status: ClubEventSignupStatus; came: boolean | null }[];
+    people: {
+      person: ClubEventPersonDto;
+      status: ClubEventSignupStatus;
+      came: boolean | null;
+      /** Телефон гравця для клубу. */
+      phone: string | null;
+    }[];
   }[];
 }
 

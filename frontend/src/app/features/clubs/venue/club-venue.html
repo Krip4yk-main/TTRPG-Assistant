@@ -172,6 +172,12 @@
             {{ 'clubVenue.gm' | translate }}:
             <a [routerLink]="['/users', r.gm.publicId]">{{ r.gm.nickname }}</a>
           </p>
+          @if (r.phone) {
+            <p class="phone">
+              {{ 'clubVenue.phone' | translate }}:
+              <a [href]="'tel:' + r.phone.replaceAll(' ', '')">{{ r.phone }}</a>
+            </p>
+          }
           @if (r.note) {
             <p class="note">{{ r.note }}</p>
           }

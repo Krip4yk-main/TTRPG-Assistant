@@ -117,7 +117,8 @@ describe('EventDay', () => {
     fixture.detectChanges();
   };
 
-  it('full table offers the queue; joining sends the date', async () => {
+  it('full table offers the queue; joining sends the date and the phone; no phone — asked', async () => {
+    localStorage.removeItem('nri.contactPhone');
     create();
     await settle();
     http.expectOne('/api/events/7/2026-12-19').flush(day());
@@ -126,8 +127,16 @@ describe('EventDay', () => {
     expect(button.textContent).toContain('events.joinQueue');
     button.click();
     await settle();
+    http.expectNone('/api/club-event-tables/11/signups');
+    expect(fixture.nativeElement.textContent).toContain('events.phoneInvalid');
+    const phone = fixture.nativeElement.querySelector('input.phone-input') as HTMLInputElement;
+    phone.value = '+380 67 123 45 67';
+    phone.dispatchEvent(new Event('input'));
+    await settle();
+    button.click();
+    await settle();
     const req = http.expectOne('/api/club-event-tables/11/signups');
-    expect(req.request.body).toEqual({ date: '2026-12-19' });
+    expect(req.request.body).toEqual({ date: '2026-12-19', phone: '+380 67 123 45 67' });
     req.flush(
       day({ tables: [{ ...day().tables[0]!, queued: 1, mine: 'queued', queuePosition: 1 }] }),
     );

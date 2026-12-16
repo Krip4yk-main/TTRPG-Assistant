@@ -622,6 +622,12 @@
               @if (gv.venue.conditions) {
                 <p class="text">{{ gv.venue.conditions }}</p>
               }
+              @if (gv.venue.contacts) {
+                <p class="text">
+                  <span class="nri-muted">{{ 'partners.contacts' | translate }}:</span>
+                  {{ gv.venue.contacts }}
+                </p>
+              }
               @if (gv.venue.stale) {
                 <p class="nri-muted">{{ 'games.venue.stale' | translate }}</p>
               }

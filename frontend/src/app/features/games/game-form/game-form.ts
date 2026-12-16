@@ -767,6 +767,11 @@ export class GameForm {
       this.focusFirstInvalid();
       return;
     }
+    // Обрано заклад без телефону — запит столу не піде; кажемо до збереження гри.
+    if (this.venueField()?.needsPhone()) {
+      this.formError.set('games.form.venue.phoneInvalid');
+      return;
+    }
     this.busy.set(true);
     this.formError.set(null);
     this.sanction.set(null);

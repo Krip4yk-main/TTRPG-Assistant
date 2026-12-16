@@ -13,7 +13,7 @@ import { ConventionSheets } from './sheets/convention-sheets';
 
 const dto = (patch: Partial<ConventionDto> = {}): ConventionDto => ({
   id: 7,
-  partner: { id: 3, name: 'Гільдія' },
+  partner: { id: 3, name: 'Гільдія', contacts: '' },
   title: 'КиївКон',
   description: '',
   city: 'Київ',

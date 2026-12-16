@@ -1,3 +1,4 @@
+import { localDate } from '@nri/shared';
 import { purgeTimePolls } from '../time-polls/time-polls.js';
 import { purgeGameRolls } from '../dice/game-rolls.js';
 import { checkDiceSuspicion } from '../dice/dice-suspicion.js';
@@ -31,7 +32,7 @@ import { purgeRsvpDeclineNotices } from '../scheduling/reschedule.service.js';
 import { materializeSessions } from '../sessions/materialize.js';
 import { sessionsChanged } from '../realtime/game-rooms.js';
 import { anonymiseErasedAuthors } from '../text-guard/alerts.js';
-import { clearDeletedGmContacts } from '../users/game-contacts.js';
+import { clearDeletedGmContacts, clearOldContactPhones } from '../users/game-contacts.js';
 import { logger } from '../lib/logger.js';
 
 export const DAILY_JOB = 'maintenance.daily';
@@ -256,6 +257,10 @@ export async function runDaily(deps: AppDeps, now = new Date()): Promise<void> {
     ['warnDeactivated', () => warnDeactivated(deps, now)],
     ['eraseDeactivated', () => eraseDeactivated(deps, now)],
     ['clearDeletedGmContacts', () => clearDeletedGmContacts(deps.db)],
+    [
+      'clearOldContactPhones',
+      () => clearOldContactPhones(deps.db, localDate(new Date(), 'Europe/Kyiv')),
+    ],
     ['anonymiseErasedAuthors', () => anonymiseErasedAuthors(deps)],
     [
       'purgeFinishedJobs',

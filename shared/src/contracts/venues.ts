@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { contactPhone } from '../schemas/common.js';
 import { isoDate as isoDateField } from '../schemas/common.js';
 
 /**
@@ -43,6 +44,8 @@ export interface VenueDto {
   stale: boolean;
   /** Чинні тихі години (План 87). */
   quiet: QuietWindowDto[];
+  /** Публічні контакти закладу. */
+  contacts: string;
 }
 
 /** `PUT /api/games/:id/venue` (майстер гри): `venueId: null` — без закладу. */
@@ -50,8 +53,14 @@ export const gameVenueInputSchema = z
   .object({
     venueId: z.number().int().positive().nullable(),
     note: z.string().trim().max(VENUE_NOTE_MAX).default(''),
+    /** Телефон майстра для закладу — обов'язковий у запиті столу. */
+    phone: contactPhone.nullable().default(null),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.venueId === null || v.phone !== null, {
+    message: 'phone required',
+    path: ['phone'],
+  });
 export type GameVenueInput = z.input<typeof gameVenueInputSchema>;
 
 /** Заклад гри. `answer` (причина відхилення) і `declined` бачить лише майстер. */
@@ -60,6 +69,8 @@ export interface GameVenueDto {
   status: GameVenueStatus;
   note: string;
   answer: string;
+  /** Телефон із запиту — лише майстру гри. */
+  phone?: string | null;
 }
 
 /** `GET /api/games/:id/venue` (майстер гри): обране й з чого обирати. */
@@ -80,6 +91,8 @@ export interface VenueRequestDto {
   status: GameVenueStatus;
   note: string;
   answer: string;
+  /** Телефон майстра для зв'язку. */
+  phone: string | null;
   requestedAt: string;
 }
 

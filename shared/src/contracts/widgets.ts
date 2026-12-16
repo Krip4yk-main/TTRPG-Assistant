@@ -6,7 +6,8 @@ import type { PosterItemDto } from './poster.js';
  * показує найближчі ігротеки клубу й події його афіші з посиланнями на наш сайт. Публічні дані
  * за ключем (`GET /api/widget/:key`), без cookie; покази — лише число за день.
  */
-export const WIDGET_THEMES = ['light', 'dark'] as const;
+/** Віджет — у дизайнах сайту для гостей: «Дошка оголошень» і «Нічне місто». */
+export const WIDGET_THEMES = ['quest-board', 'night-city'] as const;
 export type WidgetTheme = (typeof WIDGET_THEMES)[number];
 /** Скільки пунктів показує віджет і на скільки днів наперед. */
 export const WIDGET_ITEMS_MAX = 20;
@@ -17,7 +18,12 @@ export const WIDGET_KEY_RE = /^[0-9a-f]{32}$/;
 export const widgetSettingsSchema = z
   .object({
     theme: z.enum(WIDGET_THEMES),
-    accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).transform((v) => v.toLowerCase()),
+    /** Колір посилань — лише для старих віджетів; у дизайнах сайту — свій. */
+    accent: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .transform((v) => v.toLowerCase())
+      .optional(),
   })
   .strict();
 export type WidgetSettingsInput = z.input<typeof widgetSettingsSchema>;

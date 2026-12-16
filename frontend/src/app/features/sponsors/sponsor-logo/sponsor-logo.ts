@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import { initials } from '../../../core/text/initials';
 
-/** Ініціали для заглушки: перші літери до двох слів назви. */
+/** Ініціали для заглушки: перші літери (саме літери, без лапок і знаків) до двох слів назви. */
 export function sponsorInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters = words.slice(0, 2).map((w) => Array.from(w)[0] ?? '');
-  return letters.join('').toLocaleUpperCase('uk') || '?';
+  return initials(name, 2);
 }
 
 /**

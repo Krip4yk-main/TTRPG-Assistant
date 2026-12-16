@@ -20,3 +20,9 @@ export const ianaTimezone = z
   .transform((tz) => canonicalTimezone(tz) ?? tz)
   .refine((tz) => canonicalTimezone(tz) !== null, 'Invalid IANA timezone')
   .refine((tz) => !isBlockedTimezone(tz), 'Timezone not allowed');
+
+/** Телефон для зв'язку: цифри, пробіли, дужки, дефіси, «+» на початку; 7–20 символів. */
+export const contactPhone = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9][0-9 ()-]{5,18}[0-9]$/);

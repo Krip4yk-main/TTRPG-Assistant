@@ -14,6 +14,7 @@ import { todayKyiv } from '../../src/partners/partners.service.js';
 import { closeDeps, resetDb, testDeps } from '../helpers.js';
 import { harness } from '../games/fixtures.js';
 
+const PHONE = '+380 67 123 45 67';
 const deps = await testDeps();
 const { db, redis } = deps;
 const app = createApp(deps);
@@ -119,6 +120,20 @@ describe('club events: owner', () => {
 });
 
 describe('club events: players', () => {
+  it('the club sees the phone; account deletion clears it', async () => {
+    const { tableId, owner, eventId } = await setup();
+    const p = await person('phoneplayer');
+    await call('post', `/api/club-event-tables/${tableId}/signups`, p.cookie, {
+      date: day(3),
+      phone: PHONE,
+    });
+    const seen = await call('get', `/api/club-events/${eventId}/days/${day(3)}`, owner.cookie);
+    expect(seen.body.tables[0].people[0].phone).toBe(PHONE);
+    expect((await call('delete', '/api/me', p.cookie)).status).toBe(204);
+    const after = await call('get', `/api/club-events/${eventId}/days/${day(3)}`, owner.cookie);
+    expect(JSON.stringify(after.body)).not.toContain('123 45 67');
+  });
+
   it('public schedule and day; signing up fills seats, then the queue; cancel promotes', async () => {
     const { eventId, tableId, owner } = await setup();
     const schedule = await request(app).get('/api/events');
@@ -129,10 +144,12 @@ describe('club events: players', () => {
     const b = await person('playerb');
     const first = await call('post', `/api/club-event-tables/${tableId}/signups`, a.cookie, {
       date: day(3),
+      phone: PHONE,
     });
     expect(first.body.tables[0]).toMatchObject({ taken: 1, mine: 'signed' });
     const second = await call('post', `/api/club-event-tables/${tableId}/signups`, b.cookie, {
       date: day(3),
+      phone: PHONE,
     });
     expect(second.body.tables[0]).toMatchObject({
       taken: 1,
@@ -180,15 +197,24 @@ describe('club events: players', () => {
     const { tableId, gm, eventId, owner } = await setup();
     const p = await person('playerc');
     expect(
-      (await call('post', `/api/club-event-tables/${tableId}/signups`, p.cookie, { date: day(4) }))
-        .status,
+      (
+        await call('post', `/api/club-event-tables/${tableId}/signups`, p.cookie, {
+          date: day(4),
+          phone: PHONE,
+        })
+      ).status,
     ).toBe(404);
     expect(
-      (await call('post', `/api/club-event-tables/${tableId}/signups`, gm.cookie, { date: day(3) }))
-        .status,
+      (
+        await call('post', `/api/club-event-tables/${tableId}/signups`, gm.cookie, {
+          date: day(3),
+          phone: PHONE,
+        })
+      ).status,
     ).toBe(400);
     const second = await call('post', `/api/club-event-tables/${tableId}/signups`, owner.cookie, {
       date: day(3),
+      phone: PHONE,
     });
     expect(second.status).toBe(200);
     const other = await call('post', `/api/club-events/${eventId}/tables`, owner.cookie, {
@@ -201,6 +227,7 @@ describe('club events: players', () => {
       (
         await call('post', `/api/club-event-tables/${otherId}/signups`, owner.cookie, {
           date: day(3),
+          phone: PHONE,
         })
       ).status,
     ).toBe(400);
@@ -212,7 +239,10 @@ describe('club events: players', () => {
     const b = await person('qb');
     const c = await person('qc');
     for (const u of [a, b]) {
-      await call('post', `/api/club-event-tables/${tableId}/signups`, u.cookie, { date: day(3) });
+      await call('post', `/api/club-event-tables/${tableId}/signups`, u.cookie, {
+        date: day(3),
+        phone: PHONE,
+      });
     }
     await call('patch', `/api/club-event-tables/${tableId}`, owner.cookie, { seats: 2 });
     const bView = await call(
@@ -226,7 +256,10 @@ describe('club events: players', () => {
       .from(notifications)
       .where(and(eq(notifications.userId, b.id), eq(notifications.type, 'event.promoted')));
     expect(promoted).toHaveLength(1);
-    await call('post', `/api/club-event-tables/${tableId}/signups`, c.cookie, { date: day(3) });
+    await call('post', `/api/club-event-tables/${tableId}/signups`, c.cookie, {
+      date: day(3),
+      phone: PHONE,
+    });
     // Одне місце звільнилось, але є черга? Немає — c стає в чергу, бо місць 2 і обидва зайняті.
     const cView = await call('get', `/api/events/${bView.body.eventId}/${day(3)}`, c.cookie);
     expect(cView.body.tables[0].mine).toBe('queued');
@@ -235,7 +268,10 @@ describe('club events: players', () => {
   it('a skipped day or a deleted table cancels signups and tells the people', async () => {
     const { tableId, owner, eventId } = await setup();
     const a = await person('sa');
-    await call('post', `/api/club-event-tables/${tableId}/signups`, a.cookie, { date: day(3) });
+    await call('post', `/api/club-event-tables/${tableId}/signups`, a.cookie, {
+      date: day(3),
+      phone: PHONE,
+    });
     await call('patch', `/api/club-events/${eventId}`, owner.cookie, { skip: day(3) });
     const cancelled = await db
       .select()
@@ -250,7 +286,10 @@ describe('club events: players', () => {
 
     await call('patch', `/api/club-events/${eventId}`, owner.cookie, { unskip: day(3) });
     const b = await person('sb');
-    await call('post', `/api/club-event-tables/${tableId}/signups`, b.cookie, { date: day(3) });
+    await call('post', `/api/club-event-tables/${tableId}/signups`, b.cookie, {
+      date: day(3),
+      phone: PHONE,
+    });
     await call('delete', `/api/club-event-tables/${tableId}`, owner.cookie);
     const toB = await db
       .select()

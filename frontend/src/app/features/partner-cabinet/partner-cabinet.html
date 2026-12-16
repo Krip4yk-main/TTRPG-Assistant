@@ -103,6 +103,18 @@
               />
               <mat-hint>{{ 'partnerCabinet.fields.logoHint' | translate }}</mat-hint>
             </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'partnerCabinet.fields.contacts' | translate }}</mat-label>
+              <textarea
+                matInput
+                rows="2"
+                maxlength="300"
+                class="contacts"
+                [name]="'contacts' + p.id"
+                [(ngModel)]="profiles[p.id]!.contacts"
+              ></textarea>
+              <mat-hint>{{ 'partnerCabinet.fields.contactsHint' | translate }}</mat-hint>
+            </mat-form-field>
             <p>
               <button mat-flat-button type="submit" class="save-profile" [disabled]="busy()">
                 {{ 'common.save' | translate }}

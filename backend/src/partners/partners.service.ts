@@ -54,6 +54,7 @@ const toPublicDto = (p: PartnerRow): PartnerDto => ({
   description: p.description,
   logoUrl: p.logoUrl,
   websiteUrl: p.websiteUrl,
+  contacts: p.contacts,
   verified: p.verifiedAt !== null,
 });
 

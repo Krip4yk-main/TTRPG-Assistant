@@ -51,35 +51,108 @@
     return n;
   }
 
-  function css(theme, accent) {
-    var dark = theme === 'dark';
+  /** Шрифти дизайнів (OFL) — з нашого сайту; сімейства з префіксом, щоб не зачепити сайт партнера. */
+  function loadFonts(origin) {
+    if (document.getElementById('nri-widget-fonts')) return;
+    var base = origin + '/widget-fonts/';
+    var face = function (family, file, weight, range) {
+      return (
+        "@font-face{font-family:'" +
+        family +
+        "';font-style:normal;font-weight:" +
+        weight +
+        ";font-display:swap;src:url('" +
+        base +
+        file +
+        "') format('woff2')" +
+        (range ? ';unicode-range:' + range : '') +
+        '}'
+      );
+    };
+    var CYR = 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116';
+    var s = document.createElement('style');
+    s.id = 'nri-widget-fonts';
+    s.textContent =
+      face('NRI Widget Vollkorn', 'vollkorn-cyrillic-400-normal.woff2', 400, CYR) +
+      face('NRI Widget Vollkorn', 'vollkorn-latin-400-normal.woff2', 400) +
+      face('NRI Widget Vollkorn', 'vollkorn-cyrillic-600-normal.woff2', 600, CYR) +
+      face('NRI Widget Vollkorn', 'vollkorn-latin-600-normal.woff2', 600) +
+      face('NRI Widget Fixel', 'FixelText-Regular.woff2', 400) +
+      face('NRI Widget Fixel', 'FixelText-SemiBold.woff2', 600);
+    document.head.appendChild(s);
+  }
+
+  /** Дизайни сайту: «Дошка оголошень» (дерево й пергамент) і «Нічне місто» (неон). */
+  var THEMES = {
+    'quest-board': {
+      font: "'NRI Widget Vollkorn',Georgia,'Times New Roman',serif",
+      frame:
+        'background:linear-gradient(160deg,#3a2616,#2a1b10 55%,#1e130b);padding:10px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35)',
+      card: 'background:#eadfc4;color:#2b1e14;border:1px solid rgba(74,55,37,.35);border-radius:8px;box-shadow:inset 0 0 40px rgba(120,84,40,.18)',
+      title: 'color:#2b1e14;border-bottom:2px solid #c9a227;padding-bottom:6px',
+      line: 'rgba(74,55,37,.28)',
+      lineStyle: 'dashed',
+      muted: '#654f36',
+      link: '#5a3a22',
+      brand: '#8a6a1f',
+    },
+    'night-city': {
+      font: "'NRI Widget Fixel','Segoe UI',system-ui,sans-serif",
+      frame:
+        'background:#15171d;padding:10px;border-radius:14px;box-shadow:0 0 0 1px rgba(63,227,255,.25),0 0 24px rgba(63,227,255,.12)',
+      card: 'background:#161821;color:#eef0f6;border:1px solid rgba(255,255,255,.1);border-radius:10px',
+      title: 'color:#eef0f6;border-left:4px solid #ff3d8b;padding-left:10px',
+      line: 'rgba(255,255,255,.1)',
+      lineStyle: 'solid',
+      muted: '#a3a9ba',
+      link: '#3fe3ff',
+      brand: '#ff3d8b',
+    },
+  };
+
+  function css(theme) {
+    // Старі віджети («light»/«dark») — у найближчому дизайні.
+    var k = theme === 'dark' ? 'night-city' : theme === 'light' ? 'quest-board' : theme;
+    var th = THEMES[k] || THEMES['quest-board'];
     return (
       ':host{all:initial;display:block}' +
-      '.w{box-sizing:border-box;max-width:560px;padding:16px;border-radius:12px;' +
-      'font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;' +
-      'background:' +
-      (dark ? '#1d1b22' : '#ffffff') +
-      ';color:' +
-      (dark ? '#f1eef6' : '#1f1d24') +
+      '.f{box-sizing:border-box;max-width:560px;font:16px/1.45 ' +
+      th.font +
       ';' +
-      'border:1px solid ' +
-      (dark ? '#3a3542' : '#e3dfe8') +
+      th.frame +
       '}' +
-      'h2{margin:0 0 12px;font-size:18px;line-height:1.3}' +
+      '.w{padding:16px 18px;' +
+      th.card +
+      '}' +
+      'h2{margin:0 0 10px;font-size:20px;font-weight:600;line-height:1.3;' +
+      th.title +
+      '}' +
       'ul{list-style:none;margin:0;padding:0}' +
-      'li{padding:10px 0;border-top:1px solid ' +
-      (dark ? '#3a3542' : '#eeeaf2') +
+      'li{padding:10px 0;border-top:1px ' +
+      th.lineStyle +
+      ' ' +
+      th.line +
       '}' +
       'li:first-child{border-top:0}' +
-      '.when{font-size:13px;opacity:.8}' +
+      '.when{font-size:14px;color:' +
+      th.muted +
+      '}' +
       'a{color:' +
-      accent +
+      th.link +
       ';font-weight:600;text-decoration:none}' +
       'a:hover,a:focus-visible{text-decoration:underline}' +
-      '.meta{font-size:13px;opacity:.8}' +
-      '.empty{margin:0;opacity:.8}' +
-      '.foot{margin:12px 0 0;font-size:12px;opacity:.75}' +
-      '.foot a{font-weight:400}'
+      '.meta{font-size:14px;color:' +
+      th.muted +
+      '}' +
+      '.empty{margin:0;color:' +
+      th.muted +
+      '}' +
+      '.foot{margin:12px 0 0;font-size:12px;color:' +
+      th.muted +
+      '}' +
+      '.foot a{font-weight:400;color:' +
+      th.brand +
+      '}'
     );
   }
 
@@ -87,7 +160,7 @@
     // Без Shadow DOM стилі віджета зачепили б сторінку партнера — тоді не малюємо нічого.
     if (!host.attachShadow) return;
     var root = host.attachShadow({ mode: 'open' });
-    var style = el('style', null, css(data.theme, data.accent));
+    var style = el('style', null, css(data.theme));
     var box = el('section', 'w');
     box.setAttribute('aria-label', 'Розклад: ' + data.partner.name);
     box.appendChild(el('h2', null, 'Розклад: ' + data.partner.name));
@@ -130,8 +203,10 @@
     brand.rel = 'noopener';
     foot.appendChild(brand);
     box.appendChild(foot);
+    var frame = el('div', 'f');
+    frame.appendChild(box);
     root.appendChild(style);
-    root.appendChild(box);
+    root.appendChild(frame);
   }
 
   function start(script) {
@@ -140,6 +215,7 @@
     var key = script.getAttribute('data-nri-widget') || '';
     if (!/^[0-9a-f]{32}$/.test(key) || !window.fetch) return;
     var origin = new URL(script.src, location.href).origin;
+    loadFonts(origin);
     var host = document.createElement('div');
     host.className = 'nri-widget';
     script.parentNode.insertBefore(host, script.nextSibling);

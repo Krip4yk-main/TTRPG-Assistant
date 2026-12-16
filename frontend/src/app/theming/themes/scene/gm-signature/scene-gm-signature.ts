@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { firstLetter } from '../../../../core/text/initials';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { GmSignatureVm } from '../../../../core/games/game-card.vm';
@@ -27,7 +28,7 @@ export class SceneGmSignature implements GmSignatureSlot {
   /** Літера в кружку (декор): перша літера ніку; видалений акаунт — «?». */
   protected readonly initial = computed(() => {
     const nick = this.gm().nickname?.trim();
-    return nick ? Array.from(nick)[0]!.toUpperCase() : '?';
+    return firstLetter(nick) ?? '?';
   });
 
   /**

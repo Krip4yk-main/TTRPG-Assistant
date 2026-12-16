@@ -85,7 +85,7 @@ import { hasRequests } from './my-requests.service.js';
 import { hasClubs } from '../partners/clubs.service.js';
 import { moveCalendarMarks, moveGmSessions } from './timezone-transfer.js';
 import { assertUpdated, liveUser } from './live-account.js';
-import { clearGameContacts, gamesWithContacts } from './game-contacts.js';
+import { clearContactPhones, clearGameContacts, gamesWithContacts } from './game-contacts.js';
 import { assertNicknameNotReserved } from './nickname.js';
 import {
   consumeOrAbort,
@@ -614,6 +614,7 @@ async function removeAccount(
         );
       // Адреси й канали зв'язку — в усіх своїх іграх, хоч би якого статусу (План 38).
       await clearGameContacts(tx, userId);
+      await clearContactPhones(tx, userId);
       // Закріплення зникають разом із членством (каскад завершує його нижче).
       await tx.delete(calendarPinnedGames).where(eq(calendarPinnedGames.userId, userId));
       const cascade =

@@ -827,6 +827,13 @@
       "when": 1797427463227,
       "tag": "0117_partner_cabinet",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "5",
+      "when": 1797433811396,
+      "tag": "0118_partner_contacts",
+      "breakpoints": true
     }
   ]
 }

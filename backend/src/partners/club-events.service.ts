@@ -437,7 +437,12 @@ async function liveEvents(db: DbLike, now: Date, eventId?: number) {
   const t = today(now);
   // Лише ті, що можуть мати дати в горизонті (минулі разові й завершені — ні).
   const rows = await db
-    .select({ e: clubEvents, clubName: partners.name, clubCity: partners.city })
+    .select({
+      e: clubEvents,
+      clubName: partners.name,
+      clubCity: partners.city,
+      clubContacts: partners.contacts,
+    })
     .from(clubEvents)
     .innerJoin(partners, eq(partners.id, clubEvents.partnerId))
     .where(
@@ -454,7 +459,7 @@ async function liveEvents(db: DbLike, now: Date, eventId?: number) {
 }
 
 const toDay = (
-  r: { e: EventRow; clubName: string; clubCity: string | null },
+  r: { e: EventRow; clubName: string; clubCity: string | null; clubContacts?: string },
   date: string,
   tables: ClubEventTableDto[],
 ): ClubEventDayDto => ({
@@ -465,7 +470,12 @@ const toDay = (
   place: r.e.place,
   startTime: r.e.startTime,
   durationMinutes: r.e.durationMinutes,
-  club: { id: r.e.partnerId, name: r.clubName, city: r.clubCity },
+  club: {
+    id: r.e.partnerId,
+    name: r.clubName,
+    city: r.clubCity,
+    ...(r.clubContacts ? { contacts: r.clubContacts } : {}),
+  },
   tables,
 });
 
@@ -622,7 +632,7 @@ export async function signUp(
   body: unknown,
   now: Date = new Date(),
 ): Promise<ClubEventDayDto> {
-  const { date } = clubEventSignupSchema.parse(body ?? {});
+  const { date, phone } = clubEventSignupSchema.parse(body ?? {});
   const eventId = await deps.db.transaction(
     async (tx) => {
       const table = await lockTable(tx, tableId);
@@ -650,7 +660,20 @@ export async function signUp(
           ),
         );
       if (already) {
-        if (already.tableId === tableId) return table.eventId;
+        if (already.tableId === tableId) {
+          // Повторний запис на той самий стіл — лише новий телефон.
+          await tx
+            .update(clubEventSignups)
+            .set({ phone })
+            .where(
+              and(
+                eq(clubEventSignups.tableId, tableId),
+                eq(clubEventSignups.date, date),
+                eq(clubEventSignups.userId, userId),
+              ),
+            );
+          return table.eventId;
+        }
         throw new AppError(400, 'VALIDATION', { reason: 'already_signed' });
       }
       const taken = await tx
@@ -665,6 +688,7 @@ export async function signUp(
         date,
         userId,
         status: free ? 'signed' : 'queued',
+        phone,
         createdAt: now,
       });
       return table.eventId;
@@ -783,6 +807,7 @@ export async function eventAttendance(
           tableId: clubEventSignups.tableId,
           status: clubEventSignups.status,
           came: clubEventSignups.came,
+          phone: clubEventSignups.phone,
           publicId: users.publicId,
           nickname: users.nickname,
           avatarUrl: users.avatarUrl,
@@ -812,6 +837,7 @@ export async function eventAttendance(
           person: { publicId: p.publicId, nickname: p.nickname, avatarUrl: p.avatarUrl },
           status: p.status,
           came: p.came,
+          phone: p.phone,
         })),
     })),
   };

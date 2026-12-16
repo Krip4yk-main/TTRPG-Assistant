@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   PARTNER_CITY_MAX,
+  PARTNER_CONTACTS_MAX,
   PARTNER_DESCRIPTION_MAX,
   type AdminPartnerItemDto,
   type PartnerKind,
@@ -24,6 +25,9 @@ export const partnerProfileSchema = z
     city: z.preprocess(emptyToNull, z.string().trim().max(PARTNER_CITY_MAX).nullable()),
     logoUrl: httpsUrl,
     websiteUrl: httpsUrl,
+    /** Публічні контакти: телефон, Telegram, інше — видно на сторінках партнера. */
+    /** Немає поля (стара вкладка) — контакти лишаються як були. */
+    contacts: z.string().trim().max(PARTNER_CONTACTS_MAX).optional(),
   })
   .strict();
 export type PartnerProfileInput = z.input<typeof partnerProfileSchema>;
@@ -53,6 +57,7 @@ export interface CabinetPartnerDto {
   description: string;
   logoUrl: string | null;
   websiteUrl: string | null;
+  contacts: string;
   verified: boolean;
   role: 'owner' | 'coordinator';
   /** Може змінювати профіль і товари. */

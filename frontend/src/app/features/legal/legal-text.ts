@@ -8,7 +8,7 @@ export type LegalBlock =
   | 'contact';
 
 /** Абзац лише за умови з публічних налаштувань (План 90: є спонсор із блоком на сайті). */
-export type LegalCondition = 'sponsorBlock';
+export type LegalCondition = 'sponsorBlock' | 'tables';
 
 export interface LegalSection {
   /** Якір (`#id`): на нього посилаються зміст і інші сторінки. */

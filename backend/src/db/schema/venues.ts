@@ -47,6 +47,8 @@ export const gameVenues = mysqlTable(
       .notNull()
       .default(sql`CURRENT_TIMESTAMP(3)`),
     answeredAt: datetime('answered_at', { fsp: 3 }),
+    /** Телефон майстра для закладу; видаляється разом із запитом. */
+    phone: varchar('phone', { length: 32 }),
   },
   (t) => [index('game_venues_partner_idx').on(t.partnerId)],
 );

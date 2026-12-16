@@ -109,7 +109,9 @@ export async function saveWidget(
   await deps.db
     .insert(partnerWidgets)
     .values({ partnerId, widgetKey: newKey(), ...input })
-    .onDuplicateKeyUpdate({ set: { theme: input.theme, accent: input.accent } });
+    .onDuplicateKeyUpdate({
+      set: { theme: input.theme, ...(input.accent ? { accent: input.accent } : {}) },
+    });
   return getOwnerWidget(deps, userId, partnerId, now);
 }
 

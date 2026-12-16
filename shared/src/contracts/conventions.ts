@@ -108,7 +108,7 @@ export interface ConventionSlotDto {
 
 export interface ConventionDto {
   id: number;
-  partner: { id: number; name: string };
+  partner: { id: number; name: string; contacts: string };
   title: string;
   description: string;
   city: string;

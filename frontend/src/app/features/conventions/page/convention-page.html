@@ -26,6 +26,12 @@
         @if (c.description) {
           <p class="description">{{ c.description }}</p>
         }
+        @if (c.partner.contacts) {
+          <p class="description">
+            <span class="nri-muted">{{ 'partners.contacts' | translate }}:</span>
+            {{ c.partner.contacts }}
+          </p>
+        }
         @if (!c.signupOpen) {
           <p class="nri-notice closed">{{ 'conventions.signupClosed' | translate }}</p>
         } @else if (!signedIn()) {

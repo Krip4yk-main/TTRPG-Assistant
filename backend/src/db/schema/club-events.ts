@@ -86,6 +86,8 @@ export const clubEventSignups = mysqlTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     status: mysqlEnum('status', SIGNUP_STATUSES).notNull(),
     came: boolean('came'),
+    /** Телефон гравця для клубу; видаляється разом із записом. */
+    phone: varchar('phone', { length: 32 }),
     createdAt: datetime('created_at', { fsp: 3 })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP(3)`),

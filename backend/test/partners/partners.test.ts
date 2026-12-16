@@ -102,6 +102,7 @@ describe('public GET /api/partners', () => {
       description: '',
       logoUrl: null,
       websiteUrl: 'https://live.example',
+      contacts: '',
       verified: false,
     });
     expect(JSON.stringify(res.body)).not.toMatch(/таємно|tg @club/);

@@ -38,14 +38,11 @@
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'clubWidget.theme' | translate }}</mat-label>
             <mat-select name="theme" class="theme" [(ngModel)]="form.theme">
-              <mat-option value="light">{{ 'clubWidget.themes.light' | translate }}</mat-option>
-              <mat-option value="dark">{{ 'clubWidget.themes.dark' | translate }}</mat-option>
+              @for (th of themes; track th) {
+                <mat-option [value]="th">{{ 'theme.names.' + th | translate }}</mat-option>
+              }
             </mat-select>
           </mat-form-field>
-          <label class="accent">
-            <span>{{ 'clubWidget.accent' | translate }}</span>
-            <input type="color" name="accent" class="accent-input" [(ngModel)]="form.accent" />
-          </label>
         </div>
         <p>
           <button mat-flat-button type="submit" class="save" [disabled]="busy()">

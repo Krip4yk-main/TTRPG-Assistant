@@ -16,6 +16,7 @@ const partner = (patch: Partial<CabinetPartnerDto> = {}): CabinetPartnerDto => (
   description: 'Кубики',
   logoUrl: null,
   websiteUrl: null,
+  contacts: '',
   verified: true,
   role: 'owner',
   canEditProfile: true,
@@ -73,6 +74,7 @@ describe('PartnerCabinet', () => {
       city: 'Львів',
       logoUrl: null,
       websiteUrl: null,
+      contacts: '',
     });
     req.flush(partner({ city: 'Львів' }));
     await vi.waitFor(() => {

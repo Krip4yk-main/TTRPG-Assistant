@@ -22,6 +22,12 @@
       @if (d.place) {
         <p class="place">{{ d.place }}</p>
       }
+      @if (d.club.contacts) {
+        <p class="contacts">
+          <span class="nri-muted">{{ 'partners.contacts' | translate }}:</span>
+          {{ d.club.contacts }}
+        </p>
+      }
       @if (d.description) {
         <p class="description">{{ d.description }}</p>
       }
@@ -34,6 +40,21 @@
           'shell.login' | translate
         }}</a>
       </p>
+    }
+
+    @if (auth.isAuthenticated() && canSignAny(d)) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="phone">
+        <mat-label>{{ 'events.phone' | translate }}</mat-label>
+        <input
+          matInput
+          type="tel"
+          class="phone-input"
+          maxlength="20"
+          autocomplete="tel"
+          [(ngModel)]="phone"
+        />
+        <mat-hint>{{ 'events.phoneHint' | translate }}</mat-hint>
+      </mat-form-field>
     }
 
     <div class="notice-area" aria-live="polite">

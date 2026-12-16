@@ -31,7 +31,13 @@ const SECTIONS: { type: PartnershipType; path: string; key: string }[] = [
   { type: 'convention', path: 'conventions', key: 'conventions.title' },
 ];
 
-type Profile = { description: string; city: string; logoUrl: string; websiteUrl: string };
+type Profile = {
+  description: string;
+  city: string;
+  logoUrl: string;
+  websiteUrl: string;
+  contacts: string;
+};
 
 /**
  * «Кабінет партнера» (`/partner-cabinet`, План 92): для власників і координаторів партнерів,
@@ -92,6 +98,7 @@ export class PartnerCabinet {
         city: p.city ?? '',
         logoUrl: p.logoUrl ?? '',
         websiteUrl: p.websiteUrl ?? '',
+        contacts: p.contacts,
       };
     this.newMember[p.id] ??= { handle: '', canEditProfile: false };
   }
@@ -154,6 +161,7 @@ export class PartnerCabinet {
         city: f.city.trim() || null,
         logoUrl: f.logoUrl.trim() || null,
         websiteUrl: f.websiteUrl.trim() || null,
+        contacts: f.contacts.trim(),
       }),
       'profile',
     );

@@ -14,7 +14,7 @@ import type { WidgetTheme } from '@nri/shared';
 import { partners } from './partners.js';
 
 // drizzle-kit не вміє вантажити ESM-пакет @nri/shared: значення — тут, збіг — через `satisfies`.
-const THEMES = ['light', 'dark'] as const satisfies WidgetTheme[];
+const THEMES = ['quest-board', 'night-city'] as const satisfies WidgetTheme[];
 
 /** Віджет розкладу партнера (План 89): ключ для вставки на сайт і вигляд. */
 export const partnerWidgets = mysqlTable(
@@ -24,7 +24,7 @@ export const partnerWidgets = mysqlTable(
       .primaryKey()
       .references(() => partners.id, { onDelete: 'cascade' }),
     widgetKey: varchar('widget_key', { length: 32 }).notNull(),
-    theme: mysqlEnum('theme', THEMES).notNull().default('light'),
+    theme: mysqlEnum('theme', THEMES).notNull().default('quest-board'),
     accent: varchar('accent', { length: 7 }).notNull().default('#7a4b2a'),
     createdAt: datetime('created_at', { fsp: 3 })
       .notNull()

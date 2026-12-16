@@ -17,6 +17,7 @@ const dto: OwnedVenueDto = {
     tablesCount: 6,
     dataUpdatedAt: '2026-12-16T10:00:00.000Z',
     stale: false,
+    contacts: '+380 44 000 00 00',
     quiet: [
       { id: 1, weekday: 5, start: '12:00', end: '16:00', offer: '−20% на напої', until: null },
     ],
@@ -32,6 +33,7 @@ const dto: OwnedVenueDto = {
       status: 'requested',
       note: 'Стіл на 5',
       answer: '',
+      phone: '+380 67 123 45 67',
       requestedAt: '2026-12-16T10:00:00.000Z',
     },
   ],

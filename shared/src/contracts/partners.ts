@@ -10,6 +10,8 @@ import { isoDate } from '../schemas/common.js';
 export const PARTNER_NAME_MAX = 80;
 export const PARTNER_DESCRIPTION_MAX = 300;
 export const PARTNER_CITY_MAX = 80;
+/** Публічні контакти партнера (телефон, Telegram тощо) — План 92+. */
+export const PARTNER_CONTACTS_MAX = 300;
 export const PARTNER_CONTACT_MAX = 300;
 export const PARTNER_NOTE_MAX = 2000;
 export const PARTNER_URL_MAX = 512;
@@ -52,6 +54,8 @@ export interface PartnerDto {
   description: string;
   logoUrl: string | null;
   websiteUrl: string | null;
+  /** Публічні контакти (телефон, месенджер) — для зв'язку «в разі чого»; порожньо — немає. */
+  contacts?: string;
   /** Адміністрація перевірила організацію (План 92): галочка «Перевірений партнер». */
   verified?: boolean;
   /** Клуб із живою співпрацею `club` (План 84): на сторінці — «Ігри клубу». */

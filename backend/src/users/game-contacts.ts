@@ -1,7 +1,7 @@
-import { and, eq, exists, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { Tx } from '../applications/applications.rules.js';
 import type { Db } from '../db/client.js';
-import { games, users } from '../db/schema/index.js';
+import { clubEventSignups, gameVenues, games, users } from '../db/schema/index.js';
 
 /** Є що прибирати: адреса чи канали зв'язку (їх бачать лише учасники). */
 const HAS_CONTACTS = or(isNotNull(games.address), sql`JSON_LENGTH(${games.channelLinks}) > 0`);
@@ -54,4 +54,46 @@ export async function clearDeletedGmContacts(db: Db): Promise<number> {
     total += res.affectedRows;
     if (ids.length < BATCH || res.affectedRows === 0) return total;
   }
+}
+
+/**
+ * Телефони для клубів і закладів (запис на ігротеку, запит столу) — людина видаляє акаунт:
+ * прибираємо одразу (рядки записів лишаються як історія, без телефону).
+ */
+export async function clearContactPhones(tx: Tx, userId: number): Promise<void> {
+  await tx
+    .update(clubEventSignups)
+    .set({ phone: null })
+    .where(and(eq(clubEventSignups.userId, userId), isNotNull(clubEventSignups.phone)));
+  const own = tx.select({ id: games.id }).from(games).where(eq(games.gmUserId, userId));
+  await tx
+    .update(gameVenues)
+    .set({ phone: null })
+    .where(and(inArray(gameVenues.gameId, own), isNotNull(gameVenues.phone)));
+}
+
+/**
+ * Щоденно: телефони, що вже не потрібні, — записи на минулі дати ігротек, запити столів для
+ * завершених і скасованих ігор, видалені акаунти. Повертає кількість прибраних.
+ */
+export async function clearOldContactPhones(db: Db, today: string): Promise<number> {
+  const deleted = db.select({ id: users.id }).from(users).where(eq(users.status, 'deleted'));
+  const [a] = await db
+    .update(clubEventSignups)
+    .set({ phone: null })
+    .where(
+      and(
+        isNotNull(clubEventSignups.phone),
+        or(lt(clubEventSignups.date, today), inArray(clubEventSignups.userId, deleted)),
+      ),
+    );
+  const closed = db
+    .select({ id: games.id })
+    .from(games)
+    .where(or(inArray(games.status, ['finished', 'cancelled']), inArray(games.gmUserId, deleted)));
+  const [b] = await db
+    .update(gameVenues)
+    .set({ phone: null })
+    .where(and(isNotNull(gameVenues.phone), inArray(gameVenues.gameId, closed)));
+  return a.affectedRows + b.affectedRows;
 }

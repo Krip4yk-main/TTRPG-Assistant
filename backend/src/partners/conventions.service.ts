@@ -579,7 +579,7 @@ export async function getConvention(
   };
   return {
     id: c.id,
-    partner: { id: c.partnerId, name: p?.name ?? '' },
+    partner: { id: c.partnerId, name: p?.name ?? '', contacts: p?.contacts ?? '' },
     title: c.title,
     description: c.description,
     city: c.city,

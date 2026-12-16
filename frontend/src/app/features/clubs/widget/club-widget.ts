@@ -20,7 +20,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { OwnerWidgetDto, WidgetTheme } from '@nri/shared';
+import { WIDGET_THEMES, type OwnerWidgetDto, type WidgetTheme } from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import {
@@ -59,7 +59,8 @@ export class ClubWidget {
   protected readonly loadFailed = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal<{ kind: 'info' | 'error'; key: string } | null>(null);
-  protected form: { theme: WidgetTheme; accent: string } = { theme: 'light', accent: '#7a4b2a' };
+  protected form: { theme: WidgetTheme } = { theme: 'quest-board' };
+  protected readonly themes = WIDGET_THEMES;
   private readonly previewHost = viewChild<ElementRef<HTMLElement>>('preview');
 
   /** Рядок коду для сайту партнера. */
@@ -81,7 +82,7 @@ export class ClubWidget {
       if (!w || !this.data()?.live) return;
       const s = this.document.createElement('script');
       s.async = true;
-      s.src = `/widget.js?v=${encodeURIComponent(w.theme + w.accent + w.key)}`;
+      s.src = `/widget.js?v=${encodeURIComponent(w.theme + w.key)}`;
       s.setAttribute('data-nri-widget', w.key);
       s.setAttribute('data-nri-preview', String(Date.now()));
       host.appendChild(s);
@@ -102,7 +103,7 @@ export class ClubWidget {
 
   private apply(dto: OwnerWidgetDto): void {
     this.data.set(dto);
-    if (dto.widget) this.form = { theme: dto.widget.theme, accent: dto.widget.accent };
+    if (dto.widget) this.form = { theme: dto.widget.theme };
   }
 
   protected save(): Promise<void> {

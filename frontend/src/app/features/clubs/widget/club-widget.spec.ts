@@ -11,7 +11,7 @@ import { ClubWidget } from './club-widget';
 const KEY = 'ab'.repeat(16);
 const dto: OwnerWidgetDto = {
   live: true,
-  widget: { key: KEY, theme: 'dark', accent: '#aa3300' },
+  widget: { key: KEY, theme: 'night-city', accent: '#aa3300' },
   views: { last7: 4, last30: 12 },
 };
 
@@ -66,7 +66,7 @@ describe('ClubWidget', () => {
     el.querySelector<HTMLButtonElement>('button.save')!.click();
     await settle();
     const put = http.expectOne('/api/clubs/3/widget');
-    expect(put.request.body).toEqual({ theme: 'dark', accent: '#aa3300' });
+    expect(put.request.body).toEqual({ theme: 'night-city' });
     put.flush(dto);
     await vi.waitFor(async () => {
       await settle();

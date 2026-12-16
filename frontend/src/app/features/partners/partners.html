@@ -37,6 +37,11 @@
               @if (p.description) {
                 <p class="description">{{ p.description }}</p>
               }
+              @if (p.contacts) {
+                <p class="contacts">
+                  <span class="label">{{ 'partners.contacts' | translate }}:</span> {{ p.contacts }}
+                </p>
+              }
             </div>
             @if (p.club) {
               <a

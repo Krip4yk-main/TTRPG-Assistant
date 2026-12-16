@@ -46,6 +46,7 @@ import {
   clubGms,
   clubEventSignups,
   conventionSignups,
+  gameVenues,
   partnerMembers,
   conventionSlots,
   conventions,
@@ -276,6 +277,7 @@ export async function exportMyData(
         date: clubEventSignups.date,
         status: clubEventSignups.status,
         came: clubEventSignups.came,
+        phone: clubEventSignups.phone,
       })
       .from(clubEventSignups)
       .innerJoin(clubEventTables, eq(clubEventTables.id, clubEventSignups.tableId))
@@ -284,6 +286,20 @@ export async function exportMyData(
       .select({ title: clubEventTables.title, seats: clubEventTables.seats })
       .from(clubEventTables)
       .where(eq(clubEventTables.gmUserId, userId)),
+    // Запити столів у закладах для ігор людини — з телефоном, який вона залишила.
+    venueRequests: await db
+      .select({
+        gameId: gameVenues.gameId,
+        venue: partners.name,
+        status: gameVenues.status,
+        note: gameVenues.note,
+        phone: gameVenues.phone,
+        requestedAt: gameVenues.requestedAt,
+      })
+      .from(gameVenues)
+      .innerJoin(games, eq(games.id, gameVenues.gameId))
+      .innerJoin(partners, eq(partners.id, gameVenues.partnerId))
+      .where(eq(games.gmUserId, userId)),
     // Кабінет партнера (План 92): у яких партнерів людина координатор.
     partnerTeams: await db
       .select({

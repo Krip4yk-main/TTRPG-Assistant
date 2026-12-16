@@ -49,13 +49,13 @@ describe('widget', () => {
     const empty = await call('get', `/api/clubs/${id}/widget`, owner.cookie);
     expect(empty.body).toMatchObject({ live: true, widget: null, views: { last7: 0, last30: 0 } });
     const saved = await call('put', `/api/clubs/${id}/widget`, owner.cookie, {
-      theme: 'dark',
+      theme: 'night-city',
       accent: '#AA3300',
     });
-    expect(saved.body.widget).toMatchObject({ theme: 'dark', accent: '#aa3300' });
+    expect(saved.body.widget).toMatchObject({ theme: 'night-city', accent: '#aa3300' });
     expect(saved.body.widget.key).toMatch(/^[0-9a-f]{32}$/);
     const again = await call('put', `/api/clubs/${id}/widget`, owner.cookie, {
-      theme: 'light',
+      theme: 'quest-board',
       accent: '#112233',
     });
     expect(again.body.widget.key).toBe(saved.body.widget.key);
@@ -67,7 +67,7 @@ describe('widget', () => {
 
     const dead = await partner(owner.id, []);
     const r = await call('put', `/api/clubs/${dead}/widget`, owner.cookie, {
-      theme: 'light',
+      theme: 'quest-board',
       accent: '#112233',
     });
     expect(r.status).toBe(400);
@@ -78,7 +78,7 @@ describe('widget', () => {
     const id = await partner(owner.id, ['widget', 'poster']);
     const otherId = await partner(owner.id, ['poster']);
     const { body } = await call('put', `/api/clubs/${id}/widget`, owner.cookie, {
-      theme: 'light',
+      theme: 'quest-board',
       accent: '#112233',
     });
     const key = body.widget.key as string;
@@ -123,7 +123,7 @@ describe('widget', () => {
     const owner = await person('wowner4');
     const id = await partner(owner.id, ['widget']);
     const { body } = await call('put', `/api/clubs/${id}/widget`, owner.cookie, {
-      theme: 'light',
+      theme: 'quest-board',
       accent: '#112233',
     });
     const key = body.widget.key as string;
@@ -152,7 +152,7 @@ describe('widget', () => {
     const none = await call('get', '/api/admin/partners', admin.cookie);
     expect(none.body.items[0].widgetViews).toBeNull();
     await call('put', `/api/clubs/${id}/widget`, owner.cookie, {
-      theme: 'light',
+      theme: 'quest-board',
       accent: '#112233',
     });
     await db.insert(partnerWidgetViews).values([

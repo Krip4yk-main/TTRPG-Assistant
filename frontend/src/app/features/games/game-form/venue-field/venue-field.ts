@@ -1,4 +1,9 @@
 import { HttpClient } from '@angular/common/http';
+import {
+  isContactPhone,
+  rememberPhone,
+  rememberedPhone,
+} from '../../../../core/text/contact-phone';
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -34,7 +39,10 @@ export class GameVenueField {
   protected readonly choice = signal<GameVenueChoiceDto | null>(null);
   protected venueId = 0;
   protected note = '';
-  private saved = { venueId: 0, note: '' };
+  /** Телефон для закладу (обов'язковий у запиті столу) — бачить лише заклад. */
+  protected phone = rememberedPhone();
+  private saved = { venueId: 0, note: '', phone: '' };
+  protected readonly phoneOk = isContactPhone;
   private loadedFor: number | null = null;
   private loadedCity: string | null = null;
 
@@ -53,7 +61,8 @@ export class GameVenueField {
       this.choice.set(dto);
       this.venueId = dto.current?.venue.id ?? 0;
       this.note = dto.current?.note ?? '';
-      this.saved = { venueId: this.venueId, note: this.note };
+      this.phone = dto.current?.phone ?? rememberedPhone();
+      this.saved = { venueId: this.venueId, note: this.note, phone: dto.current?.phone ?? '' };
     } catch {
       this.choice.set(null);
     }
@@ -72,6 +81,13 @@ export class GameVenueField {
     return cur && !c.options.some((o) => o.id === cur.venue.id) ? cur : null;
   }
 
+  /** Обрано заклад, а телефону немає — форму не зберігаємо (інакше запит мовчки не піде). */
+  needsPhone(): boolean {
+    return (
+      !!this.choice() && this.offline() && !!Number(this.venueId) && !isContactPhone(this.phone)
+    );
+  }
+
   /** Зберігає вибір для гри, якщо він змінився. */
   async save(gameId: number): Promise<void> {
     if (!this.choice() || !this.offline()) return;
@@ -82,14 +98,27 @@ export class GameVenueField {
       if (!this.choice()?.options.some((o) => o.id === Number(wanted))) return;
       this.venueId = wanted;
     }
-    const next = { venueId: Number(this.venueId) || 0, note: this.note.trim() };
-    if (next.venueId === this.saved.venueId && next.note === this.saved.note) return;
+    const next = {
+      venueId: Number(this.venueId) || 0,
+      note: this.note.trim(),
+      phone: this.phone.trim(),
+    };
+    if (
+      next.venueId === this.saved.venueId &&
+      next.note === this.saved.note &&
+      (next.venueId === 0 || next.phone === this.saved.phone)
+    )
+      return;
+    // Без телефону заклад не прийме запит — сервер відмовить; кажемо одразу.
+    if (next.venueId && !isContactPhone(next.phone)) throw new Error('venue phone');
     const dto = await firstValueFrom(
       this.http.put<GameVenueChoiceDto>(`/api/games/${gameId}/venue`, {
         venueId: next.venueId || null,
         note: next.note,
+        phone: next.venueId ? next.phone : null,
       }),
     );
+    if (next.venueId) rememberPhone(next.phone);
     this.choice.set(dto);
     this.saved = next;
   }

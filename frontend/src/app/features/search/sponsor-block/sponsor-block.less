@@ -2,58 +2,57 @@
   display: block;
 }
 
+// Один невисокий рядок над результатами: не відсуває ігри вниз.
 .sponsor-block {
   display: flex;
-  flex-direction: column;
-  gap: var(--nri-space-xs);
-  margin-bottom: var(--nri-space-md);
-  padding: var(--nri-space-sm) var(--nri-space-md);
-
-  p {
-    margin: 0;
-  }
+  align-items: center;
+  gap: var(--nri-space-sm);
+  min-height: 40px;
+  margin-bottom: var(--nri-space-sm);
+  padding: 4px var(--nri-space-sm);
+  font-size: 0.9rem;
 }
 
 .ad {
-  align-self: flex-start;
+  flex: none;
   padding: 0 var(--nri-space-xs);
   border: 1px solid currentcolor;
   border-radius: var(--nri-radius-sm);
   color: var(--nri-text-muted);
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   line-height: 1.5;
 }
 
-.row {
-  display: flex;
-  gap: var(--nri-space-sm);
-  align-items: flex-start;
-}
-
 .logo {
-  flex: 0 0 56px;
-  width: 56px;
-  height: 56px;
-}
+  --nri-sponsor-logo-size: 28px;
 
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  flex: none;
+  width: 28px;
+  height: 28px;
 }
 
 .name {
+  flex: none;
   font-weight: 600;
 }
 
 .description {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--nri-text-muted);
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .go {
+  flex: none;
+  margin-left: auto;
   color: var(--nri-primary-text);
-  font-size: 0.9rem;
+}
+
+@media (width <= 600px) {
+  .description {
+    display: none;
+  }
 }

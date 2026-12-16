@@ -59,7 +59,10 @@ export class LegalPage {
   );
   private readonly config = inject(PublicConfigStore);
   protected readonly sections = computed(() => {
-    const on = { sponsorBlock: this.config.sponsorBlock() };
+    const on = {
+      sponsorBlock: this.config.sponsorBlock(),
+      tables: this.config.venues() || this.config.events(),
+    };
     return this.text().sections.map((s) => ({
       ...s,
       blocks: s.blocks

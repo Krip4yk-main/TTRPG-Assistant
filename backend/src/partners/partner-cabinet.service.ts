@@ -118,6 +118,7 @@ async function cabinetDto(
       description: p.description,
       logoUrl: p.logoUrl,
       websiteUrl: p.websiteUrl,
+      contacts: p.contacts,
       verified: p.verifiedAt !== null,
       role: owner ? 'owner' : 'coordinator',
       canEditProfile: owner || (m?.canEditProfile ?? false),
@@ -196,8 +197,9 @@ export async function savePartnerProfile(
     await assertProfileEditor(tx, partnerId, userId);
     const prev = await partnerById(tx, partnerId, true);
     await tx.update(partners).set(input).where(eq(partners.id, partnerId));
-    const changed = (['description', 'city', 'logoUrl', 'websiteUrl'] as const).filter(
-      (k) => prev[k] !== input[k],
+    const after = { ...prev, ...input };
+    const changed = (['description', 'city', 'logoUrl', 'websiteUrl', 'contacts'] as const).filter(
+      (k) => prev[k] !== after[k],
     );
     if (changed.length === 0) return [];
     await writeLog(tx, {
@@ -208,7 +210,7 @@ export async function savePartnerProfile(
       meta: {
         name: prev.name,
         before: Object.fromEntries(changed.map((k) => [k, prev[k]])),
-        after: Object.fromEntries(changed.map((k) => [k, input[k]])),
+        after: Object.fromEntries(changed.map((k) => [k, after[k]])),
       },
     });
     return notifyStaff(deps, tx, ['admin', 'owner'], {

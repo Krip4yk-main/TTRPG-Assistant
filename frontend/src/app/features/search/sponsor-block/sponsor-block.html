@@ -1,24 +1,20 @@
 @if (item(); as s) {
   <section class="nri-card sponsor-block" [attr.aria-label]="'sponsorBlock.label' | translate">
-    <p class="ad">{{ 'sponsorBlock.ad' | translate }}</p>
-    <div class="row">
-      <nri-sponsor-logo class="logo" [src]="s.logoUrl" [name]="s.name" />
-      <div class="body">
-        <p class="name">{{ s.name }}</p>
-        @if (s.description) {
-          <p class="description">{{ s.description }}</p>
-        }
-        @if (s.hasWebsite) {
-          <a
-            class="go"
-            [href]="'/api/sponsor-block/' + s.id + '/go'"
-            target="_blank"
-            rel="noopener sponsored"
-            [attr.aria-label]="'sponsorBlock.websiteOf' | translate: { name: s.name }"
-            >{{ 'sponsorBlock.website' | translate }}</a
-          >
-        }
-      </div>
-    </div>
+    <span class="ad">{{ 'sponsorBlock.ad' | translate }}</span>
+    <nri-sponsor-logo class="logo" [src]="s.logoUrl" [name]="s.name" />
+    <span class="name">{{ s.name }}</span>
+    @if (s.description) {
+      <span class="description" [attr.title]="s.description">{{ s.description }}</span>
+    }
+    @if (s.hasWebsite) {
+      <a
+        class="go"
+        [href]="'/api/sponsor-block/' + s.id + '/go'"
+        target="_blank"
+        rel="noopener sponsored"
+        [attr.aria-label]="'sponsorBlock.websiteOf' | translate: { name: s.name }"
+        >{{ 'sponsorBlock.website' | translate }}</a
+      >
+    }
   </section>
 }
