@@ -190,6 +190,7 @@ describe('GameForm', () => {
             gamesChannelEnabled: channelOn.asReadonly(),
             unlistedGames: unlistedOn.asReadonly(),
             clubs: () => false,
+            venues: () => false,
             ensureLoaded: loadConfig,
           },
         },
@@ -699,8 +700,11 @@ describe('GameForm', () => {
       TestBed.inject(TextAlertsBus).saved$.subscribe(saved);
       await submit();
       http.expectOne((r) => r.method === 'PATCH').flush(game({ status: 'recruiting' }));
-      await settle();
-      expect(saved).toHaveBeenCalledOnce();
+      // Після гри зберігаються клуби й заклад (Плани 84, 86) — кілька кроків, тож чекаємо.
+      await vi.waitFor(async () => {
+        await settle();
+        expect(saved).toHaveBeenCalledOnce();
+      });
     });
   });
 

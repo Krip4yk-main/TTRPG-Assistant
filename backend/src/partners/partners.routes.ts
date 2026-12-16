@@ -7,6 +7,14 @@ import { resolveViewer } from '../games/games.service.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import { requireStaff } from '../moderation/permissions.js';
 import {
+  answerVenueRequest,
+  confirmVenueFresh,
+  getGameVenueChoice,
+  getOwnedVenue,
+  saveVenue,
+  setGameVenue,
+} from './venues.service.js';
+import {
   addEventTable,
   cancelSignup,
   createClubEvent,
@@ -286,6 +294,41 @@ export function clubEventsRouter(deps: AppDeps): Router {
     res.json(
       await markCame(deps, req.user!.userId, idOf(req), dateParam(req.params.date), req.body),
     );
+  });
+  return router;
+}
+
+/** Заклади (План 86), монтується на `/api` після сесії. */
+export function venuesRouter(deps: AppDeps): Router {
+  const router = Router();
+  const auth = [requireAuth(deps), requireActive];
+  const idOf = (req: { params: { id?: string } }) => numericId(req.params.id);
+
+  router.get('/clubs/:id/venue', ...auth, async (req, res) => {
+    res.json(await getOwnedVenue(deps, req.user!.userId, idOf(req)));
+  });
+  router.put('/clubs/:id/venue', ...auth, async (req, res) => {
+    res.json(await saveVenue(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.post('/clubs/:id/venue/fresh', ...auth, async (req, res) => {
+    res.json(await confirmVenueFresh(deps, req.user!.userId, idOf(req)));
+  });
+  router.post('/clubs/:id/venue/requests/:gameId', ...auth, async (req, res) => {
+    res.json(
+      await answerVenueRequest(
+        deps,
+        req.user!.userId,
+        idOf(req),
+        numericId(req.params.gameId),
+        req.body,
+      ),
+    );
+  });
+  router.get('/games/:id/venue', ...auth, async (req, res) => {
+    res.json(await getGameVenueChoice(deps, req.user!.userId, idOf(req)));
+  });
+  router.put('/games/:id/venue', ...auth, async (req, res) => {
+    res.json(await setGameVenue(deps, req.user!.userId, idOf(req), req.body));
   });
   return router;
 }

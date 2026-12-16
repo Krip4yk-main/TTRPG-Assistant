@@ -28,6 +28,8 @@ export const publicConfigSchema = z.object({
   clubs: z.boolean().optional(),
   /** Є ігротека клубу з живою співпрацею (План 85): «Ігротеки» в підвалі. */
   events: z.boolean().optional(),
+  /** Є заклад із живою співпрацею (План 86): розділ «Заклад» у формі офлайн-гри. */
+  venues: z.boolean().optional(),
   /** Є крамниця з живою співпрацею «Що потрібно для гри» (План 83). */
   shopKit: z.boolean().optional(),
   /** Реквізити власника; `null` — не задано, немає — старий бекенд. */

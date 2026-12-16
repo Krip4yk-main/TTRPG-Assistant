@@ -648,6 +648,12 @@
 
         <!-- Клуб гри (План 84): лише коли майстер у якомусь клубі. -->
         <nri-game-clubs-field [gameId]="gameId()" />
+        <!-- Заклад (План 86): лише офлайн і лише для збереженої гри. -->
+        <nri-game-venue-field
+          [gameId]="gameId()"
+          [offline]="value().format === 'offline'"
+          [city]="value().city ?? null"
+        />
       </fieldset>
 
       <!-- Попередження -->

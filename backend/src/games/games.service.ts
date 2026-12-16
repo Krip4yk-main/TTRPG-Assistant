@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { loadVisibleClubs } from '../partners/clubs.service.js';
+import { visibleGameVenue } from '../partners/venues.service.js';
 import {
   and,
   asc,
@@ -1421,12 +1422,20 @@ export async function getGameView(deps: AppDeps, viewer: Viewer, id: number): Pr
   if (!shown) throw new AppError(404, 'NOT_FOUND');
   if (isRestrictedGame(shown)) return shown;
   const clubs = l.clubs;
+  const venue = await visibleGameVenue(
+    deps.db,
+    { id, status: l.row.status, format: l.row.format, city: l.row.city },
+    viewer?.userId === l.row.gmUserId,
+    now,
+  );
   const welcome = {
     ...((await gmWelcomesNewcomers(deps, l.row.gmUserId))
       ? { gmWelcomesNewcomers: true as const }
       : {}),
     // Клуби гри (План 84) — лише видимі.
     ...(clubs ? { clubs } : {}),
+    // Заклад гри (План 86): відхилений і примітки — лише майстрові.
+    ...(venue ? { venue } : {}),
   };
   const base = { ...shown, ...welcome };
   // Стосунок (4 запити) — лише для автентифікованого глядача з повним видом.

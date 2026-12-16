@@ -11,6 +11,7 @@ import type { ClubMembershipDto, LiveClubDto, OwnedClubDto } from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import { AuthStore } from '../../core/auth/auth.store';
+import { PublicConfigStore } from '../../core/config/public-config.store';
 
 /**
  * «Мої клуби» (План 84): власник клубу запрошує майстрів за нікнеймом і прибирає їх; майстер
@@ -34,6 +35,9 @@ import { AuthStore } from '../../core/auth/auth.store';
 export class MyClubs {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthStore);
+  /** «Заклад» / «Ігротеки клубу» — лише коли такі співпраці взагалі діють (Плани 85–86). */
+  protected readonly venuesOn = inject(PublicConfigStore).venues;
+  protected readonly eventsOn = inject(PublicConfigStore).events;
 
   protected readonly owned = signal<OwnedClubDto[] | null>(null);
   protected readonly memberships = signal<ClubMembershipDto[] | null>(null);

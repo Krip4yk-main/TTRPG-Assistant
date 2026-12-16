@@ -39,6 +39,7 @@ describe('GET /api/public-config', () => {
       shopKit: false,
       clubs: false,
       events: false,
+      venues: false,
     });
   });
 
@@ -65,6 +66,7 @@ describe('GET /api/public-config', () => {
       shopKit: false,
       clubs: false,
       events: false,
+      venues: false,
     });
   });
 
@@ -125,6 +127,7 @@ describe('GET /api/public-config', () => {
       shopKit: false,
       clubs: false,
       events: false,
+      venues: false,
     });
   });
 
@@ -160,6 +163,7 @@ describe('GET /api/public-config', () => {
       'telegramBotUsername',
       'telegramOidc',
       'unlistedGames',
+      'venues',
     ]);
     expect(Object.keys((res.body as { providers: object }).providers).sort()).toEqual([
       'discord',

@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { GameClubsField } from './clubs-field/clubs-field';
+import { GameVenueField } from './venue-field/venue-field';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   type AbstractControl,
@@ -301,6 +302,7 @@ function dateFromStored(x: unknown): Date | null | undefined {
   selector: 'nri-game-form',
   imports: [
     GameClubsField,
+    GameVenueField,
     CityOptions,
     MatAutocompleteModule,
     SelectSearch,
@@ -378,6 +380,8 @@ export class GameForm {
   protected readonly gameId = signal<number | null>(null);
   /** Розділ «Клуб» (План 84); немає — майстер не в клубах. */
   private readonly clubsField = viewChild(GameClubsField);
+  /** Розділ «Заклад» (План 86). */
+  private readonly venueField = viewChild(GameVenueField);
   protected readonly loadingGame = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -789,10 +793,13 @@ export class GameForm {
       // Клуби гри (План 84) — окремим запитом, після того як гра вже має id. Збій клубів не
       // скасовує збереження й публікацію: показуємо помилку й лишаємося у формі.
       let clubsFailed = false;
-      try {
-        await this.clubsField()?.save(dto.id);
-      } catch {
-        clubsFailed = true;
+      // Клуби й заклад — незалежно: збій одного не скасовує інший.
+      for (const part of [this.clubsField(), this.venueField()]) {
+        try {
+          await part?.save(dto.id);
+        } catch {
+          clubsFailed = true;
+        }
       }
       if (publish) await firstValueFrom(this.api.transition(dto.id, 'publish'));
       if (clubsFailed) {

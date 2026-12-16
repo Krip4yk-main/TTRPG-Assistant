@@ -54,6 +54,7 @@ export * from './log-redact.js';
 export * from './contracts/sponsors.js';
 export * from './contracts/partners.js';
 export * from './contracts/club-events.js';
+export * from './contracts/venues.js';
 export * from './contracts/health.js';
 export * from './contracts/marketing.js';
 export * from './contracts/app-version.js';

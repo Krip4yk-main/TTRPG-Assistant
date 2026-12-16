@@ -1,0 +1,152 @@
+<div class="nri-page club-venue">
+  <p class="back">
+    <a routerLink="/my-clubs">{{ 'clubEvents.back' | translate }}</a>
+  </p>
+  <h1>{{ 'clubVenue.title' | translate }}</h1>
+
+  @if (notFound()) {
+    <p class="nri-alert" role="alert">{{ 'clubEvents.notFound' | translate }}</p>
+  } @else if (data(); as d) {
+    @if (!d.live) {
+      <p class="nri-notice not-live">{{ 'clubVenue.notLive' | translate }}</p>
+    }
+    @if (d.venue?.stale) {
+      <p class="nri-notice stale">{{ 'clubVenue.stale' | translate }}</p>
+    }
+
+    <div class="notice-area" aria-live="polite">
+      @if (message(); as msg) {
+        <p
+          [class.nri-alert]="msg.kind === 'error'"
+          [class.nri-notice]="msg.kind === 'info'"
+          [attr.role]="msg.kind === 'error' ? 'alert' : null"
+        >
+          {{ msg.key | translate }}
+        </p>
+      }
+    </div>
+
+    <form class="nri-card venue-form" (ngSubmit)="save()">
+      <h2>{{ 'clubVenue.data' | translate }}</h2>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'clubVenue.address' | translate }}</mat-label>
+        <input
+          matInput
+          name="address"
+          class="address"
+          required
+          maxlength="200"
+          [(ngModel)]="form.address"
+        />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'clubVenue.hours' | translate }}</mat-label>
+        <input matInput name="hours" maxlength="300" [(ngModel)]="form.hours" />
+        <mat-hint>{{ 'clubVenue.hoursHint' | translate }}</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'clubVenue.conditions' | translate }}</mat-label>
+        <textarea
+          matInput
+          name="conditions"
+          rows="3"
+          maxlength="1000"
+          [(ngModel)]="form.conditions"
+        ></textarea>
+        <mat-hint>{{ 'clubVenue.conditionsHint' | translate }}</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tables">
+        <mat-label>{{ 'clubVenue.tablesCount' | translate }}</mat-label>
+        <input
+          matInput
+          type="number"
+          name="tables"
+          min="0"
+          max="200"
+          [(ngModel)]="form.tablesCount"
+        />
+      </mat-form-field>
+      <div class="actions">
+        <button mat-flat-button type="submit" class="save" [disabled]="busy()">
+          {{ 'clubVenue.save' | translate }}
+        </button>
+        @if (d.venue) {
+          <button
+            mat-stroked-button
+            type="button"
+            class="fresh"
+            [disabled]="busy()"
+            (click)="fresh()"
+          >
+            {{ 'clubVenue.fresh' | translate }}
+          </button>
+        }
+      </div>
+    </form>
+
+    <section class="requests" aria-labelledby="requests-title">
+      <h2 id="requests-title">{{ 'clubVenue.requests' | translate }}</h2>
+      @for (r of d.requests; track r.gameId) {
+        <article class="nri-card request" [attr.data-game]="r.gameId">
+          <p class="request-head">
+            @if (r.draft) {
+              <span>{{ r.gameTitle }}</span>
+            } @else {
+              <a [routerLink]="['/games', r.gameId]">{{ r.gameTitle }}</a>
+            }
+            <span class="status" [attr.data-status]="r.status">{{
+              'clubVenue.statuses.' + r.status | translate
+            }}</span>
+          </p>
+          <p class="nri-muted">
+            {{ 'clubVenue.gm' | translate }}:
+            <a [routerLink]="['/users', r.gm.publicId]">{{ r.gm.nickname }}</a>
+          </p>
+          @if (r.note) {
+            <p class="note">{{ r.note }}</p>
+          }
+          @if (r.status === 'requested') {
+            <div class="answer">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clubVenue.reason' | translate }}</mat-label>
+                <input
+                  matInput
+                  class="reason"
+                  maxlength="300"
+                  [name]="'reason' + r.gameId"
+                  [(ngModel)]="answers[r.gameId]"
+                />
+              </mat-form-field>
+              <div class="actions">
+                <button
+                  mat-flat-button
+                  type="button"
+                  class="confirm"
+                  [disabled]="busy()"
+                  (click)="answer(r.gameId, true)"
+                >
+                  {{ 'clubVenue.confirm' | translate }}
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="decline"
+                  [disabled]="busy()"
+                  (click)="answer(r.gameId, false)"
+                >
+                  {{ 'clubVenue.decline' | translate }}
+                </button>
+              </div>
+            </div>
+          } @else if (r.answer) {
+            <p class="nri-muted">{{ r.answer }}</p>
+          }
+        </article>
+      } @empty {
+        <p class="nri-muted">{{ 'clubVenue.noRequests' | translate }}</p>
+      }
+    </section>
+  } @else {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</div>

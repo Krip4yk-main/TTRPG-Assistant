@@ -184,6 +184,11 @@ export function renderNotification(
       key = params.accepted ? 'notify.appeal.decided_accepted' : 'notify.appeal.decided_rejected';
     }
     // Клуби (План 84): відповідь майстра — прийняв чи відхилив.
+    if (kind === 'venue.table_answered' && params.accepted !== undefined) {
+      key = params.accepted
+        ? 'notify.venue.table_answered_accepted'
+        : 'notify.venue.table_answered_declined';
+    }
     if (kind === 'club.request_answered' && params.accepted !== undefined) {
       key = params.accepted
         ? 'notify.club.request_answered_accepted'
@@ -306,6 +311,8 @@ export function renderNotification(
       'sanction.imposed',
       'appeal.decided',
       'game.content_removed',
+      // Відмова закладу (План 86).
+      'venue.table_answered',
     ];
     if (withReason.includes(kind) && params.reason && params.reason !== NOT_HELD_REASON) {
       parts.push(t('notify.reason', { reason: params.reason }));

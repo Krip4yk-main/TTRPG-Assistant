@@ -72,6 +72,7 @@ export interface PartnerFlags {
   shopKit: boolean;
   clubs: boolean;
   events: boolean;
+  venues: boolean;
 }
 
 export function publicConfigRouter(
@@ -82,7 +83,13 @@ export function publicConfigRouter(
   const router = Router();
   router.get('/api/public-config', limiter, async (_req, res) => {
     // Партнери — з кешу Redis; збій не ламає конфіг: партнерських блоків просто не буде.
-    let flags: PartnerFlags = { partners: false, shopKit: false, clubs: false, events: false };
+    let flags: PartnerFlags = {
+      partners: false,
+      shopKit: false,
+      clubs: false,
+      events: false,
+      venues: false,
+    };
     try {
       if (partnerFlags) flags = await partnerFlags();
     } catch {

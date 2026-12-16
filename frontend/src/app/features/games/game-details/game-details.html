@@ -605,6 +605,32 @@
             </section>
           }
 
+          <!-- Заклад гри (План 86): адреса, години й чи підтвердив заклад стіл. -->
+          @if (g.venue; as gv) {
+            <section class="block venue" aria-labelledby="venue-title">
+              <h2 id="venue-title">{{ 'games.venue.title' | translate }}</h2>
+              <p class="venue-name">
+                <strong>{{ gv.venue.name }}</strong>
+                <span class="venue-status" [attr.data-status]="gv.status">
+                  — {{ 'games.venue.status.' + gv.status | translate }}</span
+                >
+              </p>
+              <p>{{ gv.venue.address }}</p>
+              @if (gv.venue.hours) {
+                <p class="nri-muted">{{ gv.venue.hours }}</p>
+              }
+              @if (gv.venue.conditions) {
+                <p class="text">{{ gv.venue.conditions }}</p>
+              }
+              @if (gv.venue.stale) {
+                <p class="nri-muted">{{ 'games.venue.stale' | translate }}</p>
+              }
+              @if (gv.answer) {
+                <p class="nri-muted">{{ gv.answer }}</p>
+              }
+            </section>
+          }
+
           <!-- «Що потрібно для гри» (План 83): лише коли є крамниці-партнери й система з каталогу. -->
           @if (shopKitOn() && g.system) {
             @defer (on viewport) {

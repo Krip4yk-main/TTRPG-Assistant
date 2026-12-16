@@ -128,7 +128,11 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * в клуб; `club.request_answered` — майстру: власник прийняв (`accepted`) чи відхилив заявку.
  * `event.promoted` (План 85) — гравцю: у черзі на стіл ігротеки звільнилось місце, він записаний
  * (`gameTitle` — стіл, `partnerName` — ігротека, `startsAt` — початок); `event.cancelled` — запис
- * скасовано, бо власник скасував день, стіл чи ігротеку (ті самі поля). Текст — `notifications.<type>`.
+ * скасовано, бо власник скасував день, стіл чи ігротеку (ті самі поля). Заклади (План 86):
+ * `venue.table_requested` — власнику закладу: майстер (`actor`) просить стіл під гру (`gameId`,
+ * `gameTitle`, `partnerName`); `venue.table_answered` — майстру: заклад підтвердив (`accepted`)
+ * чи відхилив стіл (`reason` — причина); `venue.table_released` — власнику: майстер прибрав
+ * заклад із гри чи обрав інший (стіл, що був підтверджений чи запитаний, вільний). Текст — `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
   'application.created',
@@ -208,6 +212,9 @@ export const NOTIFICATION_TYPES = [
   'club.request_answered',
   'event.promoted',
   'event.cancelled',
+  'venue.table_requested',
+  'venue.table_answered',
+  'venue.table_released',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -278,6 +285,8 @@ export interface NotificationParams {
   count?: number;
   /** Назва партнера (`partnership.ending`). */
   partnerName?: string;
+  /** Партнер (заклад) — для посилання на його сторінку (План 86). */
+  partnerId?: number;
   /** Останній день співпраці, `YYYY-MM-DD` (`partnership.ending`). */
   endsOn?: string;
   /** Чому кидки підозрілі (`game.dice_suspicious`). */
@@ -530,6 +539,10 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'partnership.ending') return '/admin/partners';
   if (type.startsWith('club.')) return '/my-clubs';
   if (type === 'event.promoted' || type === 'event.cancelled') return '/events';
+  if (type === 'venue.table_requested' || type === 'venue.table_released') {
+    return p.partnerId ? `/my-clubs/${p.partnerId}/venue` : '/my-clubs';
+  }
+  if (type === 'venue.table_answered') return p.gameId ? `/games/${p.gameId}` : '/my-games';
   if (type === 'complaint.urgent') return p.guest ? '/admin/reports' : '/admin/complaints';
   // Санкції — сторінка «Обмеження акаунта» (фронтенд, Task 5).
   if (type === 'sanction.imposed' || type === 'sanction.lifted' || type === 'appeal.decided') {

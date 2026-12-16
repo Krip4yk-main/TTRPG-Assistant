@@ -217,6 +217,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/clubs/my-clubs').then((m) => m.MyClubs),
   },
   {
+    // Заклад для власника (План 86): дані й запити столів.
+    path: 'my-clubs/:id/venue',
+    canActivate: [activeGuard],
+    title: 'titles.clubVenue',
+    loadComponent: () => import('./features/clubs/venue/club-venue').then((m) => m.ClubVenue),
+  },
+  {
     // Ігротеки клубу для власника (План 85).
     path: 'my-clubs/:id/events',
     canActivate: [activeGuard],

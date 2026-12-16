@@ -1,0 +1,35 @@
+@if (offline() && choice(); as c) {
+  @if (c.options.length > 0 || c.current) {
+    <fieldset class="venue">
+      <legend>{{ 'games.form.venue.title' | translate }}</legend>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'games.form.venue.select' | translate }}</mat-label>
+        <mat-select class="venue-select" [(ngModel)]="venueId">
+          <mat-option [value]="0">{{ 'games.form.venue.none' | translate }}</mat-option>
+          @if (currentOutside(c); as cur) {
+            <mat-option [value]="cur.venue.id">{{ cur.venue.name }}</mat-option>
+          }
+          @for (o of c.options; track o.id) {
+            <mat-option [value]="o.id">{{ o.name }} — {{ o.address }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (venueId) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'games.form.venue.note' | translate }}</mat-label>
+          <input matInput class="venue-note" maxlength="300" [(ngModel)]="note" />
+          <mat-hint>{{ 'games.form.venue.noteHint' | translate }}</mat-hint>
+        </mat-form-field>
+      }
+      @if (c.current; as cur) {
+        <p class="status" [attr.data-status]="cur.status">
+          {{ 'games.venue.status.' + cur.status | translate }}
+          @if (cur.answer) {
+            — {{ cur.answer }}
+          }
+        </p>
+      }
+      <p class="nri-muted hint">{{ 'games.form.venue.hint' | translate }}</p>
+    </fieldset>
+  }
+}

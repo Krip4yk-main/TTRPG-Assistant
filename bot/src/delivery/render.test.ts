@@ -57,6 +57,9 @@ describe('renderNotification', () => {
     // Ігротека (План 85): посилання на /events, не на гру.
     'event.promoted',
     'event.cancelled',
+    // Заклади (План 86): посилання — на клуби чи гру з `gameId`, без `startsAt`.
+    'venue.table_requested',
+    'venue.table_released',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 

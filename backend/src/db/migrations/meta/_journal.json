@@ -778,6 +778,13 @@
       "when": 1797417461461,
       "tag": "0110_club_events",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "5",
+      "when": 1797419296709,
+      "tag": "0111_venues",
+      "breakpoints": true
     }
   ]
 }

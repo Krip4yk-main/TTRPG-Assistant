@@ -38,6 +38,8 @@ export const ANONYMOUS_VARIANTS: readonly NotificationType[] = [
   'club.gm_invited',
   'club.gm_answered',
   'club.gm_requested',
+  'venue.table_requested',
+  'venue.table_released',
 ];
 
 /** Жанри з власною подякою після завершення гри (`notifications.thanks.<slug>`). */
@@ -304,6 +306,17 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     view.game = p.partnerName || null;
     view.until = p.endsOn ? p.endsOn.split('-').reverse().join('.') : null;
     view.icon = 'handshake';
+  } else if (n.type.startsWith('venue.')) {
+    // Заклади (План 86): назва закладу — у `until`, гра — як завжди.
+    view.until = p.partnerName || null;
+    if (n.type === 'venue.table_answered' && p.accepted !== undefined) {
+      view.key = `notifications.venue.table_answered_${p.accepted ? 'accepted' : 'declined'}`;
+    }
+    // Причина відмови закладу — окремим рядком «Причина: …».
+    if (n.type === 'venue.table_answered' && p.accepted === false && p.reason) {
+      view.reason = { code: null, text: p.reason };
+    }
+    view.icon = 'storefront';
   } else if (n.type === 'event.promoted' || n.type === 'event.cancelled') {
     // Ігротека (План 85): стіл — у місці назви гри, назва ігротеки — у `until`.
     view.until = p.partnerName || null;

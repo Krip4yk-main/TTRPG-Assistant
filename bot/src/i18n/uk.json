@@ -313,6 +313,13 @@
     "event": {
       "promoted": "🎲 Звільнилося місце! Ви записані за стіл «{game}» ігротеки «{partner}» — {when}.",
       "cancelled": "🎲 Ігротеку «{partner}» ({when}) скасовано для столу «{game}» — ваш запис знято."
+    },
+    "venue": {
+      "table_requested": "🏠 {actor} просить стіл у закладі «{partner}» під гру «{game}». Підтвердити чи відхилити — у розділі «Мої клуби».",
+      "table_answered": "🏠 Заклад «{partner}» відповів на запит столу під гру «{game}».",
+      "table_answered_accepted": "🏠 Заклад «{partner}» підтвердив стіл під гру «{game}».",
+      "table_answered_declined": "🏠 Заклад «{partner}» не може дати стіл під гру «{game}». Оберіть інший заклад у формі гри.",
+      "table_released": "🏠 Майстер {actor} більше не планує гру «{game}» у закладі «{partner}» — стіл вільний."
     }
   },
   "actions": {

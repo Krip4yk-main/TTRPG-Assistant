@@ -1,0 +1,66 @@
+:host {
+  display: block;
+}
+
+.club-venue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
+.venue-form,
+.request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+  padding: var(--nri-space-md);
+}
+
+.tables {
+  max-width: 200px;
+}
+
+.requests {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-sm);
+}
+
+.request-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-sm);
+  font-weight: 600;
+}
+
+.status {
+  color: var(--nri-text-muted);
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-xs);
+}
+
+.note {
+  white-space: pre-line;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+
+  mat-form-field {
+    width: 100%;
+  }
+}

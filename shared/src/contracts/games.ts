@@ -1,3 +1,4 @@
+import type { GameVenueDto } from './venues.js';
 import { z } from 'zod';
 import { THEME_IDS, type ThemeId } from './theme.js';
 import type { AgeRating } from '../age.js';
@@ -607,6 +608,8 @@ export interface GameChannelPostDto {
 /** Повна гра — для майстра й учасників (`game_members`). */
 export interface GameDto extends Omit<GameInput, 'systemId'> {
   id: number;
+  /** Заклад гри (План 86); немає — без закладу (чи відхилений — його бачить лише майстер). */
+  venue?: GameVenueDto;
   /** Клуби гри (План 84), лише видимі; немає — без клубу. */
   clubs?: { main: { id: number; name: string } | null; partners: { id: number; name: string }[] };
   system: GameSystemRefDto | null;
