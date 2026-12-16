@@ -126,7 +126,9 @@ export const TELEGRAM_OFF_BY_DEFAULT_CATEGORIES: readonly NotificationCategory[]
  * `partnerName`; `club.gm_answered` — власнику: майстер (`actor`) прийняв (`accepted`) чи
  * відхилив запрошення; `club.gm_requested` — власнику: майстер (`actor`) просить прийняти його
  * в клуб; `club.request_answered` — майстру: власник прийняв (`accepted`) чи відхилив заявку.
- * Текст — `notifications.<type>`.
+ * `event.promoted` (План 85) — гравцю: у черзі на стіл ігротеки звільнилось місце, він записаний
+ * (`gameTitle` — стіл, `partnerName` — ігротека, `startsAt` — початок); `event.cancelled` — запис
+ * скасовано, бо власник скасував день, стіл чи ігротеку (ті самі поля). Текст — `notifications.<type>`.
  */
 export const NOTIFICATION_TYPES = [
   'application.created',
@@ -204,6 +206,8 @@ export const NOTIFICATION_TYPES = [
   'club.gm_answered',
   'club.gm_requested',
   'club.request_answered',
+  'event.promoted',
+  'event.cancelled',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -525,6 +529,7 @@ export function notificationLink(type: NotificationType, p: NotificationParams):
   if (type === 'game.dice_suspicious') return p.gameId ? `/games/${p.gameId}` : '/admin';
   if (type === 'partnership.ending') return '/admin/partners';
   if (type.startsWith('club.')) return '/my-clubs';
+  if (type === 'event.promoted' || type === 'event.cancelled') return '/events';
   if (type === 'complaint.urgent') return p.guest ? '/admin/reports' : '/admin/complaints';
   // Санкції — сторінка «Обмеження акаунта» (фронтенд, Task 5).
   if (type === 'sanction.imposed' || type === 'sanction.lifted' || type === 'appeal.decided') {

@@ -309,6 +309,10 @@
       "request_answered": "🏰 Заявку в майстри клубу «{partner}» розглянуто.",
       "request_answered_accepted": "🏰 Вас прийнято майстром клубу «{partner}».",
       "request_answered_declined": "🏰 Заявку в майстри клубу «{partner}» відхилено."
+    },
+    "event": {
+      "promoted": "🎲 Звільнилося місце! Ви записані за стіл «{game}» ігротеки «{partner}» — {when}.",
+      "cancelled": "🎲 Ігротеку «{partner}» ({when}) скасовано для столу «{game}» — ваш запис знято."
     }
   },
   "actions": {

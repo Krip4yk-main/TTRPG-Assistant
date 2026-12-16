@@ -78,6 +78,9 @@ describe('notification contracts', () => {
       'club.gm_answered',
       'club.gm_requested',
       'club.request_answered',
+      // Ігротеки (План 85): з сервісу записів.
+      'event.promoted',
+      'event.cancelled',
     ];
     for (const t of NOTIFICATION_TYPES) {
       if (!notFromEvents.includes(t) && !t.startsWith('rating.')) expect(EVENT_TYPES).toContain(t);

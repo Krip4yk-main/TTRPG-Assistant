@@ -1,0 +1,46 @@
+@if (items()?.length === 0) {
+  <nri-not-found />
+} @else {
+  <div class="nri-page events">
+    <header class="head">
+      <h1>{{ 'events.title' | translate }}</h1>
+      <p class="nri-muted intro">{{ 'events.intro' | translate }}</p>
+    </header>
+
+    @if (loadFailed()) {
+      <div class="nri-alert" role="alert">
+        <span>{{ 'events.loadError' | translate }}</span>
+        <button mat-stroked-button type="button" (click)="load()">
+          {{ 'common.retry' | translate }}
+        </button>
+      </div>
+    } @else if (items() === null) {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    } @else {
+      @for (d of days(); track d.date) {
+        <section class="day" [attr.aria-labelledby]="'day-' + d.date">
+          <h2 [id]="'day-' + d.date">{{ dateLabel(d.date) }}</h2>
+          <ul class="list">
+            @for (e of d.events; track e.eventId) {
+              <li class="nri-card event" [attr.data-event]="e.eventId">
+                <a class="event-link" [routerLink]="['/events', e.eventId, e.date]">
+                  <span class="time">{{ timeRange(e.startTime, e.durationMinutes) }}</span>
+                  <span class="title">{{ e.title }}</span>
+                </a>
+                <p class="nri-muted meta">
+                  {{ e.club.name }}{{ e.club.city ? ', ' + e.club.city : '' }}
+                  @if (e.place) {
+                    · {{ e.place }}
+                  }
+                </p>
+                <p class="tables">
+                  {{ 'events.tablesCount' | translate: { n: e.tables.length } }}
+                </p>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  </div>
+}

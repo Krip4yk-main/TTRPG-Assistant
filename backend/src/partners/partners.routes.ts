@@ -7,6 +7,21 @@ import { resolveViewer } from '../games/games.service.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import { requireStaff } from '../moderation/permissions.js';
 import {
+  addEventTable,
+  cancelSignup,
+  createClubEvent,
+  deleteClubEvent,
+  deleteEventTable,
+  eventAttendance,
+  eventDay,
+  listClubEvents,
+  markCame,
+  patchClubEvent,
+  patchEventTable,
+  publicSchedule,
+  signUp,
+} from './club-events.service.js';
+import {
   answerClubInvite,
   clubOptions,
   getGameClubs,
@@ -208,6 +223,69 @@ export function clubsRouter(deps: AppDeps): Router {
   });
   router.put('/games/:id/clubs', ...auth, async (req, res) => {
     res.json(await setGameClubs(deps, req.user!.userId, idOf(req), req.body));
+  });
+  return router;
+}
+
+/** `YYYY-MM-DD` із шляху; інше — 404. */
+const dateParam = (raw: unknown): string => {
+  const s = String(raw);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new AppError(404, 'NOT_FOUND');
+  return s;
+};
+
+/**
+ * Ігротеки (План 85), монтується на `/api` після сесії: керування — власнику клубу, розклад і
+ * день — усім (без входу теж), запис — тим, хто ввійшов.
+ */
+export function clubEventsRouter(deps: AppDeps): Router {
+  const router = Router();
+  const auth = [requireAuth(deps), requireActive];
+  const idOf = (req: { params: { id?: string } }) => numericId(req.params.id);
+
+  router.get('/events', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await publicSchedule(deps));
+  });
+  router.get('/events/:id/:date', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await eventDay(deps, req.user?.userId, idOf(req), dateParam(req.params.date)));
+  });
+  router.post('/club-event-tables/:id/signups', ...auth, async (req, res) => {
+    res.json(await signUp(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.delete('/club-event-tables/:id/signups/:date', ...auth, async (req, res) => {
+    res.json(await cancelSignup(deps, req.user!.userId, idOf(req), dateParam(req.params.date)));
+  });
+
+  router.get('/clubs/:id/events', ...auth, async (req, res) => {
+    res.json(await listClubEvents(deps, req.user!.userId, idOf(req)));
+  });
+  router.post('/clubs/:id/events', ...auth, async (req, res) => {
+    res.status(201).json(await createClubEvent(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.patch('/club-events/:id', ...auth, async (req, res) => {
+    res.json(await patchClubEvent(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.delete('/club-events/:id', ...auth, async (req, res) => {
+    res.json(await deleteClubEvent(deps, req.user!.userId, idOf(req)));
+  });
+  router.post('/club-events/:id/tables', ...auth, async (req, res) => {
+    res.status(201).json(await addEventTable(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.patch('/club-event-tables/:id', ...auth, async (req, res) => {
+    res.json(await patchEventTable(deps, req.user!.userId, idOf(req), req.body));
+  });
+  router.delete('/club-event-tables/:id', ...auth, async (req, res) => {
+    res.json(await deleteEventTable(deps, req.user!.userId, idOf(req)));
+  });
+  router.get('/club-events/:id/days/:date', ...auth, async (req, res) => {
+    res.json(await eventAttendance(deps, req.user!.userId, idOf(req), dateParam(req.params.date)));
+  });
+  router.put('/club-events/:id/days/:date/came', ...auth, async (req, res) => {
+    res.json(
+      await markCame(deps, req.user!.userId, idOf(req), dateParam(req.params.date), req.body),
+    );
   });
   return router;
 }

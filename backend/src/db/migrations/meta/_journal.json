@@ -771,6 +771,13 @@
       "when": 1797416634048,
       "tag": "0109_club_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "5",
+      "when": 1797417461461,
+      "tag": "0110_club_events",
+      "breakpoints": true
     }
   ]
 }

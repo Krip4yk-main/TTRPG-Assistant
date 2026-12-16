@@ -217,6 +217,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/clubs/my-clubs').then((m) => m.MyClubs),
   },
   {
+    // Ігротеки клубу для власника (План 85).
+    path: 'my-clubs/:id/events',
+    canActivate: [activeGuard],
+    title: 'titles.clubEvents',
+    loadComponent: () =>
+      import('./features/clubs/club-events/club-events').then((m) => m.ClubEvents),
+  },
+  {
     path: 'my-requests',
     canActivate: [activeGuard],
     title: 'titles.myRequests',
@@ -367,6 +375,17 @@ export const routes: Routes = [
     },
     loadComponent: () =>
       import('./features/sponsors/sponsors-list/sponsors-list').then((m) => m.SponsorsList),
+  },
+  {
+    // Ігротеки (План 85): немає жодної — «не знайдено».
+    path: 'events',
+    title: 'titles.events',
+    loadComponent: () => import('./features/events/events-page').then((m) => m.EventsPage),
+  },
+  {
+    path: 'events/:id/:date',
+    title: 'titles.events',
+    loadComponent: () => import('./features/events/event-day').then((m) => m.EventDay),
   },
   {
     // Партнери (План 82): поки немає живої співпраці — сторінка показує «не знайдено».

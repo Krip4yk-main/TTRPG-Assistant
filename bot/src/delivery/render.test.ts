@@ -54,6 +54,9 @@ describe('renderNotification', () => {
     'club.gm_answered',
     'club.gm_requested',
     'club.request_answered',
+    // Ігротека (План 85): посилання на /events, не на гру.
+    'event.promoted',
+    'event.cancelled',
   ];
   const gameTypes = NOTIFICATION_TYPES.filter((k) => !MODERATION.includes(k));
 
@@ -61,6 +64,17 @@ describe('renderNotification', () => {
     const text = render('partnership.ending', { partnerName: 'Клуб', endsOn: '2026-12-31' }).text;
     expect(text).toContain('«Клуб»');
     expect(text).toContain('31.12.2026');
+  });
+
+  it('event.promoted: table, event and time; link to the events page (Plan 85)', () => {
+    const { text } = render('event.promoted', {
+      gameTitle: 'Втрачена шахта',
+      partnerName: 'Субота настолок',
+      startsAt: '2026-12-19T16:00:00.000Z',
+    });
+    expect(text).toContain('«Втрачена шахта»');
+    expect(text).toContain('«Субота настолок»');
+    expect(text).toContain('Детальніше: https://nri.example/events');
   });
 
   it('club invites and answers name the club and the person (Plan 84)', () => {

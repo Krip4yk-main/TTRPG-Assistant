@@ -1,0 +1,330 @@
+<div class="nri-page club-events">
+  <p class="back">
+    <a routerLink="/my-clubs">{{ 'clubEvents.back' | translate }}</a>
+  </p>
+  <h1>{{ 'clubEvents.title' | translate }}</h1>
+
+  @if (notFound()) {
+    <p class="nri-alert" role="alert">{{ 'clubEvents.notFound' | translate }}</p>
+  } @else {
+    @if (!live()) {
+      <p class="nri-notice not-live">{{ 'clubEvents.notLive' | translate }}</p>
+    }
+
+    <div class="notice-area" aria-live="polite">
+      @if (message(); as msg) {
+        <p
+          [class.nri-alert]="msg.kind === 'error'"
+          [class.nri-notice]="msg.kind === 'info'"
+          [attr.role]="msg.kind === 'error' ? 'alert' : null"
+        >
+          {{ msg.key | translate }}
+        </p>
+      }
+    </div>
+
+    @if (editing() === null) {
+      <button mat-flat-button type="button" class="add-event" (click)="startCreate()">
+        {{ 'clubEvents.add' | translate }}
+      </button>
+    } @else {
+      <form class="nri-card event-form" (ngSubmit)="saveEvent()">
+        <h2>
+          {{ (editing() === 0 ? 'clubEvents.createTitle' : 'clubEvents.editTitle') | translate }}
+        </h2>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'clubEvents.form.title' | translate }}</mat-label>
+          <input
+            matInput
+            name="title"
+            class="title"
+            required
+            maxlength="120"
+            [(ngModel)]="form.title"
+          />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'clubEvents.form.place' | translate }}</mat-label>
+          <input matInput name="place" maxlength="200" [(ngModel)]="form.place" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'clubEvents.form.description' | translate }}</mat-label>
+          <textarea
+            matInput
+            name="description"
+            rows="3"
+            maxlength="1000"
+            [(ngModel)]="form.description"
+          ></textarea>
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'clubEvents.form.startTime' | translate }}</mat-label>
+            <input matInput type="time" name="startTime" required [(ngModel)]="form.startTime" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'clubEvents.form.duration' | translate }}</mat-label>
+            <input
+              matInput
+              type="number"
+              name="duration"
+              min="30"
+              max="720"
+              step="30"
+              [(ngModel)]="form.durationMinutes"
+            />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'clubEvents.form.repeat' | translate }}</mat-label>
+            <mat-select name="repeat" class="repeat" [(ngModel)]="form.repeat">
+              <mat-option value="once">{{ 'clubEvents.repeat.once' | translate }}</mat-option>
+              <mat-option value="weekly">{{ 'clubEvents.repeat.weekly' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        @if (form.repeat === 'weekly') {
+          <fieldset class="weekdays">
+            <legend>{{ 'clubEvents.form.weekdays' | translate }}</legend>
+            @for (d of weekdays; track d) {
+              <mat-checkbox
+                [checked]="form.weekdays.includes(d)"
+                (change)="toggleWeekday(d, $event.checked)"
+                >{{ 'clubEvents.weekdays.' + d | translate }}</mat-checkbox
+              >
+            }
+          </fieldset>
+          <div class="row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'clubEvents.form.interval' | translate }}</mat-label>
+              <mat-select name="interval" [(ngModel)]="form.intervalWeeks">
+                @for (n of [1, 2, 3, 4]; track n) {
+                  <mat-option [value]="n">{{ 'clubEvents.interval.' + n | translate }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'clubEvents.form.startsOn' | translate }}</mat-label>
+              <input matInput type="date" name="startsOn" required [(ngModel)]="form.startsOn" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'clubEvents.form.endsOn' | translate }}</mat-label>
+              <input matInput type="date" name="endsOn" [(ngModel)]="form.endsOn" />
+            </mat-form-field>
+          </div>
+        } @else {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'clubEvents.form.date' | translate }}</mat-label>
+            <input matInput type="date" name="startsOn" required [(ngModel)]="form.startsOn" />
+          </mat-form-field>
+        }
+        <div class="actions">
+          <button mat-stroked-button type="button" (click)="editing.set(null)">
+            {{ 'common.cancel' | translate }}
+          </button>
+          <button mat-flat-button type="submit" class="save" [disabled]="busy()">
+            {{ 'clubEvents.save' | translate }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (events(); as list) {
+      @if (list.length === 0) {
+        <p class="nri-muted">{{ 'clubEvents.none' | translate }}</p>
+      }
+      @for (e of list; track e.id) {
+        <article class="nri-card event" [attr.data-event]="e.id">
+          <header class="event-head">
+            <h2>{{ e.title }}</h2>
+            <div class="actions">
+              <button mat-stroked-button type="button" class="edit" (click)="startEdit(e)">
+                {{ 'clubEvents.edit' | translate }}
+              </button>
+              <button
+                mat-button
+                type="button"
+                class="delete nri-danger"
+                [disabled]="busy()"
+                (click)="deleteEvent(e)"
+              >
+                {{ 'clubEvents.delete' | translate }}
+              </button>
+            </div>
+          </header>
+          <p class="nri-muted">
+            {{ timeRange(e.startTime, e.durationMinutes) }}
+            @if (e.place) {
+              · {{ e.place }}
+            }
+          </p>
+
+          <h3>{{ 'clubEvents.dates' | translate }}</h3>
+          @if (e.upcoming.length === 0 && e.skips.length === 0) {
+            <p class="nri-muted">{{ 'clubEvents.noDates' | translate }}</p>
+          }
+          <ul class="dates">
+            @for (d of e.upcoming; track d) {
+              <li class="date" [attr.data-date]="d">
+                <span>{{ dateLabel(d) }}</span>
+                <button mat-button type="button" class="who" (click)="showAttendance(e, d)">
+                  {{ 'clubEvents.who' | translate }}
+                </button>
+                <button
+                  mat-button
+                  type="button"
+                  class="skip"
+                  [disabled]="busy()"
+                  (click)="skipDay(e, d)"
+                >
+                  {{ 'clubEvents.skip' | translate }}
+                </button>
+              </li>
+            }
+            @for (d of e.skips; track d) {
+              <li class="date skipped" [attr.data-skip]="d">
+                <span>{{ dateLabel(d) }} — {{ 'clubEvents.skipped' | translate }}</span>
+                <button
+                  mat-button
+                  type="button"
+                  class="unskip"
+                  [disabled]="busy()"
+                  (click)="unskipDay(e, d)"
+                >
+                  {{ 'clubEvents.unskip' | translate }}
+                </button>
+              </li>
+            }
+          </ul>
+
+          @if (attendance(); as a) {
+            @if (a.eventId === e.id) {
+              <section class="attendance" [attr.aria-label]="'clubEvents.who' | translate">
+                <h3>{{ dateLabel(a.dto.date) }}</h3>
+                @for (t of a.dto.tables; track t.id) {
+                  <p class="table-name">{{ t.title }} ({{ t.people.length }} / {{ t.seats }})</p>
+                  <ul class="people">
+                    @for (p of t.people; track p.person.publicId) {
+                      <li>
+                        <mat-checkbox
+                          [checked]="p.came === true"
+                          (change)="setCame(p.person.publicId, $event.checked)"
+                          >{{ p.person.nickname }}
+                          @if (p.status === 'queued') {
+                            ({{ 'clubEvents.queued' | translate }})
+                          }
+                        </mat-checkbox>
+                      </li>
+                    } @empty {
+                      <li class="nri-muted">{{ 'clubEvents.nobody' | translate }}</li>
+                    }
+                  </ul>
+                }
+                <button mat-button type="button" (click)="attendance.set(null)">
+                  {{ 'clubEvents.close' | translate }}
+                </button>
+              </section>
+            }
+          }
+
+          <h3>{{ 'clubEvents.tables' | translate }}</h3>
+          <ul class="tables">
+            @for (t of e.tables; track t.id) {
+              <li class="table" [attr.data-table]="t.id">
+                <span
+                  >{{ t.title }} — {{ t.gm.nickname }}
+                  @if (t.systemName) {
+                    · {{ t.systemName }}
+                  }
+                  · {{ 'clubEvents.seatsN' | translate: { n: t.seats } }}</span
+                >
+                <button
+                  mat-button
+                  type="button"
+                  class="delete-table nri-danger"
+                  [disabled]="busy()"
+                  (click)="deleteTable(t.id)"
+                >
+                  {{ 'clubEvents.delete' | translate }}
+                </button>
+              </li>
+            } @empty {
+              <li class="nri-muted">{{ 'clubEvents.noTables' | translate }}</li>
+            }
+          </ul>
+          @if (tableFor() === e.id) {
+            <form class="table-form" (ngSubmit)="saveTable()">
+              <div class="row">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'clubEvents.table.gm' | translate }}</mat-label>
+                  <input
+                    matInput
+                    name="gm"
+                    class="gm"
+                    required
+                    maxlength="64"
+                    [(ngModel)]="table.gm"
+                  />
+                  <mat-hint>{{ 'clubEvents.table.gmHint' | translate }}</mat-hint>
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'clubEvents.table.title' | translate }}</mat-label>
+                  <input
+                    matInput
+                    name="tableTitle"
+                    class="table-title"
+                    required
+                    maxlength="120"
+                    [(ngModel)]="table.title"
+                  />
+                </mat-form-field>
+              </div>
+              <div class="row">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'clubEvents.table.system' | translate }}</mat-label>
+                  <mat-select name="system" [(ngModel)]="table.systemId">
+                    <mat-option [value]="null">{{
+                      'clubEvents.table.noSystem' | translate
+                    }}</mat-option>
+                    @for (s of systems(); track s.id) {
+                      <mat-option [value]="s.id">{{ s.name }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'clubEvents.table.seats' | translate }}</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    name="seats"
+                    class="seats"
+                    min="1"
+                    max="50"
+                    [(ngModel)]="table.seats"
+                  />
+                </mat-form-field>
+              </div>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clubEvents.table.note' | translate }}</mat-label>
+                <input matInput name="note" maxlength="300" [(ngModel)]="table.note" />
+              </mat-form-field>
+              <div class="actions">
+                <button mat-stroked-button type="button" (click)="tableFor.set(null)">
+                  {{ 'common.cancel' | translate }}
+                </button>
+                <button mat-flat-button type="submit" class="save-table" [disabled]="busy()">
+                  {{ 'clubEvents.table.add' | translate }}
+                </button>
+              </div>
+            </form>
+          } @else {
+            <button mat-stroked-button type="button" class="add-table" (click)="startTable(e)">
+              {{ 'clubEvents.table.add' | translate }}
+            </button>
+          }
+        </article>
+      }
+    } @else {
+      <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+    }
+  }
+</div>

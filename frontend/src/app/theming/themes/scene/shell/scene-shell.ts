@@ -74,6 +74,8 @@ export class SceneShell implements ShellSlot {
   protected readonly channelUrl = inject(PublicConfigStore).gamesChannelUrl;
   /** Посилання «Партнери» — лише коли є партнери на сайті (План 82). */
   protected readonly hasPartners = inject(PublicConfigStore).partners;
+  /** Посилання «Ігротеки» — лише коли вони є (План 85). */
+  protected readonly hasEvents = inject(PublicConfigStore).events;
   /** На сайті є клуби (План 84): «Мої клуби» — щоб подати заявку майстром. */
   protected readonly hasClubs = inject(PublicConfigStore).clubs;
   /** «Підтримати» у підвалі — лише коли задано сторінку «Бази» (План 71). */

@@ -46,6 +46,7 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
     partners: r?.partners === true,
     shopKit: r?.shopKit === true,
     clubs: r?.clubs === true,
+    events: r?.events === true,
     owner: {
       name: textOrNull(r?.owner?.name),
       address: textOrNull(r?.owner?.address),
@@ -93,6 +94,8 @@ export class PublicConfigStore {
   readonly shopKit = computed(() => this.state().shopKit === true);
   /** Є клуби з живою співпрацею (План 84): «Мої клуби» в меню, розділ «Клуб» у формі гри. */
   readonly clubs = computed(() => this.state().clubs === true);
+  /** Є ігротеки (План 85): «Ігротеки» в підвалі. */
+  readonly events = computed(() => this.state().events === true);
   /** Реквізити власника з налаштувань сервера. */
   readonly owner = computed(() => this.state().owner ?? null);
 

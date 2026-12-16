@@ -151,7 +151,7 @@ export async function findUserByHandle(
 }
 
 /** Клуб, яким володіє людина, інакше 404 (чужий клуб не відрізняємо від неіснуючого). */
-async function ownedClub(db: DbLike, clubId: number, userId: number) {
+export async function ownedClub(db: DbLike, clubId: number, userId: number) {
   const [club] = await db
     .select()
     .from(partners)

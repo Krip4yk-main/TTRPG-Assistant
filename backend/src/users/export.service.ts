@@ -44,6 +44,8 @@ import {
   userSettings,
   users,
   clubGms,
+  clubEventSignups,
+  clubEventTables,
   partners,
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
@@ -263,6 +265,21 @@ export async function exportMyData(
       })
       .from(gameMembers)
       .where(eq(gameMembers.userId, userId)),
+    // Ігротеки (План 85): записи на столи й столи, які людина веде.
+    eventSignups: await db
+      .select({
+        table: clubEventTables.title,
+        date: clubEventSignups.date,
+        status: clubEventSignups.status,
+        came: clubEventSignups.came,
+      })
+      .from(clubEventSignups)
+      .innerJoin(clubEventTables, eq(clubEventTables.id, clubEventSignups.tableId))
+      .where(eq(clubEventSignups.userId, userId)),
+    eventTablesAsGm: await db
+      .select({ title: clubEventTables.title, seats: clubEventTables.seats })
+      .from(clubEventTables)
+      .where(eq(clubEventTables.gmUserId, userId)),
     // Клуби (План 84): де людина майстер, запрошена чи відхилила.
     clubs: await db
       .select({

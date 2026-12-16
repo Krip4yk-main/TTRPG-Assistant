@@ -38,6 +38,7 @@ describe('GET /api/public-config', () => {
       partners: false,
       shopKit: false,
       clubs: false,
+      events: false,
     });
   });
 
@@ -63,6 +64,7 @@ describe('GET /api/public-config', () => {
       partners: false,
       shopKit: false,
       clubs: false,
+      events: false,
     });
   });
 
@@ -122,6 +124,7 @@ describe('GET /api/public-config', () => {
       partners: false,
       shopKit: false,
       clubs: false,
+      events: false,
     });
   });
 
@@ -147,6 +150,7 @@ describe('GET /api/public-config', () => {
     expect(Object.keys(res.body as object).sort()).toEqual([
       'clubs',
       'contactEmail',
+      'events',
       'gamesChannelEnabled',
       'gamesChannelUrl',
       'owner',

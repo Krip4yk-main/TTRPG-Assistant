@@ -29,6 +29,14 @@
         @for (c of owned(); track c.club.id) {
           <article class="nri-card club" [attr.data-club]="c.club.id">
             <h3 class="club-name">{{ c.club.name }}</h3>
+            <p>
+              <a
+                mat-stroked-button
+                class="club-events"
+                [routerLink]="['/my-clubs', c.club.id, 'events']"
+                >{{ 'clubEvents.title' | translate }}</a
+              >
+            </p>
             @if (!c.live) {
               <p class="nri-muted not-live">{{ 'clubs.notLive' | translate }}</p>
             }

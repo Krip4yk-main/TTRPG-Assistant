@@ -30,6 +30,7 @@ import { adminSponsorsRouter, publicSponsorsRouter } from './sponsors/sponsors.r
 import {
   adminPartnersRouter,
   clubsRouter,
+  clubEventsRouter,
   partnerItemGoRouter,
   publicPartnersRouter,
   shopKitRouter,
@@ -155,6 +156,9 @@ export function createApp(deps: AppDeps): express.Express {
       clubs: await getLiveTypes(deps)
         .then((t) => t.includes('club'))
         .catch(() => false),
+      events: await getLiveTypes(deps)
+        .then((t) => t.includes('open_events'))
+        .catch(() => false),
     })),
   );
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.
@@ -265,6 +269,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/admin', adminPartnersRouter(deps));
   app.use('/api', shopKitRouter(deps));
   app.use('/api', clubsRouter(deps));
+  app.use('/api', clubEventsRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
   app.use('/api/admin/users', adminAchievementsRouter(deps));

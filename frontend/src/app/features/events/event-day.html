@@ -1,0 +1,113 @@
+@if (notFound()) {
+  <nri-not-found />
+} @else if (loadFailed()) {
+  <div class="nri-alert" role="alert">
+    <span>{{ 'events.loadError' | translate }}</span>
+    <button mat-stroked-button type="button" (click)="retry()">
+      {{ 'common.retry' | translate }}
+    </button>
+  </div>
+} @else if (day(); as d) {
+  <div class="nri-page event-day">
+    <p class="back">
+      <a routerLink="/events">{{ 'events.back' | translate }}</a>
+    </p>
+    <header class="head">
+      <h1>{{ d.title }}</h1>
+      <p class="when">{{ dateLabel(d.date) }}, {{ timeRange(d.startTime, d.durationMinutes) }}</p>
+      <p class="nri-muted">
+        {{ 'events.byClub' | translate: { name: d.club.name }
+        }}{{ d.club.city ? ', ' + d.club.city : '' }}
+      </p>
+      @if (d.place) {
+        <p class="place">{{ d.place }}</p>
+      }
+      @if (d.description) {
+        <p class="description">{{ d.description }}</p>
+      }
+    </header>
+
+    @if (!auth.isAuthenticated()) {
+      <p class="nri-notice login">
+        {{ 'events.loginToSign' | translate }}
+        <a mat-flat-button routerLink="/login" [queryParams]="loginParams()">{{
+          'shell.login' | translate
+        }}</a>
+      </p>
+    }
+
+    <div class="notice-area" aria-live="polite">
+      @if (message(); as msg) {
+        <p
+          [class.nri-alert]="msg.kind === 'error'"
+          [class.nri-notice]="msg.kind === 'info'"
+          [attr.role]="msg.kind === 'error' ? 'alert' : null"
+        >
+          {{ msg.key | translate }}
+        </p>
+      }
+    </div>
+
+    @if (d.tables.length === 0) {
+      <p class="nri-muted">{{ 'events.noTables' | translate }}</p>
+    } @else {
+      <ul class="tables">
+        @for (t of d.tables; track t.id) {
+          <li class="nri-card table" [attr.data-table]="t.id" [class.mine]="!!t.mine">
+            <h2 class="table-title">{{ t.title }}</h2>
+            <p class="nri-muted">
+              {{ 'events.gm' | translate }}:
+              <a [routerLink]="['/users', t.gm.publicId]">{{ t.gm.nickname }}</a>
+              @if (t.systemName) {
+                · {{ t.systemName }}
+              }
+            </p>
+            @if (t.note) {
+              <p class="note">{{ t.note }}</p>
+            }
+            <p class="seats">
+              {{ 'events.seats' | translate: { taken: t.taken, seats: t.seats } }}
+              @if (t.queued) {
+                · {{ 'events.queue' | translate: { n: t.queued } }}
+              }
+            </p>
+            @if (t.mine === 'signed') {
+              <p class="status">{{ 'events.mine.signed' | translate }}</p>
+            } @else if (t.mine === 'queued') {
+              <p class="status">
+                {{ 'events.mine.queued' | translate: { n: t.queuePosition ?? 1 } }}
+              </p>
+            }
+            @if (auth.isAuthenticated()) {
+              <div class="actions">
+                @if (t.mine) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="cancel"
+                    [disabled]="busy()"
+                    (click)="cancel(t)"
+                  >
+                    {{ 'events.cancel' | translate }}
+                  </button>
+                } @else if (!signedElsewhere(t) && !ownTable(t)) {
+                  <button
+                    mat-flat-button
+                    type="button"
+                    class="sign"
+                    [disabled]="busy()"
+                    (click)="signUp(t)"
+                  >
+                    {{ (t.taken < t.seats ? 'events.signUp' : 'events.joinQueue') | translate }}
+                  </button>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+} @else {
+  <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+}

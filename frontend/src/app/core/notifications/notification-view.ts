@@ -304,6 +304,10 @@ export function notificationView(n: NotificationDto, timeZone: string): Notifica
     view.game = p.partnerName || null;
     view.until = p.endsOn ? p.endsOn.split('-').reverse().join('.') : null;
     view.icon = 'handshake';
+  } else if (n.type === 'event.promoted' || n.type === 'event.cancelled') {
+    // Ігротека (План 85): стіл — у місці назви гри, назва ігротеки — у `until`.
+    view.until = p.partnerName || null;
+    view.icon = n.type === 'event.cancelled' ? 'event_busy' : 'event_seat';
   } else if (n.type.startsWith('club.')) {
     // Клуби (План 84): назва клубу — у місці назви гри.
     view.game = p.partnerName || null;

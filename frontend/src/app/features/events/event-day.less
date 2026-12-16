@@ -1,0 +1,81 @@
+:host {
+  display: block;
+}
+
+.event-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  max-width: 62ch;
+}
+
+.when {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.description,
+.note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.login {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nri-space-sm);
+}
+
+.tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--nri-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+  padding: var(--nri-space-md);
+
+  &.mine {
+    border-color: var(--nri-new-highlight-border);
+    background: var(--nri-new-highlight);
+  }
+}
+
+.table-title {
+  font-size: 1.15rem;
+}
+
+.seats {
+  font-variant-numeric: tabular-nums;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: var(--nri-space-xs);
+  margin-top: auto;
+  padding-top: var(--nri-space-xs);
+}
