@@ -1,0 +1,78 @@
+@if (data(); as d) {
+  @if (d.shops.length > 0 && (!d.hidden || d.canHide)) {
+    <section class="shop-kit" aria-labelledby="shop-kit-title">
+      <h2 id="shop-kit-title">{{ 'games.shopKit.title' | translate }}</h2>
+      @if (d.hidden) {
+        <p class="nri-muted hidden-note">{{ 'games.shopKit.hiddenNote' | translate }}</p>
+        <button
+          mat-stroked-button
+          type="button"
+          class="show"
+          [disabled]="busy()"
+          (click)="setHidden(false)"
+        >
+          {{ 'games.shopKit.show' | translate }}
+        </button>
+      } @else {
+        <p class="nri-muted intro">{{ 'games.shopKit.intro' | translate }}</p>
+        <ul class="shops">
+          @for (s of d.shops; track s.partner.id) {
+            <li class="shop" [attr.data-shop]="s.partner.id">
+              <p class="shop-head">
+                <span class="shop-name">{{ s.partner.name }}</span>
+                @if (s.partner.city) {
+                  <span class="nri-muted city">{{ s.partner.city }}</span>
+                }
+                <!-- Закон «Про рекламу»: товари партнера — з підписом. -->
+                <span class="ad">{{ 'games.shopKit.ad' | translate }}</span>
+              </p>
+              <ul class="items">
+                @for (i of s.items; track i.id) {
+                  <li>
+                    <a
+                      class="item"
+                      [href]="link(i.id)"
+                      target="_blank"
+                      rel="sponsored noopener"
+                      [attr.aria-label]="
+                        'games.shopKit.itemLink' | translate: { name: i.name, shop: s.partner.name }
+                      "
+                    >
+                      <mat-icon aria-hidden="true">{{
+                        i.kind === 'rulebook'
+                          ? 'menu_book'
+                          : i.kind === 'dice'
+                            ? 'casino'
+                            : i.kind === 'set'
+                              ? 'inventory_2'
+                              : 'shopping_bag'
+                      }}</mat-icon>
+                      <span class="item-name">{{ i.name }}</span>
+                      <span class="nri-muted kind">{{
+                        'games.shopKit.kinds.' + i.kind | translate
+                      }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            </li>
+          }
+        </ul>
+        @if (d.canHide) {
+          <button
+            mat-button
+            type="button"
+            class="hide"
+            [disabled]="busy()"
+            (click)="setHidden(true)"
+          >
+            {{ 'games.shopKit.hide' | translate }}
+          </button>
+        }
+      }
+      @if (failed()) {
+        <p class="nri-alert" role="alert">{{ 'games.shopKit.error' | translate }}</p>
+      }
+    </section>
+  }
+}

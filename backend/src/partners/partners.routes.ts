@@ -1,11 +1,21 @@
 import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import type { AppDeps } from '../app.js';
-import { requireAuth } from '../auth/session.middleware.js';
+import { requireActive, requireAuth } from '../auth/session.middleware.js';
+import { resolveViewer } from '../games/games.service.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import { requireStaff } from '../moderation/permissions.js';
 import {
+  createPartnerItem,
+  deletePartnerItem,
+  followPartnerItem,
+  getShopKit,
+  patchPartnerItem,
+  setShopKitHidden,
+} from './partner-items.service.js';
+import {
   PARTNERS_BROWSER_TTL_SECONDS,
+  adminDtoById,
   createPartner,
   createPartnership,
   deletePartner,
@@ -60,6 +70,63 @@ export function adminPartnersRouter(deps: AppDeps): Router {
   });
   router.delete('/partnerships/:id', ...admin, async (req, res) => {
     res.json(await deletePartnership(deps, req.user!.userId, idOf(req)));
+  });
+  // Товари крамниці (План 83): відповідь — увесь партнер.
+  router.post('/partners/:id/items', ...admin, async (req, res) => {
+    res
+      .status(201)
+      .json(await createPartnerItem(deps, req.user!.userId, idOf(req), req.body, adminDtoById));
+  });
+  router.patch('/partner-items/:id', ...admin, async (req, res) => {
+    res.json(await patchPartnerItem(deps, req.user!.userId, idOf(req), req.body, adminDtoById));
+  });
+  router.delete('/partner-items/:id', ...admin, async (req, res) => {
+    res.json(await deletePartnerItem(deps, req.user!.userId, idOf(req), adminDtoById));
+  });
+  return router;
+}
+
+/**
+ * «Що потрібно для гри» (План 83), монтується на `/api`: блок на сторінці гри (без входу теж),
+ * і перемикач майстра. Перехід на товар — `partnerItemGoRouter` (до CSRF і сесії).
+ */
+export function shopKitRouter(deps: AppDeps): Router {
+  const router = Router();
+  router.get('/games/:id/shop-kit', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const viewer = await resolveViewer(deps, req.user);
+    res.json(await getShopKit(deps, viewer, numericId(req.params.id)));
+  });
+  router.put('/games/:id/shop-kit', requireAuth(deps), requireActive, async (req, res) => {
+    const viewer = (await resolveViewer(deps, req.user))!;
+    res.json(await setShopKitHidden(deps, viewer, numericId(req.params.id), req.body));
+  });
+  return router;
+}
+
+/** Боти й перевірки посилань (прев'ю в месенджерах) — не переходи людей. */
+const CLICK_ROBOT =
+  /bot|crawl|spider|preview|lighthouse|facebookexternalhit|whatsapp|slack|discord/i;
+
+/**
+ * `GET /api/partner-items/:id/go` (План 83): 302 на сайт крамниці + лічильник дня. Змонтований
+ * до CSRF і сесії: без cookie й без жодного ідентифікатора того, хто перейшов.
+ */
+export function partnerItemGoRouter(deps: AppDeps, limiter: RequestHandler): Router {
+  const router = Router();
+  router.get('/api/partner-items/:id/go', limiter, async (req, res) => {
+    // Рахуємо лише справжні переходи: не HEAD, не боти й не попереднє завантаження браузера.
+    const ua = req.get('user-agent') ?? '';
+    const purpose = `${req.get('sec-purpose') ?? ''} ${req.get('purpose') ?? ''}`;
+    const count = req.method === 'GET' && !CLICK_ROBOT.test(ua) && !/prefetch/i.test(purpose);
+    const url = await followPartnerItem(deps, numericId(req.params.id), count);
+    if (!url) {
+      res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Robots-Tag', 'noindex');
+    res.redirect(302, url);
   });
   return router;
 }

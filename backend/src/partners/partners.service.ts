@@ -8,6 +8,7 @@ import {
   isPartnershipLive,
   localDate,
   type AdminPartnerDto,
+  type AdminPartnerItemDto,
   type AdminPartnershipDto,
   type PartnerDto,
   type PartnershipType,
@@ -26,6 +27,7 @@ import { assertCan } from '../moderation/permissions.js';
 import { actorRole } from '../moderation/sanctions.service.js';
 import { emitNotificationsNew } from '../notifications/notifications.service.js';
 import { evictSitemap } from '../seo/sitemap-cache.js';
+import { loadAdminItems } from './partner-items.service.js';
 
 /** Дата для строків співпраці — завжди за Києвом (так її вводить адміністрація). */
 export const PARTNERS_TZ = 'Europe/Kyiv';
@@ -64,11 +66,27 @@ const toPartnershipDto = (s: PartnershipRow, today: string): AdminPartnershipDto
   updatedAt: s.updatedAt.toISOString(),
 });
 
-const toAdminDto = (p: PartnerRow, ships: PartnershipRow[], today: string): AdminPartnerDto => ({
+const toAdminDto = (
+  p: PartnerRow,
+  ships: PartnershipRow[],
+  today: string,
+  items: (AdminPartnerItemDto & { partnerId: number })[] = [],
+): AdminPartnerDto => ({
   ...toPublicDto(p),
   contact: p.contact,
   note: p.note,
   partnerships: ships.filter((s) => s.partnerId === p.id).map((s) => toPartnershipDto(s, today)),
+  items: items
+    .filter((i) => i.partnerId === p.id)
+    .map((i) => ({
+      id: i.id,
+      name: i.name,
+      kind: i.kind,
+      url: i.url,
+      inStock: i.inStock,
+      systemIds: i.systemIds,
+      clicks30: i.clicks30,
+    })),
   createdAt: p.createdAt.toISOString(),
   updatedAt: p.updatedAt.toISOString(),
 });
@@ -90,13 +108,53 @@ const shipSnapshot = (s: PartnershipRow) => ({
 });
 
 /** Умова SQL «жива співпраця типу `type` на дату `today`» (та сама, що `isPartnershipLive`). */
-const liveWhere = (type: PartnershipType, today: string) =>
+export const liveWhere = (type: PartnershipType, today: string) =>
   and(
     eq(partnerships.type, type),
     eq(partnerships.status, 'active'),
     lte(partnerships.startsOn, today),
     or(isNull(partnerships.endsOn), gte(partnerships.endsOn, today)),
   );
+
+/** Ключ кешу типів живої співпраці (публічна конфігурація: які блоки сайт узагалі показує). */
+export const liveTypesCacheKey = (today: string): string => `partners:types:v1:${today}`;
+
+/** Типи, для яких сьогодні є хоч одна жива співпраця (кеш 5 хв, скидається змінами). */
+export async function getLiveTypes(
+  deps: Pick<AppDeps, 'db' | 'redis'>,
+  now: Date = new Date(),
+): Promise<PartnershipType[]> {
+  const today = todayKyiv(now);
+  const key = liveTypesCacheKey(today);
+  try {
+    const cached = await deps.redis.get(key);
+    if (cached) return JSON.parse(cached) as PartnershipType[];
+  } catch {
+    // Кеш недоступний — читаємо з БД.
+  }
+  const rows = await deps.db
+    .selectDistinct({ type: partnerships.type })
+    .from(partnerships)
+    .where(
+      and(
+        eq(partnerships.status, 'active'),
+        lte(partnerships.startsOn, today),
+        or(isNull(partnerships.endsOn), gte(partnerships.endsOn, today)),
+      ),
+    );
+  const types = rows.map((r) => r.type as PartnershipType).sort();
+  try {
+    await deps.redis.set(key, JSON.stringify(types), 'EX', PARTNERS_TTL_SECONDS);
+  } catch {
+    // Не критично.
+  }
+  return types;
+}
+
+/** Чи є крамниця з живою співпрацею «Що потрібно для гри» (План 83). */
+export async function hasLiveShopKit(deps: Pick<AppDeps, 'db' | 'redis'>): Promise<boolean> {
+  return (await getLiveTypes(deps)).includes('shop_kit');
+}
 
 /** Партнери з живою співпрацею `listing` — за назвою. */
 async function loadListed(db: Db, today: string): Promise<{ items: PartnerDto[] }> {
@@ -154,10 +212,8 @@ export async function invalidatePartners(
   deps: Pick<AppDeps, 'redis'>,
   now = new Date(),
 ): Promise<void> {
-  const keys = [
-    partnersCacheKey(todayKyiv(now)),
-    partnersCacheKey(todayKyiv(new Date(now.getTime() + 86_400_000))),
-  ];
+  const days = [todayKyiv(now), todayKyiv(new Date(now.getTime() + 86_400_000))];
+  const keys = days.flatMap((d) => [partnersCacheKey(d), liveTypesCacheKey(d)]);
   const evict = async () => {
     try {
       await deps.redis.del(...keys);
@@ -171,12 +227,12 @@ export async function invalidatePartners(
 }
 
 /** Роль — з БД (не з кешу сесії): зниження ролі діє одразу. */
-async function assertEditor(db: Db | Tx, actorId: number): Promise<void> {
+export async function assertEditor(db: Db | Tx, actorId: number): Promise<void> {
   assertCan(await actorRole(db, actorId), 'partners.edit');
 }
 
 /** Сайт партнера не завантажуємо, але правила адреси ті самі, що для картинок. */
-function assertWebsiteUrl(raw: string): void {
+export function assertWebsiteUrl(raw: string): void {
   try {
     assertFetchableUrl(new URL(raw));
   } catch (err) {
@@ -190,7 +246,7 @@ function assertWebsiteUrl(raw: string): void {
   }
 }
 
-async function partnerById(tx: Db | Tx, id: number, lock = false): Promise<PartnerRow> {
+export async function partnerById(tx: Db | Tx, id: number, lock = false): Promise<PartnerRow> {
   const q = tx.select().from(partners).where(eq(partners.id, id));
   const [row] = lock ? await q.for('update') : await q;
   if (!row) throw new AppError(404, 'NOT_FOUND');
@@ -204,14 +260,14 @@ async function shipById(tx: Db | Tx, id: number, lock = false): Promise<Partners
   return row;
 }
 
-async function adminDtoById(db: Db | Tx, id: number, now: Date): Promise<AdminPartnerDto> {
+export async function adminDtoById(db: Db | Tx, id: number, now: Date): Promise<AdminPartnerDto> {
   const p = await partnerById(db, id);
   const ships = await db
     .select()
     .from(partnerships)
     .where(eq(partnerships.partnerId, id))
     .orderBy(asc(partnerships.startsOn), asc(partnerships.id));
-  return toAdminDto(p, ships, todayKyiv(now));
+  return toAdminDto(p, ships, todayKyiv(now), await loadAdminItems(db, [id], now));
 }
 
 /** `GET /api/admin/partners` (адмін+): усі партнери зі співпрацями, за назвою. */
@@ -235,7 +291,12 @@ export async function listAdminPartners(
         .orderBy(asc(partnerships.startsOn), asc(partnerships.id))
     : [];
   const today = todayKyiv(now);
-  return { items: rows.map((r) => toAdminDto(r, ships, today)) };
+  const items = await loadAdminItems(
+    deps.db,
+    rows.map((r) => r.id),
+    now,
+  );
+  return { items: rows.map((r) => toAdminDto(r, ships, today, items)) };
 }
 
 /** `POST /api/admin/partners` (адмін+). */
@@ -315,6 +376,8 @@ export async function deletePartner(
     await assertEditor(tx, actorId);
     const prev = await partnerById(tx, id, true);
     const ships = await tx.select().from(partnerships).where(eq(partnerships.partnerId, id));
+    // Товари видаляються разом із партнером (cascade) — знімок їх у тому ж записі журналу.
+    const items = await loadAdminItems(tx, [id]);
     await tx.delete(partners).where(eq(partners.id, id));
     await writeLog(tx, {
       actorId,
@@ -325,6 +388,12 @@ export async function deletePartner(
         name: prev.name,
         before: partnerSnapshot(prev),
         partnerships: ships.map(shipSnapshot),
+        items: items.map((i) => ({
+          name: i.name,
+          kind: i.kind,
+          url: i.url,
+          systemIds: i.systemIds,
+        })),
       },
     });
   });

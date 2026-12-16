@@ -158,6 +158,74 @@
               {{ 'admin.partners.ships.add' | translate }}
             </button>
           </section>
+
+          <section class="ships items" [attr.aria-label]="'admin.partners.items.title' | translate">
+            <h3 class="ships-title">{{ 'admin.partners.items.title' | translate }}</h3>
+            @if (p.items.length === 0) {
+              <p class="nri-muted no-items">{{ 'admin.partners.items.none' | translate }}</p>
+            } @else {
+              @if (!hasLiveShopKit(p)) {
+                <p class="nri-muted items-hidden">
+                  {{ 'admin.partners.items.notShown' | translate }}
+                </p>
+              }
+              <ul class="ship-list">
+                @for (i of p.items; track i.id) {
+                  <li class="ship goods" [attr.data-item]="i.id" [class.out]="!i.inStock">
+                    <div class="ship-info">
+                      <p class="ship-type">{{ i.name }}</p>
+                      <p class="ship-meta">
+                        <span>{{ 'admin.partners.items.kinds.' + i.kind | translate }}</span>
+                        <span>{{
+                          (i.inStock
+                            ? 'admin.partners.items.inStock'
+                            : 'admin.partners.items.outOfStock'
+                          ) | translate
+                        }}</span>
+                        <span class="clicks">{{
+                          'admin.partners.items.clicks' | translate: { n: i.clicks30 }
+                        }}</span>
+                      </p>
+                      <p class="nri-muted website">
+                        <a [href]="i.url" target="_blank" rel="noopener">{{ i.url }}</a>
+                      </p>
+                    </div>
+                    <div class="ship-actions">
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        class="edit-item"
+                        [disabled]="busy()"
+                        (click)="editItem(p, i)"
+                      >
+                        {{ 'admin.partners.items.edit' | translate }}
+                      </button>
+                      <button
+                        mat-button
+                        type="button"
+                        class="delete-item nri-danger"
+                        [disabled]="busy()"
+                        (click)="removeItem(p, i)"
+                      >
+                        {{ 'admin.partners.items.delete' | translate }}
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+            <button
+              mat-stroked-button
+              type="button"
+              class="add-item"
+              [disabled]="busy()"
+              [attr.aria-label]="('admin.partners.items.add' | translate) + ': ' + p.name"
+              (click)="addItem(p)"
+            >
+              <mat-icon aria-hidden="true">add</mat-icon>
+              {{ 'admin.partners.items.add' | translate }}
+            </button>
+          </section>
         </li>
       }
     </ul>

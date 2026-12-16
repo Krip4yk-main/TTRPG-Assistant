@@ -133,6 +133,7 @@ const publicConfig = {
   loaded: () => true,
   gamesChannelEnabled: () => true,
   gamesChannelUrl: () => 'https://t.me/nri_games',
+  shopKit: () => false,
   ensureLoaded: vi.fn(() => Promise.resolve()),
 };
 

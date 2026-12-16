@@ -66,22 +66,28 @@ export function buildPublicConfig(env: ConfigEnv): PublicConfigDto {
  * `Set-Cookie` у ній неприпустимий); кеш на хвилину. Змонтований до CSRF і сесії, під загальним
  * лімітом запитів.
  */
+/** Прапорці з БД (План 82–83): що з партнерського сайт показує. */
+export interface PartnerFlags {
+  partners: boolean;
+  shopKit: boolean;
+}
+
 export function publicConfigRouter(
   env: ConfigEnv,
   limiter: RequestHandler,
-  hasPartners?: () => Promise<boolean>,
+  partnerFlags?: () => Promise<PartnerFlags>,
 ): Router {
   const router = Router();
   router.get('/api/public-config', limiter, async (_req, res) => {
-    // Партнери (План 82) — з кешу Redis; збій не ламає конфіг: посилання просто не буде.
-    let partners = false;
+    // Партнери — з кешу Redis; збій не ламає конфіг: партнерських блоків просто не буде.
+    let flags: PartnerFlags = { partners: false, shopKit: false };
     try {
-      partners = hasPartners ? await hasPartners() : false;
+      if (partnerFlags) flags = await partnerFlags();
     } catch {
-      partners = false;
+      // лишаємо вимкненим
     }
     res.set('Cache-Control', 'public, max-age=60');
-    res.json({ ...buildPublicConfig(env), partners });
+    res.json({ ...buildPublicConfig(env), ...flags });
   });
   return router;
 }

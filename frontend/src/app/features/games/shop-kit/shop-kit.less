@@ -1,0 +1,87 @@
+:host {
+  display: block;
+}
+
+.shop-kit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nri-space-sm);
+
+  h2 {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.shops {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-md);
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nri-space-xs);
+}
+
+.shop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nri-space-xs) var(--nri-space-sm);
+}
+
+.shop-name {
+  font-weight: 600;
+}
+
+.ad {
+  padding: 0 var(--nri-space-xs);
+  border: 1px solid currentcolor;
+  border-radius: var(--nri-radius-sm);
+  color: var(--nri-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nri-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Товар — «плитка»-посилання; ціль натискання не менша за 44 px.
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nri-space-xs);
+  min-height: 44px;
+  padding: var(--nri-space-xs) var(--nri-space-sm);
+  border: 1px solid var(--nri-border);
+  border-radius: var(--nri-radius-sm);
+  color: var(--nri-primary-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover .item-name,
+  &:focus-visible .item-name {
+    text-decoration: underline;
+  }
+}
+
+.kind {
+  font-size: 0.8rem;
+}

@@ -92,6 +92,8 @@ import { HIGHLIGHT_MS } from '../../../core/realtime/highlight';
 import { UpdateBanner } from '../../../shared/update-banner/update-banner';
 import { GameShare, type GameShareResult } from '../game-share/game-share';
 import { SimilarGames } from '../similar-games/similar-games';
+import { ShopKit } from '../shop-kit/shop-kit';
+import { PublicConfigStore } from '../../../core/config/public-config.store';
 import { GmRating } from '../../ratings/gm-rating/gm-rating';
 import { BlockedBadge } from '../../../shared/blocked-badge/blocked-badge';
 import { NewcomersBadge } from '../../../shared/newcomers-badge/newcomers-badge';
@@ -164,6 +166,7 @@ type FullGame = PublicGameDto &
     InviteBanner,
     PlayAgain,
     SimilarGames,
+    ShopKit,
   ],
   templateUrl: './game-details.html',
   styleUrl: './game-details.less',
@@ -281,6 +284,8 @@ export class GameDetails {
   /** Майстер може виключати й банити, поки гра набирає чи триває. */
   /** Глядач — співмайстер (План 70): керує розкладом (сесії, голосування). */
   protected readonly coGm = computed(() => !!this.game()?.viewer?.coGm);
+  /** Є крамниці-партнери з «Що потрібно для гри» (План 83) — інакше блок навіть не запитуємо. */
+  protected readonly shopKitOn = inject(PublicConfigStore).shopKit;
   /** Минулі сесії, зіграні поза сайтом, додають у модуль чи кампанію — навіть завершені (План 81). */
   protected readonly pastAddable = computed(() => {
     const g = this.game();

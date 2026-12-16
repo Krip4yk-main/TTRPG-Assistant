@@ -1,0 +1,98 @@
+<!-- Без пробілів усередині h2: пробіл після невидимого ::before Material зсуває назву. -->
+@let title =
+  (isNew ? 'admin.partners.items.createTitle' : 'admin.partners.items.editTitle')
+    | translate: { name: data.partner.name };
+<h2 mat-dialog-title>{{ title }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content class="content">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.items.name' | translate }}</mat-label>
+      <input
+        matInput
+        class="name"
+        formControlName="name"
+        required
+        autocomplete="off"
+        [attr.maxlength]="nameMax"
+      />
+      <mat-hint align="end">{{ c.name.value.length }} / {{ nameMax }}</mat-hint>
+      @if (c.name.hasError('required')) {
+        <mat-error>{{ 'admin.partners.errors.required' | translate }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.items.kind' | translate }}</mat-label>
+      <mat-select class="kind" formControlName="kind" required>
+        @for (k of kinds; track k) {
+          <mat-option [value]="k">{{ 'admin.partners.items.kinds.' + k | translate }}</mat-option>
+        }
+      </mat-select>
+      @if (c.kind.hasError('required')) {
+        <mat-error>{{ 'admin.partners.errors.required' | translate }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.items.url' | translate }}</mat-label>
+      <input
+        matInput
+        class="url"
+        type="url"
+        inputmode="url"
+        formControlName="url"
+        required
+        autocomplete="off"
+        spellcheck="false"
+        [attr.maxlength]="urlMax"
+      />
+      <mat-hint>{{ 'admin.partners.items.urlHint' | translate }}</mat-hint>
+      @if (c.url.hasError('required')) {
+        <mat-error>{{ 'admin.partners.errors.required' | translate }}</mat-error>
+      } @else if (c.url.hasError('https')) {
+        <mat-error>{{ 'admin.partners.errors.https' | translate }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.partners.items.systems' | translate }}</mat-label>
+      <mat-select class="systems" formControlName="systemIds" multiple required>
+        @for (s of systems() ?? []; track s.id) {
+          <mat-option [value]="s.id">{{ s.name }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>{{ 'admin.partners.items.systemsHint' | translate: { max: systemsMax } }}</mat-hint>
+      @if (c.systemIds.hasError('required')) {
+        <mat-error>{{ 'admin.partners.items.systemsRequired' | translate }}</mat-error>
+      } @else if (c.systemIds.hasError('tooMany')) {
+        <mat-error>{{
+          'admin.partners.items.systemsHint' | translate: { max: systemsMax }
+        }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-checkbox class="in-stock" formControlName="inStock">{{
+      'admin.partners.items.inStock' | translate
+    }}</mat-checkbox>
+
+    <div aria-live="assertive">
+      @if (error(); as key) {
+        <p class="nri-alert submit-error" role="alert">{{ key | translate }}</p>
+      }
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" (click)="cancel()">
+      {{ 'common.cancel' | translate }}
+    </button>
+    <button
+      mat-flat-button
+      type="submit"
+      class="confirm"
+      [disabled]="submitting()"
+      [attr.aria-busy]="submitting() ? true : null"
+    >
+      {{ (isNew ? 'admin.partners.create' : 'admin.partners.save') | translate }}
+    </button>
+  </mat-dialog-actions>
+</form>

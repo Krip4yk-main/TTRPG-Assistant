@@ -32,6 +32,17 @@ const club: AdminPartnerDto = {
   contact: 'tg @club',
   note: 'Домовлялись у грудні',
   partnerships: [liveShip],
+  items: [
+    {
+      id: 21,
+      name: 'Кубики d20',
+      kind: 'dice',
+      url: 'https://club.example/dice',
+      inStock: true,
+      systemIds: [1],
+      clicks30: 7,
+    },
+  ],
 };
 const shop: AdminPartnerDto = {
   ...base,
@@ -45,6 +56,7 @@ const shop: AdminPartnerDto = {
   contact: '',
   note: '',
   partnerships: [],
+  items: [],
 };
 
 describe('AdminPartners', () => {
@@ -207,6 +219,31 @@ describe('AdminPartners', () => {
     expect(req.request.body).toEqual({ endsOn: null });
     req.flush({ ...club, partnerships: [{ ...liveShip, endsOn: null }] });
     await eventually(() => expect(card(1).textContent).toContain('admin.partners.ships.noEnd'));
+  });
+
+  it('shows items with clicks; a partner without a live shop kit is flagged', () => {
+    const item = card(1).querySelector<HTMLElement>('[data-item="21"]')!;
+    expect(item.textContent).toContain('Кубики d20');
+    expect(item.textContent).toContain('admin.partners.items.kinds.dice');
+    expect(item.textContent).toContain('admin.partners.items.clicks');
+    // У клубу жива лише «Картка», не «Що потрібно для гри» — товари зараз не показуються.
+    expect(card(1).textContent).toContain('admin.partners.items.notShown');
+    expect(card(2).textContent).toContain('admin.partners.items.none');
+  });
+
+  it('edits an item: only changed fields are sent', async () => {
+    card(1).querySelector<HTMLButtonElement>('button.edit-item')!.click();
+    await settle();
+    http.expectOne('/api/admin/catalog/systems').flush({ items: [] });
+    await settle();
+    await typeIn('input.name', 'Кубики d20 (набір)');
+    await submitDialog();
+    const req = http.expectOne('/api/admin/partner-items/21');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ name: 'Кубики d20 (набір)' });
+    req.flush({ ...club, items: [{ ...club.items[0]!, name: 'Кубики d20 (набір)' }] });
+    await eventually(() => expect(card(1).textContent).toContain('Кубики d20 (набір)'));
+    expect(el.textContent).toContain('admin.partners.done.itemUpdated');
   });
 
   it('deletes a partner after confirmation', async () => {

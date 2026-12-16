@@ -588,6 +588,15 @@
             </section>
           }
 
+          <!-- «Що потрібно для гри» (План 83): лише коли є крамниці-партнери й система з каталогу. -->
+          @if (shopKitOn() && g.system) {
+            @defer (on viewport) {
+              <nri-shop-kit class="block" [gameId]="g.id" />
+            } @placeholder {
+              <div></div>
+            }
+          }
+
           @if (showMembers()) {
             <nri-calendar-pin class="calendar-pin" [gameId]="g.id" />
             <nri-sessions-list

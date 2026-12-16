@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { publicConfigSchema } from '@nri/shared';
 import { createApp } from '../../src/app.js';
-import { closeDeps, testDeps } from '../helpers.js';
+import { closeDeps, resetDb, testDeps } from '../helpers.js';
 
 const base = await testDeps();
 
@@ -14,6 +14,8 @@ async function appWith(extra: Record<string, string>) {
 
 beforeEach(async () => {
   await base.redis.flushdb();
+  // Партнери з інших тестів у тій самій БД увімкнули б `partners`/`shopKit`.
+  await resetDb(base.db);
 });
 afterAll(async () => {
   await base.redis.flushdb();
@@ -34,6 +36,7 @@ describe('GET /api/public-config', () => {
       contactEmail: null,
       owner: { name: null, address: null, phone: null },
       partners: false,
+      shopKit: false,
     });
   });
 
@@ -57,6 +60,7 @@ describe('GET /api/public-config', () => {
       contactEmail: null,
       owner: { name: null, address: null, phone: null },
       partners: false,
+      shopKit: false,
     });
   });
 
@@ -114,6 +118,7 @@ describe('GET /api/public-config', () => {
       contactEmail: null,
       owner: { name: null, address: null, phone: null },
       partners: false,
+      shopKit: false,
     });
   });
 
@@ -143,6 +148,7 @@ describe('GET /api/public-config', () => {
       'owner',
       'partners',
       'providers',
+      'shopKit',
       'telegramBotUsername',
       'telegramOidc',
       'unlistedGames',

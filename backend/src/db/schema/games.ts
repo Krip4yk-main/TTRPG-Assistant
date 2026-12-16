@@ -145,6 +145,8 @@ export const games = mysqlTable(
     showInChannel: boolean('show_in_channel').notNull().default(false),
     /** Не в списках: лише за посиланням, у профілі майстра й учасникам (План 49). */
     unlisted: boolean('unlisted').notNull().default(false),
+    /** Майстер сховав блок «Що потрібно для гри» (План 83). */
+    shopKitHidden: boolean('shop_kit_hidden').notNull().default(false),
     /** Дизайн сторінки гри (`ThemeId`); NULL — як у глядача. */
     uiTheme: varchar('ui_theme', { length: 32 }).$type<ThemeId>(),
     /**

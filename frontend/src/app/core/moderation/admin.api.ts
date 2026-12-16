@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type {
   AdminPartnerCreateInput,
+  AdminPartnerItemCreateInput,
+  AdminPartnerItemPatchInput,
   AdminPartnerDto,
   AdminPartnerPatchInput,
   AdminPartnershipCreateInput,
@@ -311,6 +313,22 @@ export class AdminApi {
 
   deletePartnership(id: number): Observable<AdminPartnerDto> {
     return this.http.delete<AdminPartnerDto>(`/api/admin/partnerships/${id}`);
+  }
+
+  /** Товари крамниці (План 83); відповідь — увесь партнер. */
+  createPartnerItem(
+    partnerId: number,
+    input: AdminPartnerItemCreateInput,
+  ): Observable<AdminPartnerDto> {
+    return this.http.post<AdminPartnerDto>(`/api/admin/partners/${partnerId}/items`, input);
+  }
+
+  updatePartnerItem(id: number, patch: AdminPartnerItemPatchInput): Observable<AdminPartnerDto> {
+    return this.http.patch<AdminPartnerDto>(`/api/admin/partner-items/${id}`, patch);
+  }
+
+  deletePartnerItem(id: number): Observable<AdminPartnerDto> {
+    return this.http.delete<AdminPartnerDto>(`/api/admin/partner-items/${id}`);
   }
 
   /** Ачівки людини (з відкликаними). */

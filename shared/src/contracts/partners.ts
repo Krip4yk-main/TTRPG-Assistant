@@ -21,10 +21,11 @@ export const PARTNER_KINDS = ['club', 'venue', 'shop', 'publisher', 'event', 'ot
 export type PartnerKind = (typeof PARTNER_KINDS)[number];
 
 /**
- * Типи співпраці. План 82 — лише `listing` (картка на сторінці «Партнери»); кожен наступний
- * B2B-план додає свій тип сюди.
+ * Типи співпраці: `listing` — картка на сторінці «Партнери» (План 82); `shop_kit` — товари
+ * крамниці в блоці «Що потрібно для гри» на сторінці гри (План 83). Кожен наступний B2B-план
+ * додає свій тип сюди.
  */
-export const PARTNERSHIP_TYPES = ['listing'] as const;
+export const PARTNERSHIP_TYPES = ['listing', 'shop_kit'] as const;
 export type PartnershipType = (typeof PARTNERSHIP_TYPES)[number];
 
 export const PARTNERSHIP_STATUSES = ['draft', 'active', 'paused', 'ended'] as const;
@@ -66,11 +67,23 @@ export interface AdminPartnershipDto {
   updatedAt: string;
 }
 
+/** Товар крамниці в адмінці (План 83): системи й переходи за 30 днів. */
+export interface AdminPartnerItemDto {
+  id: number;
+  name: string;
+  kind: PartnerItemKind;
+  url: string;
+  inStock: boolean;
+  systemIds: number[];
+  clicks30: number;
+}
+
 /** Партнер в адмінці (`GET /api/admin/partners`): з контактом, нотаткою й усіма співпрацями. */
 export interface AdminPartnerDto extends PartnerDto {
   contact: string;
   note: string;
   partnerships: AdminPartnershipDto[];
+  items: AdminPartnerItemDto[];
   createdAt: string;
   updatedAt: string;
 }
@@ -149,3 +162,68 @@ export const adminPartnershipPatchSchema = z
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'empty patch' })
   .refine(endsNotBeforeStart, RANGE_ISSUE);
 export type AdminPartnershipPatchInput = z.input<typeof adminPartnershipPatchSchema>;
+
+// ---- План 83: «Що потрібно для гри» ----
+
+export const PARTNER_ITEM_NAME_MAX = 120;
+/** Скільки систем можна прив'язати до одного товару. */
+export const PARTNER_ITEM_SYSTEMS_MAX = 20;
+export const PARTNER_ITEM_KINDS = ['rulebook', 'dice', 'set', 'other'] as const;
+export type PartnerItemKind = (typeof PARTNER_ITEM_KINDS)[number];
+
+const systemIds = z
+  .array(z.number().int().positive())
+  .min(1)
+  .max(PARTNER_ITEM_SYSTEMS_MAX)
+  .transform((ids) => [...new Set(ids)]);
+
+/** `POST /api/admin/partners/:id/items`. */
+export const adminPartnerItemCreateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(PARTNER_ITEM_NAME_MAX),
+    kind: z.enum(PARTNER_ITEM_KINDS),
+    url: httpsUrl,
+    inStock: z.boolean().default(true),
+    systemIds,
+  })
+  .strict();
+export type AdminPartnerItemCreateInput = z.input<typeof adminPartnerItemCreateSchema>;
+
+/** `PATCH /api/admin/partner-items/:id`. */
+export const adminPartnerItemPatchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(PARTNER_ITEM_NAME_MAX).optional(),
+    kind: z.enum(PARTNER_ITEM_KINDS).optional(),
+    url: httpsUrl.optional(),
+    inStock: z.boolean().optional(),
+    systemIds: systemIds.optional(),
+  })
+  .strict()
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'empty patch' });
+export type AdminPartnerItemPatchInput = z.input<typeof adminPartnerItemPatchSchema>;
+
+/** Товар у блоці гри: посилання — лише через `/api/partner-items/:id/go` (лічильник). */
+export interface ShopKitItemDto {
+  id: number;
+  name: string;
+  kind: PartnerItemKind;
+}
+
+/** Крамниця в блоці гри. */
+export interface ShopKitShopDto {
+  partner: Pick<PartnerDto, 'id' | 'name' | 'city' | 'logoUrl'>;
+  items: ShopKitItemDto[];
+}
+
+/**
+ * `GET /api/games/:id/shop-kit`: `hidden` — майстер сховав блок (тоді `shops` порожні для всіх,
+ * крім тих, хто може повернути — `canHide`).
+ */
+export interface ShopKitDto {
+  hidden: boolean;
+  canHide: boolean;
+  shops: ShopKitShopDto[];
+}
+
+/** `PUT /api/games/:id/shop-kit`. */
+export const shopKitVisibilitySchema = z.object({ hidden: z.boolean() }).strict();

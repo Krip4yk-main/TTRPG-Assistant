@@ -27,8 +27,13 @@ import {
 } from './player-requests/player-requests.routes.js';
 import { adminCatalogRouter } from './catalog/catalog.admin.routes.js';
 import { adminSponsorsRouter, publicSponsorsRouter } from './sponsors/sponsors.routes.js';
-import { adminPartnersRouter, publicPartnersRouter } from './partners/partners.routes.js';
-import { hasListedPartners } from './partners/partners.service.js';
+import {
+  adminPartnersRouter,
+  partnerItemGoRouter,
+  publicPartnersRouter,
+  shopKitRouter,
+} from './partners/partners.routes.js';
+import { hasListedPartners, hasLiveShopKit } from './partners/partners.service.js';
 import {
   profileHistoryRouter,
   profileRouter,
@@ -141,10 +146,17 @@ export function createApp(deps: AppDeps): express.Express {
   // Метрики для збирача Кейна (План 76): так само до лімітів, CSRF і сесії.
   app.use(metricsRouter());
   // Публічні налаштування для фронтенду: без cookie/CSRF/сесії, кеш на хвилину, загальний ліміт.
-  app.use(publicConfigRouter(env, limits.general, () => hasListedPartners(deps)));
+  app.use(
+    // Кожен прапорець окремо: збій одного не вимикає інший.
+    publicConfigRouter(env, limits.general, async () => ({
+      partners: await hasListedPartners(deps).catch(() => false),
+      shopKit: await hasLiveShopKit(deps).catch(() => false),
+    })),
+  );
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.
   app.use(publicSponsorsRouter(deps, limits.general));
   app.use(publicPartnersRouter(deps, limits.general));
+  app.use(partnerItemGoRouter(deps, limits.general));
   // Поза /api: без сесії, CSRF-cookie та загального rate limiter (лише GET — тіло не потрібне).
   app.use(seoRootRouter(deps));
   // Картинка прев'ю гри: так само без cookie/CSRF/сесії (кешується), загальний ліміт.
@@ -247,6 +259,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/admin/catalog', adminCatalogRouter(deps));
   app.use('/api/admin/sponsors', adminSponsorsRouter(deps));
   app.use('/api/admin', adminPartnersRouter(deps));
+  app.use('/api', shopKitRouter(deps));
   app.use('/api/tester-reports', testerReportsRouter(deps));
   app.use('/api/admin/tester-reports', adminTesterReportsRouter(deps));
   app.use('/api/admin/users', adminAchievementsRouter(deps));

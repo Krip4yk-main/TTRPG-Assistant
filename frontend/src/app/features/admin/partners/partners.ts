@@ -3,7 +3,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { type AdminPartnerDto, type AdminPartnershipDto, localDate } from '@nri/shared';
+import {
+  type AdminPartnerDto,
+  type AdminPartnerItemDto,
+  type AdminPartnershipDto,
+  localDate,
+} from '@nri/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AdminApi } from '../../../core/moderation/admin.api';
@@ -12,6 +17,7 @@ import {
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
 import { SponsorLogo } from '../../sponsors/sponsor-logo/sponsor-logo';
+import { ItemDialog, type ItemDialogData } from './item-dialog/item-dialog';
 import { PartnerDialog, type PartnerDialogData } from './partner-dialog/partner-dialog';
 import {
   PartnershipDialog,
@@ -25,7 +31,16 @@ const DIALOG = {
   maxWidth: 'calc(100vw - 32px)',
 } as const;
 
-type Done = 'created' | 'updated' | 'deleted' | 'shipCreated' | 'shipUpdated' | 'shipDeleted';
+type Done =
+  | 'created'
+  | 'updated'
+  | 'deleted'
+  | 'shipCreated'
+  | 'shipUpdated'
+  | 'shipDeleted'
+  | 'itemCreated'
+  | 'itemUpdated'
+  | 'itemDeleted';
 
 interface Message {
   kind: 'error' | 'info';
@@ -121,6 +136,43 @@ export class AdminPartners {
     if (!ok) return;
     await this.run(this.api.deletePartnership(ship.id), (saved) =>
       this.upsert(saved, 'shipDeleted'),
+    );
+  }
+
+  protected async addItem(partner: AdminPartnerDto): Promise<void> {
+    const saved = await this.openItem({ partner });
+    if (saved) this.upsert(saved, 'itemCreated');
+  }
+
+  protected async editItem(partner: AdminPartnerDto, item: AdminPartnerItemDto): Promise<void> {
+    const saved = await this.openItem({ partner, item });
+    if (saved) this.upsert(saved, 'itemUpdated');
+  }
+
+  protected async removeItem(partner: AdminPartnerDto, item: AdminPartnerItemDto): Promise<void> {
+    const ok = await this.confirm({
+      title: 'admin.partners.items.deleteTitle',
+      text: 'admin.partners.items.deleteText',
+      params: { name: item.name, partner: partner.name },
+      confirm: 'admin.partners.items.delete',
+      danger: true,
+    });
+    if (!ok) return;
+    await this.run(this.api.deletePartnerItem(item.id), (saved) =>
+      this.upsert(saved, 'itemDeleted'),
+    );
+  }
+
+  /** Товари показуються на сайті лише за живої співпраці «Що потрібно для гри». */
+  protected hasLiveShopKit(partner: AdminPartnerDto): boolean {
+    return partner.partnerships.some((s) => s.type === 'shop_kit' && s.live);
+  }
+
+  private openItem(data: ItemDialogData): Promise<AdminPartnerDto | undefined> {
+    return firstValueFrom(
+      this.dialog
+        .open<ItemDialog, ItemDialogData, AdminPartnerDto>(ItemDialog, { ...DIALOG, data })
+        .afterClosed(),
     );
   }
 

@@ -1,14 +1,18 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   date,
   datetime,
   index,
+  int,
   mysqlEnum,
   mysqlTable,
+  primaryKey,
   varchar,
 } from 'drizzle-orm/mysql-core';
-import type { PartnerKind, PartnershipStatus } from '@nri/shared';
+import type { PartnerItemKind, PartnerKind, PartnershipStatus } from '@nri/shared';
+import { gameSystems } from './catalog.js';
 
 // drizzle-kit не вміє вантажити ESM-пакет @nri/shared: значення — тут, збіг — через `satisfies`.
 const KINDS = [
@@ -20,6 +24,7 @@ const KINDS = [
   'other',
 ] as const satisfies PartnerKind[];
 const STATUSES = ['draft', 'active', 'paused', 'ended'] as const satisfies PartnershipStatus[];
+const ITEM_KINDS = ['rulebook', 'dice', 'set', 'other'] as const satisfies PartnerItemKind[];
 
 /**
  * Партнери (План 82): бізнес, з яким є домовленість. Публічні поля — назва, вид, місто, опис,
@@ -74,4 +79,60 @@ export const partnerships = mysqlTable(
     index('partnerships_partner_idx').on(t.partnerId),
     index('partnerships_status_type_idx').on(t.status, t.type),
   ],
+);
+
+/**
+ * Товари крамниці (План 83): що потрібно для гри. Лише посилання на сайт крамниці, без цін;
+ * `inStock = false` — товар не показується.
+ */
+export const partnerItems = mysqlTable(
+  'partner_items',
+  {
+    id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
+    partnerId: bigint('partner_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    kind: mysqlEnum('kind', ITEM_KINDS).notNull(),
+    url: varchar('url', { length: 512 }).notNull(),
+    inStock: boolean('in_stock').notNull().default(true),
+    createdAt: datetime('created_at', { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`),
+    updatedAt: datetime('updated_at', { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index('partner_items_partner_idx').on(t.partnerId)],
+);
+
+/** Для яких систем каталогу товар. */
+export const partnerItemSystems = mysqlTable(
+  'partner_item_systems',
+  {
+    itemId: bigint('item_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => partnerItems.id, { onDelete: 'cascade' }),
+    systemId: bigint('system_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => gameSystems.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.itemId, t.systemId] }),
+    index('partner_item_systems_system_idx').on(t.systemId),
+  ],
+);
+
+/** Переходи на товар за день (за Києвом): лише число, без людей і адрес. */
+export const partnerItemClicks = mysqlTable(
+  'partner_item_clicks',
+  {
+    itemId: bigint('item_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => partnerItems.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    clicks: int('clicks', { unsigned: true }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.day] })],
 );

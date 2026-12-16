@@ -44,6 +44,7 @@ function parsePublicConfig(raw: unknown): PublicConfigDto {
     contactEmail: typeof email === 'string' && /^[^\s@?&]+@[^\s@?&]+$/.test(email) ? email : null,
     // Партнери (План 82): старий бекенд ключа не знає — посилання немає.
     partners: r?.partners === true,
+    shopKit: r?.shopKit === true,
     owner: {
       name: textOrNull(r?.owner?.name),
       address: textOrNull(r?.owner?.address),
@@ -87,6 +88,8 @@ export class PublicConfigStore {
   readonly contactEmail = computed(() => this.state().contactEmail ?? null);
   /** Є партнери на сайті: посилання «Партнери» в підвалі (План 82). */
   readonly partners = computed(() => this.state().partners === true);
+  /** Є крамниці-партнери: сторінка гри показує «Що потрібно для гри» (План 83). */
+  readonly shopKit = computed(() => this.state().shopKit === true);
   /** Реквізити власника з налаштувань сервера. */
   readonly owner = computed(() => this.state().owner ?? null);
 
