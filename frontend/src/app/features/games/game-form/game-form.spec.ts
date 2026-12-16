@@ -141,6 +141,8 @@ const open = vi.fn();
 const channelOn = signal(false);
 /** Сервер знає «Приховати із загального пошуку». */
 const unlistedOn = signal(false);
+/** Діє «Обмін іграми» з сайтами-партнерами (План 93). */
+const exchangeOn = signal(false);
 /** Налаштування майстра (`GET /api/me/settings`). */
 let settings: object = { calendarAutoBusy: true };
 const loadConfig = vi.fn(() => Promise.resolve());
@@ -189,6 +191,7 @@ describe('GameForm', () => {
           useValue: {
             gamesChannelEnabled: channelOn.asReadonly(),
             unlistedGames: unlistedOn.asReadonly(),
+            gameExchange: exchangeOn.asReadonly(),
             clubs: () => false,
             venues: () => false,
             ensureLoaded: loadConfig,
@@ -229,6 +232,7 @@ describe('GameForm', () => {
     open.mockReset();
     channelOn.set(false);
     unlistedOn.set(false);
+    exchangeOn.set(false);
     settings = { calendarAutoBusy: true };
     loadConfig.mockClear();
     localStorage.clear();
@@ -1374,6 +1378,49 @@ describe('GameForm', () => {
       await submit();
       const req = http.expectOne('/api/games/5');
       expect(req.request.body).toMatchObject({ unlisted: false, showInChannel: true });
+      req.flush(game({ id: 5 }));
+      await settle();
+    });
+  });
+
+  describe('show on partner sites (Plan 93)', () => {
+    const box = () =>
+      el.querySelector<HTMLInputElement>('.partners-consent input[type="checkbox"]');
+
+    it('no exchange: no checkbox and no field sent', async () => {
+      await setup();
+      expect(box()).toBeNull();
+      await fillValid();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect('showOnPartners' in (req.request.body as object)).toBe(false);
+      req.flush(game());
+      await settle();
+    });
+
+    it('off by default; the consent is sent', async () => {
+      exchangeOn.set(true);
+      await setup();
+      expect(box()!.checked).toBe(false);
+      expect(el.textContent).toContain('games.form.partners.hint');
+      box()!.click();
+      await settle();
+      await fillValid();
+      await submit();
+      const req = http.expectOne('/api/games');
+      expect(req.request.body).toMatchObject({ showOnPartners: true });
+      req.flush(game());
+      await settle();
+    });
+
+    it('a game that already has the consent keeps the checkbox even without the exchange', async () => {
+      await setup(5, game({ id: 5, showOnPartners: true }));
+      expect(box()!.checked).toBe(true);
+      box()!.click();
+      await settle();
+      await submit();
+      const req = http.expectOne('/api/games/5');
+      expect(req.request.body).toMatchObject({ showOnPartners: false });
       req.flush(game({ id: 5 }));
       await settle();
     });

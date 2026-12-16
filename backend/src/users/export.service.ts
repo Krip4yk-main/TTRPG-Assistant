@@ -253,6 +253,7 @@ export async function exportMyData(
         status: games.status,
         unlisted: games.unlisted,
         showInChannel: games.showInChannel,
+        showOnPartners: games.showOnPartners,
         autoProgressSince: games.autoProgressSince,
         createdAt: games.createdAt,
       })

@@ -183,6 +183,10 @@
             </button>
           </section>
 
+          @if (hasExchange(p)) {
+            <nri-admin-partner-feed [partnerId]="p.id" />
+          }
+
           <section class="ships items" [attr.aria-label]="'admin.partners.items.title' | translate">
             <h3 class="ships-title">{{ 'admin.partners.items.title' | translate }}</h3>
             @if (p.items.length === 0) {

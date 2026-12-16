@@ -62,6 +62,7 @@ export class LegalPage {
     const on = {
       sponsorBlock: this.config.sponsorBlock(),
       tables: this.config.venues() || this.config.events(),
+      gameExchange: this.config.gameExchange(),
     };
     return this.text().sections.map((s) => ({
       ...s,

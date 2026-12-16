@@ -143,6 +143,8 @@ export const games = mysqlTable(
     showWhenFull: boolean('show_when_full').notNull().default(false),
     /** Згода майстра показати гру в публічному Telegram-каналі (План 34). */
     showInChannel: boolean('show_in_channel').notNull().default(false),
+    /** Згода майстра показувати гру на сайтах-партнерах (План 93). */
+    showOnPartners: boolean('show_on_partners').notNull().default(false),
     /** Не в списках: лише за посиланням, у профілі майстра й учасникам (План 49). */
     unlisted: boolean('unlisted').notNull().default(false),
     /** Майстер сховав блок «Що потрібно для гри» (План 83). */

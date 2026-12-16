@@ -646,6 +646,23 @@
           </div>
         }
 
+        @if (exchangeShown() && !value().unlisted) {
+          <div class="partners-consent">
+            <mat-checkbox
+              formControlName="showOnPartners"
+              aria-describedby="partners-consent-hint"
+              >{{ 'games.form.partners.label' | translate }}</mat-checkbox
+            >
+            <div id="partners-consent-hint" class="nri-muted hint">
+              @if (value().ageRating === '18+' || value().ageRating === '21+') {
+                <p>{{ 'games.form.partners.adult' | translate }}</p>
+              } @else {
+                <p>{{ 'games.form.partners.hint' | translate }}</p>
+              }
+            </div>
+          </div>
+        }
+
         <!-- Клуб гри (План 84): лише коли майстер у якомусь клубі. -->
         <nri-game-clubs-field [gameId]="gameId()" />
         <!-- Заклад (План 86): лише офлайн і лише для збереженої гри. -->

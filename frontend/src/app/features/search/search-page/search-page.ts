@@ -63,6 +63,7 @@ import {
   type SearchFilterState,
   type UrlCalendarMode,
 } from '../search-query';
+import { PartnerGames } from '../partner-games/partner-games';
 import { SponsorBlock } from '../sponsor-block/sponsor-block';
 
 type SearchItem = SearchGameCardDto | RestrictedGameDto;
@@ -115,6 +116,7 @@ export const SPIN_MS = 800;
   imports: [
     ClubFilter,
     SponsorBlock,
+    PartnerGames,
     FitViewport,
     MatButtonModule,
     MatFormFieldModule,
@@ -231,6 +233,8 @@ export class SearchPage {
   private observer: IntersectionObserver | null = null;
   private sub: Subscription | null = null;
   private base: SearchFiltersInput | null = null;
+  /** Тіло поточного пошуку — для блоку чужих ігор (План 93). */
+  protected readonly searchBase = signal<SearchFiltersInput | null>(null);
   private emptyStreak = 0;
 
   constructor() {
@@ -464,6 +468,7 @@ export class SearchPage {
 
   private restart(base: SearchFiltersInput, keepItems = false): void {
     this.base = base;
+    this.searchBase.set(base);
     this.emptyStreak = 0;
     this.paused.set(false);
     // Попередні результати лишаються до відповіді (`refreshing`); курсор — уже не їхній.

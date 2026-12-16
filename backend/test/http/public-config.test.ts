@@ -44,6 +44,7 @@ describe('GET /api/public-config', () => {
       widgets: false,
       sponsorBlock: false,
       conventions: false,
+      gameExchange: false,
     });
   });
 
@@ -75,6 +76,7 @@ describe('GET /api/public-config', () => {
       widgets: false,
       sponsorBlock: false,
       conventions: false,
+      gameExchange: false,
     });
   });
 
@@ -140,6 +142,7 @@ describe('GET /api/public-config', () => {
       widgets: false,
       sponsorBlock: false,
       conventions: false,
+      gameExchange: false,
     });
   });
 
@@ -167,6 +170,7 @@ describe('GET /api/public-config', () => {
       'contactEmail',
       'conventions',
       'events',
+      'gameExchange',
       'gamesChannelEnabled',
       'gamesChannelUrl',
       'owner',

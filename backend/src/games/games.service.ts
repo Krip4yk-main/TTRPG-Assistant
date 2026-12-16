@@ -442,6 +442,7 @@ export function toInput(row: GameRow, refs: CatalogRefs): GameInput {
     unlisted: row.unlisted,
     uiTheme: THEME_IDS.find((t) => t === row.uiTheme) ?? null,
     autoProgress: row.autoProgressSince !== null,
+    showOnPartners: row.showOnPartners,
   };
 }
 
@@ -674,6 +675,7 @@ export async function cloneGame(deps: AppDeps, userId: number, id: number): Prom
     title: copyTitle(source.title),
     startsAt: null,
     showInChannel: false,
+    showOnPartners: false,
   });
   assertGmAge(gm, input, now);
   await assertCatalogRefs(deps, input, prev);
@@ -782,6 +784,7 @@ export async function updateGame(
         k === 'uiTheme' ||
         k === 'unlisted' ||
         k === 'autoProgress' ||
+        k === 'showOnPartners' ||
         isDeepStrictEqual(next[k], current[k]),
     );
     await tx

@@ -38,6 +38,8 @@ export const publicConfigSchema = z.object({
   sponsorBlock: z.boolean().optional(),
   /** Є «Конвент» із живою співпрацею (План 91): кнопка «Конвенти» на «Моїх клубах». */
   conventions: z.boolean().optional(),
+  /** Є «Обмін іграми» з живою співпрацею (План 93): галочка у формі гри, блок у пошуку. */
+  gameExchange: z.boolean().optional(),
   /** Є крамниця з живою співпрацею «Що потрібно для гри» (План 83). */
   shopKit: z.boolean().optional(),
   /** Реквізити власника; `null` — не задано, немає — старий бекенд. */

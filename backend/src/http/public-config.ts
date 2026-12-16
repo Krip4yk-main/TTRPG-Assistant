@@ -77,6 +77,7 @@ export interface PartnerFlags {
   widgets: boolean;
   sponsorBlock: boolean;
   conventions: boolean;
+  gameExchange: boolean;
 }
 
 export function publicConfigRouter(
@@ -97,6 +98,7 @@ export function publicConfigRouter(
       widgets: false,
       sponsorBlock: false,
       conventions: false,
+      gameExchange: false,
     };
     try {
       if (partnerFlags) flags = await partnerFlags();

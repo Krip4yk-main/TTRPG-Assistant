@@ -41,6 +41,8 @@ import {
   partnerItemGoRouter,
   publicPartnersRouter,
   shopKitRouter,
+  exchangePublicRouter,
+  partnerGamesRouter,
 } from './partners/partners.routes.js';
 import { getLiveTypes, hasListedPartners, hasLiveShopKit } from './partners/partners.service.js';
 import {
@@ -65,6 +67,7 @@ import { adminHealthRouter } from './health/admin-health.routes.js';
 import { gameSchedulingRouter, pollsRouter } from './scheduling/scheduling.routes.js';
 import { calendarImportRouter } from './scheduling/ical/calendar-import.routes.js';
 import type { IcsFetcher } from './scheduling/ical/fetch.js';
+import type { FeedFetcher } from './partners/game-exchange.service.js';
 import type { IcsParser } from './scheduling/ical/parse-runner.js';
 import type { CoverLoader } from './seo/cover-image.js';
 import type { ImageUrlChecker } from './http/image-url.js';
@@ -121,6 +124,8 @@ export type AppDeps = {
   /** DI для тестів імпорту iCal: завантаження й розбір (за замовчуванням — безпечні реальні). */
   icsFetcher?: IcsFetcher;
   icsParser?: IcsParser;
+  /** DI для тестів обміну іграми (План 93): завантаження стрічки партнера. */
+  feedFetcher?: FeedFetcher;
   /** DI для тестів: перевірка посилань на картинки (за замовчуванням — безпечна реальна). */
   imageUrlChecker?: ImageUrlChecker;
   /** DI для тестів: обкладинка гри для фону картки прев'ю (за замовчуванням — безпечна реальна). */
@@ -181,6 +186,9 @@ export function createApp(deps: AppDeps): express.Express {
       conventions: await getLiveTypes(deps)
         .then((t) => t.includes('convention'))
         .catch(() => false),
+      gameExchange: await getLiveTypes(deps)
+        .then((t) => t.includes('game_exchange'))
+        .catch(() => false),
     })),
   );
   // Публічний список спонсорів: так само без cookie/CSRF/сесії, кеш на 5 хвилин.
@@ -189,6 +197,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(partnerItemGoRouter(deps, limits.general));
   app.use(widgetPublicRouter(deps, limits.general));
   app.use(sponsorBlockRouter(deps, limits.general));
+  app.use(exchangePublicRouter(deps, limits.general));
   // Поза /api: без сесії, CSRF-cookie та загального rate limiter (лише GET — тіло не потрібне).
   app.use(seoRootRouter(deps));
   // Картинка прев'ю гри: так само без cookie/CSRF/сесії (кешується), загальний ліміт.
@@ -292,6 +301,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.use('/api/admin/sponsors', adminSponsorsRouter(deps));
   app.use('/api/admin', adminPartnersRouter(deps));
   app.use('/api', shopKitRouter(deps));
+  app.use('/api', partnerGamesRouter(deps));
   app.use('/api', clubsRouter(deps));
   app.use('/api', clubEventsRouter(deps));
   app.use('/api', venuesRouter(deps));

@@ -52,6 +52,16 @@ import {
   savePartnerProfile,
 } from './partner-cabinet.service.js';
 import { followSponsor, sponsorBlock, sponsorStatsCsv } from './sponsor-block.service.js';
+import {
+  exportFeed,
+  followPartnerGame,
+  getAdminFeed,
+  pullNow,
+  rotateFeedKey,
+  saveFeedSettings,
+  searchPartnerGames,
+  setPartnerGameHidden,
+} from './game-exchange.service.js';
 import { getOwnerWidget, publicWidget, rotateWidgetKey, saveWidget } from './widgets.service.js';
 import {
   addEventTable,
@@ -170,6 +180,25 @@ export function adminPartnersRouter(deps: AppDeps): Router {
   });
   router.delete('/partner-items/:id', ...admin, async (req, res) => {
     res.json(await deletePartnerItem(deps, req.user!.userId, idOf(req), adminDtoById));
+  });
+  // Обмін іграми (План 93): стрічка партнера, ключ нашої стрічки, приховані ігри.
+  router.get('/partners/:id/feed', ...admin, async (req, res) => {
+    res.json(await getAdminFeed(deps, idOf(req)));
+  });
+  router.put('/partners/:id/feed', ...admin, async (req, res) => {
+    res.json(await saveFeedSettings(deps, idOf(req), req.body));
+  });
+  router.post('/partners/:id/feed/key', ...admin, async (req, res) => {
+    res.json(await rotateFeedKey(deps, idOf(req)));
+  });
+  router.post('/partners/:id/feed/pull', ...admin, async (req, res) => {
+    res.json(await pullNow(deps, idOf(req)));
+  });
+  router.put('/partner-games/:id/hidden', ...admin, async (req, res) => {
+    const hidden = (req.body as { hidden?: unknown } | undefined)?.hidden;
+    if (typeof hidden !== 'boolean') throw new AppError(400, 'VALIDATION');
+    await setPartnerGameHidden(deps, idOf(req), hidden);
+    res.status(204).end();
   });
   return router;
 }
@@ -586,6 +615,50 @@ export function partnerCabinetRouter(deps: AppDeps): Router {
   });
   router.delete('/partner-cabinet/items/:id', ...auth, async (req, res) => {
     res.json(await deleteCabinetItem(deps, me(req), idOf(req)));
+  });
+  return router;
+}
+
+/**
+ * Обмін іграми (План 93), до CSRF і сесії, без cookie: наша стрічка для партнера за ключем і
+ * перехід на чужу гру (302 + лічильник дня, без жодного ідентифікатора того, хто перейшов).
+ */
+export function exchangePublicRouter(deps: AppDeps, limiter: RequestHandler): Router {
+  const router = Router();
+  router.get('/api/exchange/:key/games.json', limiter, async (req, res) => {
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.set('X-Robots-Tag', 'noindex');
+    const dto = await exportFeed(deps, String(req.params.key), req.method === 'GET');
+    if (!dto) {
+      res.set('Cache-Control', 'no-store');
+      res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      return;
+    }
+    res.set('Cache-Control', 'private, max-age=300');
+    res.json(dto);
+  });
+  router.get('/api/partner-games/:id/go', limiter, async (req, res) => {
+    const ua = req.get('user-agent') ?? '';
+    const purpose = `${req.get('sec-purpose') ?? ''} ${req.get('purpose') ?? ''}`;
+    const count = req.method === 'GET' && !CLICK_ROBOT.test(ua) && !/prefetch/i.test(purpose);
+    const url = await followPartnerGame(deps, numericId(req.params.id), count);
+    if (!url) {
+      res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Robots-Tag', 'noindex');
+    res.redirect(302, url);
+  });
+  return router;
+}
+
+/** Чужі ігри в пошуку (План 93), монтується на `/api` після сесії, як і пошук ігор. */
+export function partnerGamesRouter(deps: AppDeps): Router {
+  const router = Router();
+  router.post('/partner-games/search', async (req, res) => {
+    res.json(await searchPartnerGames(deps, req.user, req.body));
   });
   return router;
 }

@@ -18,6 +18,7 @@ import {
   type ConfirmDialogData,
 } from '../../../shared/confirm-dialog/confirm-dialog';
 import { SponsorLogo } from '../../sponsors/sponsor-logo/sponsor-logo';
+import { AdminPartnerFeed } from './partner-feed/partner-feed';
 import { AdminPosterPost } from './poster-post/poster-post';
 import { ItemDialog, type ItemDialogData } from './item-dialog/item-dialog';
 import { PartnerDialog, type PartnerDialogData } from './partner-dialog/partner-dialog';
@@ -66,6 +67,7 @@ export const shortDate = (iso: string): string => iso.split('-').reverse().join(
     TranslatePipe,
     SponsorLogo,
     AdminPosterPost,
+    AdminPartnerFeed,
   ],
   templateUrl: './partners.html',
   styleUrls: ['../admin-list.less', './partners.less'],
@@ -173,6 +175,11 @@ export class AdminPartners {
   }
 
   /** Товари показуються на сайті лише за живої співпраці «Що потрібно для гри». */
+  /** Є співпраця «Обмін іграми» (будь-якого стану): показати розділ стрічок (План 93). */
+  protected hasExchange(partner: AdminPartnerDto): boolean {
+    return partner.partnerships.some((s) => s.type === 'game_exchange');
+  }
+
   protected hasLiveShopKit(partner: AdminPartnerDto): boolean {
     return partner.partnerships.some((s) => s.type === 'shop_kit' && s.live);
   }

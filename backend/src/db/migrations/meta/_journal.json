@@ -834,6 +834,13 @@
       "when": 1797433811396,
       "tag": "0118_partner_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "5",
+      "when": 1797450347410,
+      "tag": "0119_game_exchange",
+      "breakpoints": true
     }
   ]
 }

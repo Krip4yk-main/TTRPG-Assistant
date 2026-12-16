@@ -31,6 +31,11 @@ import {
   TERM_CHANGES_EVERY_MS,
   TERM_CHANGES_JOB,
 } from '../games/term-changes.js';
+import {
+  PARTNER_FEEDS_EVERY_MS,
+  PARTNER_FEEDS_JOB,
+  pullPartnerFeeds,
+} from '../partners/game-exchange.service.js';
 import { BAN_WIPE_EVERY_MS, BAN_WIPE_JOB, runBanWipe } from '../moderation/ban-wipe.js';
 import { DIGEST_EVERY_MS, DIGEST_JOB, sendModerationDigest } from '../moderation/digest.js';
 import {
@@ -220,6 +225,12 @@ export function registerJobs(): void {
     await runCalendarImportSync(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
   });
   registerRecurring(CALENDAR_IMPORT_JOB, { everyMs: CALENDAR_IMPORT_EVERY_MS });
+
+  // Обмін іграми (План 93): стрічки партнерів раз на 30 хв; ідемпотентно (заміна набору ігор).
+  registerHandler(PARTNER_FEEDS_JOB, async (deps, _payload, job) => {
+    await pullPartnerFeeds(deps, new Date(Math.max(Date.now(), job.runAt.getTime())));
+  });
+  registerRecurring(PARTNER_FEEDS_JOB, { everyMs: PARTNER_FEEDS_EVERY_MS });
 
   // Строк заявок: нагадування майстру через 3 дні, прострочення через 14; ідемпотентно.
   registerHandler(APPLICATIONS_HOUSEKEEPING_JOB, async (deps, _payload, job) => {

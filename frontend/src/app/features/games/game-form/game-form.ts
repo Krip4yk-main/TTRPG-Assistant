@@ -236,6 +236,7 @@ const CONTROL_SECTION: Record<string, Section> = {
   showWhenFull: 'players',
   unlisted: 'players',
   showInChannel: 'players',
+  showOnPartners: 'players',
   contentWarningIds: 'warnings',
   customWarnings: 'warnings',
   safetyTools: 'safety',
@@ -371,6 +372,10 @@ export class GameForm {
   /** Канал нових ігор налаштовано (немає — галочки в формі теж немає, і поле не шлемо). */
   protected readonly channelEnabled = this.publicConfig.gamesChannelEnabled;
   protected readonly unlistedKnown = this.publicConfig.unlistedGames;
+  /** Галочка «На сайтах-партнерах» (План 93): є обмін іграми або згоду вже дано. */
+  protected readonly exchangeShown = computed(
+    () => this.publicConfig.gameExchange() || this.game()?.showOnPartners === true,
+  );
   protected readonly game = signal<GameDto | null>(null);
   /** Опублікована гра зі згодою: її допис може бути в каналі. */
   protected readonly maybePosted = computed(() => {
@@ -511,6 +516,8 @@ export class GameForm {
     unlisted: new FormControl(false, { nonNullable: true }),
     /** Згода показати гру в Telegram-каналі (План 34); із віковою позначкою не дозволена. */
     showInChannel: new FormControl(false, { nonNullable: true }),
+    /** Згода показувати гру на сайтах-партнерах (План 93). */
+    showOnPartners: new FormControl(false, { nonNullable: true }),
   });
   protected readonly c = this.form.controls;
   private readonly registry = inject(THEME_REGISTRY);
@@ -982,6 +989,7 @@ export class GameForm {
     // Схема додає типове `showInChannel: false`; без каналу старий бекенд поля не знає — не шлемо.
     if (!this.channelEnabled()) delete (result.data as { showInChannel?: boolean }).showInChannel;
     if (!this.unlistedKnown()) delete (result.data as { unlisted?: boolean }).unlisted;
+    if (!this.exchangeShown()) delete (result.data as { showOnPartners?: boolean }).showOnPartners;
     // Незмінений дизайн не шлемо: старий бекенд поля не знає.
     const data = result.data as { uiTheme?: ThemeId | null };
     const same = (data.uiTheme ?? null) === (this.game()?.uiTheme ?? null);
@@ -1094,6 +1102,7 @@ export class GameForm {
       ...(v.autoProgress !== null ? { autoProgress: v.autoProgress } : {}),
       // Лише коли канал є: старий бекенд поля не знає (строга схема відхилила б його).
       ...(this.channelEnabled() ? { showInChannel: v.showInChannel } : {}),
+      ...(this.exchangeShown() ? { showOnPartners: v.showOnPartners } : {}),
     };
   }
 
@@ -1184,6 +1193,7 @@ export class GameForm {
       unlisted: g.unlisted === true,
       autoProgress: g.autoProgress ?? null,
       showInChannel: g.showInChannel === true,
+      showOnPartners: g.showOnPartners === true,
     });
     this.c.customWarnings.clear();
     for (const w of g.customWarnings) {
@@ -1312,6 +1322,7 @@ export class GameForm {
     set(c.autoProgress, values['autoProgress'], (x) => typeof x === 'boolean');
     // Чернетки, збережені до Плану 34, цього ключа не мають — лишається типове значення.
     set(c.showInChannel, values['showInChannel'], (x) => typeof x === 'boolean');
+    set(c.showOnPartners, values['showOnPartners'], (x) => typeof x === 'boolean');
     set(c.safetyTools, values['safetyTools'], isSafetyTools);
     set(c.sessionsEstimate, values['sessionsEstimate'], isEstimate);
     set(c.playStyles, values['playStyles'], isPlayStyles);

@@ -1,0 +1,68 @@
+@if (on()) {
+  @if (hidden()) {
+    <p class="nri-muted hidden-note">
+      {{ 'partnerGames.hidden' | translate }}
+      <button mat-button type="button" (click)="setHidden(false)">
+        {{ 'partnerGames.show' | translate }}
+      </button>
+    </p>
+  } @else if (items().length > 0) {
+    <section class="partner-games" aria-labelledby="partner-games-title">
+      <header class="head">
+        <h2 id="partner-games-title">{{ 'partnerGames.title' | translate }}</h2>
+        <button mat-button type="button" class="hide" (click)="setHidden(true)">
+          {{ 'partnerGames.hide' | translate }}
+        </button>
+      </header>
+      <p class="nri-muted intro">{{ 'partnerGames.intro' | translate }}</p>
+      <ul class="list">
+        @for (g of items(); track g.id) {
+          <li class="nri-card game">
+            <span class="from">{{
+              'partnerGames.label' | translate: { name: g.partner.name }
+            }}</span>
+            <a
+              class="title"
+              [href]="goUrl(g)"
+              target="_blank"
+              rel="noopener"
+              [attr.aria-label]="
+                g.title + '. ' + ('partnerGames.open' | translate: { name: g.partner.name })
+              "
+              >{{ g.title }}</a
+            >
+            <p class="facts">
+              @if (g.system) {
+                <span>{{ g.system }}</span>
+              }
+              <span>{{
+                g.format === 'offline' && g.city ? g.city : ('partnerGames.' + g.format | translate)
+              }}</span>
+              @if (g.format === 'online' && g.platform) {
+                <span>{{ g.platform }}</span>
+              }
+              <span>{{ when(g) ?? ('partnerGames.noDate' | translate) }}</span>
+              <span>{{
+                'partnerGames.seats' | translate: { free: g.seats.free, total: g.seats.total }
+              }}</span>
+              @if (g.priceUah === 0) {
+                <span>{{ 'partnerGames.free' | translate }}</span>
+              } @else if (g.priceUah !== null) {
+                <span>{{ 'partnerGames.price' | translate: { price: g.priceUah } }}</span>
+              }
+              @if (g.ageRating !== 'none') {
+                <span>{{ g.ageRating }}</span>
+              }
+              @if (g.gm) {
+                <span>{{ 'partnerGames.gm' | translate: { name: g.gm } }}</span>
+              }
+            </p>
+            @if (g.description) {
+              <p class="description">{{ g.description }}</p>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}

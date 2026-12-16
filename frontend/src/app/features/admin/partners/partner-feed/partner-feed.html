@@ -1,0 +1,148 @@
+<section class="ships feed" [attr.aria-label]="'admin.partners.feed.title' | translate">
+  <h3 class="ships-title">{{ 'admin.partners.feed.title' | translate }}</h3>
+  @if (failed()) {
+    <p class="nri-alert" role="alert">{{ 'admin.partners.feed.failed' | translate }}</p>
+  }
+  @if (feed(); as f) {
+    @if (!f.live) {
+      <p class="nri-muted not-live">{{ 'admin.partners.feed.notLive' | translate }}</p>
+    }
+    <form class="feed-form" [formGroup]="form" (ngSubmit)="save()">
+      <mat-form-field appearance="outline" class="url">
+        <mat-label>{{ 'admin.partners.feed.importUrl' | translate }}</mat-label>
+        <input matInput type="url" formControlName="importUrl" maxlength="512" inputmode="url" />
+        <mat-hint>{{ 'admin.partners.feed.importUrlHint' | translate }}</mat-hint>
+        @if (urlInvalid()) {
+          <mat-error>{{ 'admin.partners.errors.https' | translate }}</mat-error>
+        }
+      </mat-form-field>
+      @if (urlInvalid()) {
+        <p class="field-error" role="alert">{{ 'admin.partners.errors.https' | translate }}</p>
+      }
+      <mat-checkbox formControlName="importEnabled">{{
+        'admin.partners.feed.importEnabled' | translate
+      }}</mat-checkbox>
+      <mat-checkbox formControlName="exportEnabled">{{
+        'admin.partners.feed.exportEnabled' | translate
+      }}</mat-checkbox>
+      <div class="row">
+        <button mat-flat-button type="submit" class="save" [disabled]="busy()">
+          {{ 'admin.partners.feed.save' | translate }}
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          class="pull"
+          [disabled]="busy() || !f.live || !f.importEnabled || !f.importUrl"
+          (click)="pull()"
+        >
+          {{ 'admin.partners.feed.pull' | translate }}
+        </button>
+      </div>
+    </form>
+
+    @if (f.importUrl) {
+      <p class="nri-muted last-pull">
+        @if (f.lastPullAt) {
+          {{ 'admin.partners.feed.lastPull' | translate: { date: (f.lastPullAt | adminDate) } }}
+        } @else {
+          {{ 'admin.partners.feed.never' | translate }}
+        }
+        @if (f.lastError) {
+          <span class="feed-error nri-danger">{{
+            'admin.partners.feed.errors.' + f.lastError | translate
+          }}</span>
+        }
+      </p>
+    }
+
+    @if (exportUrl(); as url) {
+      <div class="export">
+        <p class="export-label">{{ 'admin.partners.feed.exportUrl' | translate }}</p>
+        <code class="export-url">{{ url }}</code>
+        <div class="row">
+          <button mat-stroked-button type="button" class="copy" (click)="copy()">
+            {{ (copied() ? 'admin.partners.feed.copied' : 'admin.partners.feed.copy') | translate }}
+          </button>
+          <button
+            mat-button
+            type="button"
+            class="rotate"
+            [disabled]="busy()"
+            [attr.aria-describedby]="'rotate-hint-' + partnerId()"
+            (click)="rotate()"
+          >
+            {{ 'admin.partners.feed.rotate' | translate }}
+          </button>
+          <span class="nri-muted" [id]="'rotate-hint-' + partnerId()">{{
+            'admin.partners.feed.rotateHint' | translate
+          }}</span>
+        </div>
+      </div>
+    }
+
+    <p class="nri-muted stats">
+      {{
+        'admin.partners.feed.stats' | translate: { clicks: f.stats.clicks, pulls: f.stats.pulls }
+      }}
+    </p>
+
+    @if (f.importUrl) {
+      <h4 class="games-title">
+        {{ 'admin.partners.feed.games' | translate: { n: f.games.length } }}
+      </h4>
+      @if (f.games.length === 0) {
+        <p class="nri-muted">{{ 'admin.partners.feed.noGames' | translate }}</p>
+      } @else {
+        <ul class="ship-list">
+          @for (g of f.games; track g.id) {
+            <li class="ship ext-game" [attr.data-ext-game]="g.id" [class.out]="g.hidden">
+              <div class="ship-info">
+                <p class="ship-type">
+                  <a [href]="g.url" target="_blank" rel="noopener">{{ g.title }}</a>
+                </p>
+                <p class="ship-meta">
+                  @if (g.startsAt) {
+                    <span>{{ g.startsAt | adminDate }}</span>
+                  }
+                  @if (g.textBlocked) {
+                    <span class="nri-danger">{{
+                      'admin.partners.feed.textBlocked' | translate
+                    }}</span>
+                  }
+                  @if (g.ageSkipped) {
+                    <span>{{ 'admin.partners.feed.ageSkipped' | translate }}</span>
+                  }
+                  @if (g.hidden) {
+                    <span>{{ 'admin.partners.feed.hidden' | translate }}</span>
+                  }
+                </p>
+              </div>
+              <div class="ship-actions">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="toggle"
+                  [disabled]="busy()"
+                  [attr.aria-label]="
+                    ((g.hidden ? 'admin.partners.feed.show' : 'admin.partners.feed.hide')
+                      | translate) +
+                    ': ' +
+                    g.title
+                  "
+                  (click)="toggle(g)"
+                >
+                  {{
+                    (g.hidden ? 'admin.partners.feed.show' : 'admin.partners.feed.hide') | translate
+                  }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  } @else if (!failed()) {
+    <p class="nri-muted" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</section>

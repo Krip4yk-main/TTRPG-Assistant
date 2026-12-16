@@ -72,6 +72,7 @@ export * from './auto-progress.js';
 export * from './contracts/visits.js';
 export * from './contracts/poster.js';
 export * from './contracts/widgets.js';
+export * from './contracts/game-exchange.js';
 export * from './contracts/sponsor-block.js';
 export * from './contracts/conventions.js';
 export * from './contracts/partner-cabinet.js';

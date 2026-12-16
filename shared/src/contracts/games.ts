@@ -281,6 +281,11 @@ const shape = {
    * налаштуванням майстра, наявна — без змін.
    */
   autoProgress: z.boolean().optional(),
+  /**
+   * Згода майстра показувати гру на сайтах-партнерах (План 93): відкриту гру в наборі віддаємо в
+   * стрічку обміну. Без поля: нова гра — ні, наявна — без змін.
+   */
+  showOnPartners: z.boolean().optional(),
 };
 
 const gameObject = z.object(shape).strict();
@@ -660,7 +665,12 @@ export interface GameDto extends Omit<GameInput, 'systemId'> {
 }
 
 /** Поля гри лише для майстра. */
-export const GAME_GM_FIELDS = ['showInChannel', 'channelPost', 'autoProgress'] as const;
+export const GAME_GM_FIELDS = [
+  'showInChannel',
+  'channelPost',
+  'autoProgress',
+  'showOnPartners',
+] as const;
 
 /** Приватні поля гри: лише майстру й учасникам. */
 export const GAME_PRIVATE_FIELDS = ['address', 'channelLinks', 'pauseReason', 'pauseNote'] as const;
