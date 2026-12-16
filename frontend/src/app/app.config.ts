@@ -5,7 +5,13 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
-import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  TitleStrategy,
+  provideRouter,
+  withComponentInputBinding,
+  withNavigationErrorHandler,
+} from '@angular/router';
+import { reloadOnChunkError } from './core/updates/chunk-reload';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { provideTranslateLoader, provideTranslateService } from '@ngx-translate/core';
 import { routes } from './app.routes';
@@ -25,7 +31,12 @@ import { registerStarIcon } from './shared/star-icon/star-icon';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withComponentInputBinding()),
+    // Стара вкладка після випуску: частина сайту зникла з сервера → повне завантаження адреси.
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      withNavigationErrorHandler(reloadOnChunkError),
+    ),
     { provide: TitleStrategy, useExisting: TranslatedTitleStrategy },
     // Бекенд ставить куку nri_csrf на будь-який GET; Angular дублює її в заголовок
     // для всіх не-GET запитів на той самий origin.
