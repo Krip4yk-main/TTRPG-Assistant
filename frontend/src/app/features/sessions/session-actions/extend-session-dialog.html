@@ -15,12 +15,11 @@
           }
         </mat-select>
       </mat-form-field>
-      <p class="ends" aria-live="polite">
-        <span>{{ 'sessions.extend.endsAt' | translate: { time: endsAt() } }}</span>
-        @if (autoAt(); as auto) {
-          <span class="nri-muted">{{ 'sessions.extend.autoAt' | translate: { time: auto } }}</span>
-        }
-      </p>
+      @if (autoAt(); as auto) {
+        <p class="ends" aria-live="polite">
+          {{ 'sessions.extend.autoAt' | translate: { time: auto } }}
+        </p>
+      }
     }
     <div aria-live="assertive">
       @if (error(); as key) {

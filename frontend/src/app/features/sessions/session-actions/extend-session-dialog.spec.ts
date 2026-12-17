@@ -63,6 +63,7 @@ describe('ExtendSessionDialog', () => {
     expect(dialog.options[0]).toBe(30);
     expect(dialog.options.at(-1)).toBe(450);
     expect(el.querySelector('.ends')!.textContent).toContain('sessions.extend.autoAt');
+    expect(el.textContent).not.toContain('sessions.extend.endsAt');
     el.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
     const req = http.expectOne('/api/sessions/5/extend');
     expect(req.request.body).toEqual({ minutes: 30 });
@@ -75,5 +76,10 @@ describe('ExtendSessionDialog', () => {
     const { el } = await create({ ...session, durationMinutes: 720, autoFinishAt: undefined });
     expect(el.textContent).toContain('sessions.extend.max');
     expect(el.querySelector('button[type="submit"]')).toBeNull();
+  });
+
+  it('without automation shows no auto-finish line', async () => {
+    const { el } = await create({ ...session, autoFinishAt: undefined });
+    expect(el.querySelector('.ends')).toBeNull();
   });
 });

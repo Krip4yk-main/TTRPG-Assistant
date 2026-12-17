@@ -25,7 +25,7 @@ const STEP = 30;
 
 /**
  * «Продовжити сесію», що йде (лише майстер): на 30 хв, 1 год, 1,5 год… — разом не довше 12 год.
- * Показує новий кінець і, якщо діє автоматика, новий час автозавершення. Закривається з
+ * Якщо діє автоматика, показує новий час автозавершення сесії. Закривається з
  * оновленою `SessionDto`.
  */
 @Component({
@@ -63,21 +63,12 @@ export class ExtendSessionDialog {
     return formatHours(m);
   }
 
-  private at(extra: number, auto: boolean): string {
-    const s = this.data.session;
-    const iso = auto
-      ? autoFinishTime(s.startsAt, s.durationMinutes + extra).toISOString()
-      : new Date(Date.parse(s.startsAt) + (s.durationMinutes + extra) * 60_000).toISOString();
-    return momentAfter(iso, s.startsAt, this.data.viewerTimezone);
-  }
-
-  protected endsAt(): string {
-    return this.at(this.picked(), false);
-  }
-
   /** Новий час автозавершення; `null` — автоматика цієї сесії не веде. */
   protected autoAt(): string | null {
-    return this.data.session.autoFinishAt ? this.at(this.picked(), true) : null;
+    const s = this.data.session;
+    if (!s.autoFinishAt) return null;
+    const iso = autoFinishTime(s.startsAt, s.durationMinutes + this.picked()).toISOString();
+    return momentAfter(iso, s.startsAt, this.data.viewerTimezone);
   }
 
   protected async submit(): Promise<void> {
