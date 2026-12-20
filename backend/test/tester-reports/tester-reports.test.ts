@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { TESTER_REPORTS_PER_HOUR } from '@nri/shared';
+import { FEEDBACK_PER_HOUR, TESTER_REPORTS_PER_HOUR } from '@nri/shared';
 import { createApp } from '../../src/app.js';
 import { enqueueTelegram } from '../../src/notifications/telegram-outbox.js';
 import {
@@ -61,20 +61,21 @@ describe.each(['local', 'prod'] as const)('feedback outside dev (DEPLOY_ENV=%s)'
     expect(await db.select().from(testerReports)).toHaveLength(0);
   });
 
-  it('user: 2 per day, the 3rd → 429 RATE_LIMITED; another user is not affected', async () => {
+  it('user: 100 per hour, the 101st → 429 RATE_LIMITED; another user is not affected', async () => {
     const u = await user('Гравець');
     const other = await user('Інший');
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < FEEDBACK_PER_HOUR; i++) {
       expect((await h.call('post', '/api/tester-reports', u.cookie, body())).status).toBe(201);
     }
     const res = await h.call('post', '/api/tester-reports', u.cookie, body());
+    expect(FEEDBACK_PER_HOUR).toBe(100);
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('RATE_LIMITED');
     expect((await h.call('post', '/api/tester-reports', other.cookie, body())).status).toBe(201);
     const rows = await db.select().from(testerReports);
-    expect(rows).toHaveLength(3);
-    expect(rows.filter((r) => r.reporterId === u.id)).toHaveLength(2);
-  });
+    expect(rows).toHaveLength(FEEDBACK_PER_HOUR + 1);
+    expect(rows.filter((r) => r.reporterId === u.id)).toHaveLength(FEEDBACK_PER_HOUR);
+  }, 30_000);
 
   it('admin list is available (owner sees the feedback); guest → 401', async () => {
     const owner = await user('Власник', 'owner');

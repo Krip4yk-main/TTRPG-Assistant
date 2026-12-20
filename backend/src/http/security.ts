@@ -3,11 +3,7 @@ import type { Request, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
 import type { Redis } from 'ioredis';
-import {
-  DICE_ROLLS_PER_MINUTE,
-  TESTER_REPORTS_PER_DAY,
-  TESTER_REPORTS_PER_HOUR,
-} from '@nri/shared';
+import { DICE_ROLLS_PER_MINUTE, FEEDBACK_PER_HOUR, TESTER_REPORTS_PER_HOUR } from '@nri/shared';
 import type { Env } from '../config/env.js';
 import { HEALTH_AUTH_FAIL_MAX, HEALTH_AUTH_FAIL_WINDOW_SEC } from '../health/auth.js';
 import { oauthNavErrorUrl } from '../auth/oauth-nav.js';
@@ -215,14 +211,14 @@ export function rateLimiters(env: Env, redis: Redis) {
     /** Звіти на dev: ≤ 10 на годину з однієї IP (гості теж надсилають). */
     testerReport: limiter(redis, 'tester', 3600, TESTER_REPORTS_PER_HOUR),
     /**
-     * Відгуки поза dev (prod і local): ≤ 2 на добу на користувача. Монтується після сесії;
+     * Відгуки поза dev (prod і local): ≤ 100 на годину на користувача. Монтується після сесії;
      * без сесії — пропуск (такий запит відхилить `requireAuth` з 401).
      */
     feedback: limiter(
       redis,
-      'feedback',
-      24 * 3600,
-      TESTER_REPORTS_PER_DAY,
+      'feedback-h',
+      3600,
+      FEEDBACK_PER_HOUR,
       (req) => !req.user,
       (req) => `u:${req.user!.userId}`,
     ),

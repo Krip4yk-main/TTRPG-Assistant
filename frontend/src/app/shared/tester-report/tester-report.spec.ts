@@ -218,7 +218,7 @@ describe('TesterReport', () => {
       .flush({ error: { code: 'RATE_LIMITED' } }, { status: 429, statusText: 'Too Many' });
     await settle(fixture);
     expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
-      'Можна надіслати 2 відгуки на добу.',
+      'Можна надіслати 100 відгуків на годину. Спробуйте пізніше.',
     );
   });
 

@@ -38,7 +38,7 @@ import { TesterReportsApi } from '../../core/tester-reports/tester-reports.api';
 export interface TesterReportDialogData {
   context: TesterReportContext;
   publicId: string | null;
-  /** Поза dev: нейтральні тексти («Відгук») і повідомлення про ліміт 2 на добу. */
+  /** Поза dev: нейтральні тексти («Відгук») і повідомлення про ліміт 100 на годину. */
   feedback: boolean;
 }
 

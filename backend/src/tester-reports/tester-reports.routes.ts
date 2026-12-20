@@ -13,7 +13,7 @@ import {
 /**
  * Монтується на `/api/tester-reports` у всіх середовищах: подання відгуку. На dev гості теж
  * можуть (ліміт — `rateLimiters().testerReport`, з IP); поза dev (prod, local) — лише авторизовані
- * (гість → 401), ліміт `rateLimiters().feedback` — 2 на добу на користувача.
+ * (гість → 401), ліміт `rateLimiters().feedback` — 100 на годину на користувача.
  */
 export function testerReportsRouter(deps: AppDeps): Router {
   const router = Router();
