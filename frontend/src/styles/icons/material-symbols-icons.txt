@@ -39,6 +39,7 @@ close
 code
 comment
 commit
+conditions
 contacts
 content_copy
 contrast
@@ -67,6 +68,7 @@ event_available
 event_busy
 event_note
 event_repeat
+event_seat
 expand
 expand_less
 expand_more
@@ -89,6 +91,7 @@ group_work
 groups
 handshake
 help
+hide
 hide_source
 highlight
 history
@@ -100,6 +103,7 @@ https
 image
 info
 input
+inventory_2
 iso
 keep
 keep_off
@@ -159,6 +163,7 @@ play_arrow
 poll
 pool
 preview
+print
 priority_high
 privacy
 psychology
@@ -170,6 +175,7 @@ rate_review
 record_voice_over
 refresh
 remove
+repeat
 replay
 reply
 report
@@ -192,6 +198,8 @@ settings
 share
 shield
 shield_person
+shop
+shopping_bag
 smart_toy
 sort
 source
@@ -203,6 +211,7 @@ steps
 stop
 stop_circle
 storage
+storefront
 support
 swap_horiz
 sync
@@ -222,6 +231,7 @@ tune
 unpublished
 upcoming
 update
+verified
 visibility
 visibility_off
 warning
