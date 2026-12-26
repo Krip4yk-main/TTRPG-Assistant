@@ -176,7 +176,21 @@ form {
 .mine-swatch {
   display: inline-grid;
   place-items: center;
-  font-size: 0.75rem;
+  box-sizing: border-box;
+}
+
+// Галочка — іконка, а не символ шрифту: символ ✓ у шрифті з засічками стоїть криво й вилазить за рамку.
+.tick {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.mine-swatch .tick {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
 }
 
 .legend {

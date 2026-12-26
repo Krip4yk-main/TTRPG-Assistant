@@ -112,7 +112,7 @@
                       (click)="click($event, c)"
                     >
                       @if (c.mine) {
-                        <span aria-hidden="true">✓</span>
+                        <mat-icon class="tick" aria-hidden="true">check</mat-icon>
                       }
                       @if (c.count) {
                         {{ c.count }}
@@ -126,7 +126,8 @@
         </table>
       </div>
       <p class="legend nri-muted small">
-        <span class="swatch mine-swatch" aria-hidden="true">✓</span
+        <span class="swatch mine-swatch" aria-hidden="true"
+          ><mat-icon class="tick">check</mat-icon></span
         >{{ 'timePoll.legendMine' | translate }}
         <span class="swatch" data-level="4" aria-hidden="true"></span
         >{{ 'timePoll.legendAll' | translate }}

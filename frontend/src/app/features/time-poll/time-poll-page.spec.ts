@@ -75,6 +75,25 @@ describe('TimePollPage', () => {
     expect(el.querySelector('.save-group')).toBeNull();
   });
 
+  it('дотик на телефоні позначає годину, навіть коли Safari каже, що click — «mouse»', async () => {
+    const { cells, fixture } = await open(poll());
+    const pointer = (type: string, pointerType: string) => {
+      const e = new MouseEvent(type, { bubbles: true, button: 0, detail: 1 });
+      Object.defineProperty(e, 'pointerType', { value: pointerType });
+      return e;
+    };
+    // Дотик (iPhone): pointerdown — touch, а click — «mouse» з detail 1.
+    cells()[0]!.dispatchEvent(pointer('pointerdown', 'touch'));
+    cells()[0]!.dispatchEvent(pointer('click', 'mouse'));
+    fixture.detectChanges();
+    expect(cells()[0]!.getAttribute('aria-pressed')).toBe('true');
+    // Миша: позначає pointerdown, click не перемикає вдруге.
+    cells()[1]!.dispatchEvent(pointer('pointerdown', 'mouse'));
+    cells()[1]!.dispatchEvent(pointer('click', 'mouse'));
+    fixture.detectChanges();
+    expect(cells()[1]!.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('своя відповідь: позначити, назватися, зберегти; ключ лишається в браузері', async () => {
     const { el, http, cells, fixture } = await open(poll());
     cells()[1]!.click();

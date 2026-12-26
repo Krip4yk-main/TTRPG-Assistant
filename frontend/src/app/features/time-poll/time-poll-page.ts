@@ -95,6 +95,8 @@ export class TimePollPage {
   protected readonly error = signal<string | null>(null);
   protected readonly copied = signal(false);
   private drag: { add: boolean } | null = null;
+  /** Тип останнього pointerdown на клітинці — щоб відрізнити мишу від дотику в click. */
+  private lastDownType = '';
 
   protected readonly link = computed(() => `${location.origin}/time/${this.token()}`);
   protected readonly telegramShare = computed(
@@ -243,6 +245,7 @@ export class TimePollPage {
 
   /** Миша: протягнути по клітинках. Дотик — лише натискання (щоб сітка гортання не ламала). */
   protected dragStart(e: PointerEvent, cell: Cell): void {
+    this.lastDownType = e.pointerType;
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
     e.preventDefault();
     this.drag = { add: !cell.mine };
@@ -267,7 +270,8 @@ export class TimePollPage {
 
   protected click(e: MouseEvent, cell: Cell): void {
     // Мишу вже обробив `dragStart`; клавіатура (detail 0) і дотик — тут.
-    if ((e as PointerEvent).pointerType === 'mouse' && e.detail > 0) return;
+    // Тип беремо з pointerdown: Safari на iPhone позначає click від дотику як «mouse».
+    if (e.detail > 0 && this.lastDownType === 'mouse') return;
     this.toggle(cell);
   }
 
