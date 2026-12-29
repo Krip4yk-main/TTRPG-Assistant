@@ -2,6 +2,9 @@
 <form novalidate (submit)="$event.preventDefault(); submit()">
   <mat-dialog-content class="content">
     <p class="nri-muted">{{ 'scheduling.create.intro' | translate }}</p>
+    @if (data.noPlayers && error() !== 'scheduling.create.noPlayers') {
+      <p class="nri-notice no-players">{{ 'scheduling.create.noPlayers' | translate }}</p>
+    }
 
     @if (!kindLocked) {
       <mat-button-toggle-group

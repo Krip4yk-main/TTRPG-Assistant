@@ -44,7 +44,8 @@ import { openPinTime } from '../pin-time-dialog/open-pin-time';
 import { SessionsApi } from '../../../core/sessions/sessions.api';
 
 /** Гра для панелі: правило розкладу (для «Застосувати як розклад») і стан. */
-export type PollsPanelGame = ScheduleRuleDialogData['game'] & Pick<GameDto, 'status'>;
+export type PollsPanelGame = ScheduleRuleDialogData['game'] &
+  Pick<GameDto, 'status' | 'freeSlots' | 'maxPlayers'>;
 
 /** Що панель уміє для сторінки гри (без посилання на клас — панель вантажиться відкладено). */
 export interface PollsPanelHandle {
@@ -277,6 +278,7 @@ export class PollsPanel implements PollsPanelHandle {
           timezone: g.timezone,
           viewerTimezone: this.viewerZone(),
           prefill,
+          noPlayers: g.freeSlots >= g.maxPlayers,
         },
       },
     );

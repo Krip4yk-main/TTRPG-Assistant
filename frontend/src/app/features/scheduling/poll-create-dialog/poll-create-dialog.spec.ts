@@ -123,6 +123,37 @@ describe('PollCreateDialog', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['NO_MEMBERS', 'scheduling.create.noPlayers'],
+    ['DEADLINE_RANGE', 'scheduling.create.deadlineRange'],
+    ['SESSION_NOT_IN_GAME', 'scheduling.create.targetGone'],
+    ['SOMETHING_ELSE', 'errors.VALIDATION'],
+  ])('a refusal says what is wrong: %s', async (reason, text) => {
+    await open({
+      noPlayers: reason === 'NO_MEMBERS',
+      prefill: {
+        pollKind: 'regular',
+        options: [
+          { weekday: 4, startMin: 1140, startsAt: '2030-03-08T17:00:00.000Z' },
+          { weekday: 5, startMin: 1140, startsAt: '2030-03-09T17:00:00.000Z' },
+        ],
+      },
+    });
+    // Без гравців — попередження ще до надсилання.
+    expect(!!el.querySelector('.no-players')).toBe(reason === 'NO_MEMBERS');
+    await submit();
+    http
+      .expectOne('/api/games/7/polls')
+      .flush(
+        { error: { code: 'VALIDATION', details: { reason } } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await settle();
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain(text);
+    expect(el.querySelector('.no-players')).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('one-off options must start after the deadline (checked before the request)', async () => {
     await open({ kind: 'oneshot' });
     const soon = new Date(Date.now() + 30 * 3_600_000).toISOString().slice(0, 10);

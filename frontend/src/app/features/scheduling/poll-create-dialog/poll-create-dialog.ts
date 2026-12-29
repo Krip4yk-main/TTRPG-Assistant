@@ -17,7 +17,7 @@ import {
   type Weekday,
 } from '@nri/shared';
 import { firstValueFrom } from 'rxjs';
-import { toApiError } from '../../../core/api/api-error';
+import { toApiError, type ApiError } from '../../../core/api/api-error';
 import {
   differentZones,
   formatDateTime,
@@ -38,7 +38,21 @@ export interface PollCreateDialogData {
   viewerTimezone: string;
   /** Варіанти з підбору спільного часу. */
   prefill?: { pollKind: PollKind; options: PollOptionPrefill[] };
+  /** За даними сторінки в грі ще немає гравців — попереджаємо одразу (вирішує сервер). */
+  noPlayers?: boolean;
 }
+
+/** Відмови `VALIDATION`, які майстер може виправити: `details.reason` → текст. */
+const REASON_KEYS: Partial<Record<string, string>> = {
+  NO_MEMBERS: 'scheduling.create.noPlayers',
+  DEADLINE_RANGE: 'scheduling.create.deadlineRange',
+  SESSION_NOT_IN_GAME: 'scheduling.create.targetGone',
+};
+
+const reasonKey = (err: ApiError): string | undefined => {
+  const reason = (err.details as { reason?: unknown } | undefined)?.reason;
+  return typeof reason === 'string' ? REASON_KEYS[reason] : undefined;
+};
 
 /** Варіант у формі: `startsAt` — момент для показу (для регулярного — найближча сесія). */
 interface OptionDraft {
@@ -227,9 +241,12 @@ export class PollCreateDialog {
     try {
       this.ref.close(await firstValueFrom(this.api.createPoll(this.data.gameId, input)));
     } catch (err) {
-      const { code } = toApiError(err);
+      const apiError = toApiError(err);
+      const { code } = apiError;
       if (code === 'GAME_IN_PAST') this.error.set('scheduling.finder.past');
-      else if (code !== 'UNAUTHENTICATED') this.error.set(`errors.${code}`);
+      else if (code !== 'UNAUTHENTICATED') {
+        this.error.set(reasonKey(apiError) ?? `errors.${code}`);
+      }
       this.submitting.set(false);
     }
   }

@@ -19,6 +19,8 @@ const game: PollsPanelGame = {
   id: 7,
   kind: 'campaign',
   status: 'started',
+  freeSlots: 2,
+  maxPlayers: 5,
   timezone: 'Europe/Kyiv',
   startsAt: '2030-03-01T17:00:00.000Z',
   nextSessionAt: '2030-03-07T17:00:00.000Z',
