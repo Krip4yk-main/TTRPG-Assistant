@@ -433,6 +433,38 @@ describe('POST /api/sessions/:id/reschedule', () => {
   });
 });
 
+describe('reschedule to the same time', () => {
+  it('nothing changed → 409, answers and events untouched; a new duration is allowed', async () => {
+    const { gm, gameId } = await weekly();
+    const p = await userWithAge(25);
+    await join(gm, gameId, p);
+    const [s] = await rows(gameId);
+    const url = `/api/sessions/${s!.id}/reschedule`;
+    const startsAt = s!.startsAt.toISOString();
+    const rsvp = await call('put', `/api/sessions/${s!.id}/rsvp`, p.cookie, { status: 'going' });
+    expect(rsvp.status).toBe(200);
+    for (const body of [
+      { startsAt },
+      { startsAt, durationMinutes: s!.durationMinutes, startWindowMinutes: null },
+    ]) {
+      const r = await call('post', url, gm.cookie, body);
+      expect(r.status).toBe(409);
+      expect(r.body.error.code).toBe('SESSION_NOT_MOVED');
+    }
+    const [after] = await rows(gameId);
+    expect(after).toMatchObject({ rescheduled: false, startsAt: s!.startsAt });
+    expect(await eventsOf('session.rescheduled')).toHaveLength(0);
+    expect(
+      await db.select().from(sessionRsvp).where(eq(sessionRsvp.sessionId, s!.id)),
+    ).toHaveLength(1);
+    const longer = await call('post', url, gm.cookie, {
+      startsAt,
+      durationMinutes: s!.durationMinutes + 60,
+    });
+    expect(longer.status).toBe(200);
+  });
+});
+
 describe('POST /api/sessions/:id/cancel', () => {
   it('cancels with a reason; second cancel → 409; event', async () => {
     const { gm, gameId } = await weekly();

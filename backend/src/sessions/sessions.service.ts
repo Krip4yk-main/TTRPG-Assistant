@@ -447,12 +447,17 @@ async function afterGmSessionChange(
  * Ваншот має одну сесію, тож дата гри — це дата цієї сесії: під блокуванням гри (FOR UPDATE)
  * перенесення змінює і `games.starts_at` (тривалість, вікно), і слот сесії `rule_starts_at`.
  * Інакше пошук бачив би стару дату, а зміна тривалості повертала б на неї сесію.
+ *
+ * Той самий час без зміни вікна й тривалості — 409 `SESSION_NOT_MOVED`: інакше відповіді учасників
+ * зникали б, а сповіщення казало б про перенесення, якого немає. `allowSame` — для застосування
+ * голосування: перемогти може й теперішній час, а повтор після збою має пройти.
  */
 export async function rescheduleSession(
   deps: AppDeps,
   userId: number,
   sessionId: number,
   body: unknown,
+  opts: { allowSame?: boolean } = {},
 ): Promise<SessionDto> {
   const input = rescheduleSessionInputSchema.parse(body);
   const g = await loadForGm(deps, userId, sessionId, true);
@@ -504,6 +509,15 @@ export async function rescheduleSession(
           ? input.startWindowMinutes
           : session.startWindowMinutes,
     };
+    if (
+      !opts.allowSame &&
+      !reviving &&
+      +next.startsAt === +session.startsAt &&
+      next.durationMinutes === session.durationMinutes &&
+      next.startWindowMinutes === session.startWindowMinutes
+    ) {
+      throw new AppError(409, 'SESSION_NOT_MOVED');
+    }
     await tx
       .update(gameSessions)
       .set({

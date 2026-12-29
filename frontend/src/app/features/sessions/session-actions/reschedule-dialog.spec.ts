@@ -68,6 +68,7 @@ describe('RescheduleDialog', () => {
 
   const form = () => fixture.componentInstance['form'];
   const submit = async () => {
+    await settle(); // кнопка стає доступною після зміни значень
     el.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
     await settle();
   };
@@ -113,6 +114,30 @@ describe('RescheduleDialog', () => {
     http.expectOne('/api/games/3/sessions').flush(session);
     await settle();
     expect(close).toHaveBeenCalledWith(session);
+  });
+
+  it('the same day and time cannot be submitted; any change enables the button', async () => {
+    const button = el.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(button.disabled).toBe(true);
+    expect(el.querySelector('.unchanged')).not.toBeNull();
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await settle();
+    http.expectNone('/api/sessions/41/reschedule');
+    for (const patch of [
+      { time: '20:00' },
+      { date: new Date(2027, 2, 9) },
+      { durationMinutes: 240 },
+      { startWindowMinutes: 60 },
+    ]) {
+      const before = form().getRawValue();
+      form().patchValue(patch);
+      await settle();
+      expect(button.disabled).toBe(false);
+      expect(el.querySelector('.unchanged')).toBeNull();
+      form().patchValue(before);
+      await settle();
+      expect(button.disabled).toBe(true);
+    }
   });
 
   it('converts the local game time to UTC (whole minute) and sends it', async () => {
@@ -226,6 +251,7 @@ describe('RescheduleDialog', () => {
     });
 
     it('a past moment outside the window or keeping the window is rejected', async () => {
+      form().patchValue({ time: '14:30' });
       await submit();
       http.expectNone('/api/sessions/41/reschedule');
       expect(el.textContent).toContain('sessions.reschedule.past');

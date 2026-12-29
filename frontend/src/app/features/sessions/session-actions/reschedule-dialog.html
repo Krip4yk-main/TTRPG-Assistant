@@ -55,6 +55,9 @@
         {{ 'sessions.viewerPreview' | translate: { when: p } }}
       </p>
     }
+    @if (unchanged()) {
+      <p class="nri-muted unchanged">{{ 'sessions.reschedule.unchanged' | translate }}</p>
+    }
     <div aria-live="assertive">
       @if (error(); as key) {
         <p class="nri-alert" role="alert">{{ key | translate }}</p>
@@ -65,7 +68,7 @@
     <button mat-stroked-button type="button" (click)="cancel()">
       {{ 'common.cancel' | translate }}
     </button>
-    <button mat-flat-button type="submit" [disabled]="submitting()">
+    <button mat-flat-button type="submit" [disabled]="submitting() || unchanged()">
       {{ texts + '.submit' | translate }}
     </button>
   </mat-dialog-actions>

@@ -169,12 +169,17 @@
                                   <mat-option [value]="s.id">{{ sessionLabel(s) }}</mat-option>
                                 }
                               </mat-select>
+                              @if (sameTime(c)) {
+                                <p class="nri-muted same-time">
+                                  {{ 'scheduling.finder.sameTime' | translate }}
+                                </p>
+                              }
                               <div class="candidate-actions">
                                 <button
                                   mat-flat-button
                                   type="button"
                                   class="confirm-move"
-                                  [disabled]="busy()"
+                                  [disabled]="busy() || sameTime(c)"
                                   (click)="move(c)"
                                 >
                                   {{ 'scheduling.finder.moveConfirm' | translate }}

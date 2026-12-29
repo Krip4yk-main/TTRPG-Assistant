@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   Injector,
@@ -124,6 +125,18 @@ export class RescheduleDialog {
   /** Знімок значень форми (контроли не сигнали) — для підписів «до» вікна. */
   protected readonly value = signal(this.form.getRawValue());
 
+  /** Перенесення, у якому нічого не змінено: переносити нікуди, кнопка недоступна. */
+  protected readonly unchanged = computed(() => {
+    const v = this.value();
+    return (
+      !!this.data.session &&
+      v.date?.getTime() === this.initial.date?.getTime() &&
+      v.time === this.initial.time &&
+      v.durationMinutes === this.initial.durationMinutes &&
+      v.startWindowMinutes === this.initial.window
+    );
+  });
+
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly pastKey = 'sessions.reschedule.past';
@@ -148,7 +161,7 @@ export class RescheduleDialog {
   }
 
   protected async submit(): Promise<void> {
-    if (this.submitting()) return;
+    if (this.submitting() || this.unchanged()) return;
     this.error.set(null);
     const v = this.form.getRawValue();
     // Дата раніше за мінімум datepicker-а — це «минуле», а не «порожнє поле».

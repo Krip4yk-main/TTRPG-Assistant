@@ -701,10 +701,13 @@ async function runPlan(
       return null;
     }
     case 'reschedule':
-      await rescheduleSession(deps, userId, plan.sessionId, {
-        startsAt: plan.startsAt,
-        startWindowMinutes: null,
-      });
+      await rescheduleSession(
+        deps,
+        userId,
+        plan.sessionId,
+        { startsAt: plan.startsAt, startWindowMinutes: null },
+        { allowSame: true },
+      );
       return plan.sessionId;
     case 'oneshot': {
       // Ваншот: його єдина запланована сесія (матеріалізуємо, якщо ще немає); якщо її скасовано —
@@ -724,10 +727,13 @@ async function runPlan(
         open.find((x) => x.status === 'scheduled') ??
         open.filter((x) => x.status === 'cancelled').at(-1);
       if (!s) throw new AppError(409, 'SESSION_INVALID_STATE');
-      await rescheduleSession(deps, userId, s.id, {
-        startsAt: plan.startsAt,
-        startWindowMinutes: null,
-      });
+      await rescheduleSession(
+        deps,
+        userId,
+        s.id,
+        { startsAt: plan.startsAt, startWindowMinutes: null },
+        { allowSame: true },
+      );
       return s.id;
     }
     case 'new_session':

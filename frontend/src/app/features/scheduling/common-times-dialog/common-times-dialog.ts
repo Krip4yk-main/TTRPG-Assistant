@@ -236,13 +236,21 @@ export class CommonTimesDialog {
     return formatSlot(s.startsAt, this.tz);
   }
 
+  /** Обрана сесія вже стоїть на цьому часі: переносити нікуди. */
+  protected sameTime(c: OneOffCandidateDto): boolean {
+    const s = this.sessions()?.find((x) => x.id === this.targetId());
+    return (
+      !!s && s.startWindowMinutes === null && Date.parse(s.startsAt) === Date.parse(c.startsAt)
+    );
+  }
+
   protected setTarget(value: number): void {
     this.targetId.set(value || null);
   }
 
   protected async move(c: OneOffCandidateDto): Promise<void> {
     const id = this.targetId();
-    if (id === null || this.busy()) return;
+    if (id === null || this.busy() || this.sameTime(c)) return;
     this.busy.set(true);
     this.error.set(null);
     try {

@@ -174,7 +174,7 @@ describe('CommonTimesDialog', () => {
       .expectOne('/api/games/7/sessions')
       .flush([
         session({ id: 40, startsAt: '2020-01-01T10:00:00.000Z', status: 'done' }),
-        session({ id: 41 }),
+        session({ id: 41, startsAt: '2030-03-08T17:00:00.000Z' }),
         session({ id: 42, startsAt: '2030-03-14T17:00:00.000Z' }),
       ]);
     await settle();
@@ -191,6 +191,10 @@ describe('CommonTimesDialog', () => {
       'scheduling.finder.whichSession',
     );
     expect(await openOptions(select, settle)).toHaveLength(2);
+    // Перша сесія вже на цьому часі — переносити нікуди.
+    const confirm = () => el.querySelector<HTMLButtonElement>('button.confirm-move')!;
+    expect(confirm().disabled).toBe(true);
+    expect(el.querySelector('.same-time')).not.toBeNull();
     await pickIndex(select, 1, settle);
     el.querySelector<HTMLButtonElement>('button.confirm-move')!.click();
     const req = http.expectOne('/api/sessions/42/reschedule');

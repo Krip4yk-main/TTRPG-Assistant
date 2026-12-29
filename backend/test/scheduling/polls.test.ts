@@ -439,6 +439,14 @@ describe('polls: apply (GM, closed only, idempotent)', () => {
     expect(moved!.startsAt.toISOString()).toBe(re.options[1]!.startsAt);
     expect(moved!.rescheduled).toBe(true);
 
+    // Переміг час, на якому сесія вже стоїть: застосування не впирається в «той самий час».
+    const same = await createPoll(gm, gameId, oneOffBody({ sessionId: s!.id }));
+    await votes(a, same, ['no', 'yes']);
+    await votes(b, same, ['no', 'yes']);
+    const kept = await call('post', `/api/polls/${same.id}/apply`, gm.cookie);
+    expect(kept.status).toBe(200);
+    expect(kept.body.applied).toEqual({ kind: 'session', sessionId: s!.id });
+
     const extra = await createPoll(gm, gameId);
     await votes(a, extra, ['yes', 'no']);
     await votes(b, extra, ['yes', 'no']);
