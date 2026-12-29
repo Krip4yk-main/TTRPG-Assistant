@@ -1,9 +1,12 @@
-<h2 mat-dialog-title>{{ 'sessions.reschedule.title' | translate }}</h2>
+<h2 mat-dialog-title>{{ texts + '.title' | translate }}</h2>
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <mat-dialog-content class="content">
+    @if (data.session === null) {
+      <p class="nri-muted intro">{{ 'sessions.add.intro' | translate }}</p>
+    }
     <div class="row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'sessions.reschedule.date' | translate }}</mat-label>
+        <mat-label>{{ texts + '.date' | translate }}</mat-label>
         <input
           matInput
           class="date"
@@ -36,7 +39,7 @@
       </mat-form-field>
     </div>
     <nri-start-time-field
-      label="sessions.reschedule.time"
+      [label]="texts + '.time'"
       [time]="form.controls.time"
       [window]="form.controls.startWindowMinutes"
       [date]="value().date"
@@ -63,7 +66,7 @@
       {{ 'common.cancel' | translate }}
     </button>
     <button mat-flat-button type="submit" [disabled]="submitting()">
-      {{ 'sessions.reschedule.submit' | translate }}
+      {{ texts + '.submit' | translate }}
     </button>
   </mat-dialog-actions>
 </form>

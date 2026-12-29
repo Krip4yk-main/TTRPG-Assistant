@@ -389,6 +389,16 @@
                 <button
                   mat-stroked-button
                   type="button"
+                  class="no-next-add"
+                  [disabled]="busy()"
+                  (click)="addSession()"
+                >
+                  <mat-icon aria-hidden="true">event</mat-icon>
+                  {{ 'sessions.add.button' | translate }}
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
                   class="no-next-schedule"
                   [disabled]="busy()"
                   (click)="changeRule('schedule')"
@@ -660,6 +670,7 @@
               [oneshot]="g.kind === 'oneshot'"
               [finished]="g.status === 'finished'"
               [pastAddable]="pastAddable()"
+              [durationMinutes]="g.durationMinutes"
               (cancelGame)="cancelGame()"
               (changed)="membersChanged()"
               (mutated)="quiet(['sessions', 'details'])"

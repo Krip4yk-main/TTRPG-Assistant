@@ -16,8 +16,14 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
-import { localDate, windowEnd, type RescheduleSessionInput, type SessionDto } from '@nri/shared';
-import { firstValueFrom } from 'rxjs';
+import {
+  localDate,
+  windowEnd,
+  type NewSessionInput,
+  type RescheduleSessionInput,
+  type SessionDto,
+} from '@nri/shared';
+import { firstValueFrom, type Observable } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import {
   differentZones,
@@ -33,12 +39,20 @@ import { StartTimeField } from '../start-time-field/start-time-field';
 import { formatHours } from '../../../core/i18n/duration';
 import { SelectSearch } from '../../../shared/forms/select-search/select-search';
 
-export interface RescheduleDialogData {
-  session: SessionDto;
+export type RescheduleDialogData = DialogZones &
+  (
+    | { session: SessionDto }
+    /** Нова сесія гри; `time` («19:00» у поясі гри) і тривалість — підказка з розкладу. */
+    | { session: null; gameId: number; durationMinutes: number; time: string }
+  );
+
+interface DialogZones {
   /** Пояс гри: у ньому вводяться дата й час. */
   timezone: string;
   /** Пояс глядача — для підказки, якщо відрізняється. */
   viewerTimezone: string;
+  /** Перед запитом: власний пінг не має піднімати банер «Є оновлення». */
+  beforeRequest?: () => void;
 }
 
 /**
@@ -47,6 +61,8 @@ export interface RescheduleDialogData {
  * час відхиляється біля поля без запиту — крім уточнення (вікно → точний час) у межах
  * поточного вікна, що вже почалось: тоді можна вказати й минулий момент, коли сесія
  * фактично почалась. Закривається з оновленою `SessionDto`.
+ *
+ * Без сесії (`session: null`) — «Нова сесія»: ті самі поля, створює майбутню сесію поза розкладом.
  */
 @Component({
   selector: 'nri-reschedule-dialog',
@@ -74,6 +90,8 @@ export class RescheduleDialog {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
+  /** Гілка текстів: нова сесія чи перенесення. */
+  protected readonly texts = this.data.session ? 'sessions.reschedule' : 'sessions.add';
   protected readonly durations = SESSION_DURATIONS;
   /**
    * Мінімум datepicker-а — сьогодні в поясі гри; для сесії з вікном — не пізніше дня початку
@@ -82,15 +100,26 @@ export class RescheduleDialog {
   protected readonly minDate = fromIsoDate(this.minIsoDate());
   protected readonly zoneDiffers = differentZones(this.data.timezone, this.data.viewerTimezone);
 
-  private readonly initial = utcToZonedInput(this.data.session.startsAt, this.data.timezone);
+  private readonly initial = this.data.session
+    ? {
+        ...utcToZonedInput(this.data.session.startsAt, this.data.timezone),
+        durationMinutes: this.data.session.durationMinutes,
+        window: this.data.session.startWindowMinutes,
+      }
+    : {
+        date: null,
+        time: this.data.time,
+        durationMinutes: this.data.durationMinutes,
+        window: null,
+      };
   protected readonly form = new FormGroup({
     date: new FormControl<Date | null>(this.initial.date, { validators: [Validators.required] }),
     time: new FormControl(this.initial.time, {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    durationMinutes: new FormControl(this.data.session.durationMinutes, { nonNullable: true }),
-    startWindowMinutes: new FormControl<number | null>(this.data.session.startWindowMinutes),
+    durationMinutes: new FormControl(this.initial.durationMinutes, { nonNullable: true }),
+    startWindowMinutes: new FormControl<number | null>(this.initial.window),
   });
   /** Знімок значень форми (контроли не сигнали) — для підписів «до» вікна. */
   protected readonly value = signal(this.form.getRawValue());
@@ -140,16 +169,10 @@ export class RescheduleDialog {
       this.markPast();
       return;
     }
-    const input: RescheduleSessionInput = { startsAt };
-    if (v.durationMinutes !== this.data.session.durationMinutes) {
-      input.durationMinutes = v.durationMinutes;
-    }
-    if (v.startWindowMinutes !== this.data.session.startWindowMinutes) {
-      input.startWindowMinutes = v.startWindowMinutes;
-    }
     this.submitting.set(true);
+    this.data.beforeRequest?.();
     try {
-      this.ref.close(await firstValueFrom(this.api.reschedule(this.data.session.id, input)));
+      this.ref.close(await firstValueFrom(this.send(startsAt, v)));
     } catch (err) {
       const { code } = toApiError(err);
       if (code === 'GAME_IN_PAST') {
@@ -161,10 +184,34 @@ export class RescheduleDialog {
     }
   }
 
+  private send(
+    startsAt: string,
+    v: { durationMinutes: number; startWindowMinutes: number | null },
+  ): Observable<SessionDto> {
+    const { data } = this;
+    if (!data.session) {
+      const input: NewSessionInput = {
+        startsAt,
+        durationMinutes: v.durationMinutes,
+        startWindowMinutes: v.startWindowMinutes,
+      };
+      return this.api.add(data.gameId, input);
+    }
+    const input: RescheduleSessionInput = { startsAt };
+    if (v.durationMinutes !== data.session.durationMinutes) {
+      input.durationMinutes = v.durationMinutes;
+    }
+    if (v.startWindowMinutes !== data.session.startWindowMinutes) {
+      input.startWindowMinutes = v.startWindowMinutes;
+    }
+    return this.api.reschedule(data.session.id, input);
+  }
+
   private minIsoDate(): string {
+    const { session } = this.data;
     const today = localDate(new Date(), this.data.timezone);
-    if (this.data.session.startWindowMinutes === null) return today;
-    const windowDay = localDate(new Date(this.data.session.startsAt), this.data.timezone);
+    if (!session || session.startWindowMinutes === null) return today;
+    const windowDay = localDate(new Date(session.startsAt), this.data.timezone);
     return windowDay < today ? windowDay : today;
   }
 
@@ -174,7 +221,7 @@ export class RescheduleDialog {
    */
   private pinsInsideWindow(startsAt: string, window: number | null): boolean {
     const s = this.data.session;
-    if (window !== null || s.startWindowMinutes === null) return false;
+    if (!s || window !== null || s.startWindowMinutes === null) return false;
     const t = Date.parse(startsAt);
     const start = new Date(s.startsAt);
     return t >= start.getTime() && t <= windowEnd(start, s.startWindowMinutes).getTime();

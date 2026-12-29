@@ -7,6 +7,7 @@ import {
   type ExtendSessionInput,
   type EarlierSessionsDto,
   type FinishSessionInput,
+  type NewSessionInput,
   type PastSessionInput,
   type RescheduleSessionInput,
   type RsvpStatus,
@@ -79,6 +80,11 @@ export class SessionsApi {
   /** Виправити проведену сесію: коли була, скільки тривала, хто був (лише майстер). */
   record(id: number, input: SessionRecordInput): Observable<SessionDto> {
     return this.http.put<SessionDto>(`/api/sessions/${id}/record`, input);
+  }
+
+  /** Додати майбутню сесію поза розкладом (майстер чи співмайстер модуля або кампанії). */
+  add(gameId: number, input: NewSessionInput): Observable<SessionDto> {
+    return this.http.post<SessionDto>(`/api/games/${gameId}/sessions`, input);
   }
 
   /** Додати минулу сесію, зіграну поза сайтом (лише майстер модуля чи кампанії). */

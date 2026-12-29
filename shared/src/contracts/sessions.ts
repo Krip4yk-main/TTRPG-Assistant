@@ -119,6 +119,18 @@ export const rescheduleSessionInputSchema = z
   .strict();
 export type RescheduleSessionInput = z.input<typeof rescheduleSessionInputSchema>;
 
+/** Скільки майбутніх сесій, доданих вручну, може мати одна гра водночас. */
+export const MANUAL_SESSIONS_MAX = 50;
+
+/**
+ * Тіло `POST /api/games/:id/sessions`: майбутня сесія модуля чи кампанії поза розкладом.
+ * `startWindowMinutes` — вікно початку від `startsAt`; без поля чи `null` — точний час.
+ */
+export const newSessionInputSchema = z
+  .object({ startsAt, durationMinutes, startWindowMinutes: startWindowMinutesSchema.optional() })
+  .strict();
+export type NewSessionInput = z.input<typeof newSessionInputSchema>;
+
 /** Найдовша сесія, хвилин (як у формі гри). */
 export const SESSION_DURATION_MAX = 720;
 

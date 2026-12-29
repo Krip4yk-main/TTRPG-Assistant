@@ -38,13 +38,12 @@ describe('RescheduleDialog', () => {
     fixture.detectChanges();
   };
 
-  async function create(s: SessionDto = session) {
+  async function create(s: SessionDto | null = session) {
     close = vi.fn();
-    const data: RescheduleDialogData = {
-      session: s,
-      timezone: 'America/New_York',
-      viewerTimezone: 'Europe/Kyiv',
-    };
+    const zones = { timezone: 'America/New_York', viewerTimezone: 'Europe/Kyiv' };
+    const data: RescheduleDialogData = s
+      ? { ...zones, session: s }
+      : { ...zones, session: null, gameId: 3, durationMinutes: 240, time: '19:00' };
     await TestBed.configureTestingModule({
       imports: [RescheduleDialog],
       providers: [
@@ -82,6 +81,38 @@ describe('RescheduleDialog', () => {
     expect(v.time).toBe('19:00');
     // Пояс показано лише в налаштуваннях акаунта.
     expect(el.textContent).not.toContain('America/New_York');
+  });
+
+  it('a new session: empty date is required, then it is created in the game', async () => {
+    TestBed.resetTestingModule();
+    await create(null);
+    expect(el.textContent).toContain('sessions.add.title');
+    expect(form().getRawValue()).toEqual({
+      date: null,
+      time: '19:00',
+      durationMinutes: 240,
+      startWindowMinutes: null,
+    });
+    await submit();
+    http.expectNone('/api/games/3/sessions');
+    form().patchValue({ date: new Date(2027, 2, 10) });
+    await submit();
+    const req = http.expectOne('/api/games/3/sessions');
+    expect(req.request.body).toEqual({
+      startsAt: '2027-03-11T00:00:00.000Z',
+      durationMinutes: 240,
+      startWindowMinutes: null,
+    });
+    req.flush(
+      { error: { code: 'SESSION_TIME_TAKEN', message: '' } },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    expect(el.textContent).toContain('errors.SESSION_TIME_TAKEN');
+    await submit();
+    http.expectOne('/api/games/3/sessions').flush(session);
+    await settle();
+    expect(close).toHaveBeenCalledWith(session);
   });
 
   it('converts the local game time to UTC (whole minute) and sends it', async () => {

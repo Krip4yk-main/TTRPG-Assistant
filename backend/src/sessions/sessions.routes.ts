@@ -4,6 +4,7 @@ import type { AppDeps } from '../app.js';
 import { requireActive, requireAuth } from '../auth/session.middleware.js';
 import { gameId as numericId } from '../games/games.routes.js';
 import {
+  addSession,
   cancelSession,
   extendSession,
   finishSession,
@@ -31,6 +32,11 @@ export function gameSessionsRouter(deps: AppDeps): Router {
     // Тіло — масив, як і раніше (закешований старий сайт); «є раніші» — у заголовку. Завжди явно:
     // за незмінного ETag (304) браузер лишив би заголовок попередньої відповіді.
     res.set(SESSIONS_EARLIER_HEADER, hasEarlier ? '1' : '0').json(items);
+  });
+  // Нова майбутня сесія поза розкладом (модуль чи кампанія; майстер або співмайстер).
+  router.post('/sessions', auth, requireActive, async (req, res) => {
+    const id = numericId((req.params as { id?: string }).id);
+    res.status(201).json(await addSession(deps, req.user!.userId, id, req.body));
   });
   router.get('/sessions/earlier', auth, requireActive, async (req, res) => {
     const id = numericId((req.params as { id?: string }).id);

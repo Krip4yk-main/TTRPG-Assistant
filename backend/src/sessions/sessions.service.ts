@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gt,
@@ -20,7 +21,11 @@ import {
   extendSessionInputSchema,
   earlierSessionsCursor,
   earlierSessionsQuerySchema,
+  expandOccurrences,
   finishSessionInputSchema,
+  isSeriesKind,
+  MANUAL_SESSIONS_MAX,
+  newSessionInputSchema,
   rescheduleSessionInputSchema,
   sessionSummaryInputSchema,
   summaryExcerpt,
@@ -562,7 +567,8 @@ export async function rescheduleSession(
  * Додаткова разова сесія кампейну (`origin='manual'`, без слоту правила) — застосування
  * разового голосування за час без цільової сесії (Plan 12). Лише майстер (перевіряє
  * викликач), гра набирає чи йде, час — ціла хвилина в майбутньому; тривалість — з гри;
- * `startWindowMinutes` — вікно початку (`null` — точний час).
+ * `startWindowMinutes` — вікно початку (`null` — точний час). `check` — додаткові умови в тій
+ * самій транзакції (гра заблокована `share`, з ним — `update`).
  * Подія `session.created` — учасникам сповіщення з RSVP-кнопками в Telegram.
  */
 export async function createManualSession(
@@ -571,24 +577,35 @@ export async function createManualSession(
   gameId: number,
   startsAtIso: string,
   startWindowMinutes: number | null = null,
+  options: {
+    durationMinutes?: number;
+    check?: (tx: Tx, game: GameRow, startsAt: Date, now: Date) => Promise<void>;
+  } = {},
 ): Promise<SessionDto> {
   const { startsAt: iso, startWindowMinutes: window = null } = rescheduleSessionInputSchema.parse({
     startsAt: startsAtIso,
     startWindowMinutes,
   });
   const startsAt = new Date(iso);
-  if (startsAt <= new Date()) throw new AppError(422, 'GAME_IN_PAST');
+  const now = new Date();
+  if (startsAt <= now) throw new AppError(422, 'GAME_IN_PAST');
+  const { check } = options;
   const sessionId = await deps.db.transaction(async (tx) => {
-    const [game] = await tx.select().from(games).where(eq(games.id, gameId)).for('share');
+    const [game] = await tx
+      .select()
+      .from(games)
+      .where(eq(games.id, gameId))
+      .for(check ? 'update' : 'share');
     if (!game) throw new AppError(404, 'NOT_FOUND');
     if (!(await canSchedule(tx, game, userId))) throw new AppError(403, 'FORBIDDEN');
     if (!isRunning(game)) throw new AppError(409, 'GAME_INVALID_TRANSITION');
+    await check?.(tx, game, startsAt, now);
     const [res] = await tx
       .insert(gameSessions)
       .values({
         gameId,
         startsAt,
-        durationMinutes: game.durationMinutes,
+        durationMinutes: options.durationMinutes ?? game.durationMinutes,
         startWindowMinutes: window,
         origin: 'manual',
         ruleStartsAt: null,
@@ -605,6 +622,81 @@ export async function createManualSession(
   });
   await afterGmSessionChange(deps, userId, gameId, sessionId);
   return reload(deps, userId, sessionId);
+}
+
+/**
+ * Час уже зайнятий сесією цієї гри: запланована сесія починається тієї ж миті, або її ще
+ * створить розклад (слот далі за вікно матеріалізації). Слот, сесію якого скасували чи
+ * перенесли, вільний.
+ */
+async function timeTaken(tx: Tx, game: GameRow, startsAt: Date): Promise<boolean> {
+  const rows = await tx
+    .select({
+      status: gameSessions.status,
+      startsAt: gameSessions.startsAt,
+      ruleStartsAt: gameSessions.ruleStartsAt,
+    })
+    .from(gameSessions)
+    .where(
+      and(
+        eq(gameSessions.gameId, game.id),
+        or(eq(gameSessions.startsAt, startsAt), eq(gameSessions.ruleStartsAt, startsAt)),
+      ),
+    );
+  if (rows.some((r) => r.status === 'scheduled' && +r.startsAt === +startsAt)) return true;
+  if (!game.startsAt || rows.some((r) => r.ruleStartsAt && +r.ruleStartsAt === +startsAt)) {
+    return false;
+  }
+  const slots = expandOccurrences(
+    {
+      startsAt: game.startsAt.toISOString(),
+      durationMinutes: game.durationMinutes,
+      recurrence: game.recurrence,
+      weekdays: game.weekdays,
+      timezone: game.timezone,
+    },
+    startsAt,
+    new Date(startsAt.getTime() + 60_000),
+  );
+  return slots.some((s) => +s.start === +startsAt);
+}
+
+/**
+ * `POST /api/games/:id/sessions`: майстер чи співмайстер додає майбутню сесію модуля чи кампанії
+ * поза розкладом. Розклад не змінюється; учасники отримують `session.created`. У ваншота сесія
+ * одна — 409 `GAME_INVALID_TRANSITION`; той самий час — 409 `SESSION_TIME_TAKEN`.
+ */
+export async function addSession(
+  deps: AppDeps,
+  userId: number,
+  gameId: number,
+  body: unknown,
+): Promise<SessionDto> {
+  const input = newSessionInputSchema.parse(body);
+  const [game] = await deps.db.select().from(games).where(eq(games.id, gameId));
+  if (!game) throw new AppError(404, 'NOT_FOUND');
+  await assertCanSchedule(deps.db, game, userId);
+  return createManualSession(deps, userId, gameId, input.startsAt, input.startWindowMinutes, {
+    durationMinutes: input.durationMinutes,
+    check: async (tx, g, startsAt, now) => {
+      if (!isSeriesKind(g.kind)) throw new AppError(409, 'GAME_INVALID_TRANSITION');
+      if (await timeTaken(tx, g, startsAt)) throw new AppError(409, 'SESSION_TIME_TAKEN');
+      const [row] = await tx
+        .select({ n: count() })
+        .from(gameSessions)
+        .where(
+          and(
+            eq(gameSessions.gameId, g.id),
+            eq(gameSessions.origin, 'manual'),
+            eq(gameSessions.status, 'scheduled'),
+            gt(gameSessions.startsAt, now),
+          ),
+        );
+      if ((row?.n ?? 0) >= MANUAL_SESSIONS_MAX) {
+        throw new AppError(400, 'VALIDATION', { reason: 'TOO_MANY_SESSIONS' });
+      }
+    },
+  });
 }
 
 /** Скасування окремої сесії з причиною (ваншот — 409 `ONESHOT_SESSION_CANCEL`: скасовують гру). */

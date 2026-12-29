@@ -1472,7 +1472,7 @@ describe('SessionsList', () => {
 
     it('add a past session: only where the page allows it', async () => {
       await create(true, true, [upcoming]);
-      const button = () => el.querySelector<HTMLButtonElement>('.add-past button');
+      const button = () => el.querySelector<HTMLButtonElement>('.add-past');
       expect(button()).toBeNull();
       fixture.componentRef.setInput('pastAddable', true);
       await settle();
@@ -1486,6 +1486,46 @@ describe('SessionsList', () => {
       await settle();
       expect(el.querySelector('[data-session-id="8"]')).not.toBeNull();
       expect(el.textContent).toContain('sessions.done.past');
+    });
+
+    it('add a session: the GM and the co-GM of a running campaign; hints from the last session', async () => {
+      await create(true, true, [upcoming]);
+      const button = () => el.querySelector<HTMLButtonElement>('.add-new');
+      const added: SessionDto = { ...base, id: 9, startsAt: '2027-03-05T17:00:00.000Z' };
+      dialogOpen.mockReturnValueOnce(closes(added));
+      button()!.click();
+      await settle();
+      expect(dialogOpen.mock.calls[0]![1].data).toEqual({
+        session: null,
+        gameId: 3,
+        durationMinutes: upcoming.durationMinutes,
+        time: '19:00',
+        timezone: 'Europe/Kyiv',
+        viewerTimezone: expect.any(String),
+        beforeRequest: expect.any(Function),
+      });
+      http.expectOne('/api/games/3/sessions').flush([upcoming, added]);
+      await settle();
+      await settle();
+      expect(el.querySelector('[data-session-id="9"]')).not.toBeNull();
+      expect(el.textContent).toContain('sessions.done.add');
+      expect(changed).toHaveBeenCalled();
+      // Ваншот і гра не в наборі й не йде — без кнопки.
+      fixture.componentRef.setInput('oneshot', true);
+      await settle();
+      expect(button()).toBeNull();
+      fixture.componentRef.setInput('oneshot', false);
+      fixture.componentRef.setInput('manageable', false);
+      await settle();
+      expect(button()).toBeNull();
+      // Гравець не бачить, співмайстер бачить.
+      fixture.componentRef.setInput('manageable', true);
+      fixture.componentRef.setInput('isGm', false);
+      await settle();
+      expect(button()).toBeNull();
+      fixture.componentRef.setInput('coGm', true);
+      await settle();
+      expect(button()).not.toBeNull();
     });
 
     it('a past session added by hand cannot be rated', async () => {

@@ -372,6 +372,10 @@ export class GameDetails {
   });
 
   /** «Підібрати час» з плашки: той самий діалог, що й у панелі голосувань (вона вантажиться ліниво). */
+  protected async addSession(): Promise<void> {
+    await this.sessionsList()?.addNew();
+  }
+
   protected async pickTime(): Promise<void> {
     const panel = this.pollsPanel();
     if (panel) {

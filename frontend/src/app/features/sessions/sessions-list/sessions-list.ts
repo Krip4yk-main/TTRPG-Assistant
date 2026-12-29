@@ -38,7 +38,12 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/api/api-error';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { NotesApi, type NoteSource } from '../../../core/notes/notes.api';
-import { formatDateTime, formatWindow, viewerTimeZone } from '../../../core/i18n/dates';
+import {
+  formatDateTime,
+  formatWindow,
+  utcToZonedInput,
+  viewerTimeZone,
+} from '../../../core/i18n/dates';
 import { SessionsApi, type SessionsPage } from '../../../core/sessions/sessions.api';
 import { changedKeys, Highlighter } from '../../../core/realtime/highlight';
 import { ViewsService } from '../../../core/views/views.service';
@@ -188,6 +193,12 @@ export class SessionsList {
   readonly oneshot = input(false);
   /** Майстер може додати минулу сесію, зіграну поза сайтом (модуль чи кампанія, План 81). */
   readonly pastAddable = input(false);
+  /** Тривалість сесій за розкладом гри — підказка для нової сесії. */
+  readonly durationMinutes = input<number | null>(null);
+  /** Майстер чи співмайстер може додати майбутню сесію: модуль або кампанія, що набирає чи йде. */
+  protected readonly addable = computed(
+    () => (this.isGm() || this.coGm()) && this.manageable() && !this.oneshot(),
+  );
   /** Гра завершена: під списком — тихий рядок «Підтримати» (План 71). */
   readonly finished = input(false);
   /** Сесії змінились — сторінці варто оновити «найближчу сесію». */
@@ -817,6 +828,40 @@ export class SessionsList {
     );
   }
 
+  /** «Додати сесію»: майбутня сесія поза розкладом; час і тривалість — як у останньої з них. */
+  async addNew(): Promise<void> {
+    if (this.busy() || !this.addable()) return;
+    this.busy.set(true);
+    this.message.set(null);
+    try {
+      const last = this.sessions()?.findLast((s) => !s.historyOnly);
+      const added = await firstValueFrom(
+        this.dialog
+          .open<RescheduleDialog, RescheduleDialogData, SessionDto>(RescheduleDialog, {
+            ...DIALOG_OPTIONS,
+            data: {
+              session: null,
+              gameId: this.gameId(),
+              durationMinutes: this.durationMinutes() ?? last?.durationMinutes ?? 180,
+              time: last ? utcToZonedInput(last.startsAt, this.timezone()).time : '',
+              timezone: this.timezone(),
+              viewerTimezone: this.viewerZone(),
+              beforeRequest: () => this.mutated.emit(),
+            },
+          })
+          .afterClosed(),
+      );
+      if (!added) return;
+      this.keep(added.id);
+      if (!(await this.load(this.gameId(), true, added))) this.keepRow(added);
+      this.message.set({ kind: 'info', key: 'sessions.done.add' });
+      this.changed.emit();
+      this.focus(`[data-session-id="${added.id}"]`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   /** «Додати минулу сесію», зіграну поза сайтом (План 81). */
   protected async addPast(): Promise<void> {
     if (this.busy()) return;
@@ -887,7 +932,12 @@ export class SessionsList {
           RescheduleDialog,
           {
             ...DIALOG_OPTIONS,
-            data: { session: s, timezone: this.timezone(), viewerTimezone: this.viewerZone() },
+            data: {
+              session: s,
+              timezone: this.timezone(),
+              viewerTimezone: this.viewerZone(),
+              beforeRequest: () => this.mutated.emit(),
+            },
           },
         );
       case 'cancel':

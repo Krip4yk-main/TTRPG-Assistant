@@ -57,12 +57,26 @@
         </button>
       </div>
     }
-    @if (pastAddable()) {
-      <div class="add-past">
-        <button mat-button type="button" [disabled]="busy()" (click)="addPast()">
-          <mat-icon aria-hidden="true">add</mat-icon>
-          {{ 'sessions.record.add' | translate }}
-        </button>
+    @if (addable() || pastAddable()) {
+      <div class="add-session">
+        @if (addable()) {
+          <button
+            mat-stroked-button
+            type="button"
+            class="add-new"
+            [disabled]="busy()"
+            (click)="addNew()"
+          >
+            <mat-icon aria-hidden="true">event</mat-icon>
+            {{ 'sessions.add.button' | translate }}
+          </button>
+        }
+        @if (pastAddable()) {
+          <button mat-button type="button" class="add-past" [disabled]="busy()" (click)="addPast()">
+            <mat-icon aria-hidden="true">add</mat-icon>
+            {{ 'sessions.record.add' | translate }}
+          </button>
+        }
       </div>
     }
     @if (collapsible()) {
